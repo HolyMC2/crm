@@ -63294,3 +63294,14 @@ msgstr "No tienes acceso a esa empresa."
 #: crm/api/cartera.py
 msgid "We could not find that company."
 msgstr "No encontramos esa empresa."
+#: crm/api/shell.py
+msgid "Only the owner can change the operation level."
+msgstr "Solo la persona dueña puede cambiar el nivel de operación."
+
+#: crm/api/shell.py
+msgid "Choose a valid operation level."
+msgstr "Elige un nivel de operación válido."
+
+#: crm/api/shell.py
+msgid "Choose whether Accountant View is on or off."
+msgstr "Elige si la vista de contador está activa o desactivada."

@@ -198,6 +198,7 @@ import { useReorder } from '@/composables/useReorder'
 import { useTeamLayouts } from '@/composables/teamLayouts'
 import {
   NAV_CLASS_LABELS,
+  TIENDAS_PLACE,
   arrangeShell,
   barRoom,
   layoutOf,
@@ -215,10 +216,19 @@ const note = ref('')
 const lit = ref('')
 
 // Every place the sheet arranges, with its icon and name.
-const places = computed(() => [
-  ...shellModules.value.filter((module) => module.key !== 'avisos'),
-  ...sortSiblings(installedSiblings()).map((app) => ({ ...app, app: true })),
-])
+const places = computed(() => {
+  const list = [
+    ...shellModules.value.filter((module) => module.key !== 'avisos'),
+    ...sortSiblings(installedSiblings()).map((app) => ({ ...app, app: true })),
+  ]
+  const hasTiendas =
+    shellLayout.value.bar.some((place) => place.key === 'tiendas') ||
+    shellLayout.value.rest.some((place) => place.key === 'tiendas')
+  if (hasTiendas && !list.some((place) => place.key === 'tiendas')) {
+    list.push({ ...TIENDAS_PLACE })
+  }
+  return list
+})
 const placeOf = (key) => places.value.find((place) => place.key === key)
 const labelOf = (key) => placeOf(key)?.label || key
 const hoy = computed(() => placeOf('hoy'))
@@ -255,6 +265,8 @@ function fillTeam() {
       modules: shellModules.value,
       apps: sortSiblings(installedSiblings()),
       layout: teamState.layouts.value[teamState.klass.value] || null,
+      operationTier: shellBoot.value?.operation_tier || null,
+      accountantLens: teamState.klass.value === 'contador',
     }),
   )
 }

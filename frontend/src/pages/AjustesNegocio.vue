@@ -51,6 +51,98 @@
           <div class="h-14 animate-pulse rounded-7 bg-surface-gray-2" />
         </div>
         <template v-else-if="state">
+          <!-- «Nivel de operación»: 4 tiers + per-user Vista Contador (1 tap, instant, reversible, zero data loss). -->
+          <section
+            v-if="showTierSection"
+            class="mb-6 rounded-7 border border-outline-gray-2 bg-surface-gray-1 p-4"
+            aria-labelledby="negocio-nivel-operacion"
+            data-negocio="operation_tier"
+            data-negocio-nivel
+            :data-fresh="flashed === 'operation_tier' ? '' : undefined"
+          >
+            <div class="mb-3">
+              <h2
+                id="negocio-nivel-operacion"
+                class="text-base font-semibold text-ink-gray-9"
+              >
+                Nivel de operación
+              </h2>
+              <p class="mt-0.5 text-sm text-ink-gray-6">
+                Elige qué módulos salen al frente. Cambio en 1 toque,
+                instantáneo, reversible y sin perder datos ni permisos.
+              </p>
+            </div>
+            <div
+              role="radiogroup"
+              aria-labelledby="negocio-nivel-operacion"
+              class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+            >
+              <button
+                v-for="tier in tierCards"
+                :key="tier.key"
+                type="button"
+                role="radio"
+                :aria-checked="tierState.tier === tier.key"
+                :disabled="!tierState.can_change || busy.has('operation_tier')"
+                :data-tier="tier.key"
+                class="press flex flex-col items-start gap-1.5 rounded-6 border p-3 text-left transition-colors disabled:opacity-50"
+                :class="
+                  tierState.tier === tier.key
+                    ? 'border-[var(--muelle-accent)] bg-surface-base ring-1 ring-[var(--muelle-accent)]'
+                    : 'border-outline-gray-2 bg-surface-base hover:border-outline-gray-3'
+                "
+                @click="pickTier(tier.key)"
+              >
+                <span class="flex w-full items-center justify-between gap-2">
+                  <span class="text-sm font-semibold text-ink-gray-9">{{
+                    tier.label
+                  }}</span>
+                  <span
+                    v-if="tierState.tier === tier.key"
+                    class="lucide-check size-4 flex-none text-[var(--muelle-accent)]"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span class="text-xs leading-snug text-ink-gray-6">{{
+                  tier.short
+                }}</span>
+                <span class="mt-0.5 flex flex-wrap gap-1">
+                  <span
+                    v-for="item in tier.surfaces"
+                    :key="item"
+                    class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-[11px] font-medium text-ink-gray-7"
+                  >
+                    {{ item }}
+                  </span>
+                </span>
+              </button>
+            </div>
+            <div
+              class="mt-3 flex min-h-12 items-center gap-3 border-t border-outline-gray-1 pt-3"
+              data-negocio-vista-contador
+            >
+              <label
+                for="negocio-vista-contador"
+                class="flex min-w-0 flex-1 flex-col"
+              >
+                <span class="text-sm font-medium text-ink-gray-9"
+                  >Vista Contador (solo para mí)</span
+                >
+                <span class="text-xs text-ink-gray-6"
+                  >Muestra Estados financieros, Pólizas, Cierre, Balanza,
+                  Catálogo y Cartera en cualquier nivel.</span
+                >
+              </label>
+              <AjustesSwitch
+                id="negocio-vista-contador"
+                :model-value="Boolean(tierState.accountant_lens)"
+                label="Vista Contador"
+                :disabled="busy.has('accountant_lens')"
+                @update:model-value="toggleAccountantLens"
+              />
+            </div>
+          </section>
+
           <section
             v-for="area in shownAreas"
             :key="area.key"
@@ -306,7 +398,12 @@
             </template>
           </section>
           <p
-            v-if="query && !shownAreas.length && !advancedShown.length"
+            v-if="
+              query &&
+              !showTierSection &&
+              !shownAreas.length &&
+              !advancedShown.length
+            "
             class="py-6 text-center text-base text-ink-gray-6"
             data-negocio-vacio
           >
@@ -344,6 +441,7 @@ import { errorText } from '@/utils/errorText'
 import { scrollWithin } from '@/utils/scrollWithin'
 import { applyShellAppearance, brandPalette } from '@/utils/shellAppearance'
 import { loadShell } from '@/composables/muelleShell'
+import { OPERATION_TIER_META, OPERATION_TIERS } from '@/utils/shellLayout'
 import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const API = 'crm.api.business_settings.'
@@ -377,6 +475,23 @@ const query = ref('')
 const searchOpen = ref(false)
 const showAll = ref(false)
 const busy = reactive(new Set())
+
+const tierCards = OPERATION_TIERS.map((key) => OPERATION_TIER_META[key])
+const tierState = computed(() => state.value?.operation_tier || null)
+const tierSearchText = [
+  'Nivel de operación',
+  'Vista Contador',
+  'Contabilidad',
+  ...tierCards.flatMap((tier) => [
+    tier.label,
+    tier.short,
+    tier.detail,
+    ...tier.surfaces,
+  ]),
+].join(' ')
+const showTierSection = computed(
+  () => Boolean(tierState.value) && matchTokens(query.value, tierSearchText),
+)
 
 const matches = (row) =>
   matchTokens(
@@ -453,6 +568,19 @@ function reveal() {
   const wanted =
     typeof route?.query?.ajuste === 'string' ? route.query.ajuste : ''
   if (!wanted) return
+  if (wanted === 'operation_tier' && tierState.value) {
+    const place = document.querySelector('[data-negocio="operation_tier"]')
+    if (!place) return
+    scrollWithin(place, { block: 'center' })
+    const target =
+      place.querySelector('[role="radio"][aria-checked="true"]') ||
+      place.querySelector('[role="radio"]')
+    target?.focus?.({ preventScroll: true })
+    flashed.value = 'operation_tier'
+    window.clearTimeout(flashTimer)
+    flashTimer = window.setTimeout(() => (flashed.value = ''), FLASH_MS)
+    return
+  }
   const row = (state.value?.curated || []).find(
     (one) => one.key === wanted || one.key.startsWith(`${wanted}:`),
   )
@@ -620,6 +748,61 @@ async function pickColor(row, accent) {
     busy.delete(row.key)
   }
   // the next pages and the other apps' boot read the new colour too
+  loadShell({ refresh: true })?.catch?.(() => {})
+}
+
+// 1-tap operational tier switch: optimistic, instant, reversible, zero data loss.
+async function pickTier(tier) {
+  const current = tierState.value
+  if (
+    !current ||
+    !current.can_change ||
+    busy.has('operation_tier') ||
+    current.tier === tier
+  )
+    return
+  const before = current.tier
+  current.tier = tier
+  busy.add('operation_tier')
+  try {
+    const answer = await call('crm.api.shell.set_operation_tier', { tier })
+    current.tier = answer?.operation_tier || tier
+    const label = OPERATION_TIER_META[current.tier]?.label || current.tier
+    toast.success(`Nivel de operación: ${label}`)
+  } catch (error) {
+    current.tier = before
+    toast.error(errorText(error, __('It did not change. Try again.')))
+    return
+  } finally {
+    busy.delete('operation_tier')
+  }
+  loadShell({ refresh: true })?.catch?.(() => {})
+}
+
+// Per-user Accountant Lens switch: surfaces full accounting power tools on any tier.
+async function toggleAccountantLens(value) {
+  const current = tierState.value
+  if (!current || busy.has('accountant_lens')) return
+  const before = Boolean(current.accountant_lens)
+  current.accountant_lens = Boolean(value)
+  busy.add('accountant_lens')
+  try {
+    const answer = await call('crm.api.shell.set_accountant_lens', {
+      enabled: value ? 1 : 0,
+    })
+    current.accountant_lens = Boolean(answer?.accountant_lens)
+    toast.success(
+      current.accountant_lens
+        ? 'Vista Contador activada'
+        : 'Vista Contador desactivada',
+    )
+  } catch (error) {
+    current.accountant_lens = before
+    toast.error(errorText(error, __('It did not change. Try again.')))
+    return
+  } finally {
+    busy.delete('accountant_lens')
+  }
   loadShell({ refresh: true })?.catch?.(() => {})
 }
 </script>

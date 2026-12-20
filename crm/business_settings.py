@@ -274,12 +274,29 @@ def _single_check(doctype, field) -> bool:
 	return bool(meta_field and meta_field.fieldtype == "Check")
 
 
+def _operation_tier_state() -> dict:
+	"""Current operational tier and per-user Accountant Lens for Ajustes del negocio."""
+	from crm.api import shell
+
+	roles = frappe.get_roles()
+	return {
+		"tier": shell._operation_tier(),
+		"can_change": shell._may_change_operation_tier(),
+		"accountant_lens": shell._accountant_lens(roles),
+	}
+
+
 def page() -> dict:
 	rows = curated()
 	taken = {(row["doctype"], row["field"]) for row in rows if row.get("doctype") and row.get("field")}
 	taken |= {tuple(pair) for row in rows for pair in row.get("covers") or ()}
 	listed = [row for row in rows if row["listed"]]
-	return {"areas": areas(), "curated": listed, "advanced": advanced(skip=taken)}
+	return {
+		"areas": areas(),
+		"curated": listed,
+		"advanced": advanced(skip=taken),
+		"operation_tier": _operation_tier_state(),
+	}
 
 
 def set_switch(key: str, value) -> dict:

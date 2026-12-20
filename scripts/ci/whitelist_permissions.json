@@ -40,6 +40,7 @@
  "crm/api/shell.py:save_layout": "the caller's own settings or rows, keyed by frappe.session.user; Guest refused",
  "crm/api/shell.py:save_mobile_slots": "the caller's own settings or rows, keyed by frappe.session.user; Guest refused",
  "crm/api/shell.py:save_rail": "the caller's own settings or rows, keyed by frappe.session.user; Guest refused",
+ "crm/api/shell.py:set_accountant_lens": "the caller's own settings or rows, keyed by frappe.session.user; Guest refused",
  "crm/api/shell.py:workspaces": "the Desk workspaces the caller's roles reach (frappe.desk.desktop.get_workspaces), minus blocked modules",
  "crm/api/user.py:change_password": "the caller's own password, behind the current password, a rate limit and Frappe's login attempt tracker",
  "crm/api/views.py:get_views": "public views and the caller's own (filters and columns, no record data)",

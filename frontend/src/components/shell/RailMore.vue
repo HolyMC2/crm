@@ -44,6 +44,30 @@
         }"
         data-testid="rail-more-menu"
       >
+        <template v-if="accountantTools.length">
+          <div
+            class="px-3.5 pb-1 pt-1.5 text-xs text-ink-gray-6"
+            data-testid="rail-accountant-tools"
+          >
+            Contabilidad
+          </div>
+          <RouterLink
+            v-for="tool in accountantTools"
+            :key="tool.key"
+            role="menuitem"
+            :to="tool.to"
+            :data-accountant-tool="tool.key"
+            :class="ITEM"
+            @click="goTool"
+          >
+            <span
+              :class="[tool.icon, 'size-4 text-ink-gray-6']"
+              aria-hidden="true"
+            />
+            <span class="min-w-0 flex-1 truncate">{{ tool.label }}</span>
+          </RouterLink>
+          <div class="my-1 border-t border-outline-gray-1" />
+        </template>
         <template v-if="hidden.length">
           <div class="px-3.5 pb-1 pt-1.5 text-xs text-ink-gray-6">
             {{ __('Hidden places') }}
@@ -102,7 +126,11 @@
 <script setup>
 import { computed, nextTick, ref, resolveComponent } from 'vue'
 import { useRoute } from 'vue-router'
-import { openLayoutSheet, shellBoot } from '@/composables/muelleShell'
+import {
+  openLayoutSheet,
+  shellBoot,
+  shellLayout,
+} from '@/composables/muelleShell'
 import { railWidth, siblingHref } from '@/composables/shellRail'
 import { openApp, showShell } from '@/composables/appStrip'
 import { tabbables, useShellLayer } from '@/composables/shellKeyboard'
@@ -120,6 +148,7 @@ const origin = ref(0)
 const trigger = ref(null)
 const menu = ref(null)
 const arrangesTeam = computed(() => !!shellBoot.value?.user?.arranges_team)
+const accountantTools = computed(() => shellLayout.value.accountantTools || [])
 const tipText = computed(() =>
   props.hidden.length
     ? __('More: {0} hidden', [props.hidden.length])
@@ -167,6 +196,10 @@ function go(place, event) {
   if (event.button || event.metaKey || event.ctrlKey || event.shiftKey) return
   event.preventDefault()
   openApp(place, hrefs.value[place.key])
+}
+function goTool() {
+  open.value = false
+  showShell()
 }
 function customize(mode) {
   open.value = false

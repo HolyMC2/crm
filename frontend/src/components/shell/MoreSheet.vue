@@ -192,6 +192,33 @@
         </div>
       </section>
 
+      <!-- Accountant Lens / Modo Contador power tools (on any tier). -->
+      <section
+        v-if="accountantTools.length"
+        aria-labelledby="more-accountant-tools"
+        data-testid="more-accountant-tools"
+      >
+        <h2
+          id="more-accountant-tools"
+          class="pb-2 text-base font-semibold text-ink-gray-7"
+        >
+          Contabilidad
+        </h2>
+        <div class="grid grid-cols-3 gap-2">
+          <RouterLink
+            v-for="tool in accountantTools"
+            :key="tool.key"
+            :to="tool.to"
+            :data-accountant-tool="tool.key"
+            :class="TILE"
+            @click="close"
+          >
+            <span :class="[tool.icon, 'size-5']" aria-hidden="true" />
+            {{ tool.label }}
+          </RouterLink>
+        </div>
+      </section>
+
       <!-- Escáner and the other apps: the stock tools next to the modules. -->
       <section v-if="siblings.length" aria-labelledby="more-apps">
         <h2 id="more-apps" class="pb-2 text-sm font-semibold text-ink-gray-7">
@@ -656,6 +683,7 @@ const initials = computed(() => {
 const extraModules = computed(() =>
   shellLayout.value.more.filter((place) => !place.app),
 )
+const accountantTools = computed(() => shellLayout.value.accountantTools || [])
 const tileCount = (module) => moduleCount(module, railCounts.value)
 // Sibling SPAs open with the way back to the page the worker left.
 const route = useRoute()

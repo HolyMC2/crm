@@ -7,6 +7,16 @@ import frappe
 from frappe import _
 
 from crm.api import money
+from crm.api.shell_tiers import (
+	ACCOUNTANT_LENS_DEFAULT,
+	ACCOUNTANT_LENS_ROLES,
+	OPERATION_TIER_DEFAULT,
+	OPERATION_TIERS,
+	normalize_tier,
+	parse_bool_preference,
+	resolve_accountant_lens,
+	resolve_operation_tier,
+)
 from crm.utils import buscar, read_cache
 
 # The bar order saved before layouts (0.17.0): read as a personal dock, cleared on save.
@@ -53,9 +63,13 @@ MODULE_KEYS = (
 )
 # Sibling apps a layout may place (contracts SIBLING_APPS); each shows only where installed.
 SIBLING_KEYS = ("scan", "pos", "taller", "clinica", "mercado")
+# Non-module shell places elevated by operational tiers (e.g. Tiendas in multi_branch).
+EXTRA_LAYOUT_KEYS = ("tiendas",)
 # What a layout arranges: every module but Hoy (always first) and Avisos (the bell),
-# then the sibling apps.
-LAYOUT_KEYS = tuple(key for key in MODULE_KEYS if key not in ("hoy", "avisos")) + SIBLING_KEYS
+# then the sibling apps and elevated shell places.
+LAYOUT_KEYS = (
+	tuple(key for key in MODULE_KEYS if key not in ("hoy", "avisos")) + SIBLING_KEYS + EXTRA_LAYOUT_KEYS
+)
 # Hoy plus three, or four places when the worker has no Hoy (contracts MOBILE_SLOTS).
 DOCK_MAX = 4
 # Bar classes (contracts NavRole); «fallback» is a worker no class matches.
@@ -869,6 +883,8 @@ def _stored_layouts_map() -> dict:
 		MODULE_LAYOUTS_DEFAULT,
 		TEAM_LAYOUTS_DEFAULT,
 		TEAM_MODULE_LAYOUTS_DEFAULT,
+		ACCOUNTANT_LENS_DEFAULT,
+		OPERATION_TIER_DEFAULT,
 	)
 	rows = frappe.get_all(
 		"DefaultValue",
@@ -1072,6 +1088,76 @@ def _may_arrange_team() -> bool:
 	return "System Manager" in roles or nav_role(_puesto(), roles) == "dueno"
 
 
+def _may_change_operation_tier() -> bool:
+	"""Owner/admin check for switching the tenant's operational tier."""
+	roles = frappe.get_roles()
+	if "System Manager" in roles:
+		return True
+	puesto = _puesto()
+	if puesto:
+		return puesto == "Dueño"
+	return nav_role(None, roles) == "dueno"
+
+
+def _is_new_small_setup() -> bool:
+	"""Fallback heuristic when doco is absent: established sites default to growing."""
+	try:
+		active_staff = int(
+			frappe.db.count(
+				"User",
+				filters={
+					"enabled": 1,
+					"user_type": "System User",
+					"name": ("not in", ("Administrator", "Guest")),
+				},
+			)
+			or 0
+		)
+		if active_staff > 3:
+			return False
+		for doctype in ("Sales Invoice", "Purchase Order", "CRM Deal"):
+			if not (frappe.db.exists("DocType", doctype) and frappe.db.table_exists(doctype)):
+				continue
+			filters = {"docstatus": 1} if doctype != "CRM Deal" else {}
+			if frappe.get_all(doctype, filters=filters, limit=1, pluck="name"):
+				return False
+		return True
+	except Exception:
+		return False
+
+
+def _operation_tier(preloaded: dict | None = None) -> str:
+	"""Resolved operational tier for this tenant (zero data migration)."""
+	if "doco" in frappe.get_installed_apps():
+		try:
+			from doco.erp_experience.operation_tiers import get_operation_tier
+
+			return get_operation_tier()
+		except ImportError:
+			frappe.logger("crm.shell").debug(
+				"doco.erp_experience.operation_tiers unavailable; using shell defaults"
+			)
+		except Exception:
+			frappe.logger("crm.shell").exception("doco operation_tier read failed; falling back")
+			frappe.clear_last_message()
+	stored = _stored(OPERATION_TIER_DEFAULT, "__default", preloaded=preloaded)
+	try:
+		if stored:
+			return resolve_operation_tier(stored)
+	except ValueError:
+		frappe.logger("crm.shell").warning("Invalid stored muelle_operation_tier %r; falling back", stored)
+	return resolve_operation_tier(None, is_new_small_setup=_is_new_small_setup())
+
+
+def _accountant_lens(roles, preloaded: dict | None = None) -> bool:
+	"""Resolved per-user Accountant Lens preference (auto-on for Contador / Accounts Manager)."""
+	raw = _stored(ACCOUNTANT_LENS_DEFAULT, preloaded=preloaded)
+	try:
+		return resolve_accountant_lens(raw, roles)
+	except ValueError:
+		return resolve_accountant_lens(None, roles)
+
+
 def _saved_rail():
 	value = frappe.defaults.get_user_default(RAIL_DEFAULT)
 	return value if value in RAIL_STATES else None
@@ -1140,6 +1226,9 @@ def _build_boot(scope: str) -> dict:
 		# the rest keep the order they ship with.
 		"module_layouts": _module_layouts(klass, preloaded=stored_layouts),
 		"rail": _saved_rail(),
+		# Progressive disclosure: tenant operational tier + per-user Accountant Lens.
+		"operation_tier": _operation_tier(preloaded=stored_layouts),
+		"accountant_lens": _accountant_lens(roles, preloaded=stored_layouts),
 		# Where Muelle opens for me (Más > Configuración); the client shows
 		# «Automático» when the saved module is no longer one of mine.
 		"landing": _saved_landing_key(),
@@ -1352,6 +1441,47 @@ def save_rail(state: str):
 	frappe.defaults.set_user_default(RAIL_DEFAULT, state)
 	bump_boot_cache(frappe.session.user)
 	return state
+
+
+@frappe.whitelist(methods=["POST"])
+def set_operation_tier(tier: str) -> dict:
+	"""Switch the tenant's operational tier in 1 tap (owner/admin only; reversible, zero data loss)."""
+	_signed_in()
+	if not _may_change_operation_tier():
+		frappe.throw(_("Only the owner can change the operation level."), frappe.PermissionError)
+	try:
+		normalized = normalize_tier(tier)
+	except ValueError:
+		normalized = None
+	if not normalized:
+		frappe.throw(_("Choose a valid operation level."))
+	saved = normalized
+	if "doco" in frappe.get_installed_apps():
+		try:
+			from doco.erp_experience.operation_tiers import set_operation_tier as doco_set_tier
+
+			saved = doco_set_tier(normalized)
+		except ImportError:
+			frappe.defaults.set_global_default(OPERATION_TIER_DEFAULT, normalized)
+	else:
+		frappe.defaults.set_global_default(OPERATION_TIER_DEFAULT, normalized)
+	bump_boot_cache()
+	return {"operation_tier": saved}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_accountant_lens(enabled: int | bool | str) -> dict:
+	"""Toggle the current user's Accountant Lens in 1 tap (works on any operational tier)."""
+	_signed_in()
+	try:
+		value = parse_bool_preference(enabled)
+	except ValueError:
+		value = None
+	if value is None:
+		frappe.throw(_("Choose whether Accountant View is on or off."))
+	frappe.defaults.set_user_default(ACCOUNTANT_LENS_DEFAULT, "1" if value else "0")
+	bump_boot_cache(frappe.session.user)
+	return {"accountant_lens": value}
 
 
 def _ventas_count():

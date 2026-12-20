@@ -8,9 +8,229 @@ import { MOBILE_SLOTS, mobileSlots } from '@/vendor/muelle-shell/contracts'
 //           and links still open them
 // A place is a module ({key, label, icon, to}) or a sibling app ({…, app: true}).
 // The layout is the boot's: the worker's own, else the one the owner set for
-// their puesto, else empty, and then the contracts defaults fill the bar.
-// Hidden is a flag: the saved order names hidden places too, so one shown again
-// goes back to where it was.
+// their puesto, else empty, and then the operational tier + contracts defaults
+// fill the bar. Hidden is a flag: the saved order names hidden places too, so
+// one shown again goes back to where it was.
+
+/** 4 Operational Tiers (zero data migration, zero paywall gating). */
+export const OPERATION_TIERS = Object.freeze([
+  'starter',
+  'growing',
+  'multi_branch',
+  'controller',
+])
+
+export const OPERATION_TIER_META = Object.freeze({
+  starter: Object.freeze({
+    key: 'starter',
+    label: 'Empezar',
+    short: 'Barra enfocada en 4 lugares para vender y cobrar hoy.',
+    detail:
+      'Deja al frente Hoy, POS, Productos (o tu giro) y Dinero. El resto queda disponible en Más y en la búsqueda.',
+    surfaces: Object.freeze(['Hoy', 'POS', 'Productos', 'Dinero']),
+  }),
+  growing: Object.freeze({
+    key: 'growing',
+    label: 'En marcha',
+    short:
+      'Suma operación completa: ventas, compras, inventario, equipo y resultados.',
+    detail:
+      'Despliega Ventas, Compras, Inventario, Equipo y Resultados en tu navegación diaria.',
+    surfaces: Object.freeze([
+      'Ventas',
+      'Compras',
+      'Inventario',
+      'Equipo',
+      'Resultados',
+    ]),
+  }),
+  multi_branch: Object.freeze({
+    key: 'multi_branch',
+    label: 'Cadena',
+    short: 'Eleva Tiendas y operación multisucursal al frente.',
+    detail:
+      'Destaca Tiendas junto con Resultados, Inventario, Compras y Equipo para varias sucursales.',
+    surfaces: Object.freeze([
+      'Tiendas',
+      'Resultados',
+      'Inventario',
+      'Compras',
+      'Equipo',
+    ]),
+  }),
+  controller: Object.freeze({
+    key: 'controller',
+    label: 'Modo Contador',
+    short:
+      'Superficie completa de Contabilidad y Bancos para cierre y control.',
+    detail:
+      'Pone al frente Bancos, Estados financieros, Pólizas, Cierre, Balanza, Catálogo y Cartera.',
+    surfaces: Object.freeze([
+      'Bancos',
+      'Estados financieros',
+      'Pólizas',
+      'Cierre',
+      'Balanza',
+      'Catálogo',
+      'Cartera',
+    ]),
+  }),
+})
+
+/** Tiendas place elevated in `multi_branch` for owners/admins. */
+export const TIENDAS_PLACE = Object.freeze({
+  key: 'tiendas',
+  label: 'Tiendas',
+  icon: 'lucide-store',
+  to: '/tiendas',
+})
+
+/** Full Contabilidad / Bancos power tools surfaced by `accountantLens` (on any tier) or `controller`. */
+export const ACCOUNTANT_POWER_TOOLS = Object.freeze([
+  Object.freeze({
+    key: 'estados-financieros',
+    label: 'Estados financieros',
+    icon: 'lucide-file-spreadsheet',
+    to: '/bancos/estados-financieros',
+    module: 'bancos',
+  }),
+  Object.freeze({
+    key: 'polizas',
+    label: 'Pólizas',
+    icon: 'lucide-book-open-check',
+    to: '/bancos/polizas',
+    module: 'bancos',
+  }),
+  Object.freeze({
+    key: 'cierre',
+    label: 'Cierre',
+    icon: 'lucide-calendar-check-2',
+    to: '/bancos/cierre',
+    module: 'bancos',
+  }),
+  Object.freeze({
+    key: 'balanza',
+    label: 'Balanza',
+    icon: 'lucide-scale',
+    to: '/bancos/balanza',
+    module: 'bancos',
+  }),
+  Object.freeze({
+    key: 'catalogo',
+    label: 'Catálogo',
+    icon: 'lucide-folder-tree',
+    to: '/bancos/catalogo',
+    module: 'bancos',
+  }),
+  Object.freeze({
+    key: 'cartera',
+    label: 'Cartera',
+    icon: 'lucide-hand-coins',
+    to: '/cartera',
+    module: 'bancos',
+  }),
+])
+
+const VERTICAL_KEYS = ['taller', 'clinica', 'inmobiliaria', 'mercado']
+const DINERO_KEYS = ['bancos', 'efectivo', 'cobranza', 'gastos']
+const ACCOUNTING_KEYS = [
+  'bancos',
+  'efectivo',
+  'gastos',
+  'cobranza',
+  'resultados',
+  'documentos',
+]
+const ACCOUNTING_SET = new Set(ACCOUNTING_KEYS)
+
+const STARTER_FALLBACK = [
+  'contactos',
+  'agenda',
+  'pendientes',
+  'efectivo',
+  'gastos',
+  'cobranza',
+]
+const STARTER_FOLDED = new Set([
+  'ventas',
+  'compras',
+  'inventario',
+  'equipo',
+  'resultados',
+  'proyectos',
+  'garantias',
+  'encuestas',
+  'archivos',
+  'manual',
+  'documentos',
+  'gsm',
+  'tiendas',
+])
+
+const GROWING_ORDER = [
+  'ventas',
+  'compras',
+  'inventario',
+  'equipo',
+  'resultados',
+  'cobranza',
+  'gastos',
+  'bancos',
+  'efectivo',
+]
+const MULTI_BRANCH_DOCK = [
+  'tiendas',
+  'resultados',
+  'inventario',
+  'equipo',
+  'compras',
+  'ventas',
+  'productos',
+]
+const MULTI_BRANCH_ORDER = [
+  'tiendas',
+  'resultados',
+  'inventario',
+  'compras',
+  'equipo',
+  'efectivo',
+  'ventas',
+  'bancos',
+]
+const CONTROLLER_DOCK = [
+  'bancos',
+  'efectivo',
+  'gastos',
+  'resultados',
+  'cobranza',
+  'documentos',
+]
+const CONTROLLER_ORDER = [
+  'bancos',
+  'efectivo',
+  'gastos',
+  'resultados',
+  'cobranza',
+  'documentos',
+  'archivos',
+  'tiendas',
+  'ventas',
+  'compras',
+  'inventario',
+  'equipo',
+]
+const STARTER_ORDER = [
+  'pos',
+  'productos',
+  ...VERTICAL_KEYS,
+  'bancos',
+  'efectivo',
+  'contactos',
+  'agenda',
+  'pendientes',
+  'cobranza',
+  'gastos',
+]
 
 /** Places the bar holds after Hoy: three, or four when the worker has no Hoy. */
 export function barRoom(places) {
@@ -31,25 +251,139 @@ function inSavedOrder(places, order, total) {
     .map(({ place }) => place)
 }
 
-/** Split the worker's places into bar, more and hidden. */
-export function arrangeShell({ role, modules = [], apps = [], layout = null }) {
+function normalizeTier(tier) {
+  return OPERATION_TIERS.includes(tier) ? tier : null
+}
+
+/** Focused 4-slot dock for `starter`: Hoy, POS, Productos/active vertical, Dinero. */
+function starterDockPreference(shownKeys, activeVertical) {
+  const allowed = new Set(shownKeys)
+  const dock = []
+  const pick = (...candidates) => {
+    for (const key of candidates) {
+      if (key && allowed.has(key) && !dock.includes(key)) {
+        dock.push(key)
+        return true
+      }
+    }
+    return false
+  }
+  // Slot 2: POS (if installed)
+  pick('pos')
+  // Slot 3: Productos or active vertical
+  if (activeVertical && allowed.has(activeVertical)) {
+    pick(activeVertical, 'productos', ...VERTICAL_KEYS)
+  } else {
+    pick('productos', ...VERTICAL_KEYS)
+  }
+  // Slot 4: Dinero (Bancos / Efectivo / Cobranza / Gastos)
+  pick(...DINERO_KEYS)
+  // Fill any remaining slots if a shop lacks POS or one of the above
+  for (const key of [...VERTICAL_KEYS, 'productos', ...STARTER_FALLBACK]) {
+    if (dock.length >= MOBILE_SLOTS) break
+    pick(key)
+  }
+  return dock
+}
+
+function tierOrderFor(tier, effectiveAccountantLens) {
+  let base = []
+  if (tier === 'starter') base = STARTER_ORDER
+  else if (tier === 'growing') base = GROWING_ORDER
+  else if (tier === 'multi_branch') base = MULTI_BRANCH_ORDER
+  else if (tier === 'controller') base = CONTROLLER_ORDER
+  if (!effectiveAccountantLens) return base
+  return [...new Set([...ACCOUNTING_KEYS, ...base])]
+}
+
+function resolvedAccountantTools(byKey, effectiveAccountantLens) {
+  if (!effectiveAccountantLens) return []
+  const hasBancos = byKey.has('bancos')
+  const hasCobranza = byKey.has('cobranza')
+  return ACCOUNTANT_POWER_TOOLS.filter((tool) =>
+    tool.key === 'cartera' ? hasBancos || hasCobranza : hasBancos,
+  )
+}
+
+/** Split the worker's places into bar, more, hidden and accountant power tools. */
+export function arrangeShell({
+  role,
+  modules = [],
+  apps = [],
+  layout = null,
+  operationTier = null,
+  accountantLens = false,
+  activeVertical = null,
+  canManageBranches = undefined,
+}) {
+  const tier = normalizeTier(operationTier)
+  const effectiveAccountantLens = Boolean(
+    accountantLens || tier === 'controller',
+  )
   const places = [
     ...modules.filter((module) => module.key !== 'avisos'),
     ...apps.map((app) => ({ ...app, app: true })),
   ]
+  const allowBranches =
+    canManageBranches !== undefined
+      ? Boolean(canManageBranches)
+      : role === 'dueno'
+  if (
+    tier === 'multi_branch' &&
+    allowBranches &&
+    !places.some((place) => place.key === 'tiendas')
+  ) {
+    places.push({ ...TIENDAS_PLACE })
+  }
+
   const byKey = new Map(places.map((place) => [place.key, place]))
+  const hasCustomDock = Boolean(layout?.dock?.length)
+  const hasCustomOrder = Boolean(layout?.order?.length)
+  const hasCustomHidden = Boolean(layout?.hidden?.length)
+  const isExplicitLayout =
+    layout?.source === 'personal' || layout?.source === 'team'
+
   const hiddenKeys = new Set(
     (layout?.hidden || []).filter((key) => key !== 'hoy'),
   )
+  // In `starter`, fold advanced modules cleanly into Más/Ocultos & search
+  // without removing access — unless the user explicitly customized hidden/layout.
+  if (tier === 'starter' && !isExplicitLayout && !hasCustomHidden) {
+    const pinned = new Set(layout?.dock || [])
+    for (const place of places) {
+      if (!STARTER_FOLDED.has(place.key)) continue
+      if (pinned.has(place.key) || place.key === activeVertical) continue
+      if (effectiveAccountantLens && ACCOUNTING_SET.has(place.key)) continue
+      hiddenKeys.add(place.key)
+    }
+  }
+
   const shown = places.filter((place) => !hiddenKeys.has(place.key))
-  const barKeys = mobileSlots(
-    role,
-    shown.map((place) => place.key),
-    layout?.dock,
-  )
+  const shownKeys = shown.map((place) => place.key)
+
+  let dockOverride = layout?.dock
+  if (!hasCustomDock) {
+    if (tier === 'starter') {
+      dockOverride = starterDockPreference(shownKeys, activeVertical)
+    } else if (tier === 'multi_branch' && shownKeys.includes('tiendas')) {
+      dockOverride = MULTI_BRANCH_DOCK
+    } else if (tier === 'controller') {
+      dockOverride = CONTROLLER_DOCK
+    }
+  }
+
+  const barKeys = mobileSlots(role, shownKeys, dockOverride)
+  for (const key of barKeys) hiddenKeys.delete(key)
+
+  const order = hasCustomOrder
+    ? layout.order
+    : tier || effectiveAccountantLens
+      ? tierOrderFor(tier, effectiveAccountantLens)
+      : layout?.order
+
   const rest = inSavedOrder(
     places.filter((place) => !barKeys.includes(place.key)),
-    layout?.order,
+    order,
     places.length,
   )
   return {
@@ -57,6 +391,9 @@ export function arrangeShell({ role, modules = [], apps = [], layout = null }) {
     more: rest.filter((place) => !hiddenKeys.has(place.key)),
     hidden: rest.filter((place) => hiddenKeys.has(place.key)),
     rest,
+    accountantTools: resolvedAccountantTools(byKey, effectiveAccountantLens),
+    operationTier: tier,
+    accountantLens: effectiveAccountantLens,
   }
 }
 

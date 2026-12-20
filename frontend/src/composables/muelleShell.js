@@ -279,15 +279,51 @@ function bootLayout(boot) {
   return boot?.mobile_slots ? { dock: boot.mobile_slots } : null
 }
 
-/** Where each of my places sits: {bar, more, hidden} (utils/shellLayout.js). */
+/** Tenant's resolved operational tier (`starter | growing | multi_branch | controller`). */
+export const operationTier = computed(
+  () => shellBoot.value?.operation_tier || null,
+)
+
+/** Per-user Accountant Lens flag (surfaces full Contabilidad/Bancos power tools on any tier). */
+export const accountantLens = computed(() =>
+  Boolean(shellBoot.value?.accountant_lens),
+)
+
+/** Where each of my places sits: {bar, more, hidden, accountantTools} (utils/shellLayout.js). */
 export const shellLayout = computed(() =>
   arrangeShell({
     role: shellBoot.value?.user?.nav_role,
     modules: shellModules.value,
     apps: sortSiblings(installedSiblings()),
     layout: bootLayout(shellBoot.value),
+    operationTier: operationTier.value,
+    accountantLens: accountantLens.value,
+    canManageBranches: Boolean(
+      shellBoot.value?.user?.is_admin ||
+        shellBoot.value?.user?.nav_role === 'dueno',
+    ),
   }),
 )
+
+/** Switch the tenant's operational tier in 1 tap (owner/admin); shell updates at once. */
+export async function setOperationTier(tier) {
+  const answer = await call('crm.api.shell.set_operation_tier', { tier })
+  const saved = answer?.operation_tier || tier
+  if (shellBoot.value)
+    shellBoot.value = { ...shellBoot.value, operation_tier: saved }
+  return saved
+}
+
+/** Toggle the current user's Accountant Lens in 1 tap; shell updates at once. */
+export async function setAccountantLens(enabled) {
+  const answer = await call('crm.api.shell.set_accountant_lens', {
+    enabled: enabled ? 1 : 0,
+  })
+  const saved = Boolean(answer?.accountant_lens)
+  if (shellBoot.value)
+    shellBoot.value = { ...shellBoot.value, accountant_lens: saved }
+  return saved
+}
 
 export const navSlots = computed(() => shellLayout.value.bar)
 
