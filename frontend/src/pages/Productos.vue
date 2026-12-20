@@ -571,10 +571,10 @@
           role="status"
           class="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-6 bg-surface-green-1 p-3 text-sm text-ink-green-8 sm:mx-6"
         >
-          <span class="min-w-0 flex-1">{{ notice }}</span>
+          <span class="min-w-0 flex-1">{{ notice.text }}</span>
           <Button
             :label="__('Close', null, 'Productos')"
-            @click="notice = ''"
+            @click="notice = null"
           />
         </div>
         <!-- «Llegaron sin foto»: the walk over the list, and the owner's switch
@@ -1150,7 +1150,8 @@ const hasMore = ref(false)
 const loading = ref(false)
 const problem = ref(null)
 const reason = ref('')
-const notice = ref('')
+// { text, request }: `request` is the count request that said it.
+const notice = ref(null)
 const copied = ref('')
 const scroller = ref(null)
 const searchBox = ref(null)
@@ -1583,7 +1584,7 @@ function toggle(row, on = !selected.value.has(row.key)) {
   if (!selectable(row)) return
   const next = new Set(selected.value)
   if (on && next.size >= 100) {
-    notice.value = __('Up to 100 products at a time.')
+    notice.value = { text: __('Up to 100 products at a time.') }
     return
   }
   if (on) next.add(row.key)
@@ -1783,11 +1784,11 @@ const taps = useTapWrites({
 })
 // A lost answer goes again as the same request (Doco answers what it did).
 const RESEND_MS = [1000, 3000]
-// The live watch runs at most every 15 s: a count task announced while a
-// request is saving, or this soon after, is that request's echo.
+// The count tasks this page's requests made or moved, and when: the live
+// watch (at most every 15 s) takes a change of only these as their echo.
 const OWN_ECHO_MS = 17000
+const ownTasks = new Map()
 let counting = 0
-let lastCount = 0
 function sendCount(asked) {
   const keys =
     asked.kind === 'reassign'
@@ -1796,7 +1797,8 @@ function sendCount(asked) {
           .map((item) => `${item}|${asked.args.warehouse}`)
           .filter((key) => selected.value.has(key))
   dropSelected(keys)
-  notice.value = asked.said
+  notice.value = { text: asked.said, request: asked.args.request_id }
+  const shown = notice.value
   const undo = countShown(asked)
   counting++
   return taps
@@ -1806,18 +1808,31 @@ function sendCount(asked) {
         { lost: outcomeUnknown, waits: RESEND_MS },
       )
       countPatched(asked, answer)
+      const made =
+        asked.kind === 'reassign'
+          ? [asked.args.task]
+          : [...(answer.tasks || []), answer.task]
+      for (const task of made.filter(Boolean)) ownTasks.set(task, Date.now())
       return answer
     })
     .catch((error) => {
       undo()
       addSelected(keys)
-      if (notice.value === asked.said) notice.value = ''
+      if (notice.value === shown) notice.value = null
       throw error
     })
-    .finally(() => {
-      counting--
-      lastCount = Date.now()
-    })
+    .finally(() => counting--)
+}
+// A change of only the tasks this page's requests made, announced soon
+// after: their answers already patched the rows.
+function ownEcho(batch) {
+  if (!batch || batch.full || !batch.names?.length) return false
+  const now = Date.now()
+  for (const [task, at] of ownTasks)
+    if (now - at > OWN_ECHO_MS) ownTasks.delete(task)
+  if (!batch.names.every((name) => ownTasks.has(name))) return false
+  for (const name of batch.names) ownTasks.delete(name)
+  return true
 }
 // The rows asked say who at the tap (a count: its line on each product; a
 // reassignment: the count's person); the answer replaces it. Returns the undo.
@@ -1886,10 +1901,15 @@ function countPatched(asked, answer) {
         answer.requested[row.name] ||
         (row.requested || []).filter((pending) => pending.task !== mine)
 }
-// What the answer adds to «Pedido a …», and the products it could not ask
-// back in the selection.
+// Doco's answer in place of «Pedido a …» while that notice still shows, or
+// when it adds something; the products it could not ask go back in the
+// selection.
 function countSent(result) {
-  notice.value = [result.text, ...(result.lines || [])].join(' ')
+  if (result.adds || notice.value?.request === result.request_id)
+    notice.value = {
+      text: [result.text, ...(result.lines || [])].join(' '),
+      request: result.request_id,
+    }
   addSelected(
     (result.skipped || []).map(
       (row) => `${row.item}|${result.warehouse || ''}`,
@@ -2234,7 +2254,7 @@ async function handleDone() {
     return false
   }
   toast.success(done.text)
-  notice.value = done.text
+  notice.value = { text: done.text }
   // An updated product: its row is the one to look at.
   if (done.doctype === 'Item' && !state.value.focus)
     focusKey.value = rows.value.find((row) => row.name === done.name)?.key || ''
@@ -2335,17 +2355,19 @@ const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 useLiveWatch(
   hoyLive(socket),
   LIVE_DOCTYPES,
-  (batch) => {
-    // The echo of this page's own count request: its answer patched the rows.
-    if (
-      (!batch || ['change', 'reconcile'].includes(batch.reason)) &&
-      (counting || Date.now() - lastCount < OWN_ECHO_MS)
-    )
-      return true
-    return inventory.value && boot.value?.enabled ? refreshAll() : null
-  },
+  (batch) =>
+    // A count request still saving names its tasks once it answers.
+    counting
+      ? taps.enqueue(() => null).then(() => liveRead(batch) ?? false)
+      : liveRead(batch),
   { minIntervalMs: 15000 },
 )
+// The echo of this page's own count requests counts as read: their answers
+// patched the rows. Anything else reads the queue again.
+function liveRead(batch) {
+  if (ownEcho(batch)) return true
+  return inventory.value && boot.value?.enabled ? refreshAll() : null
+}
 useLiveWatch(
   hoyLive(socket),
   CATALOG_LIVE_DOCTYPES,

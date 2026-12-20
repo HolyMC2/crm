@@ -63251,3 +63251,15 @@ msgstr "«{0}» sigue por revisar: {1}"
 #: frontend/src/components/productos/CountDialog.vue
 msgid "Asked of the administrators."
 msgstr "Pedido a los administradores."
+
+#: frontend/src/components/productos/CountDialog.vue
+msgid "Count not asked"
+msgstr "No se pidió el conteo"
+
+#: frontend/src/components/productos/CountDialog.vue
+msgid "Request not sent"
+msgstr "No se envió la solicitud"
+
+#: frontend/src/components/productos/CountDialog.vue
+msgid "Count not reassigned"
+msgstr "No se reasignó el conteo"

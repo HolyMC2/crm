@@ -181,13 +181,14 @@
   </Dialog>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Button, Dialog, FormControl } from 'frappe-ui'
 import {
   outcomeUnknown,
   problemOf,
   productosApi,
   requestId,
+  toastFailure,
 } from '@/composables/useProductos'
 
 // «Pedir conteo a…» for one or many products of a store: Escáner's own
@@ -228,6 +229,8 @@ const sent = ref(null)
 let rid = requestId()
 // Opened again by a refusal: what was typed, the people read and the reason stay.
 let reopening = false
+let gone = false
+onBeforeUnmount(() => (gone = true))
 
 const group = computed(() =>
   props.groups.find((g) => g.warehouse === warehouse.value),
@@ -438,18 +441,26 @@ function answerText(kind, result) {
   return __('Asked of {0}.', [result.assigned_to_name])
 }
 
-/** Doco's answer with its `kind`, its `text` and a line per product it could not ask. */
-function answered(asked, result) {
-  const titles = new Map(items.value.map((item) => [item.name, item.title]))
+/** Doco's answer with its `kind`, its `text`, its `request_id`, a line per product it could not ask (`titles`: the products' names at the tap) and whether it `adds` to what the tap said. */
+function answered(asked, result, titles = productTitles()) {
+  const lines = (result.skipped || []).map((row) =>
+    __('{0}: {1}', [titles.get(row.item) || row.item, row.reason]),
+  )
   return {
     ...result,
     kind: asked.kind,
+    request_id: asked.args.request_id,
     text: answerText(asked.kind, result),
     skipped: result.skipped || [],
-    lines: (result.skipped || []).map((row) =>
-      __('{0}: {1}', [titles.get(row.item) || row.item, row.reason]),
+    lines,
+    adds: Boolean(
+      lines.length || result.already || (result.label && result.existing),
     ),
   }
+}
+
+function productTitles() {
+  return new Map(items.value.map((item) => [item.name, item.title]))
 }
 
 async function submit() {
@@ -471,8 +482,16 @@ async function submit() {
   }
 }
 
+// What a refusal says when the dialog cannot come back with it.
+const NOT_DONE = {
+  count: () => __('Count not asked'),
+  ask: () => __('Request not sent'),
+  reassign: () => __('Count not reassigned'),
+}
+
 // The dialog closes at the tap; the page says it and queues the call. A
-// refusal brings the dialog back with what was typed and Doco's reason.
+// refusal brings the dialog back with what was typed and Doco's reason; open
+// again meanwhile, or on other products or another count, a toast says it.
 async function sendAtTap(asked) {
   const typed = {
     warehouse: warehouse.value,
@@ -481,17 +500,23 @@ async function sendAtTap(asked) {
     day: day.value,
     listName: listName.value,
     repeat: repeat.value,
+    options: options.value,
   }
-  const scope = props.task?.task || typed.warehouse
+  const task = props.task?.task || ''
+  const titles = productTitles()
   open.value = false
   try {
     const result = await props.send(asked)
-    if (result) emit('sent', answered(asked, result))
+    if (result) emit('sent', answered(asked, result, titles))
   } catch (error) {
-    // Another product or task opened meanwhile: the page said it already.
-    if ((props.task?.task || warehouse.value) !== scope || open.value) return
-    if (!outcomeUnknown(error)) rid = requestId()
+    if (gone || open.value || !sameScope(task, asked)) {
+      toastFailure(error, NOT_DONE[asked.kind]())
+      return
+    }
+    // A lost answer goes again as the same request; a refused one, as a new one.
+    rid = outcomeUnknown(error) ? asked.args.request_id : requestId()
     reopening = true
+    options.value = typed.options
     warehouse.value = typed.warehouse
     assignee.value = typed.assignee
     note.value = typed.note
@@ -501,5 +526,18 @@ async function sendAtTap(asked) {
     problem.value = problemOf(error).detail
     open.value = true
   }
+}
+
+// The dialog still holds what was sent: the same count, or the same products
+// of the same store.
+function sameScope(task, asked) {
+  if (task || props.task) return props.task?.task === task
+  const products = props.groups.find(
+    (g) => g.warehouse === asked.args.warehouse,
+  )?.items
+  return (
+    products?.length === asked.args.items.length &&
+    products.every((item) => asked.args.items.includes(item.name))
+  )
 }
 </script>

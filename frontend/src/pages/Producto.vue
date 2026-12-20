@@ -882,7 +882,7 @@
                             pending.assigned_date
                               ? __('Count asked of {0} · {1}', [
                                   pending.assigned_to,
-                                  pending.assigned_date,
+                                  countDay(pending.assigned_date),
                                 ])
                               : __('Count asked of {0}', [pending.assigned_to])
                           }}</span
@@ -2128,6 +2128,7 @@ import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import {
   backTarget,
   documentLink,
+  countDay,
   escanerDone,
   groupRoute,
   isRootGroup,
@@ -2161,6 +2162,7 @@ import {
   scannerMoveUrl,
   shellPath,
   stockState,
+  toastFailure,
   variantsLabel,
   visibleRows,
   watchChip,
@@ -2502,12 +2504,27 @@ function sendStock(method, args, leaves) {
     // movements cannot tell this one from another, so the sheet comes back
     // saying so over the record as Doco has it.
     kept: () => false,
-  }).finally(done)
+  })
+    .catch(saidHere(props.item))
+    .finally(done)
+}
+// A write's failure goes on to the sheet or dialog that sent it; with another
+// product open (or the page gone) the page already said it in a toast.
+const saidHere = (item) => (error) => {
+  if (!here(item)) return null
+  throw error
 }
 // The store's parts of the record from a stock write's answer; an answer
 // without them (an older server) leaves the record to one read once nothing
 // is saving.
-const STOCK_PARTS = ['stock', 'ledger', 'units', 'actions', 'reorder']
+const STOCK_PARTS = [
+  'stock',
+  'ledger',
+  'units',
+  'insights',
+  'actions',
+  'reorder',
+]
 function stockFrom(answer) {
   if (!answer?.stock) {
     readOwed = true
@@ -3338,7 +3355,7 @@ function write(
         }
         return answer
       } catch (error) {
-        if (!here(item)) toast.error(errorText(error))
+        if (!here(item)) toastFailure(error)
         else {
           if (!reread) undo()
           refused?.(error)
@@ -3619,7 +3636,7 @@ function sendCount(asked) {
   const wh = asked.args.warehouse
   const storeRow = () =>
     data.value?.stock?.rows?.find((r) => r.warehouse === wh)
-  notice.value = { text: asked.said }
+  notice.value = { text: asked.said, request: asked.args.request_id }
   const shown = notice.value
   // The store's line says who was asked, where the worker tapped.
   const before = storeRow()?.counts_pending
@@ -3661,13 +3678,17 @@ function sendCount(asked) {
             [asked.args.assignee, asked.name].includes(p.assigned_to),
           ),
       ),
-  }).then((answer) => (answer?.stock ? null : answer))
+  })
+    .then((answer) => (answer?.stock ? null : answer))
+    .catch(saidHere(item))
 }
-// What the answer adds to «Pedido a …» (a list kept as it was, a product that
-// could not be asked), said where the tap said it.
+// Doco's answer in place of «Pedido a …» while that notice still shows, or
+// when it adds something (a list kept as it was, a product it could not ask).
 function counted(result) {
+  if (!result.adds && notice.value?.request !== result.request_id) return
   notice.value = {
     text: [result.text, ...(result.lines || [])].join(' '),
+    request: result.request_id,
   }
 }
 function purchaseRecord(row) {

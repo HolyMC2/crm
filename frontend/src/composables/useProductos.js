@@ -1,3 +1,4 @@
+import { toast } from 'frappe-ui'
 import { errorText } from '@/utils/errorText'
 import { formatDate } from '@/utils/display'
 import { documentRoute } from '@/documentos/registry'
@@ -259,6 +260,14 @@ export function problemOf(error) {
       action: tr('Ask for the change'),
     }
   return { kind: 'error', title: tr('Could not finish'), detail, action: null }
+}
+
+/** A write's refusal said in a toast when no sheet can show it: what did not happen (`what`) with Doco's reason, or «No sabemos si se guardó» when the answer never came. */
+export function toastFailure(error, what = '') {
+  const problem = problemOf(error)
+  const title = outcomeUnknown(error) ? problem.title : what
+  if (title) toast.error(title, { description: problem.detail })
+  else toast.error(problem.detail)
 }
 
 /** How big a price change is, and whether it needs an explicit OK. */
@@ -1007,7 +1016,12 @@ export function lastCountedLabel(last, today) {
   return tr('Counted {0} days ago ({1})', [days, how])
 }
 
-/** «Count asked of Ana · 2026-10-14» for the first open request on a row. */
+/** The day a count was asked for, short and in one piece («hoy», «20 dic»). */
+export function countDay(value) {
+  return formatDate(value).replace(/\s/g, '\u00a0')
+}
+
+/** «Count asked of Ana · hoy» for the first open request on a row. */
 export function requestedLabel(requested) {
   const first = (requested || [])[0]
   if (!first) return ''
@@ -1015,7 +1029,7 @@ export function requestedLabel(requested) {
   return (
     tr('Count asked of {0} · {1}', [
       first.assigned_to_name || first.assigned_to,
-      first.assigned_date || '',
+      countDay(first.assigned_date),
     ]) + more
   )
 }

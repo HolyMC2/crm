@@ -212,6 +212,7 @@ import {
   problemOf,
   productosApi,
   requestId,
+  toastFailure,
 } from '@/composables/useProductos'
 import { formatDate, formatQty } from '@/utils/display'
 import {
@@ -446,8 +447,19 @@ async function saveAtTap(args) {
     if (rid === args.request_id) rid = null
     if (result) emit('saved', result)
   } catch (failure) {
-    // Another product opened meanwhile, or the sheet again: the page said it.
-    if (props.item !== item || open.value) return
+    // Another product opened meanwhile: the page said it.
+    if (props.item !== item) return
+    // The sheet open again: what this one met goes in a toast, and a lost
+    // one keeps its request id, so sending it again as it was is answered
+    // with what Doco did instead of registering it twice.
+    if (open.value) {
+      toastFailure(failure, 'La merma no se registró')
+      if (outcomeUnknown(failure) && !rid) {
+        rid = args.request_id
+        sentKey = sent.key
+      }
+      return
+    }
     said(failure)
     rid = outcomeUnknown(failure) ? args.request_id : null
     sentKey = sent.key

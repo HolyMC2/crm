@@ -37,6 +37,7 @@ import {
   catalogArgs,
   catalogChoice,
   conteoReviewUrl,
+  countDay,
   decodeSelection,
   documentLink,
   editPayload,
@@ -2635,6 +2636,18 @@ describe('productoRecord', () => {
       const { toast } = await import('frappe-ui')
       toast.success.mockClear()
       const answer = deferred()
+      const coverOf = (days) => ({
+        readable: true,
+        uom: 'Nos',
+        sold_30: 3,
+        sold_90: 9,
+        per_day: 0.1,
+        last_sale: null,
+        last_purchase: null,
+        cover: [{ warehouse: W, label: 'Centro', days, per_day: 0.1 }],
+        channels: [],
+      })
+      record.insights = coverOf(40)
       const calls = serveAll({ register: () => answer.promise })
       const router = await mountAt('/productos/ABIBMEX000130')
       router.addRoute({
@@ -2642,6 +2655,9 @@ describe('productoRecord', () => {
         name: 'Entrada',
         component: { render: () => null },
       })
+      const cover = () =>
+        root.querySelector('[data-insights-cover]').textContent
+      expect(cover()).toContain('About 40 days')
       const reads = recordReads(calls)
       await mermaOf(2)
       // At the tap: the sheet leaves; the store and the hero read 2.
@@ -2654,11 +2670,13 @@ describe('productoRecord', () => {
       expect(hero()).toContain('2')
       const [, sent] = calls.find(([method]) => method === 'register')
       expect(sent).toMatchObject({ warehouse: W, qty: 2, reason: 'danado' })
-      answer.resolve(mermaAnswer(2))
+      answer.resolve({ ...mermaAnswer(2), insights: coverOf(20) })
       await flush()
       expect(registering()).toBeNull()
       expect(saving()).toBeNull()
       expect(store()).toContain('2 pza')
+      // How it sells reads the stock left, as the store does.
+      expect(cover()).toContain('About 20 days')
       expect(root.querySelector('#movimientos').textContent).toContain('Merma')
       expect(toast.success).toHaveBeenCalledWith('Merma registrada')
       const said = root.querySelector('[role="status"]')
@@ -2717,6 +2735,62 @@ describe('productoRecord', () => {
       document.querySelector('[data-merma-guardar]').click()
       await flush()
       const again = calls.filter(([method]) => method === 'register')
+      expect(again[3][1].request_id).toBe(sent[0][1].request_id)
+    })
+
+    it('a merma refused while the sheet is open again puts the pieces back and says why in a toast; the open sheet stays as it is', async () => {
+      const { toast } = await import('frappe-ui')
+      toast.error.mockClear()
+      const answer = deferred()
+      serveAll({ register: () => answer.promise })
+      await mountAt('/productos/ABIBMEX000130')
+      await mermaOf(3)
+      expect(store()).toContain('1 pza')
+      root.querySelector('[data-producto-merma]').click()
+      await vi.waitFor(() => expect(sheetOpen('merma')).not.toBeNull())
+      answer.resolve(
+        refused('ValidationError', 'En Centro hay 2: no puedes dar de baja 3.'),
+      )
+      await flush()
+      expect(store()).toContain('4 pza')
+      expect(registering()).toBeNull()
+      expect(toast.error).toHaveBeenCalledWith('La merma no se registró', {
+        description: 'En Centro hay 2: no puedes dar de baja 3.',
+      })
+      expect(sheetOpen('merma')).not.toBeNull()
+      expect(document.querySelector('[data-merma-qty]').value).toBe('1')
+      expect(document.querySelector('[data-merma-error]')).toBeNull()
+    })
+
+    it('a merma lost while the sheet is open again says so, and the same merma sent from that sheet goes as the same request', async () => {
+      const { toast } = await import('frappe-ui')
+      toast.error.mockClear()
+      const calls = serveAll({ register: OFFLINE })
+      await mountAt('/productos/ABIBMEX000130')
+      vi.useFakeTimers()
+      try {
+        await mermaOf(2)
+        root.querySelector('[data-producto-merma]').click()
+        await vi.advanceTimersByTimeAsync(4100)
+      } finally {
+        vi.useRealTimers()
+      }
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'We do not know if it was saved',
+          expect.objectContaining({ description: expect.any(String) }),
+        ),
+      )
+      expect(sheetOpen('merma')).not.toBeNull()
+      expect(store()).toContain('4 pza')
+      const sent = calls.filter(([method]) => method === 'register')
+      expect(sent).toHaveLength(3)
+      document.querySelector('[data-merma-mas]').click()
+      await nextTick()
+      document.querySelector('[data-merma-guardar]').click()
+      await flush()
+      const again = calls.filter(([method]) => method === 'register')
+      expect(again).toHaveLength(4)
       expect(again[3][1].request_id).toBe(sent[0][1].request_id)
     })
 
@@ -2840,7 +2914,9 @@ describe('productoRecord', () => {
         },
       })
       await flush()
-      expect(store()).toContain('Count asked of Teresa · 2026-10-14')
+      // The day in one piece (store() reads every space as one).
+      const day = countDay('2026-10-14').replace(/\s/g, ' ')
+      expect(store()).toContain(`Count asked of Teresa · ${day}`)
       expect(root.querySelector('[role="status"]').textContent).toContain(
         'Asked of Teresa.',
       )
@@ -4809,7 +4885,10 @@ describe('productosInventario', () => {
           { assigned_to_name: 'Ana', assigned_date: '2026-10-14' },
           { assigned_to_name: 'Beto', assigned_date: '2026-10-13' },
         ]),
-      ).toBe('Count asked of Ana · 2026-10-14 (+1)')
+      ).toBe(`Count asked of Ana · ${countDay('2026-10-14')} (+1)`)
+      // The day reads short and in one piece, never the server's ISO date.
+      expect(countDay('2026-10-14')).not.toContain('2026-10-14')
+      expect(countDay('2026-10-14')).not.toContain(' ')
     })
     it('the summary chips say the share without a bin and not counted', () => {
       const chips = healthChips({
@@ -5498,10 +5577,17 @@ describe('productosPage', () => {
         assignee: 'teresa@x.test',
         date: '',
       })
+      // Closed before the answer, «Asked of Teresa.» does not come back.
+      ;[...root.querySelectorAll('[role="status"] button')]
+        .find((b) => b.textContent.trim() === 'Close')
+        .click()
+      await nextTick()
       answer()
       await flush()
-      expect(rowOf('IPN1')).toContain('Count asked of Teresa · 2026-10-14')
-      expect(rowOf('IPN2')).toContain('Count asked of Teresa · 2026-10-14')
+      expect(root.textContent).not.toContain('Asked of Teresa.')
+      const asked = `Count asked of Teresa · ${countDay('2026-10-14')}`
+      expect(rowOf('IPN1')).toContain(asked)
+      expect(rowOf('IPN2')).toContain(asked)
       expect(rowOf('IPN3')).not.toContain('Count asked of')
       // No list read; the counts once, after the run.
       expect(called('queue')).toHaveLength(before.queue)
@@ -5538,6 +5624,58 @@ describe('productosPage', () => {
       expect(router.currentRoute.value.query.sel).toBe('IPN1~IPN2')
       expect(root.textContent).not.toContain('Asked of Teresa.')
       expect(called('count_options')).toHaveLength(1)
+    })
+
+    it('a «Pedir conteo a…» refused while the dialog is open on other products says why in a toast and puts its products back in the selection', async () => {
+      toast.error.mockClear()
+      let refuse
+      replies.request_counts = () =>
+        new Promise((resolve) => {
+          refuse = () =>
+            resolve({
+              refused: {
+                status: 417,
+                data: {
+                  exc_type: 'ValidationError',
+                  _server_messages: JSON.stringify([
+                    JSON.stringify({ message: 'Teresa ya no cuenta aquí.' }),
+                  ]),
+                },
+              },
+            })
+        })
+      const router = await mountAt(
+        `/productos?vista=sin-cajon&tienda=${encodeURIComponent(W)}&sel=IPN1~IPN2`,
+      )
+      await askSelected()
+      await flush()
+      expect(router.currentRoute.value.query.sel).toBeUndefined()
+      // The next product, and its own dialog.
+      press('j')
+      press('j')
+      press('j')
+      press('x')
+      await flush()
+      expect(router.currentRoute.value.query.sel).toBe('IPN3')
+      ;[...root.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Ask for a count of…')
+        .click()
+      await flush()
+      expect(last('count_options').items).toEqual(['IPN3'])
+      refuse()
+      await flush()
+      expect(toast.error).toHaveBeenCalledWith('Count not asked', {
+        description: 'Teresa ya no cuenta aquí.',
+      })
+      // The open dialog keeps its own product and says nothing of the other.
+      expect(openDialog()).not.toBeNull()
+      expect(openDialog().textContent).not.toContain('Teresa ya no cuenta')
+      expect(router.currentRoute.value.query.sel.split('~').sort()).toEqual([
+        'IPN1',
+        'IPN2',
+        'IPN3',
+      ])
+      expect(root.textContent).not.toContain('Asked of Teresa.')
     })
 
     it('a return from Escáner says what changed and re-counts', async () => {
