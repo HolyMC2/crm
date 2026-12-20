@@ -874,6 +874,14 @@ function takeQuote(out) {
     total: out.total,
     lines: out.lines.map((l) => ({ ...l, uom: units.get(l.name) || '' })),
   }
+  // the history row shows the server's total at once too
+  if (data.value?.documents.some((d) => key(d) === key(detail.value)))
+    data.value = {
+      ...data.value,
+      documents: data.value.documents.map((d) =>
+        key(d) === key(detail.value) ? { ...d, grand_total: out.total } : d,
+      ),
+    }
   selectedKey.value = key(detail.value)
 }
 // The last line's removal deleted the draft.

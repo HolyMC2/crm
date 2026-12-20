@@ -225,6 +225,7 @@ import { call, toast } from 'frappe-ui'
 import { formatMoney } from '@/composables/crmFormat'
 import {
   getQuotationDetail,
+  quoteTotalAnswered,
   reloadSalesSummary,
   salesRollup,
 } from '@/composables/salesDocs'
@@ -336,6 +337,7 @@ function queueLine(op, request) {
       const out = await request()
       if (out?.deleted) return deleted()
       server.value = out
+      quoteTotalAnswered(props.deal, props.quotation, out.total)
     } catch (e) {
       let reason = reasonOf(e)
       if (lost(e)) {

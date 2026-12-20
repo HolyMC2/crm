@@ -87,6 +87,7 @@ import QuoteEditor from '@/components/doco/inbox/QuoteEditor.vue'
 import ItemWorkspace from '@/components/doco/inbox/ItemWorkspace.vue'
 import QuoteFirmaPanel from '@/components/doco/inbox/QuoteFirmaPanel.vue'
 import { conversationKey, pendingSends } from '@/composables/threadSends'
+import { ensureSalesSummary, salesSummary } from '@/composables/salesDocs'
 import { quoteOnScreen } from '@/utils/quoteLines'
 
 const later = () => {
@@ -222,6 +223,9 @@ describe('QuoteEditor', () => {
         : name === 'update_quotation_line'
           ? answer.promise
           : {}
+    ensureSalesSummary('D1')
+    await flush()
+    salesSummary.data = { quotations: [{ name: 'Q1', grand_total: 522 }] }
     await mount()
     await change(line('L1').querySelector('[data-quote-qty]'), 3)
     const amount = line('L1').querySelector('[data-quote-line-amount]')
@@ -238,6 +242,8 @@ describe('QuoteEditor', () => {
     await flush()
     expect($('[data-quote-total]').textContent.trim()).toBe('$871.50')
     expect($('[data-quote-total]').hasAttribute('aria-busy')).toBe(false)
+    // the panel's row shows the server's total with the answer, before its read
+    expect(salesSummary.data.quotations[0].grand_total).toBe(871.5)
     expect(called('get_quotation_detail')).toHaveLength(1)
   })
 
@@ -455,6 +461,8 @@ describe('ItemWorkspace', () => {
     answer.resolve({ ...QUOTE(), total: 600 })
     await flush()
     expect($('[data-item-total]').hasAttribute('aria-busy')).toBe(false)
+    // the history row takes the server's total with the answer
+    expect(root.textContent).not.toContain('$450.00')
     expect(called('get_workspace')).toHaveLength(1)
     await wait(900)
     expect(called('get_workspace')).toHaveLength(2)

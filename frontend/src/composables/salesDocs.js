@@ -39,6 +39,23 @@ export function reloadSalesSummary(deal) {
   if (loadedFor) salesSummary.submit({ deal: loadedFor })
 }
 
+// A quote write's answer carries the quote's total: its row shows it at once,
+// before the summary read after the run of writes.
+export function quoteTotalAnswered(deal, quotation, total) {
+  const data = salesSummary.data
+  if (
+    loadedFor !== deal ||
+    !data?.quotations?.some((q) => q.name === quotation)
+  )
+    return
+  salesSummary.data = {
+    ...data,
+    quotations: data.quotations.map((q) =>
+      q.name === quotation ? { ...q, grand_total: total } : q,
+    ),
+  }
+}
+
 export const salesRollup = computed(() => salesSummary.data?.rollup || null)
 export const salesOutstanding = computed(() =>
   Number(salesRollup.value?.outstanding || 0),
