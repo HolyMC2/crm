@@ -881,6 +881,16 @@ const routes = [
       stableKey: true,
     },
   },
+  {
+    path: '/bancos/estados',
+    name: 'EstadosFinancieros',
+    component: () => import('@/pages/EstadosFinancieros.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Estados financieros',
+      ownPhoneHeader: true,
+    },
+  },
   // Servidor GSM (contracts 0.20.0 module «gsm»): the GSM server's catalog;
   // dhru_connector's muelle_shell_modules hook enables it where the server runs.
   {

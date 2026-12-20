@@ -187,6 +187,8 @@ class TestBancosPaths(TestCase):
 			"/crm/bancos/catalogo/Bancos%20-%20GD",
 			"/crm/bancos/balanza",
 			"/crm/bancos/balanza?periodo=mes",
+			"/crm/bancos/estados",
+			"/crm/bancos/estados?vista=balance",
 			"/crm/bancos/deudas",
 			"/crm/bancos/a-donde-va",
 			"/crm/bancos/colchon",

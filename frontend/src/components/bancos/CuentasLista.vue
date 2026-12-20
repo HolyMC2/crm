@@ -358,6 +358,21 @@
               </template>
             </ListRow>
           </li>
+          <li v-if="data.can?.saldos" data-bancos-estados-financieros>
+            <ListRow
+              title="Estados financieros"
+              subtitle="Resultados, balance general, flujo y antigüedad"
+              icon="lucide-file-spreadsheet"
+              :to="{ name: 'EstadosFinancieros', query: companyQuery }"
+            >
+              <template #trailing>
+                <span
+                  class="lucide-chevron-right size-5 text-ink-gray-5"
+                  aria-hidden="true"
+                />
+              </template>
+            </ListRow>
+          </li>
         </ul>
       </section>
       <div class="h-24 flex-none lg:h-10" aria-hidden="true" />
