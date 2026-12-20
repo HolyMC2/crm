@@ -3,6 +3,10 @@
        dialog on wider screens. -->
   <PowerSheet v-model="open" kind="pay" :title="__('Pay {0}', [party || name])">
     <div class="space-y-4">
+      <!-- first, so a sheet that comes back refused shows why at once -->
+      <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
+        {{ problem.detail }}
+      </p>
       <p v-if="loading" role="status" class="text-sm text-ink-gray-6">
         {{ __('Loading accounts…') }}
       </p>
@@ -76,8 +80,6 @@
                 </span>
                 <Button
                   :label="__('Pay with it')"
-                  :loading="busy && working === move.name"
-                  :disabled="busy"
                   @click="payWithMovement(move)"
                 />
               </li>
@@ -108,12 +110,7 @@
                       .join(' · ')
                   }}</span>
                 </span>
-                <Button
-                  :label="__('Apply')"
-                  :loading="busy && working === credit.name"
-                  :disabled="busy"
-                  @click="applyCredit(credit)"
-                />
+                <Button :label="__('Apply')" @click="applyCredit(credit)" />
               </li>
             </ul>
           </section>
@@ -264,8 +261,7 @@
                       money(form.amount, options.currency),
                     ])
                   "
-                  :loading="busy && working === safe.safe"
-                  :disabled="busy || !(Number(form.amount) > 0)"
+                  :disabled="!(Number(form.amount) > 0)"
                   @click="payFromSafe(safe)"
                 />
               </li>
@@ -286,9 +282,6 @@
           </p>
         </template>
       </template>
-      <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
-        {{ problem.detail }}
-      </p>
       <!-- Paid outside Muelle: the receipt becomes a draft payment to review. -->
       <button
         v-if="canCaptureReceipt && !loading"
@@ -317,7 +310,6 @@
         v-if="options && !options.needs_setup && !options.refusal"
         variant="solid"
         class="min-h-11 sm:min-h-8"
-        :loading="busy"
         :label="resumed ? __('Check result') : __('Pay', null, 'Gastos')"
         @click="pay"
       />
@@ -340,37 +332,50 @@ import PaymentDates from '@/components/gastos/PaymentDates.vue'
 import { allowedTargets, capturaBoot } from '@/composables/useCaptura'
 import {
   bankSide,
+  cachedPayOptions,
   gastosApi,
   gastosBoot as boot,
+  keptPayment,
+  loadPayOptions,
   money,
   needsRate,
   needsReference,
-  outcomeUnknown,
-  payBill,
+  owedAfter,
+  paying,
   payMissing,
   pendingPayment,
   problemOf,
-  requestId,
   roundingGap,
+  sendPayment,
+  sendSettle,
 } from '@/composables/useGastos'
 import { accountKind, facturaApi } from '@/composables/useFacturaCompra'
 
 // «Pagar»: ERPNext maps the payment from the bill on the server; this form
 // only picks the account, amount, the bank reference, the books date and the
-// mode of payment.
+// mode of payment. It closes at the tap: `paying` hands the page the answer
+// to come (the page shows the bill «Pagando…» and reopens it as typed on a
+// refusal); `paid` or `failed` follow with the answer itself.
 const props = defineProps({
   name: { type: String, required: true },
   party: { type: String, default: '' },
+  // The answer carries the bill as it now stands (the bill page paints from it).
+  withBill: { type: Boolean, default: false },
 })
-const emit = defineEmits(['paid', 'failed', 'setup', 'release', 'review'])
+const emit = defineEmits([
+  'paying',
+  'paid',
+  'failed',
+  'setup',
+  'release',
+  'review',
+])
 const open = defineModel({ type: Boolean, default: false })
 const options = ref(null)
 const loading = ref(false)
-const busy = ref(false)
 const tried = ref(false)
 const problem = ref(null)
 const resumed = ref(false)
-let kept = null
 const form = reactive({
   account: '',
   amount: '',
@@ -413,32 +418,45 @@ const missingText = computed(() =>
   missing.value.map((key) => __(LABELS[key])).join(', '),
 )
 
+// One tap sends one payment; a second tap while the sheet leaves sends nothing.
+let sent = false
+
+// The options were read with the bill (or its focused row): the form fills
+// in the frame it opens; without them it reads them now.
+function fill(found, kept, pending) {
+  options.value = found
+  const preferred =
+    found.accounts.find((a) => a.is_default) || found.accounts[0]
+  // A refused payment keeps what the worker typed for the next try.
+  Object.assign(
+    form,
+    { posting_date: found.today, mode_of_payment: '' },
+    pending?.data ||
+      kept?.form || {
+        account: preferred?.account || '',
+        amount: found.outstanding_amount,
+        reference_no: '',
+        reference_date: found.today,
+        exchange_rate: found.exchange_rate?.rate || '',
+        round_off: false,
+      },
+  )
+}
 watch(open, async (value) => {
   if (!value) return
-  problem.value = null
+  const name = props.name
+  const kept = keptPayment(name)
+  problem.value = kept?.problem || null
   tried.value = false
-  const pending = pendingPayment(props.name)
+  sent = false
+  const pending = pendingPayment(name)
   resumed.value = Boolean(pending)
+  const cached = cachedPayOptions(name)
+  if (cached) return fill(cached, kept, pending)
   loading.value = true
   try {
-    options.value = await gastosApi('pay_options', { name: props.name })
-    const preferred =
-      options.value.accounts.find((a) => a.is_default) ||
-      options.value.accounts[0]
-    // A refused payment keeps what the worker typed for the next try.
-    Object.assign(
-      form,
-      { posting_date: options.value.today, mode_of_payment: '' },
-      pending?.data ||
-        kept || {
-          account: preferred?.account || '',
-          amount: options.value.outstanding_amount,
-          reference_no: '',
-          reference_date: options.value.today,
-          exchange_rate: options.value.exchange_rate?.rate || '',
-          round_off: false,
-        },
-    )
+    const found = await loadPayOptions(name)
+    if (open.value && props.name === name) fill(found, kept, pending)
   } catch (error) {
     problem.value = problemOf(error)
   } finally {
@@ -446,52 +464,49 @@ watch(open, async (value) => {
   }
 })
 
-async function pay() {
-  tried.value = true
-  if (!resumed.value && missing.value.length) return
-  busy.value = true
-  problem.value = null
-  try {
-    const result = await payBill(gastosApi, props.name, form)
-    resumed.value = false
-    kept = null
-    open.value = false
-    emit('paid', result)
-  } catch (error) {
-    resumed.value = outcomeUnknown(error)
-    if (resumed.value) problem.value = problemOf(error)
-    else {
-      // A definite refusal (closed period, over the balance, permissions):
-      // the record shows ERPNext's reason with its way forward.
-      kept = { ...form }
-      open.value = false
-      emit('failed', problemOf(error))
-    }
-  } finally {
-    busy.value = false
+function shown(amount) {
+  return {
+    amount: Number(amount),
+    currency: options.value?.currency || '',
+    after: owedAfter(options.value?.outstanding_amount, amount),
   }
 }
-// The other ways to settle it, each one request per tap (a retry after a lost
-// answer asks about the same one).
-const working = ref('')
-let other = null
-async function settle(key, run, shape) {
-  busy.value = true
-  working.value = key
-  problem.value = null
-  if (other?.key !== key) other = { key, rid: requestId() }
-  try {
-    const result = shape(await run(other.rid))
-    other = null
-    open.value = false
-    emit('paid', result)
-  } catch (error) {
-    if (!outcomeUnknown(error)) other = null
-    problem.value = problemOf(error)
-  } finally {
-    busy.value = false
-    working.value = ''
-  }
+function pay() {
+  tried.value = true
+  if (sent || paying.has(props.name)) return
+  if (!resumed.value && missing.value.length) return
+  sent = true
+  const outcome = sendPayment(gastosApi, props.name, form, {
+    owed: options.value?.outstanding_amount,
+    currency: options.value?.currency,
+    extra: props.withBill ? { with_bill: 1 } : {},
+  })
+  open.value = false
+  answered(outcome)
+}
+function answered(outcome) {
+  emit('paying', outcome)
+  outcome.then((answer) =>
+    answer.status === 'done'
+      ? emit('paid', answer.result)
+      : emit('failed', answer.problem),
+  )
+}
+// The other ways to settle it, each one request id per tap (a retry after a
+// lost answer asks about the same one).
+function settle(key, run, shape, kind = 'pay', amount = form.amount) {
+  if (sent || paying.has(props.name)) return
+  sent = true
+  const outcome = sendSettle(props.name, key, run, {
+    kind,
+    ...shown(amount),
+  }).then((answer) =>
+    answer.status === 'done'
+      ? { ...answer, result: shape(answer.result) }
+      : answer,
+  )
+  open.value = false
+  answered(outcome)
 }
 function payWithMovement(move) {
   return settle(
@@ -501,8 +516,11 @@ function payWithMovement(move) {
         request_id: rid,
         name: props.name,
         movement: move.name,
+        ...(props.withBill ? { with_bill: 1 } : {}),
       }),
     (result) => result,
+    'pay',
+    move.amount,
   )
 }
 function applyCredit(credit) {
@@ -521,9 +539,12 @@ function applyCredit(credit) {
       credit: { doctype: credit.doctype, voucher: credit.name },
       can_cancel: true,
     }),
+    'credit',
+    credit.amount,
   )
 }
 function payFromSafe(safe) {
+  const amount = Number(form.amount)
   return settle(
     safe.safe,
     (rid) =>
@@ -531,7 +552,7 @@ function payFromSafe(safe) {
         request_id: rid,
         name: props.name,
         safe: safe.safe,
-        amount: Number(form.amount),
+        amount,
       }),
     // The safe keeps its own count of it: undone there, in Efectivo.
     (result) => ({
@@ -539,6 +560,8 @@ function payFromSafe(safe) {
       payment_entry: result.journal_entry,
       can_cancel: false,
     }),
+    'pay',
+    amount,
   )
 }
 // The capture sheet lives outside this one: close «Pagar», then open it.

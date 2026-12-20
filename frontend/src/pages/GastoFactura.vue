@@ -202,6 +202,16 @@
               </div>
             </div>
             <div class="flex flex-wrap gap-2 pt-2" data-testid="bill-next">
+              <!-- A payment saving: where «Pagar» was, until the server says. -->
+              <span
+                v-if="saving"
+                role="status"
+                class="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface-blue-1 px-5 text-base-medium text-ink-blue-9"
+                data-bill-paying
+              >
+                <LucideLoaderCircle class="size-5 animate-spin" />
+                {{ savingLabel }}
+              </span>
               <template v-if="registering">
                 <span
                   role="status"
@@ -596,8 +606,8 @@
       v-model="payOpen"
       :name="props.name"
       :party="doc.party || ''"
-      @paid="paid"
-      @failed="(p) => (problem = p)"
+      with-bill
+      @paying="onPaying"
       @release="releaseHold"
       @review="(reason) => ask('review', reason)"
       @setup="
@@ -717,20 +727,24 @@ import {
 import {
   LIVE_DOCTYPES,
   RECORD_KEYS,
+  answerElsewhere,
   bankLabel,
   bankUrl,
   dueLabel,
   gastosApi,
   gastosBoot,
+  isOwnPaymentEcho,
   loadGastosBoot,
   money,
   outcomeUnknown,
   paidLabel,
+  paying,
+  prefetchPayOptions,
   problemOf,
   recordShortcuts,
   requestId,
   statusLabel,
-  undoPaid,
+  undoNow,
 } from '@/composables/useGastos'
 import {
   billDoors,
@@ -854,8 +868,17 @@ const kindLine = computed(() =>
     .filter(Boolean)
     .join(' '),
 )
+// A payment of this bill (or its undo) saving: «Pagando…» until it answers,
+// never «Pagada» before; the balance it leaves reads as pending.
+const saving = computed(() => paying.get(props.name) || null)
+const savingLabel = computed(() => {
+  const kind = saving.value?.kind
+  if (kind === 'undo') return __('Undoing…')
+  return kind === 'credit' ? __('Applying…') : __('Paying…')
+})
 // Colour means state: amber waits on someone here, red is overdue.
 const chip = computed(() => {
+  if (saving.value) return { label: savingLabel.value, tone: 'info' }
   const label = registering.value ? __('Registering…') : statusLabel(doc.value)
   if (registering.value) return { label, tone: 'info' }
   const docstatus = Number(doc.value.docstatus)
@@ -877,6 +900,15 @@ const budgetOn = computed(() => can(shellBoot.value, 'gastos', 'presupuesto'))
 
 const stateLine = computed(() => {
   const docstatus = Number(doc.value.docstatus)
+  if (saving.value && saving.value.kind !== 'undo')
+    return saving.value.after > 0
+      ? __('{0} will be left', [
+          money(
+            saving.value.after,
+            saving.value.currency || doc.value.currency,
+          ),
+        ])
+      : __('Nothing will be left')
   if (docstatus === 1) return paidLabel(doc.value)
   if (registering.value)
     return __(
@@ -952,7 +984,7 @@ const askBanner = ref(null)
 const primaryAction = computed(() => {
   const allowed = (key) =>
     actions.value.some((action) => action.key === key && action.allowed)
-  if (allowed('pay'))
+  if (allowed('pay') && !saving.value)
     return {
       label: __('Pay', null, 'Gastos'),
       run: () => (payOpen.value = true),
@@ -979,14 +1011,15 @@ const nextSteps = computed(() => {
           icon: 'lucide-check',
           run: () => (reviewOpen.value = true),
         })
-    } else if (action.key === 'pay' && action.allowed)
-      out.push({
-        key: 'pay',
-        label: __('Pay', null, 'Gastos'),
-        icon: 'lucide-wallet',
-        run: () => (payOpen.value = true),
-      })
-    else if (action.fallback === 'release')
+    } else if (action.key === 'pay' && action.allowed) {
+      if (!saving.value)
+        out.push({
+          key: 'pay',
+          label: __('Pay', null, 'Gastos'),
+          icon: 'lucide-wallet',
+          run: () => (payOpen.value = true),
+        })
+    } else if (action.fallback === 'release')
       out.push({
         key: 'release',
         label: __('Release hold'),
@@ -1130,6 +1163,7 @@ async function load() {
     data.value = await gastosApi('invoice', { name: props.name })
     loaded.value = true
     loadAlmacen()
+    prefetchPay()
   } catch (error) {
     const p = problemOf(error)
     if (!loaded.value || p.kind === 'permission') guard.value = p
@@ -1141,6 +1175,11 @@ async function load() {
 function refresh() {
   problem.value = null
   load()
+}
+// «Pagar» opens filled: its options are read once the bill is on screen.
+function prefetchPay() {
+  if (actions.value.some((a) => a.key === 'pay' && a.allowed))
+    prefetchPayOptions(props.name, doc.value.modified)
 }
 
 function ask(action, reason) {
@@ -1202,7 +1241,7 @@ function offerPaymentUndo(result) {
       ? __('{0} applied to the bill', [result.payment_entry])
       : __('Payment {0} saved', [result.payment_entry]),
     () =>
-      runUndo(() => undoPaid(gastosApi, result), {
+      runUndo(() => undoNow(gastosApi, result), {
         done: credit
           ? __('{0} taken off the bill', [result.payment_entry])
           : __('Payment {0} cancelled', [result.payment_entry]),
@@ -1212,24 +1251,59 @@ function offerPaymentUndo(result) {
   )
 }
 
-// Paid in full: say so and open the next bill of the same list.
-async function paid(result) {
+// «Pagar» answers at the tap: the hero reads «Pagando…» and the balance it
+// leaves; the answer paints the bill (it carries it), «Deshacer» comes with it.
+// Paid in full: the next bill of the same list opens (read while it saved).
+// Refused: the sheet reopens as typed, with the reason; if this page moved on,
+// a toast says why and opens the bill.
+let gone = false
+onBeforeUnmount(() => (gone = true))
+async function onPaying(outcome) {
+  const bill = props.name
+  const who = doc.value.party || bill
+  const typed = paying.get(bill)
+  const next =
+    typed && typed.after <= 0 && !back.value && !route.query.captura
+      ? nextBill()
+      : null
+  next?.catch(() => {})
+  const answer = await outcome
+  if (gone || props.name !== bill)
+    return answerElsewhere(answer, {
+      who,
+      open: (name) =>
+        router.push({
+          name: 'GastoFactura',
+          params: { name },
+          query: { accion: 'pagar' },
+        }),
+    })
+  if (answer.status !== 'done') {
+    payOpen.value = true
+    return
+  }
+  const result = answer.result
+  if (result.bill) {
+    data.value = result.bill
+    prefetchPay()
+  }
   offerPaymentUndo(result)
   if (Number(result.outstanding_amount) > 0) {
     notice.value = __('Saved. {0} still owed.', [
       money(result.outstanding_amount, result.currency),
     ])
-    return load()
+    return result.bill ? null : load()
   }
   if (!result?.can_cancel) toast.success(__('Bill paid'))
   // From «Por aprobar»: the list shows it settled and moves on to the next request.
   // A captured bill stays here, paid, instead of opening another bill.
-  if (back.value || route.query.captura) return decided()
-  const next = await nextBill()
-  if (next)
+  if (back.value || route.query.captura) return decided(Boolean(result.bill))
+  const found = await (next || nextBill())
+  if (gone || props.name !== bill) return
+  if (found)
     return router.replace({
       name: 'GastoFactura',
-      params: { name: next },
+      params: { name: found },
       query: listPath.value ? { list: listPath.value } : {},
     })
   goBack()
@@ -1363,15 +1437,21 @@ function goBack(done = false) {
 }
 // A decision on this bill (paid, registered, not approved): back to the list it
 // came from with `done`; without one, the bill shows its new state.
-function decided() {
+function decided(painted = false) {
   if (backAfterDecision.value) return goBack(true)
   askBanner.value?.reload()
-  return load()
+  return painted ? null : load()
 }
 
 // «Revisar y registrar» handed over by the list (key R): opened once, then
 // the URL forgets it so a reload does not ask again.
 async function openFromList() {
+  if (route.query.accion === 'pagar') {
+    await forgetQuery('accion')
+    const pay = actions.value.find((a) => a.key === 'pay')
+    if (pay?.allowed && !saving.value) payOpen.value = true
+    return
+  }
   if (route.query.accion !== 'registrar') return
   await forgetQuery('accion')
   const submit = actions.value.find((a) => a.key === 'submit')
@@ -1393,6 +1473,7 @@ function onKey(event) {
     back: () => goBack(),
     pay: () => {
       const pay = allowed('pay')
+      if (saving.value) return
       if (pay?.allowed) payOpen.value = true
       else if (pay?.fallback === 'release') releaseHold()
       else if (pay) ask(pay.fallback || 'pay', pay.reason)
@@ -1414,18 +1495,21 @@ function onKey(event) {
 }
 
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
-function quietLoad() {
+function quietLoad(batch) {
+  // This tab's own payment: its answer already painted the bill.
+  if (isOwnPaymentEcho(batch)) return true
   // Never under the worker's hands: an open form keeps what is typed.
   if (
     busy.value ||
+    saving.value ||
     payOpen.value ||
     reviewOpen.value ||
     editOpen.value ||
     approval.open ||
     sheet.value
   )
-    return
-  load()
+    return false
+  return load()
 }
 useLiveWatch(hoyLive(socket), LIVE_DOCTYPES, quietLoad, {
   minIntervalMs: 3000,
@@ -1438,7 +1522,9 @@ watch(
     notice.value = ''
     problem.value = null
     data.value = {}
-    load()
+    // Another bill in the same page (the next one, or «Abrir factura» from a
+    // toast): its handoff in the address opens too.
+    load().then(openFromList)
   },
 )
 onMounted(async () => {

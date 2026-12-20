@@ -1,5 +1,9 @@
+import { reactive } from 'vue'
+import { toast } from 'frappe-ui'
 import { errorText } from '@/utils/errorText'
 import { comprasApi, money, outcomeUnknown, requestId } from './useCompras'
+import { offerUndo, runUndo } from './powerUndo'
+import { useTapWrites } from './useTapWrites'
 import { claimsSegmentShown, defaultSegment } from './useGastosEmpleados'
 import { errorKind } from '@/utils/contactos'
 import { listKeys, pathWithQuery, textParam } from '@/utils/powerList'
@@ -294,7 +298,7 @@ export function roundingGap(amount, options) {
 }
 
 /** «Pagar»: one operation per payment until the server answers; an unknown outcome keeps the request id so the retry replays instead of paying again. */
-export async function payBill(api, bill, form) {
+export async function payBill(api, bill, form, extra = {}) {
   const operation = pendingPayment(bill) || {
     request_id: requestId(),
     data: {
@@ -314,12 +318,242 @@ export async function payBill(api, bill, form) {
     const result = await api('pay', {
       request_id: operation.request_id,
       ...operation.data,
+      ...extra,
     })
     forgetPayment(bill)
     return result
   } catch (error) {
     if (!outcomeUnknown(error)) forgetPayment(bill)
     throw error
+  }
+}
+
+// «Pagar» answers at the tap: the sheet closes, the bill reads «Pagando…» and
+// its payment queues behind the others (one at a time, in the order tapped).
+// The answer patches what is on screen; nothing is read again for it.
+const payWrites = useTapWrites()
+/** Bills whose payment (or its undo) this tab is saving: bill → { kind, amount, currency, after }. */
+export const paying = reactive(new Map())
+// What a refused payment had typed, and why, until that bill is paid.
+const keptPayments = new Map()
+// A lost answer is asked again with the same request id, after these waits.
+export const RESEND_MS = Object.freeze([1000, 3000, 8000])
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** The amount a payment leaves owing, to the cent and never below zero. */
+export function owedAfter(owed, amount) {
+  return Math.max(Math.round((Number(owed) - Number(amount)) * 100) / 100, 0)
+}
+
+/** What a refused payment of this bill had typed, with the reason, once: the sheet reopens on it. */
+export function keptPayment(bill) {
+  const kept = keptPayments.get(bill)
+  if (!kept) return null
+  const problem = kept.problem
+  kept.problem = null
+  return { form: kept.form, problem }
+}
+
+// Names this tab just paid (the bill, its payment): their realtime echo is not
+// read again, the answer already painted them.
+const ownNames = new Map()
+const OWN_MS = 15000
+function markOwn(...names) {
+  const until = Date.now() + OWN_MS
+  for (const name of names) if (name) ownNames.set(name, until)
+}
+/** A live batch that only announces this tab's own payments. */
+export function isOwnPaymentEcho(batch) {
+  if (!batch || batch.full || batch.reason !== 'change') return false
+  const names = batch.names || []
+  const now = Date.now()
+  return names.length > 0 && names.every((n) => (ownNames.get(n) || 0) > now)
+}
+
+// One write in the queue: `send(attempt)` asks the server; an unknown outcome
+// is sent again (the caller keeps its request id) until RESEND_MS runs out.
+function queueWrite(bill, shown, send) {
+  paying.set(bill, shown)
+  if (shown.kind !== 'undo') markOwn(bill)
+  return payWrites.run(
+    async () => {
+      try {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            const result = await send()
+            if (shown.kind !== 'undo') markOwn(bill, result?.payment_entry)
+            // What «Pagar» offered changed with it: read again before it opens.
+            forgetPayOptions(bill)
+            return { bill, status: 'done', result }
+          } catch (error) {
+            const unknown = outcomeUnknown(error)
+            if (!unknown || attempt >= RESEND_MS.length)
+              return {
+                bill,
+                status: unknown ? 'unknown' : 'refused',
+                error,
+                problem: problemOf(error),
+              }
+            await wait(RESEND_MS[attempt])
+          }
+        }
+      } finally {
+        paying.delete(bill)
+      }
+    },
+    { settle: false },
+  )
+}
+
+/** «Pagar» at the tap: queued with the request id rememberPayment keeps; resolves to `{ bill, status: done | refused | unknown, result, problem }`. A refusal keeps what was typed for this bill. */
+export function sendPayment(api, bill, form, { owed, currency, extra } = {}) {
+  const typed = { ...form }
+  const amount = Number(pendingPayment(bill)?.data?.amount ?? form.amount)
+  return queueWrite(
+    bill,
+    { kind: 'pay', amount, currency, after: owedAfter(owed, amount) },
+    () => payBill(api, bill, typed, extra),
+  ).then((answer) => keepTyped(answer, typed))
+}
+
+function keepTyped(answer, form) {
+  if (answer.status === 'done') keptPayments.delete(answer.bill)
+  else keptPayments.set(answer.bill, { form, problem: answer.problem })
+  return answer
+}
+
+// The other ways to settle a bill (a bank line, a credit, the safe): one request
+// id per way and bill, kept while the answer is unknown.
+const settleIds = new Map()
+/** «Pagar con este», «Aplicar», «Pagar desde la caja fuerte» at the tap: `run(requestId)` asks the server. */
+export function sendSettle(bill, key, run, shown) {
+  const id = `${bill}\u0000${key}`
+  if (!settleIds.has(id)) settleIds.set(id, requestId())
+  const rid = settleIds.get(id)
+  return queueWrite(bill, shown, () => run(rid)).then((answer) => {
+    if (answer.status !== 'unknown') settleIds.delete(id)
+    return answer
+  })
+}
+
+/** «Deshacer» at the tap: the bill reads «Deshaciendo…» until the server says. */
+export function sendUndo(api, result) {
+  return queueWrite(result.name, { kind: 'undo' }, () => undoPaid(api, result))
+}
+/** The same, for `runUndo`: its answer, or the server's refusal thrown. */
+export async function undoNow(api, result) {
+  const answer = await sendUndo(api, result)
+  if (answer.status !== 'done') throw answer.error
+  return answer.result
+}
+
+/** «Pago … guardado» or «Factura … pagada»: what a payment's answer says. */
+export function paidMessage(result) {
+  return Number(result.outstanding_amount) > 0
+    ? tr('Payment {0} saved. {1} still owed.', [
+        result.payment_entry,
+        money(result.outstanding_amount, result.currency),
+      ])
+    : tr('Bill {0} paid with {1}', [result.name, result.payment_entry])
+}
+
+/** A payment answered after its page moved on: a toast with «Deshacer», or the reason with «Abrir factura» (the bill keeps what was typed). */
+export function answerElsewhere(answer, { who = '', open = null } = {}) {
+  if (answer.status === 'done') {
+    const result = answer.result
+    const message = paidMessage(result)
+    if (!result?.can_cancel) return toast.success(message)
+    return offerUndo(message, () =>
+      runUndo(() => undoNow(gastosApi, result), {
+        done: tr('Payment {0} cancelled', [result.payment_entry]),
+        describe: (error) => problemOf(error).detail,
+      }),
+    )
+  }
+  const name = who || answer.bill
+  toast.error(
+    answer.status === 'refused'
+      ? tr('{0} was not paid. {1}', [name, answer.problem?.detail || ''])
+      : tr(
+          'No answer yet about the payment of {0}. Open it to check the result.',
+          [name],
+        ),
+    { action: { label: tr('Open bill'), onClick: () => open?.(answer.bill) } },
+  )
+}
+
+// «Pagar»'s options, read before the sheet opens (with the bill, or when its
+// row is focused): bill → { version, at, value, promise }.
+const optionsCache = new Map()
+const OPTIONS_FRESH_MS = 120000
+const OPTIONS_KEPT = 50
+function freshOptions(bill, version) {
+  const entry = optionsCache.get(bill)
+  if (!entry || Date.now() - entry.at > OPTIONS_FRESH_MS) return null
+  if (version && entry.version && version !== entry.version) return null
+  return entry
+}
+/** Read `pay_options` for a bill once (a fresh copy is reused). */
+export function loadPayOptions(bill, version = '') {
+  const entry = freshOptions(bill, version)
+  if (entry) return entry.promise
+  const promise = gastosApi('pay_options', { name: bill })
+  const next = { version, at: Date.now(), value: null, promise }
+  optionsCache.delete(bill)
+  optionsCache.set(bill, next)
+  if (optionsCache.size > OPTIONS_KEPT)
+    optionsCache.delete(optionsCache.keys().next().value)
+  promise.then(
+    (value) => (next.value = value),
+    () => optionsCache.get(bill) === next && optionsCache.delete(bill),
+  )
+  return promise
+}
+/** The options already read for this bill, or null. */
+export function cachedPayOptions(bill) {
+  return freshOptions(bill, '')?.value || null
+}
+/** Read them when the page is idle, so «Pagar» opens filled. */
+export function prefetchPayOptions(bill, version = '') {
+  if (!bill || freshOptions(bill, version)) return
+  const idle = globalThis.requestIdleCallback || ((run) => setTimeout(run, 200))
+  idle(() => loadPayOptions(bill, version).catch(() => {}))
+}
+/** Forget one bill's options (or all of them). */
+export function forgetPayOptions(bill = '') {
+  if (bill) optionsCache.delete(bill)
+  else optionsCache.clear()
+}
+
+/** The counts after a payment: what is owed in its currency, and the bill out of the counts once nothing is owed. */
+export function countsAfterPayment(counts, row, owed) {
+  if (!counts || !row) return counts
+  const before = Number(row.outstanding_amount || 0)
+  const currency = row.owed_currency || row.currency
+  const out = {
+    ...counts,
+    totals: (counts.totals || []).map((t) =>
+      t.currency === currency
+        ? { ...t, amount: Math.round((t.amount - (before - owed)) * 100) / 100 }
+        : t,
+    ),
+  }
+  if (owed <= 0 && before > 0) {
+    if (out['por-pagar'] > 0) out['por-pagar'] -= 1
+    if (row.overdue && out.vencidas > 0) out.vencidas -= 1
+  }
+  return out
+}
+
+/** A list row as the payment's answer leaves it. */
+export function rowAfterPayment(row, result) {
+  const owed = Number(result.outstanding_amount || 0)
+  return {
+    ...row,
+    outstanding_amount: owed,
+    paid: Math.max(Number(row.total || 0) - owed, 0),
+    status: result.status || row.status,
+    overdue: Boolean(row.overdue && owed > 0),
   }
 }
 

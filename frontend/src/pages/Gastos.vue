@@ -292,12 +292,6 @@
         >
           <strong>{{ problem.title }}.</strong> {{ problem.detail }}
           <Button
-            v-if="problem.row"
-            class="ml-2"
-            :label="__('Open bill')"
-            @click="list.openRow(problem.row)"
-          />
-          <Button
             class="ml-2"
             :label="__('Retry', null, 'Gastos')"
             @click="retry"
@@ -457,11 +451,17 @@
                   >
                   <span
                     v-if="!draftDates"
-                    class="num text-right text-base font-semibold text-ink-gray-9"
+                    class="num text-right text-base"
+                    :class="
+                      paying.has(row.name)
+                        ? 'text-ink-gray-6'
+                        : 'font-semibold text-ink-gray-9'
+                    "
+                    data-gastos-saldo
                     >{{
                       Number(row.docstatus) === 1
                         ? money(
-                            row.outstanding_amount,
+                            balanceOf(row),
                             row.owed_currency || row.currency,
                           )
                         : ''
@@ -494,11 +494,13 @@
                         [
                           row.bill_no,
                           // The due line already says «Vencida hace …».
-                          row.overdue && Number(row.docstatus) === 1
-                            ? ''
-                            : registeringHere(row)
-                              ? __('Registering…')
-                              : statusLabel(row),
+                          paying.has(row.name)
+                            ? payingLabel(row)
+                            : row.overdue && Number(row.docstatus) === 1
+                              ? ''
+                              : registeringHere(row)
+                                ? __('Registering…')
+                                : statusLabel(row),
                           multiCompany ? row.company : '',
                         ]
                           .filter(Boolean)
@@ -523,11 +525,17 @@
                     >
                   </span>
                   <span
-                    class="shrink-0 text-right text-lg font-semibold tabular-nums text-ink-gray-9"
+                    class="shrink-0 text-right text-lg tabular-nums"
+                    :class="
+                      paying.has(row.name)
+                        ? 'text-ink-gray-6'
+                        : 'font-semibold text-ink-gray-9'
+                    "
+                    data-gastos-saldo
                     >{{
                       money(
                         Number(row.docstatus) === 1
-                          ? row.outstanding_amount
+                          ? balanceOf(row)
                           : row.total,
                         Number(row.docstatus) === 1
                           ? row.owed_currency || row.currency
@@ -612,8 +620,7 @@
       v-model="payOpen"
       :name="sheetRow?.name || ''"
       :party="sheetRow?.party || ''"
-      @paid="paid"
-      @failed="payFailed"
+      @paying="onPaying"
       @release="sheetRow && list.openRow(sheetRow)"
       @review="(reason) => ask(sheetRow, 'review', reason)"
       @setup="
@@ -634,6 +641,7 @@
     <BulkPaySheet
       v-model="bulkOpen"
       :rows="list.selectedRows.value"
+      @paying="onBulkPaying"
       @done="bulkDone"
       @open="openFromResult"
       @narrow="narrow"
@@ -644,6 +652,8 @@
 import {
   computed,
   defineAsyncComponent,
+  getCurrentInstance,
+  onBeforeUnmount,
   onMounted,
   reactive,
   ref,
@@ -667,30 +677,40 @@ import PowerBulkBar from '@/components/power/PowerBulkBar.vue'
 import { openShortcutSheet } from '@/composables/shellKeyboard'
 import { offerUndo, runUndo } from '@/composables/powerUndo'
 import { usePowerList } from '@/composables/usePowerList'
+import { hoyLive } from '@/composables/useHoy'
+import { useLiveWatch } from '@/vendor/muelle-shell/live-sync/vue'
 import { textParam } from '@/utils/powerList'
 import {
   CHIPS,
   CTX,
   LIVE_DOCTYPES,
   QUEUE_KEYS,
-  undoPaid,
+  answerElsewhere,
+  bulkPayPlan,
+  countsAfterPayment,
   createTo,
   dueLabel,
   gastosApi,
   gastosBoot,
+  isOwnPaymentEcho,
   listHref,
   listMemoryKey,
   loadGastosBoot,
   money,
   normalizeSegment,
   paidLabel,
+  paidMessage,
   partlyPaid,
+  paying,
   payStep,
+  prefetchPayOptions,
   problemOf,
   queueShortcuts,
   queueState,
+  rowAfterPayment,
   segmentLabel,
   statusLabel,
+  undoNow,
   visibleSegments,
 } from '@/composables/useGastos'
 import Icon from '@/components/Icon.vue'
@@ -792,10 +812,23 @@ const list = usePowerList({
   paused: () => Boolean(guard.value) || !billSegment.value,
   // Paying several bills at once is the bulk action: only the bills to pay.
   selectable: () => canSelect.value,
-  live: { doctypes: LIVE_DOCTYPES, minIntervalMs: 5000 },
 })
 const rows = list.rows
 const problem = list.problem
+// A payment or a teammate's change reloads the rows shown; this tab's own
+// payments are already painted from their answers.
+const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
+useLiveWatch(
+  hoyLive(socket),
+  LIVE_DOCTYPES,
+  (batch) => {
+    if (isOwnPaymentEcho(batch)) return true
+    if (!boot.value?.enabled || guard.value || !billSegment.value) return false
+    if (route.name !== 'Gastos') return false
+    return list.load({ quiet: true })
+  },
+  { minIntervalMs: 5000 },
+)
 const multiCompany = computed(
   () => new Set(rows.value.map((row) => row.company)).size > 1,
 )
@@ -811,7 +844,20 @@ const draftDates = computed(
 // what is paid of it.
 function stateCell(row) {
   if (registeringHere(row)) return __('Registering…')
+  if (paying.has(row.name)) return payingLabel(row)
   return statusLabel({ ...row, overdue: false })
+}
+// A payment saving here: «Pagando…» and what it leaves owing, marked pending.
+function payingLabel(row) {
+  const kind = paying.get(row.name)?.kind
+  if (kind === 'undo') return __('Undoing…')
+  return kind === 'credit' ? __('Applying…') : __('Paying…')
+}
+function balanceOf(row) {
+  const saving = paying.get(row.name)
+  return saving && saving.kind !== 'undo'
+    ? saving.after
+    : row.outstanding_amount
 }
 function dateCell(row) {
   if (draftDates.value) return row.date ? formatDay(row.date) : ''
@@ -930,7 +976,8 @@ function rowActions(row) {
   const draft = Number(row.docstatus) === 0
   return [
     !draft &&
-      Number(row.outstanding_amount) > 0 && {
+      Number(row.outstanding_amount) > 0 &&
+      !paying.has(row.name) && {
         key: 'pay',
         label: caps.value.pay
           ? __('Pay', null, CTX)
@@ -959,6 +1006,7 @@ function runVerb(action, row) {
   list.focusRow(row)
   sheetRow.value = row
   if (action === 'pay') {
+    if (paying.has(row.name)) return
     const step = payStep(row, caps.value)
     if (step.kind === 'pay') return (payOpen.value = true)
     if (step.kind === 'ask') return ask(row, 'pay', step.text)
@@ -1003,18 +1051,75 @@ function ask(row, action, reason) {
   })
 }
 
+// «Pagar» answers at the tap: the row reads «Pagando…» until its answer
+// patches it (nothing is read again); a refusal reopens the sheet as typed,
+// with the reason.
+let gone = false
+onBeforeUnmount(() => (gone = true))
+function openBill(bill, query = {}) {
+  router.push({ name: 'GastoFactura', params: { name: bill }, query })
+}
+async function onPaying(outcome) {
+  const row = sheetRow.value
+  const answer = await outcome
+  const who = row?.party || answer.bill
+  if (gone)
+    return answerElsewhere(answer, {
+      who,
+      open: (bill) => openBill(bill, { accion: 'pagar' }),
+    })
+  if (answer.status === 'done') return paid(answer.result)
+  // Another sheet is open by now: the reason, and the bill one tap away.
+  if (payOpen.value || bulkOpen.value)
+    return answerElsewhere(answer, {
+      who,
+      open: () => runVerb('pay', row),
+    })
+  sheetRow.value = row
+  payOpen.value = true
+}
+
+// Rows a payment took out of Por pagar: «Deshacer» puts them back at the tap.
+const leftRows = new Map()
+/** The row as the answer leaves it: Por pagar lists what is owed, so a bill paid in full leaves it. */
+function patchRow(result) {
+  const index = rows.value.findIndex((r) => r.name === result?.name)
+  if (index < 0) return
+  const row = rows.value[index]
+  const owed = Number(result.outstanding_amount || 0)
+  counts.value = countsAfterPayment(counts.value, row, owed)
+  if (owed <= 0 && state.value.segment === 'por-pagar' && !state.value.po) {
+    leftRows.set(row.name, { row, index })
+    rows.value = rows.value.filter((r) => r.name !== result.name)
+  } else rows.value[index] = rowAfterPayment(row, result)
+}
+function putBack(names) {
+  const next = [...rows.value]
+  for (const name of names) {
+    const left = leftRows.get(name)
+    leftRows.delete(name)
+    if (left && !next.some((r) => r.name === name))
+      next.splice(Math.min(left.index, next.length), 0, left.row)
+  }
+  rows.value = next
+}
+
 /** «Pagado · Deshacer» (the undo cancels the payment; only its author). */
 function paid(result) {
-  const message =
-    Number(result.outstanding_amount) > 0
-      ? __('Payment {0} saved. {1} still owed.', [
-          result.payment_entry,
-          money(result.outstanding_amount, result.currency),
-        ])
-      : __('Bill {0} paid with {1}', [result.name, result.payment_entry])
+  patchRow(result)
+  const message = paidMessage(result)
   if (result.can_cancel) offerUndo(message, () => undoPayments([result]))
   else toast.success(message)
-  list.load({ quiet: true })
+}
+
+// «Pagar N facturas»: the sheet closed at the tap; each row flips as its
+// payment answers, in the order they queued.
+function onBulkPaying(outcomes) {
+  list.clearSelection()
+  for (const outcome of outcomes)
+    outcome.then((answer) => {
+      if (!gone && answer.status === 'done') patchRow(answer.result)
+    })
 }
 
 function bulkDone(results) {
@@ -1022,7 +1127,6 @@ function bulkDone(results) {
     .filter((entry) => entry.status === 'done' && entry.result)
     .map((entry) => entry.result)
   list.clearSelection()
-  list.load({ quiet: true })
   if (!made.length) return
   const message =
     made.length === 1 ? __('1 bill paid') : __('{0} bills paid', [made.length])
@@ -1032,10 +1136,18 @@ function bulkDone(results) {
   else toast.success(message)
 }
 
+// «Deshacer»: the rows read «Deshaciendo…» at the tap; the list is read again
+// after it (the bills come back owed).
 async function undoPayments(payments) {
+  putBack(payments.map((p) => p.name))
   await runUndo(
+    // Every row reads «Deshaciendo…» at once; the queue sends them in turn.
     async () => {
-      for (const payment of payments) await undoPaid(gastosApi, payment)
+      const undone = await Promise.allSettled(
+        payments.map((payment) => undoNow(gastosApi, payment)),
+      )
+      const refused = undone.find((outcome) => outcome.status === 'rejected')
+      if (refused) throw refused.reason
     },
     {
       done:
@@ -1054,12 +1166,6 @@ function openFromResult(row) {
 }
 function narrow(group) {
   list.selected.value = new Set(group.map((row) => row.name))
-}
-
-function payFailed(found) {
-  // A definite refusal (closed period, over the balance, permissions): the
-  // reason, and the bill one tap away.
-  problem.value = { ...found, row: sheetRow.value }
 }
 
 function retry() {
@@ -1118,6 +1224,20 @@ function copyPayRequest() {
     (text) => toast.success(text),
   )
 }
+
+// «Pagar» opens filled: its options are read while the worker looks at the row.
+watch(
+  () => list.focusedRow.value,
+  (row) => {
+    if (row && payStep(row, caps.value).kind === 'pay')
+      prefetchPayOptions(row.name, row.modified)
+  },
+)
+watch(
+  () =>
+    caps.value.pay ? bulkPayPlan(list.selectedRows.value).payable[0] : null,
+  (row) => row && prefetchPayOptions(row.name, row.modified),
+)
 
 onMounted(async () => {
   await loadGastosBoot()
