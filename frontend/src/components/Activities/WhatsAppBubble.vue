@@ -6,7 +6,7 @@
   <!-- internal comment, inline in the thread -->
   <div
     v-if="message._kind === 'comment'"
-    class="activity my-3 flex justify-center px-3 sm:px-10"
+    class="activity mt-3 flex justify-center px-3 pb-3 sm:px-10"
     :data-estado="
       message._failed ? 'fallo' : message._pending ? 'guardando' : undefined
     "

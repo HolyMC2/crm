@@ -254,6 +254,7 @@
       <!-- the send came back refused: why, over the button that tries again -->
       <p
         v-if="refusal"
+        ref="refusalLine"
         class="mb-3 text-sm text-ink-red-6"
         role="alert"
         data-testid="document-refused"
@@ -283,6 +284,7 @@ import MemoryInput from '@/components/Composer/MemoryInput.vue'
 import { remember } from '@/composables/fieldMemory'
 import { lost as answerLost } from '@/composables/threadSends'
 import { errorText } from '@/utils/errorText'
+import { scrollWithin } from '@/utils/scrollWithin'
 import {
   fetchCatalog,
   previewDocument,
@@ -463,6 +465,12 @@ async function init() {
 let reopening = false
 let gone = false
 onBeforeUnmount(() => (gone = true))
+// the reason and its buttons in view on a short screen, where the dialog opens at its top
+const refusalLine = ref(null)
+watch(
+  refusalLine,
+  (el) => el && scrollWithin(el.nextElementSibling || el, { block: 'nearest' }),
+)
 
 watch(
   show,

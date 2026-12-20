@@ -104,7 +104,7 @@
     class="flex items-center px-3 pt-2 sm:px-10"
   >
     <span
-      class="relative inline-flex max-w-full items-center gap-2 overflow-hidden bg-surface-gray-2 py-1 pr-2.5 text-xs text-ink-gray-7"
+      class="relative inline-flex max-w-full flex-wrap items-center gap-2 overflow-hidden bg-surface-gray-2 py-1 pr-2.5 text-xs text-ink-gray-7"
       :class="
         picked?.thumb
           ? 'rounded-5 pl-1'
@@ -123,7 +123,7 @@
         @error="picked.thumb = ''"
       />
       <template v-else>📎</template>
-      <span v-if="picked?.error" class="min-w-0">
+      <span v-if="picked?.error" class="min-w-0 flex-1 basis-48">
         <span class="font-semibold text-ink-red-6">{{
           __('Not uploaded.')
         }}</span>
@@ -137,23 +137,26 @@
           ])
         }}
       </template>
-      <Button
-        v-if="picked?.error && !picked.final"
-        variant="ghost"
-        size="sm"
-        @mousedown.prevent
-        @click="retryPicked"
-      >
-        {{ __('Retry') }}
-      </Button>
-      <button
-        type="button"
-        class="press text-[13px] leading-none"
-        :aria-label="__('Quitar adjunto')"
-        @click="removeAttachment"
-      >
-        ✕
-      </button>
+      <!-- on a phone the reason takes the line and these go under it -->
+      <span class="ml-auto flex items-center gap-2">
+        <Button
+          v-if="picked?.error && !picked.final"
+          variant="ghost"
+          size="sm"
+          @mousedown.prevent
+          @click="retryPicked"
+        >
+          {{ __('Retry') }}
+        </Button>
+        <button
+          type="button"
+          class="press text-[13px] leading-none"
+          :aria-label="__('Quitar adjunto')"
+          @click="removeAttachment"
+        >
+          ✕
+        </button>
+      </span>
       <span
         v-if="picked && !picked.url && !picked.error"
         role="progressbar"
@@ -161,7 +164,7 @@
         aria-valuemax="100"
         :aria-valuenow="Math.round(picked.progress * 100)"
         :aria-label="__('Subiendo archivo…')"
-        class="absolute inset-x-0 bottom-0 h-0.5"
+        class="absolute inset-x-0 bottom-0 h-0.5 bg-surface-gray-3"
       >
         <span
           class="block h-full bg-[var(--muelle-accent)]"
