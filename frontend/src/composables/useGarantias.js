@@ -72,6 +72,16 @@ export const SEGMENTS = Object.freeze([
   { value: 'con-proveedor', label: 'With supplier', icon: 'truck' },
   { value: 'cerradas', label: 'Closed', icon: 'archive' },
 ])
+// The states each list holds, as doco's queue filters it.
+const OPEN_STATES = Object.freeze(['Nueva', 'En revisión', 'Con proveedor'])
+export const CLOSED_STATES = Object.freeze(['Resuelta', 'Cancelada'])
+export const SEGMENT_STATES = Object.freeze({
+  'mis-casos': OPEN_STATES,
+  nuevas: ['Nueva'],
+  'en-revision': ['En revisión'],
+  'con-proveedor': ['Con proveedor'],
+  cerradas: CLOSED_STATES,
+})
 export function segmentLabel(value) {
   return tr(SEGMENTS.find((s) => s.value === value)?.label || 'New', null, CTX)
 }
@@ -362,7 +372,7 @@ export function recordShortcuts() {
   ]
 }
 
-const open = (row) => row && !['Resuelta', 'Cancelada'].includes(row.state)
+const open = (row) => row && !CLOSED_STATES.includes(row.state)
 
 /** What a verb does on a row: go ahead, or why not with what to do instead. */
 export function caseStep(row, verb, user = '') {

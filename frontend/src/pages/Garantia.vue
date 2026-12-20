@@ -31,13 +31,6 @@
             <span class="truncate text-sm leading-tight text-ink-gray-6">{{
               [kindLabel(claim.kind), claim.name].filter(Boolean).join(' · ')
             }}</span>
-            <span
-              v-if="writes.pending.size"
-              class="lucide-loader-circle size-4 flex-none animate-spin text-ink-gray-6"
-              role="status"
-              :aria-label="__('Saving…')"
-              data-testid="garantia-saving"
-            />
           </span>
         </div>
       </template>
@@ -883,6 +876,7 @@ import { personName } from '@/utils/display'
 import { saidNo } from '@/utils/errorText'
 import { keyAction } from '@/utils/powerList'
 import {
+  CLOSED_STATES,
   LIVE_DOCTYPES,
   NOTE_ACTIONS,
   RECORD_KEYS,
@@ -997,16 +991,18 @@ function landTap(tap, view, error) {
 const here = (name) => !gone && props.name === name
 // Resolves once every write already in the page's queue has ended.
 const writesEnded = () => writes.enqueue(() => null)
-// Steps refused on this page: a server-first write that waited for a refused
-// step is not sent, so the refusal stays in sight.
+// Steps refused on the case on screen: a server-first write that waited for a
+// refused step is not sent, so the refusal stays in sight.
 let refusedSteps = 0
-/** A server-first write goes after the steps on their way, with the case as the server last answered it; null (send nothing) when the page left, a step it waited for was refused, or that case no longer offers it. */
+/** A server-first write goes after the steps on their way, with the case as the server last answered it; null (send nothing) when the page left or a step it waited for was refused. A case that no longer offers it throws why, said where that write says a refusal. */
 async function afterSteps(offered) {
   const refused = refusedSteps
   await writesEnded()
   const answered = confirmed
   if (refusedSteps !== refused || !here(answered?.name)) return null
-  return offered(answered) ? answered : null
+  if (offered(answered)) return answered
+  const why = __('The case changed: this step is not available now.')
+  throw Object.assign(new Error(why), { messages: [why] })
 }
 /** Away from the case, a refusal names it and offers the way back. */
 function refusedAway(name, found) {
@@ -1069,9 +1065,7 @@ const backLabel = computed(() =>
       ])
     : __('Back to Garantías'),
 )
-const closed = computed(() =>
-  ['Resuelta', 'Cancelada'].includes(claim.value?.state),
-)
+const closed = computed(() => CLOSED_STATES.includes(claim.value?.state))
 const primary = computed(() => primaryAction(claim.value))
 // Overdue reads on the chip too; else the state's own colour.
 const chipTone = computed(() => {
@@ -1470,7 +1464,6 @@ async function linkOutcome(doctype, name) {
     busy.value = false
   }
 }
-const CLOSED_STATES = ['Resuelta', 'Cancelada']
 /** What a closed case keeps of its remedies: where the unit went, no forms. */
 function closedRemedies(remedies) {
   const rma = remedies?.rma?.moved
@@ -1580,9 +1573,9 @@ function stepEnded(step, view, error) {
   const at = here(step.name)
   if (at) landTap(step, view, error)
   if (error) {
-    refusedSteps++
     const found = problemOf(error)
     if (!at) return refusedAway(step.name, found)
+    refusedSteps++
     // Still offered: the sheet comes back as it was typed, with the reason
     // (over another open sheet, the page says it).
     const offered = (claim.value?.transitions || []).some(
@@ -1640,6 +1633,7 @@ function takeCase() {
     full_name: shellBoot.value?.user?.full_name || personName(me),
   }
   const tap = {
+    name,
     patch: (c) =>
       mine(c) ? c : { ...c, assignees: [...(c.assignees || []), person] },
   }
@@ -1698,7 +1692,7 @@ useLiveWatch(
     if (!batch.full && !batch.names.includes(props.name)) return
     if (sheetOpen() || busy.value || problem.value || !claim.value) return
     // a write on its way answers the case itself
-    if (writes.pending.size) return
+    if ([...writes.pending].some((tap) => tap.name === props.name)) return
     return load()
   },
   { minIntervalMs: 3000 },

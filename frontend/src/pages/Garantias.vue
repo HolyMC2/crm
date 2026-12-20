@@ -449,6 +449,7 @@ import {
   MANUAL_HREF,
   QUEUE_KEYS,
   SEGMENTS,
+  SEGMENT_STATES,
   ageLabel,
   ageTone,
   caseStep,
@@ -870,15 +871,6 @@ function rowFromView(row, view) {
   }
 }
 
-// What each list holds, as doco's queue filters it.
-const OPEN_STATES = ['Nueva', 'En revisión', 'Con proveedor']
-const SEGMENT_STATES = {
-  'mis-casos': OPEN_STATES,
-  nuevas: ['Nueva'],
-  'en-revision': ['En revisión'],
-  'con-proveedor': ['Con proveedor'],
-  cerradas: ['Resuelta', 'Cancelada'],
-}
 function inQueue(row, states, { chip = '', mine = false } = {}) {
   if (!states.includes(row.state)) return false
   if (mine && !isMine(row)) return false

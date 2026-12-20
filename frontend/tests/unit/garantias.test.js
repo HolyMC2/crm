@@ -21,7 +21,7 @@ import {
   tallerOrderUrl,
 } from '../../src/composables/useGarantias.js'
 import { recoveryModule } from '../../src/utils/shellRoutes.js'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 import {
   ageLabel,
   bulkAssignPlan,
@@ -913,13 +913,17 @@ describe('garantiasPower', () => {
       root.querySelector('[data-testid="garantia-status"]')?.textContent.trim()
     const confirm = () =>
       document.querySelector('[data-testid="garantia-transition-confirm"]')
-    const spinning = () =>
-      Boolean(root.querySelector('[data-testid="garantia-saving"]'))
+    // the bar's state line: the chip and the kind · number, nothing added
+    // while a write saves (on a desk the island follows its width)
+    const barMarks = () =>
+      root.querySelector('[data-testid="garantia-status"]').parentElement
+        .childElementCount
     let write
-    function mountCase() {
+    // `on` names the case on screen; changing it opens another case in place
+    function mountCase(on = ref('GAR-1')) {
       root = document.createElement('div')
       document.body.appendChild(root)
-      app = createApp({ render: () => h(Garantia, { name: 'GAR-1' }) })
+      app = createApp({ render: () => h(Garantia, { name: on.value }) })
       app.config.globalProperties.__ = globalThis.__
       app.mount(root)
     }
@@ -948,7 +952,7 @@ describe('garantiasPower', () => {
       expect(chip()).toBe('In review')
       // the old state's steps leave; the next state's come with the answer
       expect(root.querySelector('[data-step^="transition:"]')).toBeNull()
-      expect(spinning()).toBe(true)
+      expect(barMarks()).toBe(2)
       expect(calls('transition')[0]).toMatchObject({
         name: 'GAR-1',
         action: 'Revisar',
@@ -965,7 +969,7 @@ describe('garantiasPower', () => {
       expect(
         root.querySelector('[data-step="transition:Resolver"]'),
       ).toBeTruthy()
-      expect(spinning()).toBe(false)
+      expect(barMarks()).toBe(2)
       expect(calls('get_claim')).toHaveLength(1)
     })
 
@@ -1020,15 +1024,16 @@ describe('garantiasPower', () => {
       await flush()
       const assigned = () => root.querySelector('aside button').textContent
       expect(assigned()).toContain('Nobody yet')
+      const marks = barMarks()
       press('t')
       await flush()
       expect(assigned()).toContain('Ana')
-      expect(spinning()).toBe(true)
+      expect(barMarks()).toBe(marks)
       expect(state.toast.success).not.toHaveBeenCalled()
       write.resolve(caseView({ assignees: [ANA] }))
       await flush()
       expect(assigned()).toContain('Ana')
-      expect(spinning()).toBe(false)
+      expect(barMarks()).toBe(marks)
       expect(state.toast.success.mock.calls.at(-1)[0]).toBe(
         'Case GAR-1 is yours',
       )
@@ -1174,7 +1179,7 @@ describe('garantiasPower', () => {
       ])
     })
 
-    it('a money step the answered case no longer offers is not sent', async () => {
+    it('a money step the answered case no longer offers is not sent, and the page says why', async () => {
       const credit = () =>
         [...root.querySelectorAll('button')].find((b) =>
           b.textContent.includes('Supplier credited it'),
@@ -1223,6 +1228,77 @@ describe('garantiasPower', () => {
       await flush()
       expect(calls('transition')).toHaveLength(1)
       expect(calls('doco.garantias.sales.supplier_return')).toEqual([])
+      expect(root.querySelector('[role="alert"]').textContent).toContain(
+        'The case changed: this step is not available now.',
+      )
+    })
+
+    it('«Reparar» tapped while a step saves, on a case that then no longer offers it: nothing sent, the sheet stays with why', async () => {
+      mountCase()
+      await flush()
+      root.querySelector('[data-step="transition:Revisar"]').click()
+      await flush()
+      confirm().click()
+      await flush()
+      root.querySelector('[data-step="repair"]').click()
+      await flush()
+      const receive = [
+        ...document.querySelectorAll('[data-ui-sheet] button'),
+      ].find((b) => b.textContent.includes('Receive in Taller'))
+      receive.click()
+      await flush()
+      expect(receive.disabled).toBe(true)
+      write.resolve(
+        caseView({
+          state: 'En revisión',
+          repair: { available: false, reason: 'Ya hay una orden abierta.' },
+          transitions: [],
+        }),
+      )
+      await flush()
+      expect(calls('repair')).toEqual([])
+      expect(receive.isConnected).toBe(true)
+      expect(receive.disabled).toBe(false)
+      expect(document.querySelector('[data-ui-sheet]').textContent).toContain(
+        'The case changed: this step is not available now.',
+      )
+    })
+
+    it('a step refused on another case does not drop a refund waiting on this one', async () => {
+      const on = ref('GAR-1')
+      const refundable = (name) =>
+        caseView({
+          name,
+          repair: { available: false, hidden: true },
+          remedies: { refund: { available: true, returns: [] } },
+        })
+      state.api.mockImplementation(async (method, args) => {
+        if (method === 'get_claim') return refundable(args.name)
+        if (method === 'transition') return write.promise
+        if (method === 'doco.garantias.sales.start_refund')
+          return { claim: refundable(args.name), url: '#pos' }
+        return {}
+      })
+      mountCase(on)
+      await flush()
+      root.querySelector('[data-step="transition:Revisar"]').click()
+      await flush()
+      confirm().click()
+      await flush()
+      on.value = 'GAR-2'
+      await flush()
+      root.querySelector('[data-step="refund"]').click()
+      await flush()
+      expect(calls('doco.garantias.sales.start_refund')).toEqual([])
+      write.reject(REFUSED())
+      await flush()
+      expect(state.toast.error).toHaveBeenCalledWith(
+        'GAR-1: Tu rol no puede mover este caso.',
+        expect.anything(),
+      )
+      expect(calls('doco.garantias.sales.start_refund')).toEqual([
+        { name: 'GAR-2', modified: '2026-12-01 10:00:00.000001' },
+      ])
     })
 
     it('«Reembolso en caja» that waited for a refused step is not sent; the step says why', async () => {
@@ -1265,6 +1341,27 @@ describe('garantiasPower', () => {
       write.resolve(caseView({ state: 'En revisión', transitions: [] }))
       await flush()
       expect(calls('transition')).toHaveLength(1)
+    })
+
+    it('a «Tomar» still saving on the last case does not stop this one hearing a teammate', async () => {
+      const on = ref('GAR-1')
+      state.api.mockImplementation(async (method, args) => {
+        if (method === 'get_claim') return caseView({ name: args.name })
+        if (method === 'assign') return write.promise
+        return {}
+      })
+      mountCase(on)
+      await flush()
+      press('t')
+      await flush()
+      on.value = 'GAR-2'
+      await flush()
+      expect(calls('get_claim')).toHaveLength(2)
+      state.hub.watches.at(-1).refetch({ full: false, names: ['GAR-2'] })
+      await flush()
+      expect(calls('get_claim')).toHaveLength(3)
+      write.resolve(caseView({ assignees: [ANA] }))
+      await flush()
     })
 
     it('after a step, a teammate’s change to the case is read again', async () => {

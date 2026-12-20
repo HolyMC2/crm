@@ -63267,3 +63267,6 @@ msgstr "No se reasignó el conteo"
 #: frontend/src/composables/useProductos.js
 msgid "No product could be asked."
 msgstr "No se pudo pedir ningún producto."
+#: frontend/src/pages/Garantia.vue
+msgid "The case changed: this step is not available now."
+msgstr "El caso cambió: este paso ya no está disponible."
