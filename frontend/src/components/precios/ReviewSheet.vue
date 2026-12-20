@@ -1,13 +1,13 @@
 <template>
   <!-- «Revisar y guardar»: every new price old → new with its margin, the
        products marked «Sigue igual», and what still needs an OK, in one place.
-       After saving: what saved, what came back (with its reason, kept as a
-       draft on its row) and the next steps (labels, back to the document). -->
+       From the tap on «Guardar»: what is saving, then what saved, what came
+       back (with its reason, kept as a draft on its row) and the next steps
+       (labels, back to the document). -->
   <BottomSheet
     :open="open"
     :title="outcome ? 'Listo' : 'Revisar y guardar'"
     :subtitle="outcome ? '' : pendingLine(entries.length, kept.length)"
-    :dismissible="!saving"
     layer="precios-revisar"
     @update:open="(value) => emit('update:open', value)"
   >
@@ -23,7 +23,7 @@
             : `${outcome.failed} productos no se guardaron`
         }}. Siguen en la lista con su razón y tu precio, para revisarlos.
       </p>
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col gap-2" @click.capture="onLabels">
         <button
           v-if="outcome.failed"
           type="button"
@@ -35,6 +35,7 @@
         <RouterLink
           v-if="labelsTo"
           :to="labelsTo"
+          data-precios-etiquetas
           class="press inline-flex min-h-11 items-center justify-center gap-2 rounded-6 bg-surface-gray-2 px-4 text-base font-medium text-ink-gray-9"
         >
           <span class="lucide-tag size-4" aria-hidden="true" />
@@ -146,7 +147,6 @@
       <button
         type="button"
         class="press inline-flex min-h-11 items-center rounded-6 px-4 text-base font-medium text-ink-gray-8 hover:bg-surface-gray-2"
-        :disabled="saving"
         @click="emit('update:open', false)"
       >
         Seguir editando
@@ -154,15 +154,10 @@
       <button
         type="button"
         class="press inline-flex min-h-11 items-center gap-2 rounded-6 bg-[var(--muelle-accent)] px-4 text-base font-medium text-[var(--muelle-accent-ink)] disabled:opacity-50"
-        :disabled="!ready || saving"
+        :disabled="!ready"
         data-precios-guardar
         @click="emit('save')"
       >
-        <span
-          v-if="saving"
-          class="lucide-loader-circle size-4 animate-spin motion-reduce:animate-none"
-          aria-hidden="true"
-        />
         {{ saveLabel }}
       </button>
     </template>
@@ -194,14 +189,20 @@ const props = defineProps({
   /** Names of the drafts on lists the worker cannot write. */
   blocked: { type: Array, default: () => [] },
   currency: { type: String, default: tenantCurrency },
-  saving: { type: Boolean, default: false },
   problem: { type: Object, default: null },
   outcome: { type: Object, default: null },
   labelsTo: { type: String, default: '' },
   /** Where the worker came from («la recepción»); empty hides the way back. */
   returnLabel: { type: String, default: '' },
 })
-const emit = defineEmits(['update:open', 'ack', 'save', 'show-failed', 'back'])
+const emit = defineEmits([
+  'update:open',
+  'ack',
+  'save',
+  'show-failed',
+  'labels',
+  'back',
+])
 
 const missing = computed(
   () => props.entries.filter((entry) => entry.needsAck && !entry.acked).length,
@@ -211,26 +212,43 @@ const ready = computed(
 )
 const saveLabel = computed(() => {
   const n = props.entries.length + props.kept.length
-  if (props.saving) return 'Guardando…'
   return n === 1 ? 'Guardar 1 cambio' : `Guardar ${n} cambios`
 })
+// While the save is on its way the line says what is being saved; the
+// server's answer turns it into what it kept.
 const doneLine = computed(() => {
   const o = props.outcome || {}
   const bits = []
   if (o.saved)
     bits.push(
-      o.saved === 1
-        ? 'Guardé el precio de 1 producto'
-        : `Guardé los precios de ${o.saved} productos`,
+      o.saving
+        ? o.saved === 1
+          ? 'guardando el precio de 1 producto'
+          : `guardando los precios de ${o.saved} productos`
+        : o.saved === 1
+          ? 'guardé el precio de 1 producto'
+          : `guardé los precios de ${o.saved} productos`,
     )
   if (o.kept)
     bits.push(
-      o.kept === 1
-        ? 'confirmé 1 que sigue igual'
-        : `confirmé ${o.kept} que siguen igual`,
+      o.saving
+        ? o.kept === 1
+          ? 'confirmando 1 que sigue igual'
+          : `confirmando ${o.kept} que siguen igual`
+        : o.kept === 1
+          ? 'confirmé 1 que sigue igual'
+          : `confirmé ${o.kept} que siguen igual`,
     )
   if (!bits.length) return 'No se guardó ningún cambio.'
   const text = bits.join(' y ')
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}${o.saving ? '…' : '.'}`
 })
+// The labels read the prices the server keeps: while the save is on its way
+// the page opens them once it answers.
+function onLabels(event) {
+  if (!props.outcome?.saving) return
+  if (!event.target?.closest?.('[data-precios-etiquetas]')) return
+  event.preventDefault()
+  emit('labels')
+}
 </script>

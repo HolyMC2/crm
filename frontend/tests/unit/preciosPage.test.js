@@ -1,5 +1,6 @@
 // Precios (Productos › Precios): what the worker sees when a receipt opens
-// it, and what typing a price, «Sigue igual» and «Guardar» send.
+// it, what typing a price, «Sigue igual» and «Guardar» send, and that
+// «Guardar» answers at the tap while its save runs behind.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
@@ -58,7 +59,16 @@ function stubApi() {
       const args = JSON.parse(init?.body || '{}')
       calls.push([method, args])
       const answer = answers[method]
-      const message = typeof answer === 'function' ? answer(args) : answer
+      const message = await (typeof answer === 'function'
+        ? answer(args)
+        : answer)
+      // { status, body }: the server answered with an error
+      if (message?.status)
+        return {
+          ok: false,
+          status: message.status,
+          json: async () => message.body,
+        }
       return { ok: true, json: async () => ({ message }) }
     }),
   )
@@ -179,6 +189,14 @@ beforeEach(() => {
     save: (args) => {
       const changes = JSON.parse(args.changes)
       const keep = JSON.parse(args.keep)
+      // The saved products' rows as the server reads them after the save.
+      const saved = (entry) => {
+        const row = ROWS[entry.item]
+        const prices = { ...row.prices }
+        for (const [list, rate] of Object.entries(entry.prices))
+          prices[list] = { ...prices[list], rate, revision: 's'.repeat(64) }
+        return { ...row, line: null, prices, signal: '' }
+      }
       return {
         results: [
           ...changes.map((entry) => ({
@@ -192,6 +210,11 @@ beforeEach(() => {
         saved: changes.length,
         kept: keep.length,
         failed: 0,
+        rows: [
+          ...changes.map(saved),
+          ...keep.map((code) => ({ ...ROWS[code], signal: '' })),
+        ],
+        counts: { costo: 0, 'sin-precio': 0, recientes: 1 },
       }
     },
   }
@@ -284,34 +307,192 @@ describe('Precios from a receipt', () => {
     expect(JSON.parse(save.keep)).toEqual(['A'])
     expect(text()).toContain('Confirmé 1 que sigue igual')
   })
+})
 
-  it('keeps a refused product with its reason and the price as it is now', async () => {
-    answers.save = () => ({
-      results: [
-        {
-          item: 'A',
-          ok: false,
-          kind: 'conflict',
-          reason: 'Otro equipo cambió este precio.',
-          prices: { [LIST]: cell({ rate: 390, revision: 'n'.repeat(64) }) },
-        },
-      ],
-      saved: 0,
-      kept: 0,
-      failed: 1,
-    })
-    await mountAt('/productos/precios?desde=Purchase%20Receipt:MAT-PRE-7')
-    await type(priceInput('A'), '420')
+describe('«Guardar» answers at the tap', () => {
+  // The save's answer waits until the test lets it go.
+  function holdSave() {
+    let release
+    const gate = new Promise((resolve) => (release = resolve))
+    const answer = answers.save
+    answers.save = (args) =>
+      gate.then(() => (typeof answer === 'function' ? answer(args) : answer))
+    return () => release()
+  }
+  async function saveA(value) {
+    await type(priceInput('A'), value)
     button('Revisar y guardar').click()
     await waitFor(() => button('Guardar 1 cambio'))
     button('Guardar 1 cambio').click()
     await flush()
+  }
+  const row = (code) => root.querySelector(`[data-precio-row="${code}"]`)
+  const saves = () => calls.filter(([method]) => method === 'save')
+
+  it('shows «Listo» and the new price before the server answers, and reads nothing after', async () => {
+    const release = holdSave()
+    await mountAt('/productos/precios')
+    expect(text()).toMatch(/Costo cambió\s*1/)
+    const before = calls.length
+    await saveA('420')
+    expect(text()).toContain('Listo')
+    expect(text()).toContain('Guardando el precio de 1 producto…')
+    expect(row('A').textContent).toMatch(/Hoy \S*\$420\.00/)
+    expect(row('A').querySelector('[data-precio-guardando]')).not.toBeNull()
+    expect(priceInput('A').value).toBe('')
+    expect(root.querySelector('[data-precios-pendientes]')).toBeNull()
+    release()
+    await flush()
+    expect(text()).toContain('Guardé el precio de 1 producto.')
+    expect(row('A').querySelector('[data-precio-guardando]')).toBeNull()
+    expect(row('A').textContent).toContain('Precio guardado.')
+    // The save's answer carries the row and the counts: no read after it.
+    expect(calls.slice(before).map(([method]) => method)).toEqual(['save'])
+    expect(saves()[0][1].price_list).toBe(LIST)
+    expect(text()).toMatch(/Costo cambió\s*0/)
+    // The next price on that product goes against the revision the save answered.
+    await saveA('430')
+    expect(JSON.parse(saves()[1][1].changes)[0].expected).toEqual({
+      [LIST]: 's'.repeat(64),
+    })
+  })
+
+  it('opens the labels once the save has answered', async () => {
+    const release = holdSave()
+    const router = await mountAt(
+      '/productos/precios?desde=Purchase%20Receipt:MAT-PRE-7',
+    )
+    await saveA('420')
+    document.querySelector('[data-precios-etiquetas]').click()
+    await flush()
+    expect(router.currentRoute.value.name).toBe('Precios')
+    release()
+    await flush()
+    expect(router.currentRoute.value.name).toBe('Etiquetas')
+  })
+
+  it('a refused product comes back on its row with the reason and the draft', async () => {
+    let release
+    const gate = new Promise((resolve) => (release = resolve))
+    answers.save = () =>
+      gate.then(() => ({
+        results: [
+          {
+            item: 'A',
+            ok: false,
+            kind: 'conflict',
+            reason: 'Otro equipo cambió este precio.',
+            prices: { [LIST]: cell({ rate: 390, revision: 'n'.repeat(64) }) },
+          },
+        ],
+        saved: 0,
+        kept: 0,
+        failed: 1,
+        rows: [],
+        counts: { costo: 1, 'sin-precio': 0, recientes: 0 },
+      }))
+    await mountAt('/productos/precios?desde=Purchase%20Receipt:MAT-PRE-7')
+    await saveA('420')
+    expect(priceInput('A').value).toBe('')
+    expect(text()).not.toContain('Revisar los que faltan')
+    release()
+    await flush()
     expect(text()).toContain('1 producto no se guardó')
     button('Revisar los que faltan').click()
     await flush()
-    expect(text()).toContain('Cambió en otro equipo.')
-    expect(text()).toMatch(/Hoy \S*\$390\.00/)
+    expect(row('A').textContent).toContain('Cambió en otro equipo.')
+    expect(row('A').textContent).toContain('Otro equipo cambió este precio.')
+    expect(row('A').textContent).toMatch(/Hoy \S*\$390\.00/)
     expect(priceInput('A').value).toBe('420')
+    expect(text()).toContain('1 precio nuevo')
+  })
+
+  it('a refusal of the whole save puts the drafts back with its reason', async () => {
+    answers.save = {
+      status: 417,
+      body: {
+        exc_type: 'ValidationError',
+        _server_messages: JSON.stringify([
+          JSON.stringify({ message: 'Guarda hasta 200 productos a la vez.' }),
+        ]),
+      },
+    }
+    const release = holdSave()
+    await mountAt('/productos/precios?desde=Purchase%20Receipt:MAT-PRE-7')
+    await saveA('420')
+    expect(row('A').textContent).toMatch(/Hoy \S*\$420\.00/)
+    release()
+    await flush()
+    expect(text()).toContain('Guarda hasta 200 productos a la vez.')
+    expect(text()).toContain('Revisar y guardar')
+    expect(priceInput('A').value).toBe('420')
+    expect(row('A').textContent).toMatch(/Hoy \S*\$350\.00/)
+    expect(row('A').querySelector('[data-precio-guardando]')).toBeNull()
+    // A refusal is an answer: the next try is a new request.
+    button('Guardar 1 cambio').click()
+    await flush()
+    expect(saves()[1][1].request_id).not.toBe(saves()[0][1].request_id)
+  })
+
+  it('a lost answer asks again with the same request id', async () => {
+    const answer = answers.save
+    answers.save = (args) =>
+      saves().length === 1 ? { status: 502, body: {} } : answer(args)
+    await mountAt('/productos/precios?desde=Purchase%20Receipt:MAT-PRE-7')
+    await type(priceInput('A'), '420')
+    button('Revisar y guardar').click()
+    await waitFor(() => button('Guardar 1 cambio'))
+    // The waits between resends run on a fake clock.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      button('Guardar 1 cambio').click()
+      await vi.advanceTimersByTimeAsync(1100)
+    } finally {
+      vi.useRealTimers()
+    }
+    await flush()
+    expect(saves()).toHaveLength(2)
+    expect(saves()[1][1].request_id).toBe(saves()[0][1].request_id)
+    expect(text()).toContain('Guardé el precio de 1 producto.')
+    expect(row('A').textContent).toContain('Precio guardado.')
+  })
+
+  it('an answer that never comes puts the draft back, and «Guardar» resends the same id', async () => {
+    answers.save = () => {
+      throw new TypeError('Failed to fetch')
+    }
+    await mountAt('/productos/precios?desde=Purchase%20Receipt:MAT-PRE-7')
+    await type(priceInput('A'), '420')
+    button('Revisar y guardar').click()
+    await waitFor(() => button('Guardar 1 cambio'))
+    // The waits between resends run on a fake clock.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      button('Guardar 1 cambio').click()
+      await vi.advanceTimersByTimeAsync(4100)
+    } finally {
+      vi.useRealTimers()
+    }
+    await flush()
+    expect(saves()).toHaveLength(3)
+    expect(new Set(saves().map(([, args]) => args.request_id)).size).toBe(1)
+    // Nothing claims it saved: the draft is back with the reason in the sheet.
+    expect(priceInput('A').value).toBe('420')
+    expect(row('A').textContent).toMatch(/Hoy \S*\$350\.00/)
+    expect(document.querySelector('[role="alert"]')).not.toBeNull()
+    answers.save = {
+      results: [{ item: 'A', ok: true, updated: 1, inserted: 0 }],
+      saved: 1,
+      kept: 0,
+      failed: 0,
+      rows: [],
+      counts: null,
+      replayed: true,
+    }
+    button('Guardar 1 cambio').click()
+    await flush()
+    expect(saves()[3][1].request_id).toBe(saves()[0][1].request_id)
+    expect(text()).toContain('Guardé el precio de 1 producto.')
   })
 })
 

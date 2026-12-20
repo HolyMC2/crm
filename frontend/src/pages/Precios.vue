@@ -481,7 +481,6 @@
       :kept="keptEntries"
       :blocked="review.blocked"
       :currency="currency"
-      :saving="saving"
       :problem="saveProblem"
       :outcome="outcome"
       :labels-to="labelsTo"
@@ -489,6 +488,7 @@
       @ack="onAck"
       @save="save"
       @show-failed="showFailed"
+      @labels="labelsAfterSave"
       @back="goBack"
     />
   </div>
@@ -506,6 +506,7 @@ import {
 } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
+import { toast } from 'frappe-ui'
 import { AppBar, EmptyState, FilterChips, chipClass } from '@/components/ui'
 import AccionesMenu from '@/components/documentos/AccionesMenu.vue'
 import PrecioRow from '@/components/precios/PrecioRow.vue'
@@ -513,6 +514,7 @@ import PreciosFiltros from '@/components/precios/PreciosFiltros.vue'
 import { useSeleccion } from '@/components/masivo/useSeleccion'
 import { isMobile as phone } from '@/composables/breakpoint'
 import { useLiveList } from '@/composables/liveList'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { shellBoot } from '@/composables/muelleShell'
 import { documentRoute } from '@/documentos/registry'
 import { formatDate } from '@/utils/display'
@@ -859,8 +861,20 @@ const loadProblem = ref('')
 const unknown = ref([])
 let ticket = 0
 
-function remember(rows) {
-  for (const row of rows || []) known.set(row.item_code, row)
+// «Guardar» answers at the tap: its save runs in this queue and its answer
+// carries the saved rows and the view counts, so nothing is read after it.
+const writes = useTapWrites()
+// code → the write generation its save ended at: a read that started before
+// it carries the price from before the save.
+const savedAt = new Map()
+
+/** Keep the rows a read brought; `from` (writes.readFrom() when it started) skips a product saved since. */
+function remember(rows, from = writes.readFrom()) {
+  for (const row of rows || []) {
+    const code = row.item_code
+    if (writes.pending.has(code) || (savedAt.get(code) ?? -1) > from) continue
+    known.set(code, row)
+  }
 }
 function scopeArgs() {
   const args = {
@@ -881,13 +895,14 @@ async function load({ append = false, quiet = false } = {}) {
   const mine = ++ticket
   loading.value = !quiet
   if (!quiet) loadProblem.value = ''
+  const from = writes.readFrom()
   try {
     const answer = await preciosApi('rows', {
       ...scopeArgs(),
       start: append ? rowCodes.value.length : 0,
     })
     if (mine !== ticket) return
-    remember(answer?.rows)
+    remember(answer?.rows, from)
     const codes = (answer?.rows || []).map((row) => row.item_code)
     rowCodes.value = append
       ? [...new Set([...rowCodes.value, ...codes])]
@@ -931,6 +946,7 @@ async function loadCounts() {
   try {
     const answer =
       (await preciosApi('counts', { price_list: activeList.value })) || {}
+    // A save that ended meanwhile brought newer counts.
     if (mine === countsTicket) counts.value = answer
   } catch {
     // The chips just go without their numbers.
@@ -946,11 +962,16 @@ const LIVE_CODES = 300
 useLiveList(
   () => (activeList.value ? ['Item Price', 'Item'] : ''),
   async () => {
-    if (route.name !== 'Precios' || drafts.size || keep.size) return
+    if (route.name !== 'Precios' || drafts.size || keep.size || writes.queued)
+      return
     loadCounts()
     if (rowCodes.value.length <= LIVE_PAGE) return load({ quiet: true })
+    const from = writes.readFrom()
     try {
-      remember((await fetchCodes(rowCodes.value.slice(0, LIVE_CODES))).rows)
+      remember(
+        (await fetchCodes(rowCodes.value.slice(0, LIVE_CODES))).rows,
+        from,
+      )
     } catch {
       // The prices on screen stay; the next change or visit reads them.
     }
@@ -1013,6 +1034,8 @@ function forgetResult(code) {
   results.delete(code)
 }
 function onDraft({ code, list, value }) {
+  // A product whose save is on its way takes no new draft until it answers.
+  if (writes.pending.has(code)) return
   const key = draftKey(code, list)
   const text = String(value ?? '').trim()
   if (text) drafts.set(key, { code, list, value: text })
@@ -1022,6 +1045,7 @@ function onDraft({ code, list, value }) {
   forgetResult(code)
 }
 function onKeep({ code, value }) {
+  if (writes.pending.has(code)) return
   if (value) {
     keep.add(code)
     for (const key of [...drafts.keys()])
@@ -1076,6 +1100,22 @@ const missingAcks = computed(
 )
 
 // The drafts survive a trip to a product or a reload (this tab only).
+function persistDrafts() {
+  try {
+    if (drafts.size || keep.size)
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          drafts: [...drafts.values()],
+          keep: [...keep],
+          acks: [...acks],
+        }),
+      )
+    else sessionStorage.removeItem(DRAFT_KEY)
+  } catch {
+    // Private mode: the drafts are just not kept.
+  }
+}
 watch(
   () => [
     drafts.size,
@@ -1083,22 +1123,7 @@ watch(
     acks.size,
     [...drafts.values()].map((d) => d.value).join(),
   ],
-  () => {
-    try {
-      if (drafts.size || keep.size)
-        sessionStorage.setItem(
-          DRAFT_KEY,
-          JSON.stringify({
-            drafts: [...drafts.values()],
-            keep: [...keep],
-            acks: [...acks],
-          }),
-        )
-      else sessionStorage.removeItem(DRAFT_KEY)
-    } catch {
-      // Private mode: the drafts are just not kept.
-    }
-  },
+  persistDrafts,
 )
 async function restoreDrafts() {
   let saved
@@ -1138,7 +1163,7 @@ async function restoreDrafts() {
     }
 }
 function beforeUnload(event) {
-  if (drafts.size || keep.size) event.preventDefault()
+  if (drafts.size || keep.size || writes.queued) event.preventDefault()
 }
 
 const seleccion = useSeleccion({
@@ -1433,10 +1458,12 @@ function openHistory(code) {
 
 const reviewOpen = ref(false)
 const reviewMounted = ref(false)
-const saving = ref(false)
 const saveProblem = ref(null)
 const outcome = ref(null)
-let pending = null // { id, body }: a lost answer retries with the same id
+let lost = null // { id, key }: a save whose answer never came resends with the same id
+let unmounted = false
+// Lost answers ask again with the same request id: the server replays what it kept.
+const RESEND_MS = [1000, 3000]
 
 function openReview() {
   outcome.value = null
@@ -1450,60 +1477,170 @@ const labelsTo = computed(() => {
     .map((entry) => entry.item)
   return codes.length ? etiquetasHref(codes) : ''
 })
+// Labels print the prices the server keeps: while the save is on its way they wait for it.
+async function labelsAfterSave() {
+  await writes.enqueue(() => {})
+  if (labelsTo.value && !unmounted) router.push(labelsTo.value)
+}
 
-async function save() {
-  if (saving.value) return
+function dropDrafts(code) {
+  for (const key of [...drafts.keys()])
+    if (drafts.get(key).code === code) {
+      drafts.delete(key)
+      acks.delete(key)
+    }
+}
+// What goes back on its row when a save does not keep a product.
+function snapshot(code) {
+  const own = [...drafts].filter(([, draft]) => draft.code === code)
+  return {
+    row: known.get(code),
+    drafts: own,
+    acks: own.map(([key]) => key).filter((key) => acks.has(key)),
+    kept: keep.has(code),
+  }
+}
+function putBack(code, was, prices = null) {
+  if (was.row)
+    known.set(
+      code,
+      prices && Object.keys(prices).length ? { ...was.row, prices } : was.row,
+    )
+  for (const [key, draft] of was.drafts) drafts.set(key, draft)
+  for (const key of was.acks) acks.add(key)
+  if (was.kept) keep.add(code)
+}
+
+// «Guardar»: «Listo» and the new prices show at the tap; the save runs in the
+// queue and its answer brings the saved rows and the counts. A product it does
+// not keep comes back on its row with the reason and the draft.
+function save() {
   const payload = savePayload(drafts, known, acks, keep)
   if (!payload.changes.length && !payload.keep.length) return
+  const changes = [...payload.changes].sort((a, b) =>
+    a.item < b.item ? -1 : a.item > b.item ? 1 : 0,
+  )
   const body = {
-    changes: JSON.stringify(payload.changes),
+    changes: JSON.stringify(changes),
     keep: JSON.stringify(payload.keep),
   }
   const key = `${body.changes}\n${body.keep}`
-  if (!pending || pending.key !== key) pending = { id: requestId(), key }
-  saving.value = true
-  saveProblem.value = null
-  try {
-    const answer = await preciosApi('save', { request_id: pending.id, ...body })
-    pending = null
-    const done = []
-    for (const entry of answer?.results || []) {
-      results.set(entry.item, entry)
-      if (entry.ok) {
-        for (const draftKeyName of [...drafts.keys()])
-          if (draftKeyName.startsWith(`${entry.item}|`)) {
-            drafts.delete(draftKeyName)
-            acks.delete(draftKeyName)
-          }
-        keep.delete(entry.item)
-        done.push(entry.item)
-      } else if (entry.prices && known.has(entry.item)) {
-        // Refused: its prices as they are now, so the draft compares to them.
-        known.set(entry.item, {
-          ...known.get(entry.item),
-          prices: entry.prices,
-        })
-      }
-    }
-    outcome.value = answer
-    if (done.length) {
-      try {
-        remember((await fetchCodes(done)).rows)
-      } catch {
-        // The saved note shows; the numbers refresh on the next load.
-      }
-    }
-    loadCounts()
-  } catch (error) {
-    if (!outcomeUnknown(error)) pending = null
-    saveProblem.value = problemOf(error)
-  } finally {
-    saving.value = false
+  const id = lost?.key === key ? lost.id : requestId()
+  lost = null
+  const list = activeList.value
+  const kept = new Set(payload.keep)
+  const codes = [...changes.map((change) => change.item), ...payload.keep]
+  const before = new Map(codes.map((code) => [code, snapshot(code)]))
+  for (const change of changes) {
+    const row = known.get(change.item)
+    const prices = { ...row.prices }
+    for (const [name, rate] of Object.entries(change.prices))
+      prices[name] = { ...prices[name], rate }
+    known.set(change.item, { ...row, prices })
   }
+  for (const code of codes) {
+    dropDrafts(code)
+    keep.delete(code)
+    writes.pending.add(code)
+    results.set(code, {
+      item: code,
+      ok: true,
+      kept: kept.has(code),
+      saving: true,
+    })
+  }
+  saveProblem.value = null
+  outcome.value = {
+    id,
+    saving: true,
+    saved: changes.length,
+    kept: payload.keep.length,
+    failed: 0,
+    results: codes.map((code) => results.get(code)),
+  }
+  writes.run(
+    async () => {
+      try {
+        settle(await send({ request_id: id, price_list: list, ...body }), {
+          id,
+          list,
+          before,
+        })
+      } catch (error) {
+        if (outcomeUnknown(error)) lost = { id, key }
+        refused(problemOf(error), { id, before })
+      } finally {
+        for (const code of codes) writes.pending.delete(code)
+      }
+    },
+    { settle: false },
+  )
+}
+async function send(args) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await preciosApi('save', args)
+    } catch (error) {
+      if (!outcomeUnknown(error) || attempt >= RESEND_MS.length) throw error
+      await new Promise((resolve) => setTimeout(resolve, RESEND_MS[attempt]))
+    }
+  }
+}
+function settle(answer, { id, list, before }) {
+  // the generation this save ends at: a read that started earlier is older
+  const ended = writes.readFrom() + 1
+  const rows = new Map((answer?.rows || []).map((row) => [row.item_code, row]))
+  const failed = []
+  for (const entry of answer?.results || []) {
+    const code = entry.item
+    savedAt.set(code, ended)
+    results.set(code, entry)
+    const row = rows.get(code)
+    if (entry.ok && row)
+      known.set(code, { ...row, line: known.get(code)?.line ?? row.line })
+    else if (!entry.ok && before.has(code)) {
+      putBack(code, before.get(code), entry.prices)
+      failed.push(code)
+    }
+  }
+  if (answer?.counts && list === activeList.value) {
+    countsTicket++
+    counts.value = answer.counts
+  } else loadCounts()
+  if (outcome.value?.id === id) outcome.value = { ...answer, id }
+  if (!failed.length) return
+  const words =
+    failed.length === 1
+      ? '1 producto no se guardó'
+      : `${failed.length} productos no se guardaron`
+  if (unmounted) {
+    persistDrafts()
+    toast.error(`${words}. Tu precio sigue en Precios para revisarlo.`)
+  } else if (!reviewOpen.value)
+    notice.value = {
+      tone: 'warning',
+      text: `${words}.`,
+      undo: showFailed,
+      undoLabel: 'Revisar los que faltan',
+    }
+}
+function refused(problem, { id, before }) {
+  for (const [code, was] of before) {
+    putBack(code, was)
+    results.delete(code)
+  }
+  if (outcome.value?.id === id) outcome.value = null
+  const words = `${problem.title}. ${problem.detail}`
+  if (unmounted) {
+    persistDrafts()
+    toast.error(words)
+  } else if (reviewOpen.value) saveProblem.value = problem
+  else notice.value = { tone: 'warning', text: words }
 }
 async function showFailed() {
   reviewOpen.value = false
-  const first = (outcome.value?.results || []).find((entry) => !entry.ok)
+  if (notice.value?.undo === showFailed) notice.value = null
+  const first = [...results.values()].find((entry) => !entry.ok)
   if (!first) return
   if (!rowCodes.value.includes(first.item))
     rowCodes.value = [first.item, ...rowCodes.value]
@@ -1558,5 +1695,8 @@ onMounted(() => {
   window.addEventListener('beforeunload', beforeUnload)
   start()
 })
-onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
+onBeforeUnmount(() => {
+  unmounted = true
+  window.removeEventListener('beforeunload', beforeUnload)
+})
 </script>

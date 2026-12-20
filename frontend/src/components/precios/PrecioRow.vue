@@ -136,6 +136,7 @@
               autocomplete="off"
               enterkeyhint="next"
               :disabled="!cell.can_write || kept"
+              :readonly="!!result?.saving"
               :placeholder="cell.rate ? String(cell.rate) : '0.00'"
               class="num h-11 w-full rounded-6 border bg-surface-base pl-7 pr-3 text-right text-base text-ink-gray-9 placeholder:text-ink-gray-4 disabled:bg-surface-gray-1 disabled:text-ink-gray-5"
               :class="
@@ -241,13 +242,20 @@
         </button>
       </div>
     </div>
+    <!-- Saving: the new price is already the row's; the line says so until the server answers. -->
     <p
       v-else-if="result?.ok"
-      class="mt-3 text-sm text-ink-green-8"
+      class="mt-3 text-sm"
+      :class="result.saving ? 'text-ink-gray-6' : 'text-ink-green-8'"
       role="status"
+      :data-precio-guardando="result.saving ? '' : undefined"
     >
       {{
-        result.kept ? 'Confirmado: el precio sigue igual.' : 'Precio guardado.'
+        result.saving
+          ? 'Guardando…'
+          : result.kept
+            ? 'Confirmado: el precio sigue igual.'
+            : 'Precio guardado.'
       }}
     </p>
 

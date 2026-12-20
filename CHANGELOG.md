@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-19 — Precios: «Guardar» shows «Listo» and the new prices at the tap (lane precios-al-toque, with doco; not deployed)
+
+- **Why (Marco 2026-12-19: «are there any other action button that is slow? fix it»; acciones-lentas productos-compras-3):** in Precios › «Revisar y guardar», «Guardar» spun until `precios.save` answered, then the saved products were read again and every view's count after them, before the row showed its new price (168 ms to «Listo», 261 ms to the row on the lab line, 12 runs; a phone adds two round trips).
+- **Change:**
+  - At the tap the sheet says «Listo» with what it is saving («Guardando el precio de 1 producto…», then «Guardé…» when the server answers), the rows take the new prices as today's with «Guardando…» where «Precio guardado.» will show, and they leave the pending bar. A row whose save is on its way takes no new price until it answers.
+  - The save runs in the page's queue (`useTapWrites`) with its request id and the list on screen; its answer carries the saved rows and the view counts (doco), so nothing is read after it, and a read that started before it ended keeps the saved row.
+  - A product the save refuses comes back on its row with the reason, its price as it is now and the worker's draft, and «Revisar los que faltan» shows when the answer lands (in the sheet, or over the list once the sheet is closed). A refusal of the whole save puts every draft back with its reason. A lost answer is sent again with the same request id (after 1 and 3 s); if it still does not come, the drafts are back with «No sabemos si se guardó» and «Guardar» sends the same id, which the server replays. «Imprimir etiquetas de los cambiados» waits for the save before it opens Etiquetas; a refusal that lands after the worker left says so in a toast and keeps the drafts for the next visit.
+- **Tests:** `preciosPage.test.js` › «Guardar» answers at the tap (Listo and the new price before the answer and no read after it, the next save against the answered revision, the labels after the save, a refused product back with its draft and reason, a whole refusal, a lost answer resent with the same id, an answer that never comes and the same id on the next «Guardar»). They fail on the code before.
+
 ## 2026-12-19 — Bandeja: «Aprobar y enviar», «Apartar» and «Descartar» on an acuse answer at the tap (lane acuses-al-toque, with doco_marketing; not deployed)
 
 - **Why (Marco 2026-12-19: «are there any other action button that is slow? fix it»; acciones-lentas bandeja-7, bandeja-8):** in «Por aprobar» and the conversation's strip, «Aprobar y enviar» turned into «…» and both buttons locked until the approve answered; the card stayed, its draft emptied, until the list was read again, and the count, the whole queue and the thread followed. «Descartar» locked the same way, and nothing put a discarded draft back.
