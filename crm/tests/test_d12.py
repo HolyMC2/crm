@@ -766,6 +766,8 @@ class TestCorreoAcceso(IntegrationTestCase):
 		self.assertNotIn("{{", draft["asunto"] + draft["cuerpo"])
 		listed = next(p for p in draft["plantillas"] if p["name"] == TEMPLATE)
 		self.assertNotIn("{{", listed["vista"])
+		# the list carries the filled template: a pick fills the sheet with no read
+		self.assertEqual((listed["asunto"], listed["cuerpo"]), (draft["asunto"], draft["cuerpo"]))
 		self.assertTrue(listed["encaja"])
 		self.assertTrue(draft["puede_enviar"])
 

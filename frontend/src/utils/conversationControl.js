@@ -78,3 +78,32 @@ export function needsReason(control, action) {
     ['take', 'release', 'reopen'].includes(action)
   )
 }
+
+// What the strip shows at the tap, before apply_control answers: who handles the
+// conversation once `action` is done. Only take, release and reopen move the
+// owner; any other action keeps what is on screen until the server says.
+export function controlAfter(control, action) {
+  if (!control?.name) return control
+  if (action === 'take')
+    return {
+      ...control,
+      control_state: 'Human',
+      human_owner: control.actor,
+      bot_enabled: 0,
+      manager_reason_required: false,
+      allowed_actions: ['take', 'transfer', 'release', 'pause', 'close'],
+      control_requests: [],
+    }
+  if (action === 'release' || action === 'reopen')
+    return {
+      ...control,
+      control_state: 'Human',
+      human_owner: null,
+      owner_name: null,
+      bot_enabled: 0,
+      manager_reason_required: false,
+      allowed_actions: ['take'],
+      control_requests: [],
+    }
+  return control
+}

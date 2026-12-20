@@ -39,11 +39,22 @@ import {
   whyLineOf,
 } from '@/components/Settings/Inbox/ringNow'
 import { useStubs } from './helpers/mockSwitch.js'
+import PostCallSheet from '@/components/doco/inbox/PostCallSheet.vue'
 
 const api = vi.hoisted(() => ({
   calls: [],
   call: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
+}))
+// «¿Cómo fue la llamada?»: its write, its toasts and the next-step ask it makes
+const postcall = vi.hoisted(() => ({
+  call: vi.fn(),
+  next: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn() },
+}))
+vi.mock('@/composables/useNextStep', async (importOriginal) => ({
+  ...(await importOriginal()),
+  requestNextStep: (...args) => postcall.next(...args),
 }))
 
 vi.mock('frappe-ui', async (importOriginal) =>
@@ -74,6 +85,10 @@ vi.mock('frappe-ui', async (importOriginal) =>
                 onInput: (e) => emit('update:modelValue', e.target.value),
               }),
         },
+      }),
+      postcall: () => ({
+        call: (...args) => postcall.call(...args),
+        toast: postcall.toast,
       }),
       inboxTools: async () => {
         const { h: render } = await import('vue')
@@ -1421,6 +1436,130 @@ describe('postcall', () => {
 
     it('defaults now to Date.now()', () => {
       expect(typeof tomorrow9Epoch()).toBe('number')
+    })
+  })
+
+  describe('the sheet answers at the tap', () => {
+    const ended = {
+      call_log: 'CALL-1',
+      direction: 'Outgoing',
+      duration: 95,
+      to: '+52 55 5010 0999',
+      reference_doctype: 'CRM Deal',
+      reference_name: 'CRM-DEAL-1',
+    }
+    let app = null
+    let el = null
+
+    afterEach(() => {
+      app?.unmount()
+      el?.remove()
+      app = el = null
+      vi.resetAllMocks()
+    })
+
+    async function openSheet() {
+      el = document.createElement('div')
+      document.body.append(el)
+      let sheet = null
+      app = createApp({
+        render: () => h(PostCallSheet, { ref: (r) => (sheet = r) }),
+      })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(el)
+      sheet.open(ended)
+      await nextTick()
+      // «Contestó», not «No contestó»
+      const chip = [...el.querySelectorAll('button[aria-pressed]')].find((b) =>
+        b.textContent.trim().endsWith('Contestó'),
+      )
+      chip.click()
+      await nextTick()
+      return sheet
+    }
+    const dialog = () =>
+      el.querySelector('[role="dialog"][aria-label="Llamada terminada"]')
+    const save = () =>
+      [...el.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Guardar')
+        .click()
+    function pending() {
+      let settle = null
+      postcall.call.mockImplementation(
+        (method) =>
+          new Promise((resolve, reject) => {
+            if (method.endsWith('log_outcome')) settle = { resolve, reject }
+            else resolve({ doco_call_outcome: '' })
+          }),
+      )
+      return () => settle
+    }
+
+    it('closes at the tap and asks for the next step; the outcome saves behind it', async () => {
+      const write = pending()
+      await openSheet()
+      save()
+      await nextTick()
+      expect(dialog()).toBeNull()
+      expect(postcall.next).toHaveBeenCalledWith({
+        deal: 'CRM-DEAL-1',
+        reason: 'call',
+      })
+      expect(postcall.call).toHaveBeenCalledWith(
+        'doco_marketing.api.postcall.log_outcome',
+        expect.objectContaining({ call: 'CALL-1', outcome: 'contesto' }),
+      )
+      expect(postcall.toast.success).not.toHaveBeenCalled()
+      write().resolve({ ok: true })
+      await vi.waitFor(() =>
+        expect(postcall.toast.success).toHaveBeenCalledWith('Guardado'),
+      )
+      expect(dialog()).toBeNull()
+    })
+
+    it('a refusal opens it again as chosen, with the reason', async () => {
+      const write = pending()
+      await openSheet()
+      save()
+      await nextTick()
+      expect(dialog()).toBeNull()
+      write().reject(
+        Object.assign(new Error('x'), {
+          exc_type: 'PermissionError',
+          messages: ['No tienes permiso para registrar esta llamada.'],
+        }),
+      )
+      await vi.waitFor(() => expect(dialog()).not.toBeNull())
+      expect(
+        dialog().querySelector('[data-postcall-problema]').textContent,
+      ).toContain('No tienes permiso para registrar esta llamada.')
+      expect(
+        dialog().querySelector('button[aria-pressed="true"]').textContent,
+      ).toContain('Contestó')
+      expect(postcall.toast.success).not.toHaveBeenCalled()
+    })
+
+    it('without an answer, the call log says it was kept before anything says no', async () => {
+      const write = pending()
+      await openSheet()
+      save()
+      await nextTick()
+      postcall.call.mockImplementation(async (method) =>
+        method === 'frappe.client.get_value'
+          ? { doco_call_outcome: 'contesto' }
+          : null,
+      )
+      write().reject(new TypeError('Failed to fetch'))
+      await vi.waitFor(() =>
+        expect(postcall.toast.success).toHaveBeenCalledWith('Guardado'),
+      )
+      expect(postcall.call).toHaveBeenCalledWith('frappe.client.get_value', {
+        doctype: 'CRM Call Log',
+        filters: 'CALL-1',
+        fieldname: 'doco_call_outcome',
+      })
+      expect(dialog()).toBeNull()
+      expect(postcall.toast.error).not.toHaveBeenCalled()
     })
   })
 

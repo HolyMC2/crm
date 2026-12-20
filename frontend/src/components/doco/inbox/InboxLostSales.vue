@@ -23,9 +23,9 @@
     <p v-if="problem" role="alert" class="mt-2 text-sm text-ink-red-7">
       {{ problem }}
     </p>
-    <ul v-if="drafts.length" class="mt-2 space-y-2">
+    <ul v-if="shown.length" class="mt-2 space-y-2">
       <li
-        v-for="row in drafts"
+        v-for="row in shown"
         :key="row.name"
         class="rounded-6 border border-outline-gray-2 p-2.5"
       >
@@ -40,7 +40,6 @@
             size="sm"
             :label="__('Discard', null, 'VentasPerdidas')"
             class="min-h-11 sm:min-h-8"
-            :loading="busy === row.name + ':discard'"
             @click="decide(row, 'discard')"
           />
           <Button
@@ -48,7 +47,6 @@
             variant="solid"
             :label="__('Confirm', null, 'VentasPerdidas')"
             class="min-h-11 sm:min-h-8"
-            :loading="busy === row.name + ':confirm'"
             @click="decide(row, 'confirm')"
           />
         </span>
@@ -63,10 +61,38 @@
     />
   </section>
 </template>
+<script>
+import { useTapWrites } from '@/composables/useTapWrites'
+
+// One queue for every conversation's card: a decided draft stays off any card
+// (this one mounted again, a read that crossed its write) until its write ends,
+// and comes back only when the server refuses it.
+const writes = useTapWrites()
+// «Deshacer» while the toast shows: the decision leaves only once it goes.
+export const UNDO_MS = 4000
+// draft name → { send, cancel } of a decision still inside its window
+const waiting = new Map()
+// Leaving the app does not take a decision with it: what waits goes now.
+function sendWaiting() {
+  for (const { send } of [...waiting.values()]) send()
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', sendWaiting)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') sendWaiting()
+  })
+}
+</script>
 <script setup>
-import { defineAsyncComponent, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from 'vue'
 import { Button, toast } from 'frappe-ui'
-import { comprasApi, problemOf } from '@/composables/useCompras'
+import { comprasApi, outcomeUnknown, problemOf } from '@/composables/useCompras'
 
 const LostSaleSheet = defineAsyncComponent(
   () => import('@/components/compras/LostSaleSheet.vue'),
@@ -80,17 +106,26 @@ const props = defineProps({
 const API = 'doco.workspaces.ventas_perdidas.'
 const allowed = ref(false)
 const drafts = ref([])
+// the write generation the drafts were read at
+const readAt = ref(0)
+const shown = computed(() =>
+  drafts.value.filter((row) => !writes.isHidden(row.name, readAt.value)),
+)
 const problem = ref('')
-const busy = ref('')
 const sheetOpen = ref(false)
+let alive = true
+onBeforeUnmount(() => (alive = false))
 
 async function load() {
   problem.value = ''
+  const from = writes.readFrom()
   try {
     drafts.value = await comprasApi(API + 'drafts', {
       reference_doctype: props.doctype,
       reference_name: props.name,
     })
+    readAt.value = from
+    writes.release(from)
     allowed.value = true
   } catch (error) {
     const got = problemOf(error)
@@ -102,21 +137,62 @@ async function load() {
   }
 }
 
-async function decide(row, action) {
-  busy.value = `${row.name}:${action}`
+// The row leaves at the tap and the toast offers «Deshacer»; the decision goes
+// to the server when the toast does, in its turn, and nothing is read again.
+function decide(row, action) {
+  if (waiting.has(row.name) || writes.pending.has(row.name)) return
   problem.value = ''
+  writes.hide(row.name)
+  const where = { reference_doctype: props.doctype, reference_name: props.name }
+  let timer = null
+  const send = () => {
+    clearTimeout(timer)
+    waiting.delete(row.name)
+    writes.pending.add(row.name)
+    writes.run(() => write(row, action, where), { settle: false })
+  }
+  const cancel = () => {
+    if (waiting.get(row.name)?.send !== send) return
+    clearTimeout(timer)
+    waiting.delete(row.name)
+    writes.show(row.name)
+  }
+  timer = setTimeout(send, UNDO_MS)
+  waiting.set(row.name, { send, cancel })
+  toast.success(
+    action === 'confirm'
+      ? __('Confirmed: it counts as demand', null, 'VentasPerdidas')
+      : __('Discarded', null, 'VentasPerdidas'),
+    {
+      duration: UNDO_MS,
+      action: { label: __('Undo'), onClick: cancel },
+    },
+  )
+}
+
+async function write(row, action, where) {
   try {
     await comprasApi(API + action, { name: row.name })
-    toast.success(
-      action === 'confirm'
-        ? __('Confirmed: it counts as demand', null, 'VentasPerdidas')
-        : __('Discarded', null, 'VentasPerdidas'),
-    )
-    await load()
+    writes.leaves(row.name)
   } catch (error) {
-    problem.value = problemOf(error).detail
+    // no answer: the conversation's drafts say whether it went
+    if (outcomeUnknown(error)) {
+      const rows = await comprasApi(API + 'drafts', where).catch(() => null)
+      if (rows && !rows.some((r) => r.name === row.name)) {
+        writes.leaves(row.name)
+        return
+      }
+    }
+    writes.show(row.name)
+    const detail = problemOf(error).detail
+    const here =
+      alive &&
+      props.doctype === where.reference_doctype &&
+      props.name === where.reference_name
+    if (here) problem.value = detail
+    else toast.error(detail)
   } finally {
-    busy.value = ''
+    writes.pending.delete(row.name)
   }
 }
 

@@ -142,7 +142,9 @@ import {
 } from '@/utils/comprasLoop'
 import NivelesSugerencias from '@/components/compras/niveles/NivelesSugerencias.vue'
 import NivelesPerdidas from '@/components/compras/niveles/NivelesPerdidas.vue'
-import InboxLostSales from '@/components/doco/inbox/InboxLostSales.vue'
+import InboxLostSales, {
+  UNDO_MS,
+} from '@/components/doco/inbox/InboxLostSales.vue'
 import CompraHoy from '@/pages/CompraHoy.vue'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -446,6 +448,72 @@ describe('the chat’s «No lo tenía»', () => {
     const sheet = root.querySelector('[data-lost-sheet]')
     expect(sheet.dataset.lostSheet).toBe('WhatsApp')
     expect(sheet.textContent).toBe('CRM-DEAL-1')
+  })
+
+  describe('a draft decided at the tap', () => {
+    const where = { doctype: 'CRM Deal', name: 'CRM-DEAL-1' }
+    const draft = (name) => ({ name, title: `Funda ${name}` })
+    afterEach(() => vi.useRealTimers())
+
+    async function withDraft(name, answer) {
+      state.api.mockImplementation(async (method, args) => {
+        if (method.endsWith('.drafts')) return [draft(name)]
+        return answer(method, args)
+      })
+      await mount(InboxLostSales, where)
+      expect(root.textContent).toContain(`Funda ${name}`)
+      vi.useFakeTimers()
+    }
+
+    it('leaves with «Deshacer» and goes to the server when the toast does, with no read after', async () => {
+      await withDraft('VP-7', async () => ({ status: 'Confirmada' }))
+      button('Confirm').click()
+      await nextTick()
+      expect(root.textContent).not.toContain('Funda VP-7')
+      expect(calls('ventas_perdidas.confirm')).toHaveLength(0)
+      expect(state.toast.success).toHaveBeenCalledWith(
+        'Confirmed: it counts as demand',
+        expect.objectContaining({
+          duration: UNDO_MS,
+          action: expect.objectContaining({ label: 'Undo' }),
+        }),
+      )
+      await vi.advanceTimersByTimeAsync(UNDO_MS)
+      expect(calls('ventas_perdidas.confirm')[0][1]).toEqual({ name: 'VP-7' })
+      expect(calls('.drafts')).toHaveLength(1)
+      expect(root.textContent).not.toContain('Funda VP-7')
+    })
+
+    it('«Deshacer» puts it back and sends nothing', async () => {
+      await withDraft('VP-8', async () => ({ status: 'Descartada' }))
+      button('Discard').click()
+      await nextTick()
+      expect(root.textContent).not.toContain('Funda VP-8')
+      state.toast.success.mock.calls[0][1].action.onClick()
+      await nextTick()
+      expect(root.textContent).toContain('Funda VP-8')
+      await vi.advanceTimersByTimeAsync(UNDO_MS)
+      expect(calls('ventas_perdidas.discard')).toHaveLength(0)
+    })
+
+    it('a refusal brings it back with the reason', async () => {
+      await withDraft('VP-9', async () => {
+        throw Object.assign(new Error('confirm'), {
+          status: 417,
+          exc_type: 'ValidationError',
+          messages: ['Esa venta perdida ya está «Confirmada»; no cambia.'],
+        })
+      })
+      button('Confirm').click()
+      await nextTick()
+      expect(root.textContent).not.toContain('Funda VP-9')
+      await vi.advanceTimersByTimeAsync(UNDO_MS)
+      await nextTick()
+      expect(root.textContent).toContain('Funda VP-9')
+      expect(root.querySelector('[role=alert]').textContent).toContain(
+        'Esa venta perdida ya está «Confirmada»; no cambia.',
+      )
+    })
   })
 })
 

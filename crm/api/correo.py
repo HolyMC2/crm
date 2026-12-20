@@ -576,7 +576,7 @@ def _render(plantilla, doc):
 
 
 def _plantillas(doc):
-	"""Email Templates the worker can read, each previewed against this record; the ones that do not fill in are left out and counted, English or other-document ones are left out (`plantilla_visible`)."""
+	"""Email Templates the worker can read, each filled with this record (subject and body, so the sheet fills a pick on the device); the ones that do not fill in are left out and counted, English or other-document ones are left out (`plantilla_visible`)."""
 	usadas = Counter(
 		frappe.get_all(
 			"Communication",
@@ -609,6 +609,7 @@ def _plantillas(doc):
 				"name": name,
 				"label": _(name),
 				"asunto": filled["asunto"],
+				"cuerpo": filled["cuerpo"],
 				"vista": resumen[: SNIPPET - 1] + "…" if len(resumen) > SNIPPET else resumen,
 				"usada": usadas.get(name, 0),
 				"encaja": encaja(fuente, campos),

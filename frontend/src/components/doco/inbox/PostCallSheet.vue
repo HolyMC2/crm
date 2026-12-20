@@ -6,7 +6,9 @@
   "call back tomorrow 9:00" follow-up, then Guardar/Omitir.
 
   Self-contained: emits nothing outside itself, drives its own open state, calls
-  doco_marketing.api.postcall.log_outcome directly. Reuses the .sheet-in entrance
+  doco_marketing.api.postcall.log_outcome directly. «Guardar» closes the sheet at
+  the tap and the outcome saves behind it; a refusal opens it again as chosen,
+  with the reason. Reuses the .sheet-in entrance
   (index.css) — bottom sheet on mobile, floating card bottom-right on desktop.
 
   The note is rendered nowhere here (it's sent to the server, which escapes it);
@@ -109,6 +111,16 @@
         }}</span>
       </button>
 
+      <!-- a refused save comes back as chosen, with why, right over the buttons -->
+      <p
+        v-if="problem"
+        role="alert"
+        class="mt-3 text-[12.5px] text-ink-red-7"
+        data-postcall-problema
+      >
+        {{ problem }}
+      </p>
+
       <!-- actions -->
       <div class="mt-3.5 flex gap-2">
         <button
@@ -121,10 +133,10 @@
         <button
           type="button"
           class="press flex-1 rounded-7 bg-surface-gray-10 py-2 text-[13px] font-semibold text-ink-base disabled:opacity-40"
-          :disabled="!outcome || saving"
+          :disabled="!outcome"
           @click="save"
         >
-          {{ saving ? __('Guardando…') : __('Guardar') }}
+          {{ __('Guardar') }}
         </button>
       </div>
     </div>
@@ -132,8 +144,10 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
 import { requestNextStep } from '@/composables/useNextStep'
+import { useTapWrites } from '@/composables/useTapWrites'
+import { errorText } from '@/utils/errorText'
 import { call, toast } from 'frappe-ui'
 import {
   OUTCOMES,
@@ -150,7 +164,11 @@ let _restoreFocus = null
 const outcome = ref('')
 const note = ref('')
 const createTask = ref(false)
-const saving = ref(false)
+const problem = ref('')
+// the sheet closes at the tap; its outcome saves behind it, one at a time
+const writes = useTapWrites()
+let alive = true
+onBeforeUnmount(() => (alive = false))
 
 const directionLabel = computed(() =>
   payload.value?.direction === 'Incoming' ? __('Entrante') : __('Saliente'),
@@ -166,11 +184,15 @@ const counterpart = computed(() => {
 // Called by the inbox page's `doco_marketing:call_ended` socket handler.
 function open(callPayload) {
   if (!callPayload?.call_log) return
+  show(callPayload, { outcome: '', note: '', createTask: false, problem: '' })
+}
+
+function show(callPayload, chosen) {
   payload.value = callPayload
-  outcome.value = ''
-  note.value = ''
-  createTask.value = false
-  saving.value = false
+  outcome.value = chosen.outcome
+  note.value = chosen.note
+  createTask.value = chosen.createTask
+  problem.value = chosen.problem
   visible.value = true
   _restoreFocus = document.activeElement
   nextTick(() => sheetEl.value?.focus())
@@ -196,29 +218,62 @@ function skip() {
   askNextStep(ended, false)
 }
 
-async function save() {
-  if (!outcome.value || saving.value || !payload.value) return
-  saving.value = true
+// The server said no with a reason; no answer at all (offline, a proxy error) may have saved.
+const saidNo = (error) =>
+  typeof error?.exc_type === 'string' &&
+  error.exc_type !== 'TooManyRequestsError'
+
+// Without an answer, the call log says whether the outcome was kept.
+async function keptOn(callLog, chosen) {
   try {
-    await call('doco_marketing.api.postcall.log_outcome', {
-      call: payload.value.call_log,
-      outcome: outcome.value,
-      note: note.value || undefined,
-      create_task: createTask.value ? 1 : 0,
-      task_due_epoch: createTask.value ? tomorrow9Epoch() : undefined,
+    const row = await call('frappe.client.get_value', {
+      doctype: 'CRM Call Log',
+      filters: callLog,
+      fieldname: 'doco_call_outcome',
     })
-    toast.success(
-      createTask.value ? __('Guardado — tarea creada') : __('Guardado'),
-    )
-    const ended = payload.value
-    const created = createTask.value
-    close()
-    askNextStep(ended, created)
-  } catch (e) {
-    toast.error(e.messages?.[0] || __('No se pudo guardar'))
-  } finally {
-    saving.value = false
+    return row?.doco_call_outcome === chosen
+  } catch {
+    return false
   }
+}
+
+// Closes at the tap and asks for the next step; the outcome saves behind them.
+// A refusal opens the sheet again as it was chosen, with the server's reason.
+function save() {
+  if (!outcome.value || !payload.value || !visible.value) return
+  const ended = payload.value
+  const chosen = {
+    outcome: outcome.value,
+    note: note.value,
+    createTask: createTask.value,
+  }
+  close()
+  askNextStep(ended, chosen.createTask)
+  return writes.run(
+    async () => {
+      try {
+        await call('doco_marketing.api.postcall.log_outcome', {
+          call: ended.call_log,
+          outcome: chosen.outcome,
+          note: chosen.note || undefined,
+          create_task: chosen.createTask ? 1 : 0,
+          task_due_epoch: chosen.createTask ? tomorrow9Epoch() : undefined,
+        })
+      } catch (e) {
+        if (saidNo(e) || !(await keptOn(ended.call_log, chosen.outcome))) {
+          const reason = errorText(e, __('No se pudo guardar'))
+          if (alive && !visible.value)
+            show(ended, { ...chosen, problem: reason })
+          else toast.error(reason)
+          return
+        }
+      }
+      toast.success(
+        chosen.createTask ? __('Guardado — tarea creada') : __('Guardado'),
+      )
+    },
+    { settle: false },
+  )
 }
 
 defineExpose({ open })

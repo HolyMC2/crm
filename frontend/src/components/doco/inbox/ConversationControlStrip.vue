@@ -66,7 +66,13 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { call, toast } from 'frappe-ui'
 import { globalStore } from '@/stores/global'
-import { controlView, needsReason } from '@/utils/conversationControl'
+import { useTapWrites } from '@/composables/useTapWrites'
+import {
+  controlAfter,
+  controlView,
+  needsReason,
+} from '@/utils/conversationControl'
+import { errorText } from '@/utils/errorText'
 import { afterThread } from '@/utils/threadGate'
 
 const props = defineProps({
@@ -78,9 +84,12 @@ const props = defineProps({
 const emit = defineEmits(['changed'])
 
 const control = ref(null)
-const busy = ref(false)
 const reasonFor = ref('')
 const reason = ref('')
+// A change shows at the tap; its write queues, and one quiet read of the
+// control follows the run (the actions a person may take come from it).
+const writes = useTapWrites({ settle: () => load() })
+const busy = computed(() => writes.pending.size > 0)
 const view = computed(() => controlView(control.value, __))
 const toneClass = computed(
   () =>
@@ -92,6 +101,13 @@ const toneClass = computed(
     })[view.value?.tone] || 'bg-surface-gray-2 text-ink-gray-7',
 )
 
+const readArgs = () => ({
+  reference_doctype: props.referenceDoctype,
+  reference_name: props.referenceName,
+  phone: props.phone,
+  whatsapp_account: props.whatsappAccount || undefined,
+})
+
 let seq = 0
 async function load() {
   const mine = ++seq
@@ -99,17 +115,18 @@ async function load() {
     control.value = null
     return
   }
+  const from = writes.readFrom()
+  // a read that crossed a write paints nothing: the read after the run does
+  const current = () => mine === seq && writes.isFresh(from)
   try {
-    const result = await call('crm.api.outbox_bridge.thread_control', {
-      reference_doctype: props.referenceDoctype,
-      reference_name: props.referenceName,
-      phone: props.phone,
-      whatsapp_account: props.whatsappAccount || undefined,
-    })
-    if (mine === seq) control.value = result
+    const result = await call(
+      'crm.api.outbox_bridge.thread_control',
+      readArgs(),
+    )
+    if (current()) control.value = result
   } catch {
     // The strip is advisory; the composer still explains any refused send.
-    if (mine === seq) control.value = null
+    if (current()) control.value = null
   }
 }
 
@@ -119,32 +136,70 @@ function choose(action) {
   else apply(action)
 }
 
-async function apply(action, why) {
-  if (busy.value || !control.value?.name) return
-  busy.value = true
-  try {
-    await call('crm.api.conversations.apply_control', {
-      name: control.value.name,
-      action,
-      expected_generation: control.value.generation,
-      command_id: crypto.randomUUID(),
-      reason: why?.trim() || undefined,
-    })
-    reasonFor.value = ''
-    emit('changed')
-  } catch (error) {
-    toast.error(
-      error?.messages?.[0] ||
-        __('La conversación cambió. Revisa su estado y vuelve a intentarlo.'),
-    )
-  } finally {
-    busy.value = false
-    await load()
+// The server said no with a reason; no answer at all may have applied it.
+const saidNo = (error) =>
+  typeof error?.exc_type === 'string' &&
+  error.exc_type !== 'TooManyRequestsError'
+
+// The new owner shows at the tap, and the write carries the generation that
+// was on screen. A refusal (the conversation changed meanwhile) puts the strip
+// back as it was, with the server's sentence.
+function apply(action, why) {
+  const before = control.value
+  if (busy.value || !before?.name) return
+  const request = {
+    name: before.name,
+    action,
+    expected_generation: before.generation,
+    command_id: crypto.randomUUID(),
+    reason: why?.trim() || undefined,
   }
+  const shown = controlAfter(before, action)
+  reasonFor.value = ''
+  control.value = shown
+  writes.pending.add(before.name)
+  return writes.run(async () => {
+    const here = () => control.value?.name === before.name
+    try {
+      const out = await call('crm.api.conversations.apply_control', request)
+      if (here()) control.value = { ...control.value, ...out }
+      emit('changed')
+    } catch (error) {
+      if (!saidNo(error)) {
+        // no answer: the control read again says whether it went through
+        const now = await call(
+          'crm.api.outbox_bridge.thread_control',
+          readArgs(),
+        ).catch(() => null)
+        if (
+          now?.generation > before.generation &&
+          now.control_state === shown.control_state &&
+          now.human_owner === shown.human_owner
+        ) {
+          if (here()) control.value = now
+          emit('changed')
+          return
+        }
+      }
+      if (here()) control.value = before
+      toast.error(
+        errorText(
+          error,
+          __('La conversación cambió. Revisa su estado y vuelve a intentarlo.'),
+        ),
+      )
+    } finally {
+      writes.pending.delete(before.name)
+    }
+  })
 }
 
+// Another person's change (or this tab's own, once its answer is in) reads the
+// control again; the echo of a generation already on screen reads nothing.
 function onUpdated(event) {
-  if (event?.name && event.name === control.value?.name) load()
+  if (!event?.name || event.name !== control.value?.name) return
+  if (event.generation && event.generation <= control.value.generation) return
+  load()
 }
 
 watch(

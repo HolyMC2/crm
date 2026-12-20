@@ -692,6 +692,85 @@ describe('conversationControlStrip', () => {
         }),
       )
     })
+
+    const reads = () =>
+      call.mock.calls.filter(([m]) => m.endsWith('thread_control')).length
+
+    it('shows the new owner at the tap, writes with the generation on screen, and reads once after', async () => {
+      let current = bot
+      let answer = null
+      call.mockImplementation((method) =>
+        method.endsWith('thread_control')
+          ? Promise.resolve(current)
+          : new Promise((resolve) => (answer = resolve)),
+      )
+      const el = await mount()
+      await vi.waitFor(() =>
+        expect(el.textContent).toContain(
+          'El asistente atiende esta conversación',
+        ),
+      )
+      const before = reads()
+      ;[...el.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Tomar control'))
+        .click()
+      await nextTick()
+      expect(el.textContent).toContain('Atiendes tú esta conversación')
+      expect(call).toHaveBeenCalledWith(
+        'crm.api.conversations.apply_control',
+        expect.objectContaining({ action: 'take', expected_generation: 4 }),
+      )
+      current = {
+        ...bot,
+        control_state: 'Human',
+        human_owner: 'ana@x.invalid',
+        generation: 5,
+        allowed_actions: ['take', 'transfer', 'release', 'pause', 'close'],
+        manager_reason_required: false,
+      }
+      answer({
+        name: 'conv-1',
+        control_state: 'Human',
+        human_owner: 'ana@x.invalid',
+        generation: 5,
+      })
+      await vi.waitFor(() => expect(reads()).toBe(before + 1))
+      // the echo of the generation already on screen reads nothing
+      h2.handlers.crm_conversation_updated({ name: 'conv-1', generation: 5 })
+      await nextTick()
+      expect(reads()).toBe(before + 1)
+      expect(el.textContent).toContain('Atiendes tú esta conversación')
+    })
+
+    it('a refused change puts the strip back as it was, with the server’s sentence', async () => {
+      let refuse = null
+      call.mockImplementation((method) =>
+        method.endsWith('thread_control')
+          ? Promise.resolve(bot)
+          : new Promise((_, reject) => (refuse = reject)),
+      )
+      const el = await mount()
+      await vi.waitFor(() =>
+        expect(el.textContent).toContain(
+          'El asistente atiende esta conversación',
+        ),
+      )
+      ;[...el.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Tomar control'))
+        .click()
+      await nextTick()
+      expect(el.textContent).toContain('Atiendes tú esta conversación')
+      refuse({
+        exc_type: 'TimestampMismatchError',
+        messages: ['La conversación cambió. Recárgala antes de reintentar.'],
+      })
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'La conversación cambió. Recárgala antes de reintentar.',
+        ),
+      )
+      expect(el.textContent).toContain('El asistente atiende esta conversación')
+    })
   })
 })
 

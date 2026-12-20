@@ -99,8 +99,14 @@ vi.mock('frappe-ui', async (importOriginal) =>
       'd12-correo': () => ({
         call: (method, params) => {
           calls2.push({ method, params })
-          return Promise.resolve({})
+          return mail.reply ? mail.reply(method, params) : Promise.resolve({})
         },
+        toast: Object.fromEntries(
+          ['success', 'error', 'loading', 'dismiss'].map((kind) => [
+            kind,
+            (text, data) => mail.toasts.push([kind, text, data]),
+          ]),
+        ),
       }),
       'd12-masivo': () => ({
         call: async (url, args) => {
@@ -135,12 +141,65 @@ vi.mock('frappe-ui', async (importOriginal) =>
 )
 
 const calls2 = []
+// Correo's sheets in the browser: the server's answers, the toasts, the route
+const mail = vi.hoisted(() => ({
+  reply: null,
+  toasts: [],
+  route: { params: {} },
+}))
 
 const state = vi.hoisted(() => ({ calls: [], replies: {}, toasts: [] }))
 
 vi.mock('@/components/ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
     {
+      'd12-correo': async () => {
+        const { h } = await import('vue')
+        const plain = (tag) => ({
+          props: ['title', 'status', 'state'],
+          setup: (props) => () => h(tag, props.title || props.status || ''),
+        })
+        return {
+          AppBar: plain('header'),
+          EmptyState: plain('div'),
+          StatusChip: plain('span'),
+          BottomSheet: {
+            props: ['open', 'title', 'subtitle'],
+            setup:
+              (props, { slots }) =>
+              () =>
+                props.open
+                  ? h('div', { role: 'dialog', 'data-sheet': props.title }, [
+                      slots.header?.(),
+                      slots.default?.(),
+                      slots.actions?.(),
+                    ])
+                  : null,
+          },
+          ListRow: {
+            props: [
+              'title',
+              'subtitle',
+              'meta',
+              'avatar',
+              'icon',
+              'selected',
+              'subtitleLines',
+              'strong',
+              'to',
+              'href',
+            ],
+            setup:
+              (props, { attrs }) =>
+              () =>
+                h(
+                  attrs.onClick ? 'button' : 'div',
+                  { 'data-row': props.title, onClick: attrs.onClick },
+                  props.title,
+                ),
+          },
+        }
+      },
       'd12-masivo': async () => {
         const { h } = await import('vue')
         return {
@@ -267,6 +326,19 @@ const state2 = vi.hoisted(() => ({
 vi.mock('vue-router', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
     {
+      'd12-correo': async () => {
+        const { h } = await import('vue')
+        return {
+          useRoute: () => mail.route,
+          RouterLink: {
+            props: ['to'],
+            setup:
+              (_p, { slots }) =>
+              () =>
+                h('a', slots.default?.()),
+          },
+        }
+      },
       'd12-scripts': () => ({
         useRoute: () => ({ query: state2.query }),
         useRouter: () => ({ replace: ({ query }) => (state2.query = query) }),
@@ -878,6 +950,263 @@ describe('d12-correo', async () => {
       )
       expect(emptyCopy({ vista: 'enviados' }).title).toBe('Aún no hay enviados')
       expect(emptyCopy({ buscar: 'taecel' }).message).toMatch(/taecel/)
+    })
+  })
+
+  describe('the sheets answer at the tap', async () => {
+    const { default: CorreoSheet } = await import(
+      '@/components/correo/CorreoSheet.vue'
+    )
+    const { default: CorreoMensaje } = await import('@/pages/CorreoMensaje.vue')
+    const DRAFT = {
+      doctype: 'Sales Invoice',
+      name: 'SINV-1',
+      etiqueta: 'Factura',
+      titulo: 'Ana López',
+      para: [{ email: 'ana@x.mx', nombre: 'Ana López' }],
+      asunto: 'Factura SINV-1',
+      cuerpo: 'Hola Ana',
+      plantillas: [
+        {
+          name: 'Seguimiento',
+          label: 'Seguimiento',
+          asunto: 'Tu factura SINV-1',
+          cuerpo: 'Hola Ana, va tu factura.',
+          vista: 'Tu factura SINV-1 · Hola Ana…',
+          encaja: true,
+        },
+      ],
+      formatos: [],
+      puede_enviar: true,
+      remitente: null,
+    }
+    const MAIL = {
+      name: 'MAIL-1',
+      asunto: 'Hola',
+      de: { correo: 'ana@x.mx', nombre: 'Ana López' },
+      para: [],
+      cc: [],
+      fecha: '2026-12-19 10:00:00',
+      texto: 'Hola',
+      html: '',
+      adjuntos: [],
+      hilo: [],
+      leido: true,
+      documento: null,
+      puede_responder: true,
+      puede_vincular: true,
+      puede_marcar: false,
+      responder: {
+        para: ['ana@x.mx'],
+        asunto: 'Re: Hola',
+        doctype: 'Sales Invoice',
+        name: 'SINV-1',
+      },
+    }
+    const cleanups = []
+    afterEach(() => {
+      cleanups.splice(0).forEach((fn) => fn())
+      mail.reply = null
+      mail.toasts.length = 0
+      calls2.length = 0
+    })
+    const said = (method) => calls2.filter((c) => c.method.endsWith(method))
+    async function settle() {
+      for (let i = 0; i < 4; i++) {
+        await Promise.resolve()
+        await nextTick()
+      }
+    }
+    function later() {
+      const out = {}
+      out.promise = new Promise((resolve, reject) =>
+        Object.assign(out, { resolve, reject }),
+      )
+      return out
+    }
+    async function mountIt(component, props) {
+      const el = document.createElement('div')
+      document.body.append(el)
+      const app = createApp({ render: () => h(component, props) })
+      app.mount(el)
+      cleanups.push(() => {
+        app.unmount()
+        el.remove()
+      })
+      await settle()
+      return el
+    }
+    function sheetOn(extra = {}) {
+      const props = reactive({
+        open: true,
+        doctype: 'Sales Invoice',
+        name: 'SINV-1',
+        reply: { para: ['ana@x.mx'], asunto: 'Re: Hola', en_respuesta_a: 'M1' },
+        draft: () => Promise.resolve(DRAFT),
+        onSent: vi.fn(),
+        ...extra,
+      })
+      props['onUpdate:open'] = (value) => (props.open = value)
+      return props
+    }
+    const typeIn = async (el, selector, value) => {
+      const field = el.querySelector(selector)
+      field.value = value
+      field.dispatchEvent(new Event('input'))
+      await nextTick()
+    }
+    const tap = async (el, selector) => {
+      el.querySelector(selector).click()
+      await nextTick()
+    }
+
+    it('opens on the draft the page read with the mail, with no read of its own', async () => {
+      const props = sheetOn()
+      const el = await mountIt(CorreoSheet, props)
+      expect(said('borrador')).toEqual([])
+      expect(el.querySelector('[data-testid="correo-redactar"]')).not.toBeNull()
+      expect(el.querySelector('[data-testid="correo-asunto"]').value).toBe(
+        'Re: Hola',
+      )
+    })
+
+    it('fills a template on the device from the list', async () => {
+      const el = await mountIt(CorreoSheet, sheetOn())
+      await tap(el, '[data-testid="correo-plantilla"]')
+      ;[...el.querySelectorAll('[data-row]')]
+        .find((row) => row.dataset.row === 'Seguimiento')
+        .click()
+      await nextTick()
+      expect(el.querySelector('[data-testid="correo-asunto"]').value).toBe(
+        'Tu factura SINV-1',
+      )
+      expect(el.querySelector('[data-testid="correo-cuerpo"]').value).toBe(
+        'Hola Ana, va tu factura.',
+      )
+      expect(said('borrador')).toEqual([])
+    })
+
+    it('«Enviar» closes at the tap and says «Enviando…» until the server answers', async () => {
+      const sent = later()
+      mail.reply = (method) =>
+        method.endsWith('enviar') ? sent.promise : Promise.resolve({})
+      const props = sheetOn()
+      const el = await mountIt(CorreoSheet, props)
+      await typeIn(el, '[data-testid="correo-cuerpo"]', 'Gracias')
+      await tap(el, '[data-testid="correo-revisar-btn"]')
+      await tap(el, '[data-testid="correo-enviar"]')
+      expect(props.open).toBe(false)
+      expect(said('enviar')).toHaveLength(1)
+      expect(mail.toasts.map(([kind, text]) => [kind, text])).toEqual([
+        ['loading', 'Enviando…'],
+      ])
+      sent.resolve({ comunicacion: 'C-1', para: ['ana@x.mx'] })
+      await settle()
+      expect(mail.toasts.at(-1)[0]).toBe('success')
+      expect(mail.toasts.at(-1)[1]).toBe('Enviado a Ana López')
+      expect(props.onSent).toHaveBeenCalled()
+    })
+
+    it('a refused send opens the sheet again on what was sent, with the reason, and sends again with the same key', async () => {
+      const first = later()
+      mail.reply = (method) =>
+        method.endsWith('enviar') ? first.promise : Promise.resolve({})
+      const props = sheetOn()
+      const el = await mountIt(CorreoSheet, props)
+      await typeIn(el, '[data-testid="correo-cuerpo"]', 'Gracias')
+      await tap(el, '[data-testid="correo-revisar-btn"]')
+      await tap(el, '[data-testid="correo-enviar"]')
+      expect(props.open).toBe(false)
+      first.reject(
+        Object.assign(new Error('enviar'), {
+          exc_type: 'ValidationError',
+          messages: ['Revisa este correo: ana@x'],
+        }),
+      )
+      await settle()
+      expect(props.open).toBe(true)
+      expect(el.querySelector('[data-testid="correo-revisar"]')).not.toBeNull()
+      expect(
+        el.querySelector('[data-testid="correo-error"]').textContent,
+      ).toContain('Revisa este correo: ana@x')
+      expect(el.textContent).toContain('Gracias')
+      await tap(el, '[data-testid="correo-enviar"]')
+      const [one, two] = said('enviar')
+      expect(two.params.request_id).toBe(one.params.request_id)
+    })
+
+    it('the mail page reads the reply’s draft with the mail, and «Responder» opens on it', async () => {
+      mail.route = { params: { name: 'MAIL-1' } }
+      mail.reply = (method) =>
+        Promise.resolve(
+          method.endsWith('mensaje')
+            ? MAIL
+            : method.endsWith('borrador')
+              ? DRAFT
+              : {},
+        )
+      const el = await mountIt(CorreoMensaje, {})
+      expect(said('borrador').map((c) => c.params)).toEqual([
+        { doctype: 'Sales Invoice', name: 'SINV-1' },
+      ])
+      await tap(el, '[data-testid="correo-responder"]')
+      await vi.waitFor(() =>
+        expect(
+          el.querySelector('[data-testid="correo-redactar"]'),
+        ).not.toBeNull(),
+      )
+      expect(said('borrador')).toHaveLength(1)
+    })
+
+    it('«Vincular» shows the card and closes at the tap; a refusal opens it again on the choice, with the reason', async () => {
+      mail.route = { params: { name: 'MAIL-1' } }
+      const link = later()
+      mail.reply = (method) => {
+        if (method.endsWith('mensaje')) return Promise.resolve(MAIL)
+        if (method.endsWith('documentos.search'))
+          return Promise.resolve([
+            {
+              doctype: 'Sales Invoice',
+              name: 'SINV-9',
+              title: 'Beto Ruiz',
+              status: 'Paid',
+              amount: 100,
+              currency: 'MXN',
+            },
+          ])
+        if (method.endsWith('vincular')) return link.promise
+        return Promise.resolve({})
+      }
+      const el = await mountIt(CorreoMensaje, {})
+      await tap(el, '[data-testid="correo-vincular"]')
+      await typeIn(el, '[data-testid="correo-vincular-buscar"]', 'SINV-9')
+      await vi.waitFor(() =>
+        expect(el.querySelector('[data-row="Beto Ruiz"]')).not.toBeNull(),
+      )
+      await tap(el, '[data-row="Beto Ruiz"]')
+      await tap(el, '[data-testid="correo-vincular-confirmar"]')
+      expect(el.querySelector('[data-sheet]')).toBeNull()
+      expect(
+        el.querySelector('[data-testid="correo-tarjeta"]').textContent,
+      ).toContain('Beto Ruiz')
+      expect(said('vincular')[0].params).toEqual({
+        name: 'MAIL-1',
+        doctype: 'Sales Invoice',
+        docname: 'SINV-9',
+      })
+      link.reject(
+        Object.assign(new Error('vincular'), {
+          exc_type: 'PermissionError',
+          messages: ['Tu usuario no puede cambiar este correo.'],
+        }),
+      )
+      await settle()
+      expect(el.querySelector('[data-testid="correo-tarjeta"]')).toBeNull()
+      const sheet = el.querySelector('[data-sheet="¿Vincular este correo?"]')
+      expect(sheet.textContent).toContain('Beto Ruiz')
+      expect(sheet.textContent).toContain(
+        'Tu usuario no puede cambiar este correo.',
+      )
     })
   })
 

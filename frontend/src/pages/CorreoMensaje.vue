@@ -193,7 +193,7 @@
         type="button"
         :class="PILL"
         data-testid="correo-responder"
-        @click="replyOpen = true"
+        @click="openReply"
       >
         <svg
           viewBox="0 0 24 24"
@@ -225,7 +225,7 @@
     </div>
 
     <CorreoSheet
-      v-if="m && replyOpen"
+      v-if="m && replyMounted"
       v-model:open="replyOpen"
       :doctype="m.responder.doctype"
       :name="m.responder.name"
@@ -235,6 +235,7 @@
         asunto: m.responder.asunto,
         en_respuesta_a: m.name,
       }"
+      :draft="replyDraft"
       @sent="load"
     />
 
@@ -243,7 +244,6 @@
       :title="linkChoice ? '¿Vincular este correo?' : 'Vincular a un documento'"
       :subtitle="linkChoice ? '' : 'Busca por número o por cliente'"
       :flush="!linkChoice"
-      :dismissible="!linking"
     >
       <template v-if="!linkChoice" #header>
         <label class="relative block">
@@ -303,29 +303,30 @@
         </p>
       </div>
       <template v-if="linkChoice" #actions>
-        <button
-          type="button"
-          :class="BTN.text"
-          :disabled="linking"
-          @click="linkChoice = null"
-        >
+        <button type="button" :class="BTN.text" @click="linkChoice = null">
           Cambiar
         </button>
         <button
           type="button"
           :class="BTN.filled"
-          :disabled="linking"
           data-testid="correo-vincular-confirmar"
           @click="doLink"
         >
-          {{ linking ? 'Vinculando…' : 'Vincular' }}
+          Vincular
         </button>
       </template>
     </BottomSheet>
   </div>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'frappe-ui'
@@ -338,10 +339,12 @@ import {
 } from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { shellBoot } from '@/composables/muelleShell'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { BTN } from '@/documentos/tools'
 import { documentItem } from '@/documentos/palette'
-import { formatDateTime, formatMoney } from '@/utils/display'
+import { formatDateTime, formatMoney, kindLabel } from '@/utils/display'
 import {
+  borrador,
   buscarDocumentos,
   documentTo,
   errorText,
@@ -354,9 +357,8 @@ import {
 } from '@/components/correo/correo'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
-const CorreoSheet = defineAsyncComponent(
-  () => import('@/components/correo/CorreoSheet.vue'),
-)
+const loadCorreoSheet = () => import('@/components/correo/CorreoSheet.vue')
+const CorreoSheet = defineAsyncComponent(loadCorreoSheet)
 
 const props = defineProps({
   /** The Communication; from the route when the page stands alone. */
@@ -376,6 +378,10 @@ const loading = ref(false)
 const error = ref('')
 const frame = ref(null)
 const replyOpen = ref(false)
+// mounted on the first «Responder» and kept: a refused send opens it again
+const replyMounted = ref(false)
+let alive = true
+onBeforeUnmount(() => (alive = false))
 
 const docTo = computed(() => documentTo(m.value?.documento, shellBoot.value))
 const toLine = computed(() => {
@@ -420,12 +426,37 @@ function fit() {
   }
 }
 
+// ── Responder ──
+// The reply's draft (who may send, the record's templates filled) is read with
+// the mail, and the sheet's code comes along, so «Responder» opens ready.
+let draftFor = ''
+let draft = null
+function readDraft(mail) {
+  const to = mail?.responder
+  if (!mail?.puede_responder || !to?.name || to.doctype === 'Communication')
+    return null
+  const read = borrador(to.doctype, to.name)
+  read.catch(() => {}) // the sheet shows a failure when it opens
+  loadCorreoSheet().catch(() => {})
+  return read
+}
+const replyDraft = () => draft
+
+function openReply() {
+  replyMounted.value = true
+  replyOpen.value = true
+}
+
 async function load() {
   if (!id.value) return
   loading.value = true
   error.value = ''
   try {
     m.value = await mensaje(id.value)
+    if (m.value?.name !== draftFor) {
+      draftFor = m.value?.name || ''
+      draft = readDraft(m.value)
+    }
     if (m.value && !m.value.leido && m.value.puede_marcar) {
       marcarLeido(m.value.name)
         .then(() => {
@@ -450,8 +481,9 @@ const linkInput = ref(null)
 const found = ref([])
 const searching = ref(false)
 const linkChoice = ref(null)
-const linking = ref(false)
 const linkError = ref('')
+// links queue behind each other; the card shows each one at its tap
+const links = useTapWrites()
 
 function openLink() {
   linkChoice.value = null
@@ -472,11 +504,22 @@ const searchDocs = useDebounceFn(async () => {
   try {
     const rows = (await buscarDocumentos(q)) || []
     if (mine === searchTicket)
-      found.value = rows.map((row) => ({
-        ...documentItem(row, shellBoot.value),
-        doctype: row.doctype,
-        name: row.name,
-      }))
+      found.value = rows.map((row) => {
+        const item = documentItem(row, shellBoot.value)
+        const kind = kindLabel(row.doctype) || row.doctype
+        // the card the mail shows once linked, painted at the tap
+        const card = {
+          doctype: row.doctype,
+          etiqueta: kind,
+          nombre: row.name,
+          titulo: item.title === kind ? '' : item.title,
+          estado: row.status || null,
+          total: row.amount ?? null,
+          moneda: row.currency || null,
+          ruta: item.href || null,
+        }
+        return { ...item, doctype: row.doctype, name: row.name, card }
+      })
   } catch (e) {
     if (mine === searchTicket) found.value = []
     toast.error(errorText(e))
@@ -485,24 +528,49 @@ const searchDocs = useDebounceFn(async () => {
   }
 }, 300)
 
-async function doLink() {
-  if (!linkChoice.value || linking.value) return
-  linking.value = true
-  linkError.value = ''
-  try {
-    const out = await vincular(
-      m.value.name,
-      linkChoice.value.doctype,
-      linkChoice.value.name,
-    )
-    m.value = { ...m.value, documento: out.documento }
-    emit('changed', { name: m.value.name, documento: out.documento })
-    toast.success(`Vinculado a ${linkChoice.value.title}`)
-    linkOpen.value = false
-  } catch (e) {
-    linkError.value = errorText(e)
-  } finally {
-    linking.value = false
+// The server said no with a reason; no answer at all may have linked it.
+const saidNo = (e) =>
+  typeof e?.exc_type === 'string' && e.exc_type !== 'TooManyRequestsError'
+
+// The record's card shows on top and the sheet closes at the tap; the link
+// saves behind it. A refusal puts the card back and opens the sheet again on
+// the same choice, with the reason.
+function doLink() {
+  const choice = linkChoice.value
+  if (!choice || !m.value) return
+  const name = m.value.name
+  const before = m.value.documento
+  const paint = (documento) => {
+    if (m.value?.name === name) m.value = { ...m.value, documento }
+    emit('changed', { name, documento })
   }
+  linkError.value = ''
+  paint(choice.card)
+  linkOpen.value = false
+  const said = toast.success(`Vinculado a ${choice.title}`)
+  return links.run(
+    async () => {
+      try {
+        const out = await vincular(name, choice.doctype, choice.name)
+        paint(out.documento)
+      } catch (e) {
+        // no answer: the mail read again says whether the link was kept
+        const now = saidNo(e) ? null : await mensaje(name).catch(() => null)
+        const doc = now?.documento
+        if (doc?.doctype === choice.doctype && doc?.nombre === choice.name) {
+          paint(doc)
+          return
+        }
+        paint(before)
+        toast.dismiss(said)
+        if (alive && m.value?.name === name && !linkOpen.value) {
+          linkChoice.value = choice
+          linkError.value = errorText(e)
+          linkOpen.value = true
+        } else toast.error(errorText(e))
+      }
+    },
+    { settle: false },
+  )
 }
 </script>

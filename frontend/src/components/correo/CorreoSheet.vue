@@ -6,7 +6,6 @@
     :title="sheetTitle"
     :subtitle="sheetSubtitle"
     :flush="step === 'plantillas' || step === 'formatos'"
-    :dismissible="!sending"
     @update:open="emit('update:open', $event)"
   >
     <template v-if="step === 'plantillas' || step === 'formatos'" #header>
@@ -125,7 +124,6 @@
           aria-hidden="true"
         />
       </button>
-      <p v-if="aviso" class="text-sm text-ink-amber-9">{{ aviso }}</p>
 
       <div>
         <label for="correo-asunto" class="pb-1 text-sm text-ink-gray-6"
@@ -202,10 +200,7 @@
 
     <!-- 1a · Plantillas, each filled with this record -->
     <div v-else-if="step === 'plantillas'" data-testid="correo-plantillas">
-      <p v-if="filling" class="px-5 py-3 text-base text-ink-gray-6">
-        Llenando la plantilla con este documento…
-      </p>
-      <ul v-else class="pb-2">
+      <ul class="pb-2">
         <li>
           <ListRow
             icon="lucide-pencil"
@@ -226,7 +221,7 @@
           />
         </li>
       </ul>
-      <template v-if="!filling && templates.otras.length">
+      <template v-if="templates.otras.length">
         <h3 class="px-5 pt-2 text-base font-semibold text-ink-gray-9">
           Hechas para otros documentos
         </h3>
@@ -250,7 +245,7 @@
         {{ data.plantillas_aviso }}
       </p>
       <p
-        v-if="!filling && !data.plantillas?.length"
+        v-if="!data.plantillas?.length"
         class="px-5 py-3 text-base text-ink-gray-6"
       >
         Aún no hay plantillas de correo. El dueño puede crearlas en el
@@ -327,10 +322,6 @@
       </p>
     </dl>
 
-    <p v-if="error" role="alert" class="pt-3 text-base text-ink-red-7">
-      {{ error }}
-    </p>
-
     <template v-if="step === 'redactar' || step === 'revisar'" #actions>
       <template v-if="step === 'redactar'">
         <p
@@ -350,32 +341,36 @@
         </button>
       </template>
       <template v-else>
-        <button
-          type="button"
-          :class="BTN.text"
-          :disabled="sending"
-          @click="step = 'redactar'"
+        <!-- in the foot: a send that comes back refused shows why at once -->
+        <p
+          v-if="error"
+          role="alert"
+          class="text-base text-ink-red-7"
+          data-testid="correo-error"
         >
+          {{ error }}
+        </p>
+        <button type="button" :class="BTN.text" @click="step = 'redactar'">
           Cambiar
         </button>
         <button
           type="button"
           :class="BTN.filled"
-          :disabled="sending"
           data-testid="correo-enviar"
           @click="send"
         >
-          {{ sending ? 'Enviando…' : 'Enviar' }}
+          Enviar
         </button>
       </template>
     </template>
   </BottomSheet>
 </template>
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { toast } from 'frappe-ui'
 import { BottomSheet, ListRow } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { BTN, curateFormats } from '@/documentos/tools'
 import {
   addRecipients,
@@ -401,16 +396,15 @@ const props = defineProps({
   curate: { type: Object, default: null },
   /** Reply mode: `{ en_respuesta_a, para: [], asunto, doctype?, name? }` from `mensaje().responder`. */
   reply: { type: Object, default: null },
+  /** The record's draft as the page already reads it (a promise of `borrador`), so the sheet opens ready. */
+  draft: { type: Function, default: null },
 })
 const emit = defineEmits(['update:open', 'sent'])
 
 const step = ref('redactar')
 const loading = ref(false)
 const loadError = ref('')
-const filling = ref(false)
-const sending = ref(false)
 const error = ref('')
-const aviso = ref('')
 const data = ref({})
 const para = ref([])
 const typed = ref('')
@@ -474,10 +468,21 @@ const sheetSubtitle = computed(() => {
   return what
 })
 
+// A send closes the sheet at the tap and goes behind it, one at a time.
+const sends = useTapWrites()
+// sent once per review: a second tap while the sheet slides away sends nothing more
+let sent = false
+// a refused send opens the sheet again on what was sent, with the reason
+let reopening = false
+let alive = true
+onBeforeUnmount(() => (alive = false))
+
 watch(
   () => props.open,
   (open) => {
-    if (open) load()
+    if (!open) return
+    if (reopening) reopening = false
+    else load()
   },
   { immediate: true },
 )
@@ -490,14 +495,16 @@ async function load() {
   step.value = 'redactar'
   error.value = ''
   loadError.value = ''
-  aviso.value = ''
   typed.value = ''
   typedError.value = ''
   requestId.value = ''
   loading.value = true
   try {
     if (recordMode.value) {
-      data.value = (await borrador(props.doctype, props.name)) || {}
+      const read = () => borrador(props.doctype, props.name)
+      // the page's read when it carries one; a failed one is asked again here
+      const carried = props.draft?.()
+      data.value = (await (carried ? carried.catch(read) : read())) || {}
     } else {
       // A reply to an email that is not on a record: no PDF, no templates.
       data.value = {
@@ -564,33 +571,15 @@ function onComma(event) {
   }
 }
 
-async function pickTemplate(p) {
-  aviso.value = ''
-  if (!p) {
-    plantilla.value = null
-    if (data.value.asunto) asunto.value = data.value.asunto
-    if (data.value.cuerpo) cuerpo.value = data.value.cuerpo
-    step.value = 'redactar'
-    nextTick(grow)
-    return
-  }
-  filling.value = true
-  try {
-    const filled = await borrador(props.doctype, props.name, p.name)
-    plantilla.value = filled?.aviso ? null : p.name
-    aviso.value = filled?.aviso || ''
-    if (!filled?.aviso) {
-      asunto.value = filled.asunto
-      cuerpo.value = filled.cuerpo
-    }
-    step.value = 'redactar'
-    nextTick(grow)
-  } catch (e) {
-    aviso.value = errorText(e)
-    step.value = 'redactar'
-  } finally {
-    filling.value = false
-  }
+// The list carries each template filled with this record: a pick fills the
+// subject and the message on the device.
+function pickTemplate(p) {
+  plantilla.value = p ? p.name : null
+  const filled = p || data.value
+  if (filled.asunto) asunto.value = filled.asunto
+  if (filled.cuerpo) cuerpo.value = filled.cuerpo
+  step.value = 'redactar'
+  nextTick(grow)
 }
 
 function pickFormat(name) {
@@ -603,33 +592,75 @@ function toReview() {
   if (!review.value.ok) return
   error.value = ''
   requestId.value = newRequestId()
+  sent = false
   step.value = 'revisar'
 }
 
-async function send() {
-  if (sending.value || !review.value.ok) return
-  sending.value = true
-  error.value = ''
-  try {
-    const result = await enviar({
-      doctype: props.doctype,
-      name: props.name,
-      para: review.value.para,
-      asunto: review.value.asunto,
-      cuerpo: review.value.cuerpo,
-      formato: review.value.adjunto ? formato.value : undefined,
-      adjuntar_pdf: review.value.adjunto ? 1 : 0,
-      plantilla: plantilla.value || undefined,
-      request_id: requestId.value,
-      en_respuesta_a: props.reply?.en_respuesta_a || undefined,
-    })
-    toast.success(sentToast(review.value.para, data.value.para || []))
-    emit('sent', result)
-    emit('update:open', false)
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    sending.value = false
+// «Enviar» closes the sheet at the tap and says «Enviando…» until the server
+// answers; it never claims «Enviado» before. A failure opens the sheet again on
+// what was sent, with the reason; sending it again keeps its request id, so a
+// mail that went while its answer was lost goes once.
+function send() {
+  if (sent || !review.value.ok) return
+  sent = true
+  const what = review.value
+  const kept = {
+    para: [...para.value],
+    asunto: asunto.value,
+    cuerpo: cuerpo.value,
+    plantilla: plantilla.value,
+    pdf: pdf.value,
+    formato: formato.value,
+    requestId: requestId.value,
   }
+  const where = `${props.doctype}:${props.name}`
+  const args = {
+    doctype: props.doctype,
+    name: props.name,
+    para: what.para,
+    asunto: what.asunto,
+    cuerpo: what.cuerpo,
+    formato: what.adjunto ? formato.value : undefined,
+    adjuntar_pdf: what.adjunto ? 1 : 0,
+    plantilla: plantilla.value || undefined,
+    request_id: requestId.value,
+    en_respuesta_a: props.reply?.en_respuesta_a || undefined,
+  }
+  const suggestions = data.value.para || []
+  error.value = ''
+  const said = toast.loading('Enviando…')
+  emit('update:open', false)
+  return sends.run(
+    async () => {
+      try {
+        const result = await enviar(args)
+        toast.success(sentToast(what.para, suggestions), { id: said })
+        emit('sent', result)
+      } catch (e) {
+        const reason = errorText(e)
+        const same = `${props.doctype}:${props.name}` === where
+        if (alive && same && !props.open) {
+          toast.dismiss(said)
+          reopen(kept, reason)
+        } else toast.error(reason, { id: said })
+      }
+    },
+    { settle: false },
+  )
+}
+
+function reopen(kept, reason) {
+  para.value = kept.para
+  asunto.value = kept.asunto
+  cuerpo.value = kept.cuerpo
+  plantilla.value = kept.plantilla
+  pdf.value = kept.pdf
+  formato.value = kept.formato
+  requestId.value = kept.requestId
+  error.value = reason
+  step.value = 'revisar'
+  sent = false
+  reopening = true
+  emit('update:open', true)
 }
 </script>
