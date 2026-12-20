@@ -133,10 +133,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { useWindowSize } from '@vueuse/core'
 import { AppBar, EmptyState, StatusChip } from '@/components/ui'
-import FichaView, {
-  boltGroupsFor,
-  onStepAnswered,
-} from '@/components/inmobiliaria/FichaView.vue'
+import FichaView from '@/components/inmobiliaria/FichaView.vue'
+import { boltGroupsFor, onStepAnswered } from '@/components/inmobiliaria/pasos'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import { safeReturn } from '@/composables/useCompras'
 import { sanitizeReturnLabel } from '@/vendor/muelle-shell/contracts'

@@ -400,40 +400,6 @@
   </article>
 </template>
 
-<script>
-import { reactive } from 'vue'
-import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
-import { boltGroupsOf } from '@/composables/useInmobiliaria'
-
-// One queue for the plain steps of every ficha: a step shows its next state at
-// the tap and its write waits for the one before it to end.
-const writes = useTapWrites()
-// record (doctype:name) → the step it is saving: { etiqueta, alto }
-const saving = reactive(new Map())
-// The last step whose answer did not settle it, as sent (record, step, values):
-// sent again as it was, it keeps its request id, which `paso` answers once.
-let again = null
-const recordKey = (f) => `${f?.doctype}:${f?.name}`
-
-// The pages hear each record the app answers a step with, whatever is on
-// screen by then: the worker may have gone on to the next row.
-const answered = new Set()
-/** `fn({ tipo, name, ficha })` for every record a step's answer carries (`ficha` null: read it); returns the off switch. */
-export function onStepAnswered(fn) {
-  answered.add(fn)
-  return () => answered.delete(fn)
-}
-
-/** The bolt of a record: while a step saves it offers only links, as the screen does. */
-export function boltGroupsFor(ficha) {
-  if (!saving.has(recordKey(ficha))) return boltGroupsOf(ficha)
-  const acciones = (ficha.acciones || []).map((a) =>
-    a.url ? a : { ...a, habilitada: false, motivo: 'Guardando…', solucion: '' },
-  )
-  return boltGroupsOf({ ...ficha, acciones })
-}
-</script>
-
 <script setup>
 import {
   computed,
@@ -450,6 +416,15 @@ import AccionSheet from '@/components/inmobiliaria/AccionSheet.vue'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import { leaveTo } from '@/composables/leavePage'
 import { httpStatus } from '@/utils/errorText'
+import {
+  boltGroupsFor,
+  keepForRetry,
+  recordKey,
+  requestIdFor,
+  saving,
+  stepAnswered,
+  writes,
+} from '@/components/inmobiliaria/pasos'
 import {
   NativeButton,
   SIN_METODO,
@@ -815,8 +790,7 @@ function step(accion, valores = {}) {
   if (saving.has(key)) return
   actionProblem.value = null
   const sent = JSON.stringify([key, accion.id, valores])
-  const requestId = again?.sent === sent ? again.requestId : newRequestId()
-  again = null
+  const requestId = requestIdFor(sent)
   saving.set(key, {
     etiqueta: accion.cambio.etiqueta,
     alto: steps.value?.offsetHeight || 0,
@@ -851,7 +825,7 @@ function step(accion, valores = {}) {
     if (error)
       return refused({ accion, before, valores, error, now, sent, requestId })
     // Kept, or the record had moved on (`rechazo`): the pages show it as it is.
-    for (const hear of answered) hear({ ...where, ficha: now })
+    stepAnswered({ ...where, ficha: now })
     if (answer?.rechazo)
       return refused({ accion, before, texto: answer.rechazo, now })
     if (accion.exito) toast.success(accion.exito)
@@ -872,7 +846,7 @@ function refused({
   requestId,
 }) {
   const lost = !!error && answerLost(error)
-  if (lost) again = { sent, requestId }
+  if (lost) keepForRetry(sent, requestId)
   const words = texto ?? problemText(error)
   if (!onThisRecord(before))
     return toast.error(`${accion.etiqueta} ${before.titulo}: ${words}`)
@@ -881,9 +855,11 @@ function refused({
     accion,
     etiqueta: accion.etiqueta,
     texto: words,
-    // a lost answer goes again as it was; a refused sheet opens as typed; a
-    // record that moved on is on screen as it is now, with nothing to redo
-    reintentar: lost || (!!error && hasSheet(accion)),
+    // a lost answer goes again as it was; a refused sheet opens as typed,
+    // unless the step is no longer the worker's (403: the same «no» again);
+    // a record that moved on is on screen as it is now, with nothing to redo
+    reintentar:
+      lost || (!!error && hasSheet(accion) && httpStatus(error) !== 403),
     actual: !error,
     valores,
   }

@@ -10,10 +10,8 @@ import {
 import { createApp, h, nextTick, ref, render } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { call, toast } from 'frappe-ui'
-import FichaView, {
-  boltGroupsFor,
-  onStepAnswered,
-} from '@/components/inmobiliaria/FichaView.vue'
+import FichaView from '@/components/inmobiliaria/FichaView.vue'
+import { boltGroupsFor, onStepAnswered } from '@/components/inmobiliaria/pasos'
 import { externalLinkOf } from '@/composables/useInmobiliaria'
 import { useStubs } from './helpers/mockSwitch.js'
 
@@ -848,7 +846,7 @@ describe('inmobiliariaAlToque', () => {
       expect(problem()).toBeNull()
     })
 
-    it('while a step saves, the bolt offers its links only; the other steps say they wait', async () => {
+    it('while a step saves, the bolt says so in one row, as the screen does, and offers its links only', async () => {
       const answer = deferred()
       call.mockImplementation(() => answer.promise)
       const expediente = {
@@ -874,10 +872,14 @@ describe('inmobiliariaAlToque', () => {
       root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
       await nextTick()
       expect(allowed(ficha.value)).toEqual({
-        'accion:escriturar': 'Guardando…',
-        'accion:recordatorio': 'Guardando…',
+        'accion:guardando': 'Guardando…',
         'accion:expediente': true,
       })
+      // the row names the state being saved, never the steps it replaced
+      const rows = boltGroupsFor(ficha.value)
+        .flatMap((g) => g.items)
+        .map((i) => i.label)
+      expect(rows).toEqual(['Por escriturar', 'Expediente del cliente'])
       answer.resolve({ respuesta: null, ficha: venta('V-10', [expediente]) })
       await vi.waitFor(() => expect(answers).toHaveLength(1))
       expect(allowed(ficha.value)).toEqual({ 'accion:expediente': true })
@@ -924,6 +926,23 @@ describe('inmobiliariaAlToque', () => {
       )
       expect($('#inmo-motivo').value).toBe('Obra en el piso')
       expect($('[data-testid="inmo-accion-form"]').textContent).toContain(NO)
+    })
+
+    it('a step its sheet sent that the worker may no longer take (403): «Actualizar la ficha», no «Reintentar» that meets the same «no»', async () => {
+      call.mockImplementation(() => Promise.reject(refusal(403)))
+      await mountFicha(unidad('U-3', [bloquear]))
+      root.querySelector('[data-accion="bloquear"]').click()
+      await vi.waitFor(() =>
+        expect($('[data-testid="inmo-accion-form"]')).not.toBeNull(),
+      )
+      const motivo = $('#inmo-motivo')
+      motivo.value = 'Obra en el piso'
+      motivo.dispatchEvent(new Event('input'))
+      $('[data-testid="inmo-accion-form"]').requestSubmit()
+      await vi.waitFor(() => expect(problem()).not.toBeNull())
+      expect(chip()).toContain('Disponible')
+      expect(problem().textContent).toContain(NO)
+      expect(labels(problem())).toEqual(['Actualizar la ficha', 'Entendido'])
     })
   })
 })

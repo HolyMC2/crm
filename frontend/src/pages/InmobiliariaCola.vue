@@ -215,9 +215,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { useWindowSize } from '@vueuse/core'
 import { AppBar, EmptyState, ListRow, StatusChip } from '@/components/ui'
-import FichaView, {
-  onStepAnswered,
-} from '@/components/inmobiliaria/FichaView.vue'
+import FichaView from '@/components/inmobiliaria/FichaView.vue'
+import { onStepAnswered } from '@/components/inmobiliaria/pasos'
 import { shellBoot } from '@/composables/muelleShell'
 import { safeReturn } from '@/composables/useCompras'
 import {
