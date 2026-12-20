@@ -462,10 +462,11 @@ vi.mock('@/components/ui/imageFiles', async (importOriginal) => {
 })
 
 // The pages here read live changes through liveHub; a spec reloads by hand.
-const live = vi.hoisted(() => ({ options: [] }))
+const live = vi.hoisted(() => ({ options: [], refresh: [] }))
 vi.mock('@/composables/liveList', () => ({
-  useLiveList: (_doctypes, _refresh, options = {}) => {
+  useLiveList: (_doctypes, refresh, options = {}) => {
     live.options.push(options)
+    live.refresh.push(refresh)
     return { fresh: { value: new Set() }, mark: () => {} }
   },
   sessionUser: () => 'karla@x',
@@ -2968,6 +2969,74 @@ describe('efectivoPagina', () => {
       expect(
         root.querySelector('section[aria-label="Fotos"] [role="alert"]'),
       ).toBeNull()
+    })
+
+    it("the new tile, then a refusal's reason, come into the bag page's scroller when it sits at its end", async () => {
+      await bagPage()
+      // the page scrolled to its end, the dock under its bottom edge: what comes next lands below it
+      const scroller = root.querySelector('[data-efectivo-bolsa]')
+      scroller.style.overflowY = 'auto'
+      Object.defineProperty(scroller, 'scrollHeight', { value: 1200 })
+      Object.defineProperty(scroller, 'clientHeight', { value: 500 })
+      scroller.scrollTop = 700
+      scroller.scrollTo = vi.fn()
+      const box = vi
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function () {
+          if (this === scroller) return { top: 0, height: 500 }
+          if (this.matches('[role="alert"]')) return { top: 520, height: 60 }
+          if (this.matches('[data-estado]')) return { top: 434, height: 132 }
+          return { top: 0, height: 0 }
+        })
+      try {
+        addPhoto()
+        // the tile's foot, «Subiendo…», at the scroller's bottom edge: 700 + 434 + 132 - 500
+        await vi.waitFor(() =>
+          expect(scroller.scrollTo).toHaveBeenCalledWith({
+            top: 766,
+            behavior: 'smooth',
+          }),
+        )
+        await vi.waitFor(() => expect(uploads).toHaveLength(1))
+        uploads[0].reject(
+          refusal('La foto no llegó completa. Inténtalo de nuevo.'),
+        )
+        await vi.waitFor(() => expect(tile().dataset.estado).toBe('failed'))
+        // the reason under the tiles, whole: 700 + 520 + 60 - 500
+        await vi.waitFor(() =>
+          expect(scroller.scrollTo).toHaveBeenLastCalledWith({
+            top: 780,
+            behavior: 'smooth',
+          }),
+        )
+        expect(scroller.scrollTo).toHaveBeenCalledTimes(2)
+      } finally {
+        box.mockRestore()
+      }
+    })
+
+    it('a read that lists a photo before its answer came shows it once', async () => {
+      const name = await bagPage()
+      addPhoto()
+      await vi.waitFor(() => expect(uploads).toHaveLength(1))
+      // the server stored it; a teammate's change reads the bag before this tab has the answer
+      listed = [
+        {
+          name: 'F-6',
+          file_url: '/private/files/f-6.jpg',
+          file_name: `cash-bag-${name}-${await digestOf(light())}.jpg`,
+        },
+      ]
+      live.refresh.at(-1)()
+      const shown = () =>
+        all('section[aria-label="Fotos"] [data-estado]').map(
+          (el) => el.dataset.estado,
+        )
+      await vi.waitFor(() => expect(shown()).toEqual(['saved']))
+      expect(tile().querySelector('img').getAttribute('src')).toBe('blob:foto')
+      uploads[0].resolve(listed[0])
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(shown()).toEqual(['saved'])
     })
 
     it('a refusal with no sentence of its own reads «Revisa tu conexión.»', async () => {

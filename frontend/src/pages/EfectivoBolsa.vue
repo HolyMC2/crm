@@ -245,6 +245,7 @@
           <!-- The kit gallery's tile size: never so narrow that a tile's tools spill out. -->
           <div
             v-if="photoTiles.length"
+            ref="photoGrid"
             class="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 px-4 md:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]"
           >
             <div
@@ -301,6 +302,7 @@
           <!-- Under the tiles: a refusal coming or going never moves them. -->
           <p
             v-if="photoRefused"
+            ref="refusedLine"
             role="alert"
             class="mx-4 mt-2 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
           >
@@ -349,7 +351,7 @@
   </div>
 </template>
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import {
   AppBar,
@@ -401,6 +403,7 @@ import { isWide } from '@/composables/breakpoint'
 import { sessionUser, useLiveList } from '@/composables/liveList'
 import { shellBoot } from '@/composables/muelleShell'
 import { formatDateTime } from '@/utils/display'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
 
 const props = defineProps({ name: { type: String, required: true } })
@@ -576,8 +579,15 @@ async function loadPhotos() {
 // (the server's answer) and not yet in a read. A sent photo keeps its copy on the device.
 const photoTiles = computed(() => {
   const sent = bagTiles(props.name)
-  const byRow = new Map(sent.filter((t) => t.row).map((t) => [t.row.name, t]))
   const listed = photos.value.photos || []
+  // A sent photo's row: the server's answer, or a read that lists its bytes before the answer came.
+  const rowOf = (t) =>
+    t.row?.name ||
+    (t.state === 'sending' &&
+      t.digest &&
+      listed.find((p) => (p.file_name || '').includes(t.digest))?.name) ||
+    ''
+  const byRow = new Map(sent.map((t) => [rowOf(t), t]).filter(([row]) => row))
   const known = new Set(listed.map((p) => p.name))
   return [
     ...listed.map((p) => ({
@@ -587,7 +597,7 @@ const photoTiles = computed(() => {
       state: 'saved',
     })),
     ...sent
-      .filter((t) => !(t.row && known.has(t.row.name)))
+      .filter((t) => !known.has(rowOf(t)))
       .map((t) => ({
         key: t.key,
         src: t.local,
@@ -613,12 +623,34 @@ watch(
   (name, _was, onCleanup) => onCleanup(showingBag(name)),
   { immediate: true },
 )
+// The page scrolls inside itself and ends above the dock: what a photo changed is brought into
+// that scroller, and only as far as it takes.
+const photoGrid = ref(null)
+const refusedLine = ref(null)
+function reveal(find) {
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  nextTick(() => {
+    const el = find()
+    if (el)
+      scrollWithin(el, {
+        block: 'nearest',
+        behavior: still ? 'auto' : 'smooth',
+      })
+  })
+}
 function addPhoto(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
-  if (file)
-    sendPhoto(props.name, pickedPhoto(file), { seal: bag.value?.seal || '' })
+  if (!file) return
+  sendPhoto(props.name, pickedPhoto(file), { seal: bag.value?.seal || '' })
+  // its «Subiendo…» in sight
+  reveal(() => photoGrid.value?.lastElementChild)
 }
+// A photo refused now: its reason, under the tiles, in sight.
+watch(
+  () => photoTiles.value.filter((p) => p.state === 'failed').length,
+  (now, was) => now > was && reveal(() => refusedLine.value),
+)
 
 let sequence = 0
 async function load() {

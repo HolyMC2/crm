@@ -54,7 +54,7 @@ const tiles = reactive(new Map())
 const onScreen = new Map()
 let serial = 0
 
-/** The photos this tab sent to bag `name`: { key, local, state ('sending' | 'saved' | 'failed'), error, row }. */
+/** The photos this tab sent to bag `name`: { key, local, state ('sending' | 'saved' | 'failed'), error, row, digest }. */
 export const bagTiles = (name) => tiles.get(name) || []
 
 function forget(name, tile) {
@@ -154,9 +154,16 @@ export function sendPhoto(name, photo, { seal = '' } = {}) {
     state: 'sending',
     error: '',
     row: null,
+    // its name on the server: a read that lists it before its answer comes shows it once
+    digest: '',
   })
   tiles.set(name, list)
-  return upload(name, bagTiles(name).at(-1))
+  const tile = bagTiles(name).at(-1)
+  photo.digest().then(
+    (digest) => (tile.digest = digest),
+    () => {},
+  )
+  return upload(name, tile)
 }
 
 /** «Reintentar»: the same bytes again. */
