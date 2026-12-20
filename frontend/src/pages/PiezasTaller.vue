@@ -230,13 +230,13 @@
                   <Button
                     class="min-h-11 sm:min-h-8"
                     label="Confirmar"
-                    @click="confirm(line)"
+                    @click="tap(line, 'confirmar')"
                   />
                   <Button
                     class="min-h-11 sm:min-h-8"
                     variant="ghost"
                     label="Quitar de la orden"
-                    @click="undo(line)"
+                    @click="tap(line, 'quitar')"
                   />
                 </div>
                 <p
@@ -391,7 +391,7 @@ const escaner = Array.isArray(globalThis.window?.installed_apps)
   ? globalThis.window.installed_apps.includes('scanner_kit')
   : false
 const can = computed(() => data.value.can || {})
-const taps = computed(() => {
+const onScreen = computed(() => {
   const list = data.value.slots || []
   const totals = data.value.totals
   const done = new Map()
@@ -399,7 +399,7 @@ const taps = computed(() => {
     if (writes.isHidden(row, painted.value)) done.set(row, action)
   return done.size ? withTaps(list, totals, done) : { slots: list, totals }
 })
-const slots = computed(() => taps.value.slots)
+const slots = computed(() => onScreen.value.slots)
 const counts = computed(() => viewCounts(slots.value))
 const viewChips = computed(() =>
   VIEWS.map((v) => ({
@@ -411,7 +411,7 @@ const viewChips = computed(() =>
 const shown = computed(() => viewSlots(slots.value, view.value, search.value))
 const groups = computed(() => groupSlots(shown.value, grouping.value))
 const totals = computed(() =>
-  totalsLine(taps.value.totals, slots.value[0]?.currency),
+  totalsLine(onScreen.value.totals, slots.value[0]?.currency),
 )
 const emptyTitle = computed(() => {
   if (search.value) return `Nada en el taller con «${search.value}»`
@@ -514,8 +514,8 @@ async function load({ quiet = false } = {}) {
     data.value = out || data.value
     painted.value = from
     loaded.value = true
-    settleTaps(from)
     if (!quiet) for (const key of Object.keys(refusals)) delete refusals[key]
+    settleTaps(from)
   } catch (error) {
     if (mine !== ticket) return
     lostRead(from)
@@ -597,7 +597,7 @@ const NOT_SAVED = 'No llegó la respuesta y no se guardó.'
 const UNKNOWN = 'Sin conexión: no se pudo saber si se guardó.'
 
 // Only a lost answer leaves the outcome open: no connection, or a server fault.
-// A 4xx is the server's reasoned «no».
+// A 4xx other than 429 is the server's reasoned «no».
 function answerLost(error) {
   const status = Number(error?.status || 0)
   return outcomeUnknown(error) || !(status >= 400 && status < 500)
@@ -661,16 +661,10 @@ function tap(line, action) {
       tapped.delete(row)
       writes.show(row)
       const reason = lost ? UNKNOWN : errorText(error, words.refused)
-      if (gone) toast.error(`${hold.name}: ${reason}`)
+      if (gone) toast.error(`${hold.name} · ${reason}`)
       else refusals[key] = reason
     }
   })
-}
-function confirm(line) {
-  tap(line, 'confirmar')
-}
-function undo(line) {
-  tap(line, 'quitar')
 }
 
 onMounted(load)

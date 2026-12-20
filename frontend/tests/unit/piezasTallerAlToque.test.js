@@ -141,6 +141,31 @@ function piezas({ confirmed = [], removed = [] } = {}) {
   }
 }
 
+// RO-00854 holding two of the same battery: `rows` in the order, `pending`
+// still waiting for its technician; whatever left the order is «Sin orden».
+function compartida({ rows = ['r0', 'r1'], pending = ['r1'] } = {}) {
+  return {
+    warehouses: [{ name: 'Taller WIP - T', label: 'Taller WIP' }],
+    slots: [
+      slot('BAT-1', 'Batería BL-5C', {
+        orphan: 2 - rows.length,
+        held: rows.length,
+        orphan_days: rows.length < 2 ? 0 : null,
+        holds: [
+          hold(rows[0], {
+            qty: rows.length,
+            rows,
+            pending_rows: pending,
+            pending_confirm: pending.length > 0,
+          }),
+        ],
+      }),
+    ],
+    totals: { units: 2, orphans: 2 - rows.length, value: null },
+    can: { link: true, bin: true, merma: true },
+  }
+}
+
 // A server call answered by hand: `answer(value)` or `fail(error)`.
 function held() {
   let answer, fail
@@ -195,6 +220,9 @@ describe('piezas en el taller al toque', () => {
       writes.push(w)
       return w.promise
     })
+    await mountPage()
+  })
+  async function mountPage() {
     host = document.createElement('div')
     document.body.appendChild(host)
     app = createApp({ render: () => h(PiezasTaller) })
@@ -206,7 +234,7 @@ describe('piezas en el taller al toque', () => {
     })
     app.mount(host)
     await flush()
-  })
+  }
   afterEach(() => {
     app?.unmount()
     host.remove()
@@ -390,9 +418,72 @@ describe('piezas en el taller al toque', () => {
     writes[0].fail(refusal('Esa refacción ya no está en la orden.'))
     await flush()
     expect(toast.error).toHaveBeenCalledWith(
-      'RO-00854: Esa refacción ya no está en la orden.',
+      'RO-00854 · Esa refacción ya no está en la orden.',
     )
     await vi.advanceTimersByTimeAsync(800)
     expect(readCalls()).toBe(1)
+  })
+
+  describe('an order holding more than one of the part', () => {
+    const remount = async (first) => {
+      app.unmount()
+      host.remove()
+      state.api.mockClear()
+      reads = [first]
+      await mountPage()
+    }
+
+    it('«Quitar de la orden» takes the row off at the tap; how many units leave comes with the read', async () => {
+      await remount(compartida())
+      expect($('[data-piezas-totales]').textContent).toContain('0 sin orden')
+      press('Batería', 'Quitar de la orden')
+      await nextTick()
+      // the row is off the order: nothing left to confirm on the line…
+      expect(line('Batería').querySelector('[data-piezas-confirmar]')).toBe(
+        null,
+      )
+      expect($('[data-chip="por-confirmar"]').textContent).toBe(
+        'Por confirmar 0',
+      )
+      // …but the read model gives no per-row quantity: the units stay put
+      expect(line('Batería', 'orphans')).toBeUndefined()
+      expect($('[data-piezas-totales]').textContent).toContain('0 sin orden')
+      await flush()
+      expect(writes[0].method).toBe(`${API}.quitar_de_orden`)
+      reads = [compartida({ rows: ['r0'], pending: [] })]
+      writes[0].answer({ removed: true })
+      await settle()
+      expect(readCalls()).toBe(2)
+      expect(line('Batería')).toBeTruthy()
+      expect(line('Batería', 'orphans')).toBeTruthy()
+      expect($('[data-piezas-totales]').textContent).toContain('1 sin orden')
+    })
+
+    it('«Confirmar» with two rows waiting confirms one per tap; the line waits for the second', async () => {
+      await remount(compartida({ rows: ['r1', 'r2'], pending: ['r1', 'r2'] }))
+      press('Batería', 'Confirmar')
+      await nextTick()
+      // one of two confirmed: the line still asks for the other
+      expect(line('Batería').querySelector('[data-piezas-confirmar]')).not.toBe(
+        null,
+      )
+      press('Batería', 'Confirmar')
+      await nextTick()
+      expect(line('Batería').querySelector('[data-piezas-confirmar]')).toBe(
+        null,
+      )
+      await flush()
+      writes[0].answer({})
+      await flush()
+      expect(writes.map((w) => [w.method, w.args.row])).toEqual([
+        [`${API}.confirmar`, 'r1'],
+        [`${API}.confirmar`, 'r2'],
+      ])
+      reads = [compartida({ rows: ['r1', 'r2'], pending: [] })]
+      writes[1].answer({})
+      await settle()
+      expect(readCalls()).toBe(2)
+      expect($('[data-piezas-confirmar]')).toBe(null)
+    })
   })
 })
