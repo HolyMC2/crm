@@ -60,7 +60,9 @@
     />
     <template v-else>
       <div class="mt-3" data-testid="revisar-progreso">
-        <p class="num text-sm text-ink-gray-7">
+        <p
+          class="num flex flex-wrap items-center gap-x-1.5 text-sm text-ink-gray-7"
+        >
           {{
             __(
               '{0} of {1} reviewed',
@@ -68,6 +70,7 @@
               'Revisar',
             )
           }}
+          <Guardando v-if="reverting" />
           <span v-if="data.estado === 'Preparando'" class="text-ink-gray-5">
             ·
             {{
@@ -444,9 +447,11 @@ import {
   getCurrentInstance,
   onBeforeUnmount,
   onMounted,
+  reactive,
   ref,
   watch,
 } from 'vue'
+import Guardando from '@/components/productos/Guardando.vue'
 import { BottomSheet, EmptyState, Switch, chipClass } from '@/components/ui'
 import { useSwipeDeck } from '@/components/ui/swipe.js'
 import { comprasApi, problemOf } from '@/composables/useCompras'
@@ -482,11 +487,26 @@ const last = ref(null)
 // card's decision on its way: { kind: 'apply' | 'skip', refused }.
 const taps = useTapWrites()
 const decisions = new Map()
+// Taps whose answer has not come: each moves the waiting count by its step
+// (a decision −1, a skip undone +1) until the answer's conteo has it; an
+// applied change on its way back shows the saving mark by the count.
+const moving = reactive(new Set())
 const confirming = ref('')
 const socket = getCurrentInstance()?.appContext.config.globalProperties.$socket
 
 const visible = computed(() => cards.value.slice(0, 2))
-const progress = computed(() => progressOf(data.value.conteo))
+const progress = computed(() => {
+  const conteo = data.value.conteo || {}
+  let step = 0
+  for (const tap of moving) step += tap.pendientes
+  const total = Number(conteo.total) || 0
+  const pendientes = (Number(conteo.pendientes) || 0) + step
+  return progressOf({
+    total,
+    pendientes: Math.min(total, Math.max(0, pendientes)),
+  })
+})
+const reverting = computed(() => [...moving].some((tap) => tap.reverting))
 const safeKinds = computed(() =>
   (data.value.tipos || []).filter((k) => k.seguras > 0),
 )
@@ -513,8 +533,17 @@ async function start() {
 
 async function refill() {
   try {
-    const next = await call('deck', { lote: data.value.lote || null })
-    data.value = { ...data.value, ...next, tarjetas: [] }
+    const { conteo, ...next } = await call('deck', {
+      lote: data.value.lote || null,
+    })
+    // a count read while taps are on their way may hold some of them: their
+    // answers bring the count
+    data.value = {
+      ...data.value,
+      ...next,
+      ...(moving.size ? {} : { conteo }),
+      tarjetas: [],
+    }
     cards.value = [
       ...cards.value,
       ...freshCards(cards.value, next.tarjetas || [], decided),
@@ -537,6 +566,8 @@ function decide(action, value = null) {
   const kind = action === 'skip' ? 'skip' : 'apply'
   const mine = { kind, refused: false }
   decisions.set(card.name, mine)
+  const step = { pendientes: -1 }
+  moving.add(step)
   const lote = data.value.lote || null
   taps.run(
     async () => {
@@ -547,6 +578,7 @@ function decide(action, value = null) {
           value,
           lote,
         })
+        moving.delete(step)
         data.value = { ...data.value, conteo: got.conteo }
         if (got.estado === 'Caducada')
           problem.value = __(
@@ -555,11 +587,18 @@ function decide(action, value = null) {
             'Revisar',
           )
       } catch (error) {
+        moving.delete(step)
         mine.refused = true
-        decided.delete(card.name)
-        cards.value = [card, ...cards.value.filter((c) => c.name !== card.name)]
-        if (last.value === card) last.value = null
-        problem.value = problemOf(error).detail
+        // Decided again since (undone, then swiped): that decision stands.
+        if (decisions.get(card.name) === mine) {
+          decided.delete(card.name)
+          cards.value = [
+            card,
+            ...cards.value.filter((c) => c.name !== card.name),
+          ]
+          if (last.value === card) last.value = null
+          problem.value = problemOf(error).detail
+        }
       }
       if (cards.value.length < REFILL) refill()
     },
@@ -586,22 +625,36 @@ function undoLast() {
     decided.add(card.name)
     cards.value = cards.value.filter((c) => c.name !== card.name)
   }
+  // a skip undone waits again: the count steps back with the card; an
+  // applied one stays reviewed (Deshecha) while its field goes back
+  const step = back ? { pendientes: 1 } : { pendientes: 0, reverting: true }
+  moving.add(step)
   if (back) show()
   taps.run(
     async () => {
       // its decision was refused: the card is already back and nothing went
-      if (mine?.refused) return
+      if (mine?.refused) {
+        moving.delete(step)
+        return
+      }
+      let got = null
+      let refusal = null
       try {
-        const got = await call('undo', { name: card.name, lote })
-        data.value = { ...data.value, conteo: got.conteo }
-        if (got.estado === 'Pendiente') show()
-        else if (back) hide()
+        got = await call('undo', { name: card.name, lote })
       } catch (error) {
+        refusal = error
+      }
+      moving.delete(step)
+      if (got) data.value = { ...data.value, conteo: got.conteo }
+      if (refusal) problem.value = problemOf(refusal).detail
+      // Decided again since: that decision, queued behind, places the card.
+      if (decisions.get(card.name) !== mine) return
+      if (refusal) {
         // Refused: the card leaves the deck again, with the reason.
         if (back) hide()
         if (!last.value) last.value = card
-        problem.value = problemOf(error).detail
-      }
+      } else if (got.estado === 'Pendiente') show()
+      else if (back) hide()
     },
     { settle: false },
   )
@@ -766,6 +819,7 @@ watch(
     if (lote !== before && lote !== data.value.lote) {
       decided.clear()
       decisions.clear()
+      moving.clear()
       last.value = null
       start()
     }

@@ -441,6 +441,81 @@ describe('escaneo', () => {
       expect($('[data-scan-alta-problem]').textContent).toContain(why)
     })
 
+    it('a create refused while another scan is open names its product in the toast', async () => {
+      const held = {}
+      state.replies.create_item_from_scan = () =>
+        new Promise((resolve, reject) =>
+          Object.assign(held, { resolve, reject }),
+        )
+      openScan({
+        resolved: {
+          kind: 'unknown',
+          code: '750100',
+          prefill: { barcode: '750100', can_create: true, stock_uom: 'Pieza' },
+        },
+      })
+      await mount(ScanSheet)
+      type('input[data-label="Name"]', 'Agua Ciel 600')
+      submit('#shell-scan-alta')
+      await flush()
+      openScan({})
+      await flush()
+      const why = 'No tienes permiso para dar de alta artículos.'
+      held.reject(
+        Object.assign(new Error(why), { status: 403, messages: [why] }),
+      )
+      await flush()
+      await flush()
+      expect(state.toasts).toEqual([`«Agua Ciel 600» was not created: ${why}`])
+    })
+
+    it('a create refused after a resend reads the code first: the product the first send made opens', async () => {
+      let sends = 0
+      state.replies.create_item_from_scan = () => {
+        sends += 1
+        const why =
+          sends === 1 ? 'Gateway Timeout' : 'El código 750100 ya existe.'
+        return Promise.reject(
+          Object.assign(new Error(why), {
+            status: sends === 1 ? 504 : 417,
+            messages: [why],
+          }),
+        )
+      }
+      state.replies.resolve_scan = {
+        kind: 'item',
+        via: 'barcode',
+        item_code: 'AGUA-600',
+        item_name: 'Agua Ciel 600',
+        stock_uom: 'Pieza',
+      }
+      openScan({
+        resolved: {
+          kind: 'unknown',
+          code: '750100',
+          prefill: { barcode: '750100', can_create: true, stock_uom: 'Pieza' },
+        },
+      })
+      await mount(ScanSheet)
+      type('input[data-label="Name"]', 'Agua Ciel 600')
+      vi.useFakeTimers()
+      try {
+        submit('#shell-scan-alta')
+        await vi.advanceTimersByTimeAsync(1500)
+      } finally {
+        vi.useRealTimers()
+      }
+      await flush()
+      await flush()
+      expect(sends).toBe(2)
+      expect(state.calls.find(([m]) => m === 'resolve_scan')[1]).toMatchObject({
+        code: '750100',
+      })
+      expect(router.currentRoute.value.path).toBe('/productos/AGUA-600')
+      expect($('[data-scan-alta]')).toBeNull()
+      expect(state.toasts).toEqual(['Agua Ciel 600 added to your catalog'])
+    })
+
     it('without the right to create, the worker asks for the product', async () => {
       state.replies.request_item_for_barcode = { name: 'REQ-1' }
       const done = openScan({

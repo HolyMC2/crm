@@ -63232,3 +63232,18 @@ msgstr "«{0}» no se envió."
 msgctxt "Productos"
 msgid "«{0}» was not created: {1}"
 msgstr "«{0}» no se dio de alta: {1}"
+
+#: frontend/src/pages/Alta.vue
+msgctxt "Altas"
+msgid "Leaving «{1}» at {0}…"
+msgstr "Dejando «{1}» en {0}…"
+
+#: frontend/src/pages/Alta.vue
+msgctxt "Altas"
+msgid "Not created: {0}"
+msgstr "No se dio de alta: {0}"
+
+#: frontend/src/pages/Alta.vue
+msgctxt "Altas"
+msgid "«{0}» is still to review: {1}"
+msgstr "«{0}» sigue por revisar: {1}"

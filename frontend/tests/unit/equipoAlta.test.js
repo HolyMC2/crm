@@ -683,6 +683,12 @@ describe('altas', () => {
       await settle()
       const methods = state2.calls.map(([m]) => m)
       expect(methods.slice(-2)).toEqual(['proponer', 'enviar'])
+      // the hand-over keeps one id, so a resend tells the owners once
+      const asked = state2.calls.find(([m]) => m === 'proponer')[1]
+      expect(state2.calls.find(([m]) => m === 'enviar')[1]).toEqual({
+        alta: 'ALTA-00001',
+        request_id: `${asked.request_id}-enviar`,
+      })
       expect(state2.calls.find(([m]) => m === 'proponer')[1]).toMatchObject({
         nombre: 'pin de carga a26',
         cantidad: 1,
@@ -754,9 +760,12 @@ describe('altas', () => {
       expect(root.querySelector('[data-alta-nombre]').value).toBe(
         'pin de carga a26',
       )
-      expect(root.querySelector('[data-alta-no-salio]').textContent).toContain(
-        '«flux ycs» was not sent.',
-      )
+      // the draft set aside was never sent: a neutral line, no failure
+      const aside = root.querySelector('[data-alta-no-salio]')
+      expect(aside.textContent).toContain('flux ycs')
+      expect(aside.textContent).not.toContain('was not sent')
+      expect(aside.getAttribute('role')).toBeNull()
+      expect(aside.className).toContain('bg-surface-gray-2')
     })
 
     it('the kinds and the place read as their labels, no line under them', async () => {
@@ -976,6 +985,109 @@ describe('altas', () => {
       )
       expect(document.querySelector('#alta-dar')).toBeNull()
       expect(root.textContent).not.toContain('No connection.')
+    })
+
+    it('«Es el mismo que…» says it adds or sets the count as picked, and the amber block shows the new stock from the answer', async () => {
+      const parecido = {
+        item: 'IPN7',
+        nombre: 'Conector FPC A26',
+        grupo: 'Centros de Carga',
+        existencia: 2,
+        motivo: '',
+      }
+      state2.detalle = detalle({ parecido })
+      let answer
+      state2.decidir = () => new Promise((resolve) => (answer = resolve))
+      const root = await mount('Alta', { name: 'ALTA-00001' })
+      root.querySelector('[data-alta-mismo]').click()
+      await settle()
+      const total = [
+        ...document.querySelectorAll('#alta-sumar [role="radio"]'),
+      ].find((option) => option.textContent.includes('in total'))
+      total.click()
+      await nextTick()
+      document.querySelector('#alta-sumar').dispatchEvent(new Event('submit'))
+      await nextTick()
+      const saying = root.querySelector('[data-alta-guardando]').textContent
+      expect(saying).toContain('Leaving «Conector FPC A26» at 10 pieces…')
+      expect(saying).not.toContain('Adding')
+      expect(state2.calls.find(([m]) => m === 'decidir')[1].datos).toEqual({
+        item: 'IPN7',
+        modo: 'contar',
+      })
+      answer({
+        alta: 'ALTA-00001',
+        estado: 'Sumada a un producto',
+        item: 'IPN7',
+        item_name: 'Conector FPC A26',
+        antes: 2,
+        despues: 10,
+        said: [],
+        decidido_por: 'Ana Ruiz',
+      })
+      await settle()
+      expect(root.querySelector('[data-alta-parecido]').textContent).toContain(
+        '10 in stock there',
+      )
+      expect(state2.calls.filter(([m]) => m === 'detalle')).toHaveLength(1)
+    })
+
+    it('«Sumar» says it adds the pieces while it saves', async () => {
+      state2.detalle = detalle({
+        parecido: { item: 'IPN7', nombre: 'Conector FPC A26', existencia: 2 },
+      })
+      state2.decidir = () => new Promise(() => {})
+      const root = await mount('Alta', { name: 'ALTA-00001' })
+      await openAndSend(root, 'mismo', '#alta-sumar')
+      expect(root.querySelector('[data-alta-guardando]').textContent).toContain(
+        'Adding 10 pieces to «Conector FPC A26»…',
+      )
+    })
+
+    it('«No» shows its reason while it saves and says who was told only from the answer', async () => {
+      state2.detalle = detalle()
+      let answer
+      state2.decidir = () => new Promise((resolve) => (answer = resolve))
+      const root = await mount('Alta', { name: 'ALTA-00001' })
+      root.querySelector('[data-alta-no]').click()
+      await settle()
+      type(document.querySelector('[data-alta-motivo]'), 'Ya lo tenemos')
+      await nextTick()
+      document.querySelector('#alta-no').dispatchEvent(new Event('submit'))
+      await nextTick()
+      expect(root.querySelector('[data-alta-guardando]').textContent).toContain(
+        'Not created: Ya lo tenemos',
+      )
+      expect(root.textContent).not.toContain('was told why')
+      answer({
+        alta: 'ALTA-00001',
+        estado: 'Rechazada',
+        motivo: 'Ya lo tenemos',
+      })
+      await settle()
+      expect(root.querySelector('[data-alta-dicho]').textContent).toContain(
+        'was told why',
+      )
+    })
+
+    it('a decision refused after the worker left says why in a toast', async () => {
+      const { toast } = await import('frappe-ui')
+      toast.error.mockClear()
+      state2.detalle = detalle()
+      let refuse
+      state2.decidir = () => new Promise((_, reject) => (refuse = reject))
+      const root = await mount('Alta', { name: 'ALTA-00001' })
+      await openAndSend(root, 'dar', '#alta-dar')
+      expect(root.querySelector('[data-alta-guardando]')).not.toBeNull()
+      app.unmount()
+      app = null
+      const why = 'Ese grupo ya no existe. Elige otro.'
+      refuse(Object.assign(new Error(why), { status: 417, messages: [why] }))
+      await settle()
+      expect(toast.error).toHaveBeenCalledWith(
+        `«Conector FPC de carga para Samsung A26» was not created: ${why}`,
+      )
+      expect(document.querySelector('#alta-dar')).toBeNull()
     })
 
     it('who waits sees no way to decide, only who decides it', async () => {

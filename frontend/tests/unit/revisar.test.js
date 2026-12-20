@@ -249,6 +249,69 @@ describe('the deck', () => {
     expect(root.textContent).toContain('0 of 2 reviewed')
   })
 
+  it('a card decided again before its undo answers stays decided', async () => {
+    await mount()
+    state.held = { undo: [] }
+    await click('revisar-saltar')
+    await click('revisar-deshacer')
+    expect(card().textContent).toContain('Pantalla SM A05 ORI')
+    // the count steps back with the card at the tap
+    expect(root.textContent).toContain('0 of 2 reviewed')
+    await click('revisar-aplicar')
+    expect(card().textContent).toContain('Pantalla iPhone 11 JK')
+    expect(root.textContent).toContain('1 of 2 reviewed')
+    state.held.undo[0].resolve({
+      estado: 'Pendiente',
+      conteo: { total: 2, pendientes: 2 },
+    })
+    await settle()
+    expect(card().textContent).toContain('Pantalla iPhone 11 JK')
+    expect(card().textContent).not.toContain('Pantalla SM A05 ORI')
+    expect(state.calls.filter(([m]) => m === 'decide').at(-1)[1]).toMatchObject(
+      { name: 'p1', action: 'apply' },
+    )
+  })
+
+  it('a refused decision does not bring back a card decided again since', async () => {
+    await mount()
+    state.held = { decide: [] }
+    await click('revisar-saltar')
+    await click('revisar-deshacer')
+    await click('revisar-aplicar')
+    expect(card().textContent).toContain('Pantalla iPhone 11 JK')
+    const why = 'No puedes editar «Pantalla SM A05 ORI»; pídelo al dueño.'
+    state.held.decide[0].reject(
+      Object.assign(new Error(why), { messages: [why] }),
+    )
+    await settle()
+    // the skip went nowhere, so its undo sends nothing; the apply goes
+    expect(state.calls.map(([m]) => m)).not.toContain('undo')
+    expect(card().textContent).toContain('Pantalla iPhone 11 JK')
+    state.held.decide[1].resolve({
+      estado: 'Aplicada',
+      conteo: { total: 2, pendientes: 1 },
+    })
+    await settle()
+    expect(card().textContent).toContain('Pantalla iPhone 11 JK')
+  })
+
+  it('undoing an applied change shows the saving mark until Doco answers', async () => {
+    await mount()
+    await click('revisar-aplicar')
+    state.held = { undo: [] }
+    await click('revisar-deshacer')
+    const progreso = root.querySelector('[data-testid="revisar-progreso"]')
+    expect(progreso.querySelector('[data-guardando]')).not.toBeNull()
+    expect(root.textContent).toContain('1 of 2 reviewed')
+    state.held.undo[0].resolve({
+      estado: 'Deshecha',
+      conteo: { total: 2, pendientes: 1 },
+    })
+    await settle()
+    expect(progreso.querySelector('[data-guardando]')).toBeNull()
+    expect(card().textContent).toContain('Pantalla iPhone 11 JK')
+  })
+
   it('a refused undo takes the card back off the deck, with the reason', async () => {
     await mount()
     await click('revisar-saltar')

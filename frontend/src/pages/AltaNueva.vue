@@ -72,15 +72,25 @@
         novalidate
         @submit.prevent="send"
       >
+        <!-- A registration held above this one: red when Doco refused it,
+             neutral when it is only a draft set aside. -->
         <div
           v-if="held"
-          role="alert"
-          class="flex flex-wrap items-center gap-x-3 rounded-6 bg-surface-red-1 px-3 py-2 text-sm text-ink-red-7"
+          :role="held.reason ? 'alert' : null"
+          class="flex flex-wrap items-center gap-x-3 rounded-6 px-3 py-2 text-sm"
+          :class="
+            held.reason
+              ? 'bg-surface-red-1 text-ink-red-7'
+              : 'bg-surface-gray-2 text-ink-gray-8'
+          "
           data-alta-no-salio
         >
-          <p class="min-w-0 flex-1">
+          <p v-if="held.reason" class="min-w-0 flex-1">
             {{ __('«{0}» was not sent.', [labelOf(held.draft)], CTX) }}
             {{ held.reason }}
+          </p>
+          <p v-else class="min-w-0 flex-1 truncate">
+            {{ labelOf(held.draft) }}
           </p>
           <button
             type="button"
@@ -491,7 +501,14 @@ async function deliver(draft) {
     )
     photo.sent = true
   }
-  await sendUntilAnswered(() => altasApi('enviar', { alta: draft.name }), lost)
+  await sendUntilAnswered(
+    () =>
+      altasApi('enviar', {
+        alta: draft.name,
+        request_id: `${draft.request}-enviar`,
+      }),
+    lost,
+  )
 }
 
 function send() {

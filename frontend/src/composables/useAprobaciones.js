@@ -195,11 +195,17 @@ export function ownerReturn(query = {}) {
   }
 }
 
+/** A /crm/ path as the SPA router's path; null for anything else. */
+export function spaPath(path) {
+  return path?.startsWith('/crm/') ? path.slice(4) : null
+}
+
 /** Go to a /crm/ path inside the SPA (router), anything else as a page load. */
 export function goTo(router, path, { replace = false } = {}) {
   if (!path) return null
-  return path.startsWith('/crm/')
-    ? router[replace ? 'replace' : 'push'](path.slice(4))
+  const spa = spaPath(path)
+  return spa
+    ? router[replace ? 'replace' : 'push'](spa)
     : window.location.assign(path)
 }
 

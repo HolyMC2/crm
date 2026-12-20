@@ -358,10 +358,21 @@ function sendAgain(call) {
   return sendUntilAnswered(call, { lost: answerLost, waits: RESEND_MS })
 }
 
-/** The form again, as typed, with why it did not go. */
+/** The form again, as typed, with why it did not go; with another scan open by then, a toast that names it. */
 function reopen(options, asked, draft, error) {
   const reason = errorText(error)
-  if (scan.open) return toast.error(reason)
+  if (scan.open)
+    return toast.error(
+      asked.can_create
+        ? __(
+            '«{0}» was not created: {1}',
+            [draft.name.trim() || asked.barcode, reason],
+            'Productos',
+          )
+        : [__('«{0}» was not sent.', [asked.barcode], 'Altas'), reason].join(
+            ' ',
+          ),
+    )
   openScan({
     ...options,
     resolved: { kind: 'unknown', code: asked.barcode, prefill: asked },
@@ -380,11 +391,34 @@ function said(result) {
   return item
 }
 
+/** The create, sent again while its answer is lost. Refused after a resend: the first may have made it meanwhile (the code is taken), so the code is read before it reads as refused. */
+async function createOnce(args) {
+  let sends = 0
+  try {
+    return await sendAgain(() => {
+      sends += 1
+      return createFromScan(args)
+    })
+  } catch (error) {
+    if (sends < 2) throw error
+    const found = await resolveScan(args.barcode, args.ctx?.doctype).catch(
+      () => null,
+    )
+    if (found?.kind !== 'item') throw error
+    return {
+      item_code: found.item_code,
+      item_name: found.item_name,
+      uom: found.stock_uom,
+      created: true,
+    }
+  }
+}
+
 function onCreate({ args, draft }) {
   const { onItem, doctype } = scan.options
   const options = { onItem, doctype }
   const asked = prefill.value
-  const send = () => sendAgain(() => createFromScan(args))
+  const send = () => createOnce(args)
   settleScan(null)
   if (onItem) {
     send().then(

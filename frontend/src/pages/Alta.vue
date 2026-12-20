@@ -250,7 +250,12 @@
               )
             }}
           </p>
-          <p v-if="said" role="status" class="text-base text-ink-green-8">
+          <p
+            v-if="said"
+            role="status"
+            class="text-base text-ink-green-8"
+            data-alta-dicho
+          >
             {{ said }}
           </p>
         </template>
@@ -550,6 +555,7 @@ import {
   ref,
 } from 'vue'
 import { RouterLink } from 'vue-router'
+import { toast } from 'frappe-ui'
 import Guardando from '@/components/productos/Guardando.vue'
 import {
   AppBar,
@@ -595,6 +601,7 @@ const viewerIndex = ref(0)
 let searchTimer = null
 let pollTimer = null
 let polls = 0
+let left = false
 let request = requestId()
 // The decision goes in the page's write queue with its request id; its
 // answer carries what the page shows, so nothing is read after it.
@@ -704,13 +711,17 @@ function savingSentence(accion, payload) {
   if (accion === 'alta') return __('Creating «{0}»…', [payload.nombre], CTX)
   if (accion === 'sumar') {
     const product = productOptions.value.find((o) => o.item === payload.item)
-    return __(
-      'Adding {0} to «{1}»…',
-      [piezas(alta.value?.cantidad, t), product?.nombre || payload.item],
-      CTX,
-    )
+    const values = [
+      piezas(alta.value?.cantidad, t),
+      product?.nombre || payload.item,
+    ]
+    // «N piezas en total» sets the count; «Sumar N» adds to it.
+    return payload.modo === 'contar'
+      ? __('Leaving «{1}» at {0}…', values, CTX)
+      : __('Adding {0} to «{1}»…', values, CTX)
   }
-  return __('Not created. The person who found it was told why.', null, CTX)
+  // Doco tells who found it; until it answers, only the reason shows.
+  return __('Not created: {0}', [payload.motivo], CTX)
 }
 
 function decide(accion) {
@@ -729,10 +740,7 @@ function decide(accion) {
   sheet.value = ''
   deciding.value = { accion, sentence: savingSentence(accion, payload) }
   // The sentence in sight where the buttons were, even on a small phone.
-  nextTick(() => {
-    const line = document.querySelector('[data-alta-guardando]')
-    if (line) scrollWithin(line, { block: 'nearest', behavior: 'auto' })
-  })
+  bringIntoView('[data-alta-guardando]')
   // «No» moves no stock: it reads as not created at once.
   if (accion === 'rechazar')
     alta.value = { ...alta.value, estado: 'Rechazada', motivo: payload.motivo }
@@ -759,8 +767,16 @@ function decide(accion) {
   )
 }
 
+function bringIntoView(selector) {
+  nextTick(() => {
+    const line = document.querySelector(selector)
+    if (line) scrollWithin(line, { block: 'nearest', behavior: 'auto' })
+  })
+}
+
 function decided(asked, answer) {
   deciding.value = null
+  const parecido = alta.value.parecido
   alta.value = {
     ...alta.value,
     estado: answer.estado,
@@ -769,6 +785,10 @@ function decided(asked, answer) {
       answer.motivo ??
       (asked.accion === 'rechazar' ? asked.payload.motivo : null),
     decidido_por: answer.decidido_por || alta.value.decidido_por,
+    // «Sumar» answers the product's new count: the amber block shows it.
+    ...(answer.despues != null && parecido?.item === answer.item
+      ? { parecido: { ...parecido, existencia: answer.despues } }
+      : {}),
   }
   said.value =
     asked.accion === 'rechazar'
@@ -781,10 +801,27 @@ function decided(asked, answer) {
           ),
           ...(answer.said || []),
         ].join(' ')
+  if (!left) bringIntoView('[data-alta-dicho]')
 }
 
-/** Refused: the alta as it was, and the sheet that asked, as typed, with Doco's reason. */
+/** Refused: the alta as it was, and the sheet that asked, as typed, with Doco's reason; a worker already on the next one reads it in a toast. */
 function putBack(asked, reason) {
+  if (left) {
+    toast.error(
+      asked.accion === 'alta'
+        ? __(
+            '«{0}» was not created: {1}',
+            [asked.payload.nombre, reason],
+            'Productos',
+          )
+        : __(
+            '«{0}» is still to review: {1}',
+            [altaTitle(asked.before, t), reason],
+            CTX,
+          ),
+    )
+    return
+  }
   deciding.value = null
   alta.value = asked.before
   Object.assign(datos, asked.datos)
@@ -843,6 +880,7 @@ async function load() {
 
 onMounted(load)
 onBeforeUnmount(() => {
+  left = true
   clearTimeout(searchTimer)
   clearTimeout(pollTimer)
 })

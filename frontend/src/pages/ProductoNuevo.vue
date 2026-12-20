@@ -398,9 +398,11 @@ async function saveAndReturn(create, refused, open) {
   const helpers = await returns().catch(() => null)
   const back = helpers?.ownerReturn(route.query)
   if (!back) return open()
-  const { completeTo, goTo } = helpers
-  const target = new URL(back.to, 'https://muelle.invalid').pathname.slice(4)
-  const there = () => router.currentRoute.value.path === target
+  const { completeTo, goTo, spaPath } = helpers
+  const spa = spaPath(back.to)
+  const target = spa && router.resolve(spa).path
+  const there = () =>
+    Boolean(target) && router.currentRoute.value.path === target
   await goTo(router, back.to, { replace: true })
   let created
   try {
