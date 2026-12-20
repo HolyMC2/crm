@@ -200,9 +200,8 @@
       <Button
         class="min-h-11 sm:min-h-0"
         variant="solid"
-        :loading="busy"
         :disabled="!selected.length || invalid"
-        @click="$emit('add', selected)"
+        @click="$emit('add', selected, chosen())"
         >{{ __('Guardar en cotización') }}</Button
       >
     </template>
@@ -232,10 +231,12 @@ import {
 const open = defineModel({ type: Boolean })
 // quoteCodes: the item codes of the draft quotation's lines. They count
 // against MAX_ITEMS, and a pick of one of them only raises that line's qty.
+// restore: the choice of a save the server refused ({ items, details }), shown
+// again when the picker reopens with the reason.
 const props = defineProps({
-  busy: Boolean,
   saveError: { type: String, default: '' },
   quoteCodes: { type: Array, default: () => [] },
+  restore: { type: Object, default: null },
 })
 defineEmits(['add'])
 const query = ref('')
@@ -244,6 +245,9 @@ const items = ref([])
 const quantities = ref({})
 // item_code -> item_name from every search, for the selected strip.
 const names = ref({})
+// item_code -> { price, currency } from every search: the quote shows the
+// chosen lines at the tap with the price the list gave.
+const prices = ref({})
 const loading = ref(false)
 const error = ref('')
 let request = 0
@@ -288,8 +292,13 @@ async function search() {
     })
     if (id === request) {
       items.value = result || []
-      for (const item of items.value)
+      for (const item of items.value) {
         names.value[item.item_code] = item.item_name
+        prices.value[item.item_code] = {
+          price: item.price,
+          currency: item.currency,
+        }
+      }
     }
   } catch (e) {
     if (id === request) {
@@ -300,10 +309,27 @@ async function search() {
     if (id === request) loading.value = false
   }
 }
+// What the quote shows of each chosen article until the server answers.
+function chosen() {
+  return Object.fromEntries(
+    selected.value.map(({ item_code }) => [
+      item_code,
+      { item_name: names.value[item_code], ...prices.value[item_code] },
+    ]),
+  )
+}
 watch(open, (value) => {
   if (value) {
-    quantities.value = {}
+    const back = props.restore
+    quantities.value = back
+      ? Object.fromEntries(back.items.map((i) => [i.item_code, i.qty]))
+      : {}
     names.value = {}
+    prices.value = {}
+    for (const [code, item] of Object.entries(back?.details || {})) {
+      names.value[code] = item.item_name
+      prices.value[code] = { price: item.price, currency: item.currency }
+    }
     search()
   } else request++
 })

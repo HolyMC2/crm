@@ -36,11 +36,16 @@
         <p>{{ sheet.off.message }}</p>
         <button
           v-if="sheet.off.actions?.includes('enable')"
-          class="press mt-1.5 rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-          :disabled="busy"
+          class="press mt-1.5 inline-flex items-center gap-1 rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+          :disabled="!!acting"
+          :aria-busy="acting === 'enable' ? 'true' : undefined"
           @click="enable"
         >
-          {{ __('Encender aceptación en línea') }}
+          <span
+            v-if="acting === 'enable'"
+            class="lucide-loader-circle size-3.5 animate-spin"
+            aria-hidden="true"
+          />{{ __('Encender aceptación en línea') }}
         </button>
       </div>
 
@@ -87,23 +92,36 @@
         <div class="mt-1.5 flex flex-wrap gap-1.5">
           <button
             v-if="canSend"
-            class="press rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-            :disabled="busy"
+            class="press inline-flex items-center gap-1 rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+            :disabled="acting === 'send' || acting === 'cancel'"
+            :aria-busy="acting === 'send' ? 'true' : undefined"
+            data-firma-send
             @click="sendToChat"
           >
-            {{
+            <template v-if="acting === 'send'"
+              ><span
+                class="lucide-loader-circle size-3.5 animate-spin"
+                aria-hidden="true"
+              />{{ __('Sending…') }}</template
+            ><template v-else>{{
               open
                 ? __('Enviar el enlace al chat')
                 : __('Crear enlace y enviarlo al chat')
-            }}
+            }}</template>
           </button>
           <button
             v-if="canSend"
-            class="press rounded-6 border border-outline-gray-2 px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
-            :disabled="busy"
+            class="press inline-flex items-center gap-1 rounded-6 border border-outline-gray-2 px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
+            :disabled="acting === 'copy' || acting === 'cancel'"
+            :aria-busy="acting === 'copy' ? 'true' : undefined"
+            data-firma-copy
             @click="copyLink"
           >
-            {{ __('Copiar enlace') }}
+            <span
+              v-if="acting === 'copy'"
+              class="lucide-loader-circle size-3.5 animate-spin"
+              aria-hidden="true"
+            />{{ __('Copiar enlace') }}
           </button>
           <a
             v-if="sheet.share?.url"
@@ -116,19 +134,28 @@
           <button
             v-if="open"
             class="press rounded-6 px-2.5 py-1.5 text-[11.5px] text-ink-red-7 disabled:opacity-50"
-            :disabled="busy"
+            :disabled="!!acting"
+            data-firma-cancel
             @click="cancel"
           >
             {{ __('Cancelar enlace') }}
           </button>
         </div>
       </template>
+      <p
+        v-if="refusal"
+        role="alert"
+        class="mt-1.5 text-[11px] text-ink-red-7"
+        data-firma-reason
+      >
+        {{ refusal }}
+      </p>
     </template>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { toast } from 'frappe-ui'
 import { formatMoney } from '@/composables/crmFormat'
 import {
@@ -140,6 +167,9 @@ import {
   requestQuoteFirma,
   sendQuoteFirmaText,
 } from '@/composables/salesDocs'
+import { useTapWrites } from '@/composables/useTapWrites'
+import { conversationKey, lost, queueSends } from '@/composables/threadSends'
+import { errorText } from '@/utils/errorText'
 import { firmaLine, paymentLine } from '@/utils/quoteFirma'
 
 const props = defineProps({
@@ -152,10 +182,20 @@ const emit = defineEmits(['close', 'changed'])
 
 const sheet = ref(null)
 const loading = ref(false)
-const busy = ref(false)
 const error = ref('')
+// The step whose button spins ('send', 'copy', 'cancel', 'enable'); the others stay.
+const acting = ref('')
+// Why the last step was refused, under the buttons.
+const refusal = ref('')
 // One key per «Crear enlace» intent: a lost response replays the same request.
 let requestKey = newRequestKey()
+// Panel writes one after another; a new link is read once more after its run.
+const writes = useTapWrites({
+  settle: () => load({ quiet: true }),
+  settleMs: 0,
+})
+let gone = false
+onBeforeUnmount(() => (gone = true))
 
 const request = computed(() => sheet.value?.request || null)
 const open = computed(() => request.value?.state === 'Pendiente')
@@ -172,23 +212,50 @@ const paymentText = computed(() =>
 )
 
 function message(e, fallback) {
-  return e?.messages?.[0] || fallback
+  return errorText(e, fallback)
+}
+function refuse(reason) {
+  if (gone) toast.error(reason)
+  else refusal.value = reason
 }
 
-async function load() {
-  loading.value = true
+let readId = 0
+async function load({ quiet = false } = {}) {
+  const id = ++readId
+  const from = writes.readFrom()
+  if (!quiet) loading.value = true
   try {
-    sheet.value = await getQuoteFirma(props.deal, props.quotation)
-    error.value = ''
+    const out = await getQuoteFirma(props.deal, props.quotation)
+    if (id === readId && writes.isFresh(from)) {
+      sheet.value = out
+      error.value = ''
+    }
   } catch (e) {
-    error.value = message(e, __('No se pudo cargar la firma de la cotización.'))
+    if (!quiet && id === readId)
+      error.value = message(
+        e,
+        __('No se pudo cargar la firma de la cotización.'),
+      )
   } finally {
-    loading.value = false
+    if (!quiet && id === readId) loading.value = false
   }
 }
-watch(() => props.quotation, load, { immediate: true })
+watch(
+  () => props.quotation,
+  () => load(),
+  { immediate: true },
+)
 
-// The open link, or a new one for the quote as it is now.
+// A read inside a write of the queue: the server's sheet, painted at once.
+async function reread() {
+  try {
+    sheet.value = await getQuoteFirma(props.deal, props.quotation)
+  } catch {
+    // the panel stays as last answered; the read after the run tries again
+  }
+}
+
+// The open link, or a new one for the quote as it is now (shown in the panel at once).
 async function link() {
   if (open.value && sheet.value?.share) return sheet.value.share
   const out = await requestQuoteFirma(
@@ -198,73 +265,176 @@ async function link() {
     sheet.value?.stamp,
   )
   if (!out?.ok) {
-    toast.error(out?.refusal?.message || __('No se pudo crear el enlace.'))
-    await load()
-    return null
+    await reread()
+    throw new Error(out?.refusal?.message || __('No se pudo crear el enlace.'))
   }
   requestKey = newRequestKey()
+  sheet.value = {
+    ...sheet.value,
+    request: { ...out.request, state: 'Pendiente' },
+    share: out.share,
+  }
   emit('changed')
   return out.share
 }
 
-async function sendToChat() {
-  busy.value = true
-  try {
-    const share = await link()
-    if (!share) return
-    await sendQuoteFirmaText(props.deal, share.text, props.to)
-    toast.success(__('Enlace enviado al chat.'))
-    reloadSalesSummary(props.deal)
-    await load()
-  } catch (e) {
-    toast.error(message(e, __('No se pudo enviar el enlace.')))
-    await load()
-  } finally {
-    busy.value = false
-  }
+// The message goes into the deal's conversation: its bubble shows there as soon
+// as the link is known, and only the worker sends it again.
+function sendToChat() {
+  if (acting.value === 'send') return
+  acting.value = 'send'
+  refusal.value = ''
+  return writes.run(
+    async () => {
+      let sending = false
+      try {
+        const share = await link()
+        sending = true
+        const send = () =>
+          sendQuoteFirmaText(props.deal, share.text, props.to).then(() => ({
+            ok: true,
+          }))
+        let answer
+        const outcome = new Promise(
+          (resolve, reject) => (answer = { resolve, reject }),
+        )
+        queueSends(
+          conversationKey('CRM Deal', props.deal),
+          [
+            {
+              message: share.text,
+              to: props.to || '',
+              match: { message: share.text, attach: null },
+              again: send,
+            },
+          ],
+          async () => [await outcome],
+        )
+        try {
+          answer.resolve(await send())
+        } catch (e) {
+          // a refusal is the bubble's to say; a lost answer waits for a read of the thread
+          if (lost(e)) answer.reject(e)
+          else answer.resolve({ reason: message(e, '') })
+          throw e
+        }
+        toast.success(__('Enlace enviado al chat.'))
+        reloadSalesSummary(props.deal)
+      } catch (e) {
+        refuse(
+          !lost(e)
+            ? message(e, __('No se pudo enviar el enlace.'))
+            : sending
+              ? __(
+                  'No answer came back. Check the chat before sending it again.',
+                )
+              : __('No connection'),
+        )
+      } finally {
+        acting.value = ''
+      }
+    },
+    { settle: false },
+  )
 }
 
-async function copyLink() {
-  busy.value = true
-  try {
-    const share = await link()
-    if (!share) return
-    await navigator.clipboard.writeText(share.text)
+function copied(text) {
+  return navigator.clipboard.writeText(text).then(() => {
     toast.success(__('Enlace copiado.'))
-    await load()
-  } catch (e) {
-    toast.error(message(e, __('No se pudo copiar el enlace.')))
-  } finally {
-    busy.value = false
-  }
+  })
 }
 
-async function cancel() {
-  busy.value = true
-  try {
-    sheet.value = await cancelQuoteFirma(
-      props.deal,
-      props.quotation,
-      request.value.name,
+// An open link is in the panel's read: copied at the tap. Without one, the link
+// is made first (its button spins) and copied when it arrives.
+function copyLink() {
+  refusal.value = ''
+  if (open.value && sheet.value?.share) {
+    return copied(sheet.value.share.text).catch(() =>
+      refuse(__('No se pudo copiar el enlace.')),
     )
-    toast.success(__('Enlace cancelado.'))
-    emit('changed')
-  } catch (e) {
-    toast.error(message(e, __('No se pudo cancelar el enlace.')))
-  } finally {
-    busy.value = false
   }
+  if (acting.value === 'copy') return
+  acting.value = 'copy'
+  const made = writes.run(link)
+  const text = made.then((share) => share.text)
+  // a clipboard item takes the text still to come inside the tap (Safari asks for it)
+  const write =
+    globalThis.ClipboardItem && navigator.clipboard.write
+      ? navigator.clipboard.write([
+          new ClipboardItem({
+            'text/plain': text.then(
+              (words) => new Blob([words], { type: 'text/plain' }),
+            ),
+          }),
+        ])
+      : text.then((words) => navigator.clipboard.writeText(words))
+  return write
+    .then(() => toast.success(__('Enlace copiado.')))
+    .catch(async (e) => {
+      const cause = await made.then(
+        () => e,
+        (refused) => refused,
+      )
+      refuse(message(cause, __('No se pudo copiar el enlace.')))
+    })
+    .finally(() => (acting.value = ''))
 }
 
-async function enable() {
-  busy.value = true
-  try {
-    sheet.value = await enableQuoteFirma(props.deal, props.quotation)
-    toast.success(__('Aceptación en línea encendida.'))
-  } catch (e) {
-    toast.error(message(e, __('No se pudo encender.')))
-  } finally {
-    busy.value = false
+// The link stops at the tap; the server's sheet replaces this one, or the link
+// comes back with the reason.
+function cancel() {
+  if (acting.value) return
+  const before = sheet.value
+  const name = request.value.name
+  refusal.value = ''
+  sheet.value = {
+    ...before,
+    request: { ...before.request, state: 'Cancelada' },
+    share: null,
   }
+  acting.value = 'cancel'
+  return writes.run(
+    async () => {
+      try {
+        sheet.value = await cancelQuoteFirma(props.deal, props.quotation, name)
+        emit('changed')
+      } catch (e) {
+        if (lost(e)) {
+          // the server may have cancelled it: its own sheet says
+          const now = await getQuoteFirma(props.deal, props.quotation).catch(
+            () => null,
+          )
+          sheet.value = now || before
+          if (now && now.request?.state !== 'Pendiente') return
+          refuse(__('No connection'))
+          return
+        }
+        sheet.value = before
+        refuse(message(e, __('No se pudo cancelar el enlace.')))
+      } finally {
+        acting.value = ''
+      }
+    },
+    { settle: false },
+  )
+}
+
+function enable() {
+  if (acting.value) return
+  acting.value = 'enable'
+  refusal.value = ''
+  return writes.run(
+    async () => {
+      try {
+        sheet.value = await enableQuoteFirma(props.deal, props.quotation)
+        toast.success(__('Aceptación en línea encendida.'))
+      } catch (e) {
+        refuse(message(e, __('No se pudo encender.')))
+      } finally {
+        acting.value = ''
+      }
+    },
+    { settle: false },
+  )
 }
 </script>

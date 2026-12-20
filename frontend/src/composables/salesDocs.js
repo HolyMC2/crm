@@ -25,6 +25,8 @@ export function ensureSalesSummary(deal) {
   }).then((hit) => {
     if (loadedFor !== deal) return
     if (hit) {
+      // the panel shows a summary only for the deal it was read for
+      salesSummary.params = { deal }
       salesSummary.data = hit.data
       salesSummary.loading = false
     } else salesSummary.submit({ deal })

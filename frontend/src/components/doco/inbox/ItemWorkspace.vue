@@ -35,7 +35,7 @@
         </div>
         <div class="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-row-reverse">
           <Button
-            :disabled="busy || loading"
+            :disabled="loading"
             :icon="LucideRefreshCw"
             :aria-label="__('Actualizar ventas')"
             @click="refresh"
@@ -45,7 +45,7 @@
             class="inline-flex h-7 items-center rounded-4 bg-surface-gray-2 px-2 text-base text-ink-gray-8 hover:bg-surface-gray-3"
             >{{ __('Nueva reparación') }}</a
           ><Button
-            :disabled="!data?.can_write || busy"
+            :disabled="!data?.can_write"
             variant="solid"
             :icon-left="LucidePlus"
             @click="openPicker"
@@ -160,7 +160,7 @@
             <h3 class="text-sm font-semibold">
               {{ __('Artículos vinculados') }}
               <span class="font-normal text-ink-gray-5"
-                >· {{ detail?.lines.length || 0 }}</span
+                >· {{ shown?.lines.length || 0 }}</span
               >
             </h3>
             <select
@@ -179,7 +179,7 @@
             </select>
           </div>
           <p
-            v-if="!salesDocuments.length"
+            v-if="!salesDocuments.length && !shown"
             class="rounded-4 border border-dashed border-outline-gray-2 p-6 text-center text-sm text-ink-gray-5"
           >
             {{
@@ -220,7 +220,11 @@
                   </td>
                 </tr>
                 <template v-else
-                  ><tr v-for="line in detail?.lines || []" :key="line.name">
+                  ><tr
+                    v-for="line in shown?.lines || []"
+                    :key="line.name"
+                    :data-item-line="line.name"
+                  >
                     <td class="px-3 py-3">
                       <a
                         :href="desk('Item', line.item_code)"
@@ -236,6 +240,14 @@
                           {{ __('descuento') }}</span
                         >
                       </div>
+                      <p
+                        v-if="refusals[line.name]"
+                        role="alert"
+                        class="mt-1 text-xs text-ink-red-7"
+                        data-item-line-reason
+                      >
+                        {{ refusals[line.name] }}
+                      </p>
                     </td>
                     <td class="px-3 py-3 text-right tabular-nums">
                       <input
@@ -245,7 +257,7 @@
                         min="0.001"
                         max="999"
                         step="any"
-                        :disabled="busy"
+                        :disabled="locked || unsaved(line)"
                         :aria-label="__('Cantidad') + ' ' + line.item_name"
                         class="w-20 rounded-4 border border-outline-gray-2 bg-surface-base p-1.5 text-right text-sm"
                         @change="updateQuantity(line, $event)"
@@ -257,17 +269,20 @@
                     <td
                       class="whitespace-nowrap px-3 py-3 text-right tabular-nums"
                     >
-                      {{ money(line.rate, detail.currency) }}
+                      {{ money(line.rate, shown.currency) }}
                     </td>
                     <td
                       class="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums"
+                      :class="line.pending ? 'text-ink-gray-6' : undefined"
+                      :aria-busy="line.pending ? 'true' : undefined"
+                      data-item-line-amount
                     >
-                      {{ money(line.amount, detail.currency) }}
+                      {{ money(line.amount, shown.currency) }}
                     </td>
                     <td v-if="editable" class="px-2">
                       <Button
                         :icon="LucideX"
-                        :disabled="busy"
+                        :disabled="locked || unsaved(line)"
                         :aria-label="__('Quitar') + ' ' + line.item_name"
                         @click="removeLine(line)"
                       />
@@ -275,7 +290,7 @@
                 ></template>
               </tbody>
               <tfoot
-                v-if="detail && !detailLoading"
+                v-if="shown && !detailLoading"
                 class="border-t border-outline-gray-2 bg-surface-gray-1"
               >
                 <tr>
@@ -284,8 +299,11 @@
                   </td>
                   <td
                     class="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums"
+                    :class="shown.pending ? 'text-ink-gray-6' : undefined"
+                    :aria-busy="shown.pending ? 'true' : undefined"
+                    data-item-total
                   >
-                    {{ money(detail.total, detail.currency) }}
+                    {{ money(shown.total, shown.currency) }}
                   </td>
                   <td v-if="editable" />
                 </tr>
@@ -302,8 +320,8 @@
                 selectedDoc.docstatus !== 2 &&
                 data.can_write
               "
-              :disabled="busy || detailLoading || !detail?.lines.length"
-              @click="orderConfirm = true"
+              :disabled="!!acting || detailLoading || !shown?.lines.length"
+              @click="openOrder"
               >{{ __('Crear orden de venta') }}</Button
             >
             <Button
@@ -312,7 +330,8 @@
                 data.can_write &&
                 data.can_invoice
               "
-              :disabled="busy || selectedDoc.docstatus !== 1"
+              :disabled="!!acting || selectedDoc.docstatus !== 1"
+              :loading="acting === 'invoice'"
               @click="invoice"
               >{{ __('Crear factura · borrador') }}</Button
             >
@@ -323,7 +342,8 @@
                 data.can_write
               "
               variant="solid"
-              :disabled="busy"
+              :disabled="!!acting"
+              :loading="acting === 'confirm'"
               @click="confirmOrder"
               >{{ __('Confirm order') }}</Button
             >
@@ -332,6 +352,14 @@
               __('See documents and next steps')
             }}</Button>
           </div>
+          <p
+            v-if="actionError && !orderConfirm"
+            role="alert"
+            class="mt-2 text-sm text-ink-red-7"
+            data-item-action-reason
+          >
+            {{ actionError }}
+          </p>
         </section>
 
         <section class="border-t border-outline-gray-1 px-5 py-5">
@@ -343,7 +371,7 @@
               >
             </h3>
             <Button
-              :disabled="!data.can_write || busy"
+              :disabled="!data.can_write"
               :icon-left="LucideLink"
               @click="openLink"
               >{{ __('Vincular documento') }}</Button
@@ -460,8 +488,8 @@
     </template>
     <WorkspaceItemPicker
       v-model="pickerOpen"
-      :busy="busy"
-      :save-error="error"
+      :save-error="pickerError"
+      :restore="pickerRestore"
       :quote-codes="quoteCodes"
       @add="addItems"
     />
@@ -475,15 +503,20 @@
           }}
         </p>
         <div class="mt-4 flex justify-end gap-2">
-          <Button :disabled="busy" @click="orderConfirm = false">{{
-            __('Cancelar')
-          }}</Button>
-          <p v-if="error" role="alert" class="text-sm text-ink-red-7">
-            {{ error }}
+          <Button
+            :disabled="acting === 'order'"
+            @click="orderConfirm = false"
+            >{{ __('Cancelar') }}</Button
+          >
+          <p v-if="actionError" role="alert" class="text-sm text-ink-red-7">
+            {{ actionError }}
           </p>
-          <Button variant="solid" :loading="busy" @click="createOrder">{{
-            __('Confirmar y crear orden')
-          }}</Button>
+          <Button
+            variant="solid"
+            :loading="acting === 'order'"
+            @click="createOrder"
+            >{{ __('Confirmar y crear orden') }}</Button
+          >
         </div></template
       ></Dialog
     >
@@ -537,9 +570,12 @@
                 {{ doc.customer }} · {{ doc.company }}
               </p>
             </div>
-            <Button :disabled="busy || linkLoading" @click="linkDoc(doc)">{{
-              __('Vincular')
-            }}</Button>
+            <Button
+              :disabled="!!linking || linkLoading"
+              :loading="linking === doc.name"
+              @click="linkDoc(doc)"
+              >{{ __('Vincular') }}</Button
+            >
           </div>
         </div>
         <p
@@ -559,11 +595,21 @@
 
 <script setup>
 import { errorText } from '@/utils/errorText'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Button, Dialog, call } from 'frappe-ui'
+import {
+  computed,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
+import { Button, Dialog, call, toast } from 'frappe-ui'
 import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { formatMoney } from '@/composables/crmFormat'
 import { reloadSalesSummary } from '@/composables/salesDocs'
+import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
+import { lost } from '@/composables/threadSends'
+import { keptIn, quoteOnScreen } from '@/utils/quoteLines'
 import { useReloadOnReturn } from '@/composables/reloadOnReturn'
 import { tallerIntakeHref, tallerOrderHref } from '@/utils/repairOrders'
 import { useRoute } from 'vue-router'
@@ -591,10 +637,19 @@ const data = ref(null),
   error = ref(''),
   notice = ref('')
 const loading = ref(false),
-  detailLoading = ref(false),
-  busy = ref(false)
+  detailLoading = ref(false)
 const pickerOpen = ref(false),
   orderConfirm = ref(false)
+// The quote's line writes still saving, in tap order, and why a refused one came back.
+const ops = shallowRef([]),
+  refusals = reactive({})
+// The document step whose button spins ('order', 'confirm', 'invoice') and its refusal.
+const acting = ref(''),
+  actionError = ref('')
+// A refused «Guardar en cotización» reopens the picker as chosen, with the reason.
+const pickerError = ref(''),
+  pickerRestore = ref(null)
+const linking = ref('')
 const selectedKey = ref(''),
   // A deal's summary counts the deal's own documents; the customer's whole
   // history (other deals' invoices) is an explicit opt-in, never the default.
@@ -609,6 +664,8 @@ const linkOpen = ref(false),
   linkLoading = ref(false),
   linkError = ref('')
 let alive = true,
+  readInside = false,
+  detailRead = null,
   request = 0,
   detailRequest = 0,
   linkRequest = 0
@@ -678,16 +735,48 @@ const salesDocuments = computed(
 const selectedDoc = computed(() =>
   salesDocuments.value.find((d) => key(d) === selectedKey.value),
 )
+const draftDoc = computed(() =>
+  data.value?.documents.find(
+    (d) => d.doctype === 'Quotation' && d.docstatus === 0,
+  ),
+)
+// The lines on screen: the document's last answer with the line writes still
+// saving laid over it; a first add shows its quote before the server made it.
+const shown = computed(() => {
+  const base = detail.value
+  if (base?.doctype === 'Quotation' && base.docstatus === 0)
+    return quoteOnScreen(base, ops.value)
+  const adds = ops.value.filter((op) => op.kind === 'add')
+  if (!adds.length || draftDoc.value) return base
+  return quoteOnScreen(
+    {
+      name: '',
+      doctype: 'Quotation',
+      docstatus: 0,
+      currency: adds[0].currency || totals.value[0]?.currency,
+      total: 0,
+      lines: [],
+    },
+    adds,
+  )
+})
 const editable = computed(
   () =>
     data.value?.can_write &&
-    detail.value?.doctype === 'Quotation' &&
-    detail.value?.docstatus === 0,
+    shown.value?.doctype === 'Quotation' &&
+    shown.value?.docstatus === 0,
 )
+// Creating the order closes the draft: no line edit meanwhile.
+const locked = computed(() => acting.value === 'order')
+// A line an add has not saved yet has no row to edit.
+const unsaved = (line) => line.name.startsWith('+')
 // The open draft's item codes: the picker counts its lines against the quote cap.
 const quoteCodes = computed(() =>
-  editable.value ? detail.value.lines.map((line) => line.item_code) : [],
+  editable.value ? shown.value.lines.map((line) => line.item_code) : [],
 )
+// Line writes close together share one read of the workspace after them.
+const SETTLE_MS = 800
+const writes = useTapWrites({ settle: settleRead, settleMs: SETTLE_MS })
 const documentTypes = computed(() => [
   ...new Set(data.value?.documents.map((d) => d.doctype) || []),
 ])
@@ -701,146 +790,296 @@ const visibleHistory = computed(() =>
   filteredHistory.value.slice(0, historyLimit.value),
 )
 
-async function refresh() {
+function pickKey(documents, want = '') {
+  const pick = (k) => k && documents.some((d) => key(d) === k) && k
+  const next =
+    documents.find((d) => d.doctype === 'Quotation' && d.docstatus === 0) ||
+    documents.find(isSale)
+  return pick(want) || pick(selectedKey.value) || (next ? key(next) : '')
+}
+// `quiet`: what is on screen stays while it reads (the read after a run of writes);
+// `inside`: a read inside a write of the queue, fresh by its place in it;
+// `want`: the document to show once the read has it (one a step just made).
+async function refresh({ quiet = false, inside = false, want = '' } = {}) {
   if (!props.enabled || props.doctype !== 'CRM Deal') return
   const id = ++request
-  loading.value = true
-  error.value = ''
+  const from = writes.readFrom()
+  if (!quiet) {
+    loading.value = true
+    error.value = ''
+  }
   try {
     const result = await api('get_workspace')
     if (!alive || id !== request) return
+    // a write that ended or started meanwhile has its own read after its run
+    if (!inside && !writes.isFresh(from)) return
     data.value = result
     if (!result.customers.length) scope.value = 'deal'
-    const current = result.documents.find((d) => key(d) === selectedKey.value)
-    const next =
-      current ||
-      result.documents.find(
-        (d) => d.doctype === 'Quotation' && d.docstatus === 0,
-      ) ||
-      result.documents.find(isSale)
-    const nextKey = next ? key(next) : ''
-    if (selectedKey.value === nextKey) await loadDetail()
-    else selectedKey.value = nextKey
+    const nextKey = pickKey(result.documents, want)
+    if (selectedKey.value !== nextKey) {
+      readInside = inside
+      selectedKey.value = nextKey
+      readInside = false
+      await detailRead
+    }
+    // the read after a run of line writes asks the lines only for an add's unit
+    else if (!quiet || shown.value?.lines.some((l) => !l.uom))
+      await loadDetail({ again: true, inside })
   } catch (e) {
-    if (alive && id === request) error.value = message(e)
+    if (alive && id === request && !quiet) error.value = message(e)
   } finally {
-    if (alive && id === request) loading.value = false
+    if (alive && id === request && !quiet) loading.value = false
   }
 }
-async function loadDetail() {
+function settleRead() {
+  reloadSalesSummary(props.deal)
+  return refresh({ quiet: true })
+}
+// The selected document's lines. The same document read again keeps its lines
+// on screen meanwhile; one a write just answered for is not read again.
+async function loadDetail({ again = false, inside = false } = {}) {
   const doc = selectedDoc.value,
     id = ++detailRequest
-  detail.value = null
-  detailLoading.value = !!doc
+  const same = !!detail.value && key(detail.value) === selectedKey.value
+  if (same && !again) return
+  if (!same) detail.value = null
+  detailLoading.value = !!doc && !same
   if (!doc) return
+  const from = writes.readFrom()
   try {
     const result = await api('get_document_items', {
       doctype: doc.doctype,
       name: doc.name,
     })
-    if (alive && id === detailRequest) detail.value = result
+    if (alive && id === detailRequest && (inside || writes.isFresh(from)))
+      detail.value = result
   } catch (e) {
     if (alive && id === detailRequest) error.value = message(e)
   } finally {
     if (alive && id === detailRequest) detailLoading.value = false
   }
 }
-async function mutate(action, success) {
-  if (busy.value) return
-  busy.value = true
-  error.value = ''
-  notice.value = ''
-  try {
-    const result = await action()
-    if (!alive) return
-    success?.(result)
-    reloadSalesSummary(props.deal)
-    await refresh()
-  } catch (e) {
-    if (alive) {
-      error.value = message(e)
-      if (linkOpen.value) linkError.value = message(e)
-    }
-  } finally {
-    if (alive) busy.value = false
+// A quote write's answer is the quote: it takes the place of the lines on screen.
+function takeQuote(out) {
+  const before =
+    detail.value?.doctype === 'Quotation' && detail.value.name === out.quotation
+      ? detail.value
+      : null
+  const units = new Map((before?.lines || []).map((l) => [l.name, l.uom]))
+  detail.value = {
+    name: out.quotation,
+    doctype: 'Quotation',
+    docstatus: out.docstatus,
+    currency: out.currency,
+    total: out.total,
+    lines: out.lines.map((l) => ({ ...l, uom: units.get(l.name) || '' })),
   }
+  selectedKey.value = key(detail.value)
 }
-// The picker shows only its own save errors: an error left by another action
-// (a line edit, a failed load) must not stay on the sheet when it opens.
+// The last line's removal deleted the draft.
+function dropQuote(name) {
+  detail.value = null
+  data.value = {
+    ...data.value,
+    documents: data.value.documents.filter(
+      (d) => !(d.doctype === 'Quotation' && d.name === name),
+    ),
+  }
+  selectedKey.value = pickKey(data.value.documents)
+}
+const queueSoon = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// One line write in the queue: the line and the total answer at the tap; a refusal
+// brings the line back with the reason; a lost answer asks the quote itself first.
+function queueLine(op, request) {
+  const quotation = shown.value.name
+  ops.value = [...ops.value, op]
+  delete refusals[op.row]
+  return writes.run(async () => {
+    try {
+      const out = await request(quotation)
+      if (!alive) return
+      if (out?.deleted) return dropQuote(quotation)
+      takeQuote(out)
+    } catch (e) {
+      let reason = message(e)
+      if (lost(e)) {
+        reason = __('No connection')
+        try {
+          const now = await api('get_document_items', {
+            doctype: 'Quotation',
+            name: quotation,
+          })
+          if (alive && key(now) === selectedKey.value) detail.value = now
+          if (keptIn(now, op)) return
+        } catch {
+          // the read after the run says what the server kept
+        }
+      }
+      if (alive) refusals[op.row] = reason
+      else toast.error(reason)
+    } finally {
+      ops.value = ops.value.filter((o) => o !== op)
+    }
+  })
+}
+// The picker shows only its own save errors.
 function openPicker() {
-  error.value = ''
+  pickerError.value = ''
+  pickerRestore.value = null
   pickerOpen.value = true
 }
-function addItems(items) {
-  return mutate(
-    () => quoteApi('add_items_to_quotation', { items: JSON.stringify(items) }),
-    (out) => {
-      pickerOpen.value = false
-      selectedKey.value = `Quotation:${out.quotation}`
-      notice.value =
-        out.warnings?.join('\n') || __('Artículos guardados en la cotización.')
-    },
-  )
+// The request id of a refused add, sent again with the same choice.
+let addTicket = null
+// «Guardar en cotización»: the picker closes and the lines show at the tap. The add
+// carries a request id, so a retry after a lost answer adds nothing twice.
+function addItems(items, details = {}) {
+  const choice = JSON.stringify(items)
+  const id = addTicket?.choice === choice ? addTicket.id : newRequestId()
+  addTicket = null
+  pickerOpen.value = false
+  notice.value = ''
+  const op = {
+    kind: 'add',
+    id,
+    currency: Object.values(details)[0]?.currency,
+    items: items.map((item) => ({
+      ...item,
+      item_name: details[item.item_code]?.item_name,
+      rate: details[item.item_code]?.price,
+    })),
+  }
+  // the lines go to the deal's draft quote: it is the one on screen
+  if (draftDoc.value && selectedKey.value !== key(draftDoc.value))
+    selectedKey.value = key(draftDoc.value)
+  ops.value = [...ops.value, op]
+  return writes.run(async () => {
+    const send = () =>
+      quoteApi('add_items_to_quotation', {
+        items: choice,
+        request_id: id,
+      })
+    try {
+      let out
+      try {
+        out = await send()
+      } catch (e) {
+        if (!lost(e)) throw e
+        // the same id again: the server answers a kept add with its first result
+        await queueSoon(1000)
+        out = await send()
+      }
+      if (!alive) return
+      takeQuote(out)
+      if (out.warnings?.length) notice.value = out.warnings.join('\n')
+    } catch (e) {
+      const reason = lost(e) ? __('No connection') : message(e)
+      addTicket = { id, choice }
+      if (!alive) return toast.error(reason)
+      pickerRestore.value = { items, details }
+      pickerError.value = reason
+      pickerOpen.value = true
+    } finally {
+      ops.value = ops.value.filter((o) => o !== op)
+    }
+  })
 }
 function updateQuantity(line, event) {
   const qty = Number(event.target.value)
   if (!Number.isFinite(qty) || qty <= 0 || qty > 999) {
     event.target.value = line.qty
-    error.value = __('La cantidad debe ser mayor que cero y no superar 999.')
+    refusals[line.name] = __(
+      'La cantidad debe ser mayor que cero y no superar 999.',
+    )
     return
   }
-  const old = line.qty
-  return mutate(() =>
-    quoteApi('update_quotation_line', {
-      quotation: detail.value.name,
-      row_name: line.name,
-      qty,
-    }),
-  ).then(() => {
-    event.target.value =
-      detail.value?.lines.find((r) => r.name === line.name)?.qty ?? old
-  })
+  if (qty === Number(line.qty)) return
+  return queueLine(
+    { kind: 'patch', row: line.name, patch: { qty } },
+    (quotation) =>
+      quoteApi('update_quotation_line', {
+        quotation,
+        row_name: line.name,
+        qty,
+      }),
+  )
 }
 function removeLine(line) {
-  return mutate(() =>
-    quoteApi('remove_quotation_line', {
-      quotation: detail.value.name,
-      row_name: line.name,
-    }),
+  return queueLine({ kind: 'remove', row: line.name }, (quotation) =>
+    quoteApi('remove_quotation_line', { quotation, row_name: line.name }),
   )
+}
+// A step that makes or confirms a document: its own button spins until the
+// server answers and the workspace shows it, behind the line writes queued before.
+function docStep(kind, request, done) {
+  if (acting.value) return
+  acting.value = kind
+  actionError.value = ''
+  notice.value = ''
+  return writes.run(
+    async () => {
+      try {
+        const out = await request()
+        if (!alive) return
+        const want = done(out)
+        reloadSalesSummary(props.deal)
+        await refresh({ quiet: true, inside: true, want })
+      } catch (e) {
+        const reason = lost(e) ? __('No connection') : message(e)
+        if (!alive) return toast.error(reason)
+        actionError.value = reason
+        // what the server kept, if it kept anything
+        if (lost(e)) await refresh({ quiet: true, inside: true })
+      } finally {
+        if (alive) acting.value = ''
+      }
+    },
+    { settle: false },
+  )
+}
+function openOrder() {
+  actionError.value = ''
+  orderConfirm.value = true
 }
 function createOrder() {
   const quotation = selectedDoc.value.name
-  return mutate(
+  return docStep(
+    'order',
     () => quoteApi('accept_quotation', { quotation }),
     (out) => {
       orderConfirm.value = false
-      selectedKey.value = `Sales Order:${out.sales_order}`
       notice.value = __('Orden de venta disponible:') + ' ' + out.sales_order
+      return `Sales Order:${out.sales_order}`
     },
   )
 }
 function confirmOrder() {
   const order = selectedDoc.value
-  return mutate(
+  return docStep(
+    'confirm',
     () =>
       quoteApi('confirm_sales_order', {
         sales_order: order.name,
         modified: order.modified || null,
+        request_id: newRequestId(),
       }),
     () => {
       notice.value = __('Order {0} confirmed. Next: create the invoice.', [
         order.name,
       ])
+      return key(order)
     },
   )
 }
 function invoice() {
-  return mutate(
-    () => api('create_invoice', { sales_order: selectedDoc.value.name }),
+  const order = selectedDoc.value.name
+  return docStep(
+    'invoice',
+    () =>
+      api('create_invoice', { sales_order: order, request_id: newRequestId() }),
     (out) => {
-      selectedKey.value = `Sales Invoice:${out.name}`
       notice.value = __('Factura en borrador:') + ' ' + out.name
+      return `Sales Invoice:${out.name}`
     },
   )
 }
@@ -873,19 +1112,55 @@ async function searchLinks() {
     if (alive && id === linkRequest) linkLoading.value = false
   }
 }
+// «Vincular»: its own button spins until the document is on the deal; the id
+// goes again with a retry after a lost answer, so the server links it once.
 function linkDoc(doc) {
+  if (linking.value) return
   const doctype = linkType.value
-  return mutate(
-    () => api('link_document', { doctype, name: doc.name }),
-    () => {
-      selectedKey.value = `${doctype}:${doc.name}`
-      linkOpen.value = false
-      notice.value = __('Documento vinculado.')
+  const id = newRequestId()
+  linking.value = doc.name
+  linkError.value = ''
+  const send = () =>
+    api('link_document', { doctype, name: doc.name, request_id: id })
+  return writes.run(
+    async () => {
+      try {
+        try {
+          await send()
+        } catch (e) {
+          if (!lost(e)) throw e
+          await queueSoon(1000)
+          await send()
+        }
+        if (!alive) return
+        linkOpen.value = false
+        notice.value = __('Documento vinculado.')
+        reloadSalesSummary(props.deal)
+        await refresh({
+          quiet: true,
+          inside: true,
+          want: `${doctype}:${doc.name}`,
+        })
+      } catch (e) {
+        const reason = lost(e) ? __('No connection') : message(e)
+        if (!alive) return toast.error(reason)
+        linkError.value = reason
+      } finally {
+        if (alive) linking.value = ''
+      }
     },
+    { settle: false },
   )
 }
-watch(selectedKey, loadDetail)
-watch(() => props.enabled, refresh, { immediate: true })
+// A new selection reads its lines at once (a read inside a write says so).
+watch(selectedKey, () => (detailRead = loadDetail({ inside: readInside })), {
+  flush: 'sync',
+})
+watch(
+  () => props.enabled,
+  () => refresh(),
+  { immediate: true },
+)
 // Repair Orders created in taller Intake appear here once the operator is back.
 useReloadOnReturn(() => props.hasTaller && refresh())
 onBeforeUnmount(() => {

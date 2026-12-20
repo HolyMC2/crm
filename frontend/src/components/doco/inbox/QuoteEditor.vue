@@ -4,9 +4,14 @@
   qty + discount + remove on drafts; submit («Emitir»), «Cliente aceptó» → SO
   draft, «Enviar por WhatsApp» (PDF document into the conversation) and «Pedir
   firma» (the quote as the customer's page to sign, accept and pay: QuoteFirmaPanel).
+  A line edit shows its line and the total at the tap, worked out on the device
+  and marked pending until the server's answer replaces them.
 -->
 <template>
-  <div class="rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-2">
+  <div
+    class="rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-2"
+    data-quote-editor
+  >
     <div class="mb-1.5 flex items-center justify-between">
       <span class="text-[11px] font-bold text-ink-gray-8">
         {{ quotation }}
@@ -38,6 +43,7 @@
           v-for="l in detail.lines"
           :key="l.name"
           class="rounded-5 bg-surface-base px-2 py-1.5 text-[11.5px] shadow-sm"
+          :data-quote-line="l.name"
         >
           <div class="flex items-center justify-between gap-2">
             <span
@@ -46,7 +52,10 @@
               >{{ l.item_name || l.item_code }}</span
             >
             <span
-              class="flex-none font-semibold tabular-nums text-ink-gray-9"
+              class="flex-none font-semibold tabular-nums"
+              :class="l.pending ? 'text-ink-gray-6' : 'text-ink-gray-9'"
+              :aria-busy="l.pending ? 'true' : undefined"
+              data-quote-line-amount
               >{{ money(l.amount) }}</span
             >
           </div>
@@ -60,8 +69,9 @@
                 step="1"
                 class="w-14 rounded-4 border border-outline-gray-2 bg-surface-base px-1 py-0.5 text-[11px]"
                 :value="l.qty"
-                :disabled="busy"
-                @change="patchLine(l, { qty: $event.target.value })"
+                :disabled="locked"
+                data-quote-qty
+                @change="patchLine(l, 'qty', $event.target)"
               />
             </label>
             <label class="flex items-center gap-1 text-[10px] text-ink-gray-5">
@@ -73,10 +83,9 @@
                 step="1"
                 class="w-14 rounded-4 border border-outline-gray-2 bg-surface-base px-1 py-0.5 text-[11px]"
                 :value="l.discount_percentage"
-                :disabled="busy"
-                @change="
-                  patchLine(l, { discount_percentage: $event.target.value })
-                "
+                :disabled="locked"
+                data-quote-discount
+                @change="patchLine(l, 'discount_percentage', $event.target)"
               />%
             </label>
             <span class="text-[10px] text-ink-gray-4"
@@ -84,8 +93,9 @@
             >
             <button
               class="ml-auto text-[11px] text-ink-red-7 hover:text-ink-red-7"
-              :disabled="busy"
+              :disabled="locked"
               :title="__('Quitar línea')"
+              data-quote-remove
               @click="dropLine(l)"
             >
               ✕
@@ -97,6 +107,14 @@
               · −{{ l.discount_percentage }}%</template
             >
           </div>
+          <p
+            v-if="refusals[l.name]"
+            role="alert"
+            class="mt-1 text-[10px] text-ink-red-7"
+            data-quote-line-reason
+          >
+            {{ refusals[l.name] }}
+          </p>
         </div>
       </div>
 
@@ -105,33 +123,50 @@
           class="font-bold uppercase tracking-wide text-ink-gray-5 text-[10px]"
           >{{ __('Total') }}</span
         >
-        <span class="font-bold tabular-nums text-ink-gray-9">{{
-          money(detail.total)
-        }}</span>
+        <span
+          class="font-bold tabular-nums"
+          :class="detail.pending ? 'text-ink-gray-6' : 'text-ink-gray-9'"
+          :aria-busy="detail.pending ? 'true' : undefined"
+          data-quote-total
+          >{{ money(detail.total) }}</span
+        >
       </div>
 
       <div class="mt-2 flex flex-wrap gap-1.5">
         <button
-          class="rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-          :disabled="busy || !detail.lines.length"
+          class="inline-flex items-center gap-1 rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+          :disabled="!!acting || !detail.lines.length"
+          :aria-busy="acting === 'send' ? 'true' : undefined"
           :title="
             __('Enviar la cotización en PDF a la conversación de WhatsApp')
           "
+          data-quote-send
           @click="sendWhatsapp"
         >
-          📤 {{ __('Enviar por WhatsApp') }}
+          <template v-if="acting === 'send'"
+            ><span
+              class="lucide-loader-circle size-3.5 animate-spin"
+              aria-hidden="true"
+            />{{ __('Sending…') }}</template
+          ><template v-else>📤 {{ __('Enviar por WhatsApp') }}</template>
         </button>
         <button
-          class="rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
-          :disabled="busy || !detail.lines.length"
+          class="inline-flex items-center gap-1 rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
+          :disabled="!!acting || !detail.lines.length"
+          :aria-busy="acting === 'accept' ? 'true' : undefined"
           :title="__('Crea la orden de venta (borrador)')"
+          data-quote-accept
           @click="accept"
         >
-          🤝 {{ __('Cliente aceptó') }}
+          <span
+            v-if="acting === 'accept'"
+            class="lucide-loader-circle size-3.5 animate-spin"
+            aria-hidden="true"
+          /><template v-else>🤝</template> {{ __('Cliente aceptó') }}
         </button>
         <button
           class="press rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
-          :disabled="busy || !detail.lines.length"
+          :disabled="!detail.lines.length"
           :aria-expanded="firmaOpen ? 'true' : 'false'"
           :title="
             __('Mandar la cotización como página para que el cliente la firme')
@@ -142,14 +177,28 @@
         </button>
         <button
           v-if="editable"
-          class="rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] text-ink-gray-7 disabled:opacity-50"
-          :disabled="busy || !detail.lines.length"
+          class="inline-flex items-center gap-1 rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] text-ink-gray-7 disabled:opacity-50"
+          :disabled="!!acting || !detail.lines.length"
+          :aria-busy="acting === 'submit' ? 'true' : undefined"
           :title="__('Emitir la cotización (ya no será editable aquí)')"
+          data-quote-submit
           @click="submit"
         >
-          {{ __('Emitir') }}
+          <span
+            v-if="acting === 'submit'"
+            class="lucide-loader-circle size-3.5 animate-spin"
+            aria-hidden="true"
+          />{{ __('Emitir') }}
         </button>
       </div>
+      <p
+        v-if="actionError"
+        role="alert"
+        class="mt-1.5 text-[11px] text-ink-red-7"
+        data-quote-action-reason
+      >
+        {{ actionError }}
+      </p>
       <QuoteFirmaPanel
         v-if="firmaOpen"
         :deal="deal"
@@ -163,19 +212,27 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import { toast } from 'frappe-ui'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
+import { call, toast } from 'frappe-ui'
 import { formatMoney } from '@/composables/crmFormat'
 import {
   getQuotationDetail,
-  updateQuotationLine,
-  removeQuotationLine,
-  submitQuotation,
-  acceptQuotation,
-  sendQuotationWhatsapp,
+  reloadSalesSummary,
   salesRollup,
 } from '@/composables/salesDocs'
 import { requestNextStep } from '@/composables/useNextStep'
+import { useTapWrites } from '@/composables/useTapWrites'
+import { conversationKey, lost, queueSends } from '@/composables/threadSends'
+import { errorText, httpStatus } from '@/utils/errorText'
+import { keptIn, quoteOnScreen } from '@/utils/quoteLines'
 
 const QuoteFirmaPanel = defineAsyncComponent(
   () => import('./QuoteFirmaPanel.vue'),
@@ -189,95 +246,259 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'changed'])
 
-const detail = ref(null)
-const loading = ref(false)
-const busy = ref(false)
-const error = ref('')
-const editable = computed(() => detail.value?.docstatus === 0)
-const firmaOpen = ref(false)
+const API = 'doco_marketing.api.sales_docs.'
+// Edits close together share the one summary read after them.
+const SETTLE_MS = 800
 
-async function load() {
-  loading.value = true
-  error.value = ''
+// The quote as the server last answered; the edits still saving, in tap order.
+const server = ref(null)
+const ops = shallowRef([])
+// line → why the server refused its edit (the line is back as it was)
+const refusals = reactive({})
+const loading = ref(false)
+const error = ref('')
+// The document step running ('send', 'accept', 'submit'): its own button spins.
+const acting = ref('')
+const actionError = ref('')
+const firmaOpen = ref(false)
+const detail = computed(() => quoteOnScreen(server.value, ops.value))
+const editable = computed(() => detail.value?.docstatus === 0)
+// Emitir and «Cliente aceptó» end the draft: no line edit meanwhile.
+const locked = computed(
+  () => acting.value === 'submit' || acting.value === 'accept',
+)
+const writes = useTapWrites({
+  settle: () => reloadSalesSummary(props.deal),
+  settleMs: SETTLE_MS,
+})
+let gone = false
+onBeforeUnmount(() => (gone = true))
+
+let readId = 0
+async function load({ quiet = false } = {}) {
+  const id = ++readId
+  const from = writes.readFrom()
+  if (!quiet) {
+    loading.value = true
+    error.value = ''
+  }
   try {
-    detail.value = await getQuotationDetail(props.deal, props.quotation)
+    const out = await getQuotationDetail(props.deal, props.quotation)
+    // a read that a write overtook would paint the quote from before it
+    if (id === readId && writes.isFresh(from)) server.value = out
+    return out
   } catch (e) {
-    error.value = e?.messages?.[0] || __('No se pudo cargar la cotización.')
+    if (!quiet && id === readId)
+      error.value = e?.messages?.[0] || __('No se pudo cargar la cotización.')
+    return null
   } finally {
-    loading.value = false
+    if (!quiet && id === readId) loading.value = false
   }
 }
-watch(() => props.quotation, load, { immediate: true })
+watch(
+  () => props.quotation,
+  () => {
+    ops.value = []
+    for (const row of Object.keys(refusals)) delete refusals[row]
+    load()
+  },
+  { immediate: true },
+)
+
+// A read inside a write of the queue: what the server holds now, painted at once.
+async function reread() {
+  try {
+    server.value = await getQuotationDetail(props.deal, props.quotation)
+  } catch {
+    // the quote stays as last answered; the next answer or read puts it right
+  }
+}
 
 function money(v) {
   return formatMoney(v, detail.value?.currency || salesRollup.value?.currency)
 }
 
-async function run(fn, okMsg) {
-  busy.value = true
-  try {
-    const out = await fn()
-    if (okMsg) toast.success(okMsg)
-    emit('changed')
-    return out
-  } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudo completar la acción.'))
-  } finally {
-    busy.value = false
-  }
+const reasonOf = (e) => errorText(e, __('No se pudo completar la acción.'))
+
+// The last line's removal deletes the draft; the summary read after the run drops its row.
+function deleted() {
+  toast.success(__('Cotización eliminada.'))
+  emit('close')
 }
 
-async function patchLine(l, patch) {
-  const out = await run(() =>
-    updateQuotationLine(props.deal, props.quotation, l.name, patch),
-  )
-  if (out) detail.value = out
+// One line write in the queue: its answer replaces the quote on screen; a refusal
+// brings the line back with the reason; a lost answer asks the quote itself first.
+function queueLine(op, request) {
+  ops.value = [...ops.value, op]
+  delete refusals[op.row]
+  return writes.run(async () => {
+    try {
+      const out = await request()
+      if (out?.deleted) return deleted()
+      server.value = out
+    } catch (e) {
+      let reason = reasonOf(e)
+      if (lost(e)) {
+        reason = __('No connection')
+        try {
+          const now = await getQuotationDetail(props.deal, props.quotation)
+          server.value = now
+          if (keptIn(now, op)) return
+        } catch (again) {
+          // the last line's removal took the draft with it
+          if (op.kind === 'remove' && httpStatus(again) === 404)
+            return deleted()
+        }
+      }
+      if (gone) toast.error(reason)
+      else refusals[op.row] = reason
+    } finally {
+      ops.value = ops.value.filter((o) => o !== op)
+    }
+  })
 }
-async function dropLine(l) {
-  const out = await run(() =>
-    removeQuotationLine(props.deal, props.quotation, l.name),
+
+function patchLine(l, field, input) {
+  const value = Number(input.value)
+  const valid =
+    input.value !== '' &&
+    Number.isFinite(value) &&
+    (field === 'qty' ? value > 0 && value <= 999 : value >= 0 && value <= 100)
+  if (!valid) {
+    input.value = l[field]
+    refusals[l.name] =
+      field === 'qty'
+        ? __('La cantidad debe ser mayor que cero y no superar 999.')
+        : __('The discount goes from 0 to 100%.')
+    return
+  }
+  if (value === Number(l[field])) return
+  return queueLine(
+    { kind: 'patch', row: l.name, patch: { [field]: value } },
+    () =>
+      call(`${API}update_quotation_line`, {
+        deal: props.deal,
+        quotation: props.quotation,
+        row_name: l.name,
+        [field]: value,
+      }),
   )
-  if (out?.deleted) {
-    toast.success(__('Cotización eliminada.'))
-    emit('close')
-  } else if (out) {
-    detail.value = out
-  }
 }
-async function submit() {
-  const out = await run(
-    () => submitQuotation(props.deal, props.quotation),
-    __('Cotización emitida.'),
+function dropLine(l) {
+  return queueLine({ kind: 'remove', row: l.name }, () =>
+    call(`${API}remove_quotation_line`, {
+      deal: props.deal,
+      quotation: props.quotation,
+      row_name: l.name,
+    }),
   )
-  if (out) {
-    detail.value = out
-    requestNextStep({ deal: props.deal, reason: 'quote' })
-  }
 }
-async function accept() {
-  const out = await run(() => acceptQuotation(props.deal, props.quotation))
-  if (out) {
-    toast.success(
-      out.already_existed
-        ? __('Ya existía la orden {0}.', [out.sales_order])
-        : __('Orden de venta {0} creada (borrador).', [out.sales_order]),
-    )
-    load()
-  }
+
+// A document step: its button spins until the server answers, behind the line
+// writes queued before it; it is never sent again on its own.
+function step(kind, request, done) {
+  if (acting.value) return
+  acting.value = kind
+  actionError.value = ''
+  return writes.run(async () => {
+    try {
+      await done(await request())
+    } catch (e) {
+      const reason = !lost(e)
+        ? reasonOf(e)
+        : kind === 'send'
+          ? __('No answer came back. Check the chat before sending it again.')
+          : __('No connection')
+      if (gone) toast.error(reason)
+      else actionError.value = reason
+      // what the server kept, if it kept anything
+      if (lost(e)) await reread()
+    } finally {
+      acting.value = ''
+    }
+  })
+}
+function submit() {
+  return step(
+    'submit',
+    () =>
+      call(`${API}submit_quotation`, {
+        deal: props.deal,
+        quotation: props.quotation,
+      }),
+    (out) => {
+      server.value = out
+      toast.success(__('Cotización emitida.'))
+      requestNextStep({ deal: props.deal, reason: 'quote' })
+    },
+  )
+}
+function accept() {
+  return step(
+    'accept',
+    () =>
+      call(`${API}accept_quotation`, {
+        deal: props.deal,
+        quotation: props.quotation,
+      }),
+    async (out) => {
+      toast.success(
+        out.already_existed
+          ? __('Ya existía la orden {0}.', [out.sales_order])
+          : __('Orden de venta {0} creada (borrador).', [out.sales_order]),
+      )
+      await reread()
+    },
+  )
 }
 function onFirmaChanged() {
   emit('changed')
-  load()
+  load({ quiet: true })
 }
-async function sendWhatsapp() {
-  const out = await run(
-    () =>
-      sendQuotationWhatsapp(props.deal, props.quotation, props.to || undefined),
-    __('Cotización enviada a la conversación.'),
+// The PDF goes into the deal's conversation: its bubble shows there at the tap
+// («Enviando»), and only the worker sends it again.
+function sendWhatsapp() {
+  if (acting.value) return
+  const words = __('Quote {0} · Total {1}', [
+    props.quotation,
+    money(detail.value?.total),
+  ])
+  const request = () =>
+    call(`${API}send_quotation_whatsapp`, {
+      deal: props.deal,
+      quotation: props.quotation,
+      to: props.to || undefined,
+    })
+  let answer
+  const outcome = new Promise(
+    (resolve, reject) => (answer = { resolve, reject }),
   )
-  if (out) {
-    load()
-    requestNextStep({ deal: props.deal, reason: 'quote' })
-  }
+  queueSends(
+    conversationKey('CRM Deal', props.deal),
+    [
+      {
+        message: words,
+        to: props.to || '',
+        match: { message: words, attach: null },
+        again: () => request().then(() => ({ ok: true })),
+      },
+    ],
+    async () => [await outcome],
+  )
+  return step(
+    'send',
+    () =>
+      request().catch((e) => {
+        // a refusal is the bubble's to say; a lost answer waits for a read of the thread
+        if (lost(e)) answer.reject(e)
+        else answer.resolve({ reason: reasonOf(e) })
+        throw e
+      }),
+    () => {
+      answer.resolve({ ok: true })
+      toast.success(__('Cotización enviada a la conversación.'))
+      requestNextStep({ deal: props.deal, reason: 'quote' })
+    },
+  )
 }
 </script>
