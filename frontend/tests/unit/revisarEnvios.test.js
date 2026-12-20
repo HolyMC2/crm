@@ -130,6 +130,7 @@ vi.mock('@/components/doco/social/composer/ManualPublishPanel.vue', () =>
 )
 
 import WhatsAppQueue from '@/pages/WhatsAppQueue.vue'
+import { isMobile } from '@/composables/breakpoint'
 import SocialComposer from '@/components/doco/social/SocialComposer.vue'
 import { useSocialCalendar } from '@/composables/socialCalendar'
 import { UNDO_MS } from '@/utils/undoWindow'
@@ -273,7 +274,7 @@ describe('Mensajes por revisar', () => {
     const no = () => el.querySelector('[data-review-no-enviar]')
     no().click()
     await nextTick()
-    expect(no().textContent.trim()).toBe('¿No enviar?')
+    expect(no().textContent.trim()).toBe('Sí, no enviar')
     expect(cards(el)).toEqual(['rev-a', 'rev-b'])
     expect(toasts.list).toEqual([])
     // a double click is not a yes
@@ -339,7 +340,7 @@ describe('Mensajes por revisar', () => {
     const el = await open()
     api.answer = async (method) => {
       if (method.endsWith('.approve'))
-        throw refusal('El envío falló — el cliente pidió no recibir mensajes.')
+        throw refusal('El cliente pidió no recibir mensajes por este canal.')
       return undefined
     }
     el.querySelector('[data-review-enviar]').click()
@@ -347,7 +348,7 @@ describe('Mensajes por revisar', () => {
     await settle()
     expect(cards(el)).toEqual(['rev-a', 'rev-b'])
     expect(el.querySelector('[data-review-motivo]').textContent.trim()).toBe(
-      'El envío falló — el cliente pidió no recibir mensajes.',
+      'El cliente pidió no recibir mensajes por este canal.',
     )
     expect(el.querySelector('[data-review-enviar]').textContent.trim()).toBe(
       'Reintentar',
@@ -386,6 +387,53 @@ describe('Mensajes por revisar', () => {
     })
   })
 
+  it('a server fault on a send is not sent again: the card comes back and the person decides', async () => {
+    const el = await open()
+    api.answer = async (method) => {
+      if (method.endsWith('.approve'))
+        throw Object.assign(new Error('Internal Server Error'), { status: 500 })
+      return undefined
+    }
+    el.querySelector('[data-review-enviar]').click()
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    await settle()
+    await vi.advanceTimersByTimeAsync(1500 + 4000)
+    await settle()
+    expect(sent('.approve')).toHaveLength(1)
+    expect(cards(el)).toEqual(['rev-a', 'rev-b'])
+    expect(el.querySelector('[data-review-motivo]').textContent.trim()).toBe(
+      'No se pudo enviar',
+    )
+    expect(el.querySelector('[data-review-enviar]').textContent.trim()).toBe(
+      'Reintentar',
+    )
+  })
+
+  it('a server fault on «No enviar» goes again (a decline sends nothing)', async () => {
+    const el = await open()
+    let tries = 0
+    api.answer = async (method, args) => {
+      if (!method.endsWith('.reject')) return undefined
+      if (++tries === 1)
+        throw Object.assign(new Error('Bad Gateway'), { status: 502 })
+      return {
+        ...row(args.name),
+        status: 'Cancelado',
+        counts: { pendiente: 1, fallido: 0 },
+      }
+    }
+    const no = () => el.querySelector('[data-review-no-enviar]')
+    no().click()
+    await vi.advanceTimersByTimeAsync(400)
+    no().click()
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    await settle()
+    await vi.advanceTimersByTimeAsync(1500)
+    await settle()
+    expect(sent('.reject')).toHaveLength(2)
+    expect(cards(el)).toEqual(['rev-b'])
+  })
+
   it('an answer that never comes brings the card back saying so', async () => {
     const el = await open()
     api.answer = async (method) => {
@@ -402,6 +450,91 @@ describe('Mensajes por revisar', () => {
     expect(el.querySelector('[data-review-motivo]').textContent.trim()).toBe(
       'No connection',
     )
+  })
+})
+
+describe('Mensajes por revisar, «Todos» on a computer', () => {
+  const row = (name, extra = {}) => ({
+    name,
+    status: 'Pendiente',
+    to: '5215555550000',
+    template: 'equipo_listo-',
+    template_label: 'Equipo listo',
+    preview: `Mensaje ${name}`,
+    creation: '2026-12-19 10:00:00',
+    context: { customer_name: `Cliente ${name}` },
+    ...extra,
+  })
+  let answer
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    isMobile.value = false
+    api.calls = []
+    toasts.list = []
+    answer = null
+    api.answer = async (method, args) => {
+      if (method.endsWith('.get_queue'))
+        return [row('rev-c'), row('rev-d', { status: 'Fallido', error: 'x' })]
+      if (method.endsWith('.counts')) return { pendiente: 1, fallido: 1 }
+      return answer?.(method, args)
+    }
+  })
+  afterEach(() => {
+    isMobile.value = true
+  })
+
+  async function open(filter) {
+    const el = mount(WhatsAppQueue)
+    await settle()
+    ;[...el.querySelectorAll('button')]
+      .find((b) => b.textContent.trim().startsWith(filter))
+      .click()
+    await settle()
+    return el
+  }
+  const card = (el, name) =>
+    [...el.querySelectorAll('.rounded-\\[10px\\]')].find((c) =>
+      c.textContent.includes(`Mensaje ${name}`),
+    )
+
+  it('a sent card stays in its place saying «Enviando…», then shows as sent', async () => {
+    const el = await open('Todos')
+    answer = async (method, args) =>
+      method.endsWith('.approve')
+        ? {
+            ...row(args.name),
+            status: 'Enviado',
+            counts: { pendiente: 0, fallido: 1 },
+          }
+        : undefined
+    card(el, 'rev-c').querySelector('[data-review-enviar]').click()
+    await nextTick()
+    const waiting = card(el, 'rev-c').querySelector('[data-review-enviar]')
+    expect(waiting.textContent.trim()).toBe('Enviando…')
+    expect(waiting.disabled).toBe(true)
+    expect(
+      card(el, 'rev-c').querySelector('[data-review-no-enviar]'),
+    ).toBeNull()
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    await settle()
+    expect(card(el, 'rev-c').textContent).toContain('Enviado')
+    expect(card(el, 'rev-c').querySelector('[data-review-enviar]')).toBeNull()
+    expect(sent('.get_queue')).toHaveLength(2)
+  })
+
+  it('a retry answered as it stands does not say «Mensaje enviado»', async () => {
+    const el = await open('Fallido')
+    answer = async (method, args) =>
+      method.endsWith('.retry')
+        ? { ...row(args.name), counts: { pendiente: 1, fallido: 0 } }
+        : undefined
+    card(el, 'rev-d').querySelector('[data-review-reintentar]').click()
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    await settle()
+    expect(sent('.retry')).toHaveLength(1)
+    expect(toasts.list.map((t) => t.message)).not.toContain('Mensaje enviado')
+    expect(toasts.list.at(-1)).toMatchObject({ kind: 'dismiss' })
   })
 })
 

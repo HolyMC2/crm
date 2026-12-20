@@ -8,8 +8,9 @@
   where the surrounding page already is the customer.
 
   Its decisions go through reviewSends.js: the card leaves its lists at the tap
-  with «Deshacer», and the write follows after the undo window. `decided` tells the
-  parent at the tap.
+  with «Deshacer» (a list that also shows the new status keeps it in place, its
+  button saying what is on its way), and the write follows after the undo window.
+  `decided` tells the parent at the tap.
 -->
 <template>
   <div class="rounded-[10px] border border-outline-gray-2 bg-surface-base">
@@ -103,7 +104,7 @@
           </template>
         </span>
         <button
-          v-if="canAct && row.status === 'Pendiente'"
+          v-if="canAct && row.status === 'Pendiente' && !onWay"
           type="button"
           class="shrink-0 text-2xs-semibold text-ink-blue-link hover:underline disabled:opacity-50"
           :disabled="varsLoading"
@@ -151,64 +152,81 @@
       </div>
     </div>
 
-    <!-- why the last decision did not go through, else why the send failed -->
-    <div
-      v-if="refused"
-      ref="motivo"
-      role="alert"
-      class="mx-3 mt-2 rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-2xs text-ink-red-8"
-      data-review-motivo
-    >
-      {{ refused.reason }}
-    </div>
-    <div
-      v-else-if="row.status === 'Fallido' && row.error"
-      class="mx-3 mt-2 rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-2xs text-ink-red-8"
-    >
-      {{ shortError }}
-      <span v-if="row.attempts" class="opacity-70"
-        >· {{ row.attempts }} {{ __('intentos') }}</span
+    <!-- why the last decision did not go through, else why the send failed; the
+         foot (reason and buttons) is what a refusal brings into view -->
+    <div ref="pie">
+      <div
+        v-if="refused"
+        role="alert"
+        class="mx-3 mt-2 rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-2xs text-ink-red-8"
+        data-review-motivo
       >
-    </div>
-
-    <!-- actions + the way into the record -->
-    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-      <div v-if="canAct" class="flex items-center gap-2">
-        <button
-          v-if="row.status === 'Pendiente'"
-          class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
-          data-review-enviar
-          @click="decide('approve')"
-        >
-          {{ refused?.kind === 'approve' ? __('Reintentar') : __('Enviar') }}
-        </button>
-        <button
-          v-if="row.status === 'Fallido'"
-          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-8"
-          data-review-reintentar
-          @click="decide('retry')"
-        >
-          {{ __('Reintentar') }}
-        </button>
-        <!-- a decline the server cannot take back: the first tap asks, the second
-             (within a few seconds) declines -->
-        <button
-          class="rounded-6 px-3 py-1.5 text-[12px] font-semibold text-ink-red-8"
-          :class="armed ? 'bg-surface-red-1' : 'hover:bg-surface-red-1'"
-          data-review-no-enviar
-          :data-review-no-enviar-armado="armed ? '' : undefined"
-          @click="noEnviar"
-        >
-          {{ armed ? __('¿No enviar?') : __('No enviar') }}
-        </button>
+        {{ refused.reason }}
       </div>
-      <span v-else />
-      <RouterLink
-        v-if="showContext && recordLink"
-        :to="recordLink"
-        class="inline-flex items-center gap-1 text-2xs-semibold text-ink-gray-6 hover:text-ink-gray-9"
-        >{{ openLabel }}</RouterLink
+      <div
+        v-else-if="row.status === 'Fallido' && row.error"
+        class="mx-3 mt-2 rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-2xs text-ink-red-8"
       >
+        {{ shortError }}
+        <span v-if="row.attempts" class="opacity-70"
+          >· {{ row.attempts }} {{ __('intentos') }}</span
+        >
+      </div>
+
+      <!-- actions + the way into the record; a card kept in place while its
+         decision is on its way shows only that decision, without a tap -->
+      <div
+        class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+      >
+        <div v-if="canAct" class="flex items-center gap-2">
+          <button
+            v-if="row.status === 'Pendiente' && onWay !== 'Cancelado'"
+            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-70"
+            :disabled="!!onWay"
+            data-review-enviar
+            @click="decide('approve')"
+          >
+            {{
+              onWay
+                ? __('Enviando…')
+                : refused?.kind === 'approve'
+                  ? __('Reintentar')
+                  : __('Enviar')
+            }}
+          </button>
+          <button
+            v-if="row.status === 'Fallido' && onWay !== 'Cancelado'"
+            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-8 disabled:opacity-70"
+            :disabled="!!onWay"
+            data-review-reintentar
+            @click="decide('retry')"
+          >
+            {{ onWay ? __('Enviando…') : __('Reintentar') }}
+          </button>
+          <!-- a decline the server cannot take back: the first tap turns it into
+             «Sí, no enviar», the second (within a few seconds) declines -->
+          <button
+            v-if="onWay !== 'Enviado'"
+            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold text-ink-red-8"
+            :class="
+              armed || onWay ? 'bg-surface-red-1' : 'hover:bg-surface-red-1'
+            "
+            :disabled="!!onWay"
+            data-review-no-enviar
+            :data-review-no-enviar-armado="armed ? '' : undefined"
+            @click="noEnviar"
+          >
+            {{ armed ? __('Sí, no enviar') : __('No enviar') }}
+          </button>
+        </div>
+        <span v-else />
+        <RouterLink
+          v-if="showContext && recordLink"
+          :to="recordLink"
+          class="inline-flex items-center gap-1 text-2xs-semibold text-ink-gray-6 hover:text-ink-gray-9"
+          >{{ openLabel }}</RouterLink
+        >
+      </div>
     </div>
   </div>
 </template>
@@ -220,8 +238,10 @@ import { Avatar, call as frappeCall, toast } from 'frappe-ui'
 import { usersStore } from '@/stores/users'
 import {
   decideReview,
+  fieldChoices,
+  onItsWay,
   reviewRefused,
-  templateFieldOptions,
+  warmFieldOptions,
 } from '@/components/doco/reviewSends'
 import {
   aboutLine,
@@ -333,9 +353,7 @@ const refName = ref('')
 // the queue rows carry their values (and the field choices are read once per
 // visit), so the fields open at the tap; an older row without them is read first
 const fieldOptions = computed(() =>
-  props.row.variables
-    ? templateFieldOptions(refDoctype.value)
-    : loadedOptions.value,
+  props.row.variables ? fieldChoices(refDoctype.value) : loadedOptions.value,
 )
 
 async function toggleEdit() {
@@ -347,6 +365,8 @@ async function toggleEdit() {
     vars.value = props.row.variables.map((v) => ({ ...v }))
     refDoctype.value = props.row.reference_doctype || ''
     refName.value = props.row.reference_name || ''
+    // read once per visit (the list already asked); a failed read asks again here
+    warmFieldOptions([refDoctype.value])
   } else if (!vars.value.length) {
     varsLoading.value = true
     try {
@@ -447,14 +467,17 @@ const relTime = computed(
 
 // the server's «no» for this card's last decision (or the answer that never came)
 const refused = computed(() => reviewRefused.get(props.row.name) || null)
+// kept in place while its decision is on its way: the status it is heading to
+const onWay = computed(() => onItsWay(props.row.name))
 // The card comes back in its place with the reason over its buttons: the list
-// brings them into view once (a long card at 305 px puts them under the bar).
-const motivo = ref(null)
+// moves once, only as far as it takes to show them (a long card at 305 px puts
+// them under the bar), and not at all when they show already.
+const pie = ref(null)
 function reveal() {
   const said = refused.value
-  if (!said || said.revealed || !motivo.value) return
+  if (!said || said.revealed || !pie.value) return
   said.revealed = true
-  scrollWithin(motivo.value, { block: 'center' })
+  scrollWithin(pie.value, { block: 'nearest' })
 }
 onMounted(reveal)
 watch(refused, () => nextTick(reveal))
@@ -472,9 +495,9 @@ function decide(kind) {
   emit('decided', { kind, name: props.row.name })
 }
 
-// «No enviar» cannot be taken back on the server: the first tap asks («¿No
-// enviar?»), the second within a few seconds declines; a second tap sooner than
-// SURE_MS (a double click) is not a yes, and any other tap forgets it.
+// «No enviar» cannot be taken back on the server: the first tap turns it into
+// «Sí, no enviar», the second within a few seconds declines; a second tap sooner
+// than SURE_MS (a double click) is not a yes, and any other tap forgets it.
 const ARMED_MS = 3000
 const SURE_MS = 350
 const armed = ref(false)

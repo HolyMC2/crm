@@ -2,7 +2,13 @@ import { onBeforeUnmount, onMounted, reactive } from 'vue'
 import { call } from 'frappe-ui'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
-import { afterUndo, answerLost, callKept, tapToast } from '@/utils/undoWindow'
+import {
+  afterUndo,
+  answerLost,
+  callKept,
+  noAnswer,
+  tapToast,
+} from '@/utils/undoWindow'
 
 // «Mensajes por revisar» and a conversation's strip at the tap. A decided card
 // leaves every list at once and the counts drop by one. «Enviar» and «Reintentar»
@@ -10,7 +16,8 @@ import { afterUndo, answerLost, callKept, tapToast } from '@/utils/undoWindow'
 // out the undo window first («Deshacer» puts the card back and nothing is sent).
 // Then the writes go one after another; each answer carries the row and the
 // queue's counts, so nothing is read again. A refusal (or an answer that never
-// came) brings the card back in its place with the reason.
+// came) brings the card back in its place with the reason. A list that also shows
+// the decision's new status («Todos») keeps the card in place while it is decided.
 
 export const reviewWrites = useTapWrites()
 // name → { kind, reason }: the card's decision the server refused or never answered
@@ -19,6 +26,8 @@ export const reviewRefused = reactive(new Map())
 const answered = reactive(new Map())
 // name → the status the card had when it left (what a count read before may still count)
 const leftAs = reactive(new Map())
+// name → the status its decision heads to, while it waits out its window or saves
+const heading = reactive(new Map())
 // the queue's counts as the server gave them, and the write generation they reflect
 const counts = reactive({ raw: null, from: -1 })
 // lists on screen: (name) → it holds that card
@@ -41,7 +50,7 @@ export function listRead(from) {
     if (!reviewWrites.hidden.has(name)) leftAs.delete(name)
 }
 
-/** The rows a list read at `from` shows now: without the cards that left, with an answered card only where its new status still belongs (`keeps`). */
+/** The rows a list read at `from` shows now: without the cards that left, with a decided card only where its new status still belongs (`keeps`): in place while it is decided, then as answered. */
 export function shownRows(rows, from, keeps = () => false) {
   const out = []
   for (const row of rows || []) {
@@ -50,7 +59,9 @@ export function shownRows(rows, from, keeps = () => false) {
       if (keeps(now.row.status)) out.push({ ...row, ...now.row })
       continue
     }
-    if (!reviewWrites.isHidden(row.name, from)) out.push(row)
+    const to = heading.get(row.name)
+    if (!reviewWrites.isHidden(row.name, from) || (to && keeps(to)))
+      out.push(row)
   }
   return out
 }
@@ -103,6 +114,11 @@ export function deciding(name) {
   return reviewWrites.hidden.get(name) === Infinity
 }
 
+/** The status a card kept in place is heading to while its decision is on its way, else null. */
+export function onItsWay(name) {
+  return (deciding(name) && heading.get(name)) || null
+}
+
 /**
  * «Enviar» (`approve`, with the edited values), «Reintentar» (`retry`) or «No enviar»
  * (`reject`) at the tap: the card leaves, the toast says what was asked with «Deshacer»,
@@ -115,12 +131,14 @@ export function decideReview(row, kind, { bodyParam = null } = {}) {
   reviewWrites.hide(name)
   leftAs.set(name, row.status)
   const sends = kind !== 'reject'
+  heading.set(name, sends ? 'Enviado' : 'Cancelado')
   const asked = WORDS[kind]()
   let cancel = () => false
   const said = tapToast(asked, {
     asked: sends,
     undo: () => {
       if (!cancel()) return false
+      heading.delete(name)
       reviewWrites.show(name)
       return true
     },
@@ -138,16 +156,21 @@ export function decideReview(row, kind, { bodyParam = null } = {}) {
     return reviewWrites.run(
       async () => {
         try {
+          // a send has no receipt: after a server fault it may have left, so it
+          // goes again only when no answer came (the server answers a repeat of a
+          // sent row as it stands)
           const out = await callKept(
             `doco_marketing.api.review_queue.${kind}`,
             args,
-            { keepalive },
+            { keepalive, resendOnServerError: !sends },
           )
           settled(name, kind, out, said)
           return out
         } catch (error) {
+          heading.delete(name)
           reviewWrites.show(name)
-          const reason = answerLost(error)
+          const lost = sends ? noAnswer(error) : answerLost(error)
+          const reason = lost
             ? __('No connection')
             : errorText(
                 error,
@@ -172,12 +195,15 @@ function settled(name, kind, out, said) {
   const from = reviewWrites.readFrom() + 1
   const { counts: raw, ...row } = out || {}
   reviewWrites.leaves(name)
+  heading.delete(name)
   takeCounts(raw, from)
   if (row.status) answered.set(name, { row, from })
   if (kind === 'reject') {
     if (row.status === 'Enviado') said.info(__('Ya se había enviado.'))
-  } else if (row.status === 'Cancelado') said.info(__('Ya se había cancelado.'))
-  else said.done(__('Mensaje enviado'))
+  } else if (row.status === 'Enviado') said.done(__('Mensaje enviado'))
+  else if (row.status === 'Cancelado') said.info(__('Ya se había cancelado.'))
+  // answered as it stands (a retry of a row no longer failed): the card shows it
+  else said.close()
   for (const fn of listeners) fn({ name, kind, row })
 }
 
@@ -186,9 +212,8 @@ function settled(name, kind, out, said) {
 const fieldOptions = reactive(new Map())
 const optionReads = new Map()
 
-/** The field choices for a template variable of a `doctype` record (empty until read). */
-export function templateFieldOptions(doctype) {
-  if (doctype && !optionReads.has(doctype)) warmFieldOptions([doctype])
+/** The field choices for a template variable of a `doctype` record (empty until read: warmFieldOptions). */
+export function fieldChoices(doctype) {
   return fieldOptions.get(doctype) || []
 }
 

@@ -62884,8 +62884,8 @@ msgid "No enviar"
 msgstr "No enviar"
 
 #: frontend/src/components/doco/WhatsAppReviewCard.vue
-msgid "¿No enviar?"
-msgstr "¿No enviar?"
+msgid "Sí, no enviar"
+msgstr "Sí, no enviar"
 
 #: frontend/src/components/doco/social/SocialComposer.vue
 msgid "Aprobando…"

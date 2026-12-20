@@ -72,27 +72,38 @@ export function tapToast(words, { asked = true, undo = null } = {}) {
   }
 }
 
+/** The request never got an answer (no connection, the page offline). */
+export function noAnswer(error) {
+  return error instanceof TypeError || globalThis.navigator?.onLine === false
+}
+
 /** No answer came (no connection, a server fault): the same request may go again. A 4xx is the server's reasoned «no». */
 export function answerLost(error) {
   const status = Number(error?.status || error?.httpStatus || 0)
-  return (
-    status >= 500 ||
-    error instanceof TypeError ||
-    globalThis.navigator?.onLine === false
-  )
+  return status >= 500 || noAnswer(error)
 }
 
 const RESEND_MS = [1500, 4000]
 
-/** A write whose lost answer goes again with the same arguments (the server answers a repeat as it stands); `keepalive` when the page is going away. */
-export async function callKept(method, args, { keepalive = false } = {}) {
+/**
+ * A write whose lost answer goes again with the same arguments (the server answers a
+ * repeat as it stands); `keepalive` when the page is going away. A write that reaches
+ * a customer and has no receipt (`resendOnServerError: false`) goes again only when no
+ * answer came: after a server fault it may already have left, so the person decides.
+ */
+export async function callKept(
+  method,
+  args,
+  { keepalive = false, resendOnServerError = true } = {},
+) {
+  const lost = resendOnServerError ? answerLost : noAnswer
   for (let attempt = 0; ; attempt++) {
     try {
       return await (keepalive
         ? postKeepalive(method, args)
         : call(method, args))
     } catch (error) {
-      if (!answerLost(error) || attempt >= RESEND_MS.length) throw error
+      if (!lost(error) || attempt >= RESEND_MS.length) throw error
       await new Promise((resolve) => setTimeout(resolve, RESEND_MS[attempt]))
     }
   }
