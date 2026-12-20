@@ -3512,10 +3512,23 @@ describe('gastosPages', () => {
 
     it('«Registrar» from a list: «Registrando…» before the quick checks answer; their refusal settles it there with why, and no toast says it again', async () => {
       let answer
+      // Only the registration's own call is answered here: a poll an earlier
+      // test left running may ask about its bills meanwhile.
       vi.stubGlobal(
         'fetch',
-        vi.fn(() => new Promise((resolve) => (answer = resolve))),
+        vi.fn(
+          (url) =>
+            new Promise((resolve) => {
+              if (String(url).endsWith('.submit_bill')) answer = resolve
+            }),
+        ),
       )
+      const asked = (method, name) =>
+        fetch.mock.calls.filter(
+          ([url, init]) =>
+            String(url).endsWith(`.${method}`) &&
+            JSON.parse(init.body).name === name,
+        )
       const sent = registerInBackground(
         {
           name: 'PI-7',
@@ -3531,7 +3544,8 @@ describe('gastosPages', () => {
       // answer: the server knows nothing of it yet.
       watchRegistrations({})
       await flush()
-      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(asked('submit_bill', 'PI-7')).toHaveLength(1)
+      expect(asked('registration', 'PI-7')).toHaveLength(0)
       expect(registrationOf('PI-7')).toMatchObject({ state: 'queued' })
       answer({
         ok: false,

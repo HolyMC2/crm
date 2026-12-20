@@ -497,9 +497,7 @@
                   <span
                     class="break-words text-sm"
                     :class="
-                      registrationHere(row)?.state === 'failed'
-                        ? 'text-ink-red-7'
-                        : 'text-ink-gray-8'
+                      refusalOf(row) ? 'text-ink-red-7' : 'text-ink-gray-8'
                     "
                     data-compras-paso
                     >{{ stepOf(row) }}</span
@@ -573,6 +571,12 @@
                       v-if="billPending(row)"
                       class="break-words text-ink-blue-7"
                       >{{ __('Bill pending') }}</span
+                    >
+                    <span
+                      v-if="refusalOf(row)"
+                      class="break-words text-ink-red-7"
+                      data-compras-registro
+                      >{{ refusalOf(row) }}</span
                     >
                   </span>
                   <span
@@ -684,10 +688,10 @@
                       >
                     </span>
                     <span
-                      v-if="registrationHere(row)?.state === 'failed'"
+                      v-if="refusalOf(row)"
                       class="block break-words text-sm text-ink-red-7"
                       data-compras-registro
-                      >{{ registrationHere(row).message }}</span
+                      >{{ refusalOf(row) }}</span
                     >
                   </span>
                 </a>
@@ -1213,12 +1217,19 @@ function pillOf(row) {
     return { verb: 'resolver', label: __('Resolve'), short: __('Resolve') }
   return stepPill(row, { bills: facturasCaps.value.bills })
 }
+// «Facturar» refused after the bill opened, by order or receipt: why, on its
+// row, until the next «Facturar» there or a list without it.
+const billRefused = reactive(new Map())
+/** Why the row's bill did not go: its registration's refusal, or its draft's. */
+function refusalOf(row) {
+  const registration = registrationHere(row)
+  if (registration?.state === 'failed') return registration.message
+  return billRefused.get(row.name) || ''
+}
 // The desktop table's step column: the lit step, or where «Registrar» is.
 function stepOf(row) {
-  const registration = registrationHere(row)
-  if (registration?.state === 'queued') return __('Registering…')
-  if (registration?.state === 'failed') return registration.message
-  return row.next?.label || statusLabel(row)
+  if (registrationHere(row)?.state === 'queued') return __('Registering…')
+  return refusalOf(row) || row.next?.label || statusLabel(row)
 }
 
 const countText = (n) => (counts.value?.capped && n >= 500 ? '500+' : String(n))
@@ -1482,6 +1493,7 @@ async function receive(row) {
 /** «Registrar factura»: the bill opens at the tap inside Compras, «Preparando» while start_bill makes the order's draft behind it; a refusal comes back to this row. Back returns here. */
 function bill(row) {
   problem.value = null
+  billRefused.delete(row.name)
   startBilling(row.name, 'orden', {
     party_label: partyOf(row),
     currency: row.currency,
@@ -1573,6 +1585,7 @@ function ask(row, action, reason) {
 /** Goods received without an order: their draft bill opens at the tap inside Compras, «Preparando» while it is made. */
 function billReceipt(row) {
   problem.value = null
+  billRefused.delete(row.name)
   startBilling(row.name, 'recepcion', {
     party_label: partyOf(row),
     currency: row.currency,
@@ -1792,10 +1805,22 @@ watch(
           { kind: 'handoff', action: 'bill', text: billed.problem.detail },
           row,
         )
-      else if (billed) problem.value = { ...billed.problem, row }
+      // Said on its row, which the list brings back into view; the banner
+      // above the rows sits under the header once the list is scrolled.
+      else if (billed)
+        billRefused.set(
+          row.name,
+          billed.problem.detail || billed.problem.title || '',
+        )
     }
   },
 )
+watch(list.rows, (listedRows) => {
+  if (!billRefused.size) return
+  const names = new Set(listedRows.map((row) => row.name))
+  for (const name of [...billRefused.keys()])
+    if (!names.has(name)) billRefused.delete(name)
+})
 
 // «Recibir» opens Recepción and «Facturar» the bill at the tap: their page is
 // loaded while the queue waits.

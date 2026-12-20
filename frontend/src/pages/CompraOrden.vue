@@ -2448,7 +2448,19 @@ async function save() {
     if (!result.order) load()
     return
   }
-  if (!here) return toast.error(answer.problem.detail)
+  // Left meanwhile: the typed draft is kept on this device, one tap away.
+  if (!here)
+    return toast.error(answer.problem.detail, {
+      action: {
+        label: __('Open purchase'),
+        onClick: () =>
+          router.push(
+            creating
+              ? { name: 'CompraNueva' }
+              : { name: 'CompraOrden', params: { name } },
+          ),
+      },
+    })
   kitStale.value = false
   data.value = before
   rows.value = before.rows || []

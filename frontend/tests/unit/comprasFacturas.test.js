@@ -759,7 +759,7 @@ describe('comprasFacturas', () => {
       })
     })
 
-    it('a draft bill refused after its page opened comes back to its row; not the worker’s, it asks who can', async () => {
+    it('a draft bill refused after its page opened is said on its row, not in the banner above the list; not the worker’s, it asks who can', async () => {
       const { refuseBilling, billRefusals } = await import(
         '@/composables/useBillRegistrations'
       )
@@ -771,11 +771,22 @@ describe('comprasFacturas', () => {
         detail: 'No queda nada por facturar de lo recibido.',
       })
       await flush()
-      const alert = root.querySelector('[role="alert"]')
-      expect(alert.textContent).toContain(
+      const row = root.querySelector(
+        '[data-row-key="Purchase Receipt:MAT-PRE-27"]',
+      )
+      expect(row.querySelector('[data-compras-registro]').textContent).toBe(
         'No queda nada por facturar de lo recibido.',
       )
+      expect(root.querySelector('[role="alert"]')).toBeNull()
       expect(billRefusals.has('MAT-PRE-27')).toBe(false)
+      // The next «Facturar» on that row starts clean.
+      state.api.mockImplementation(async (method) => {
+        if (method === 'queue') return QUEUE
+        return new Promise(() => {})
+      })
+      pill('Purchase Receipt:MAT-PRE-27').click()
+      await flush()
+      expect(row.querySelector('[data-compras-registro]')).toBeNull()
       refuseBilling('MAT-PRE-27', {
         kind: 'permission',
         title: 'Not allowed',
@@ -784,6 +795,30 @@ describe('comprasFacturas', () => {
       })
       await flush()
       expect(root.querySelector('[data-sheet="handoff"]')).toBeTruthy()
+    })
+
+    it('a desk says a refused draft bill in its row’s step column', async () => {
+      const { refuseBilling } = await import(
+        '@/composables/useBillRegistrations'
+      )
+      state.mobile.value = false
+      state.wide.value = true
+      mount()
+      await flush()
+      refuseBilling('MAT-PRE-27', {
+        kind: 'error',
+        title: 'Could not finish',
+        detail: 'No queda nada por facturar de lo recibido.',
+      })
+      await flush()
+      const step = root.querySelector(
+        '[data-row-key="Purchase Receipt:MAT-PRE-27"] [data-compras-paso]',
+      )
+      expect(step.textContent).toBe(
+        'No queda nada por facturar de lo recibido.',
+      )
+      expect(step.className).toContain('text-ink-red-7')
+      expect(root.querySelector('[role="alert"]')).toBeNull()
     })
 
     it('a stock bill starts its receiving in Escáner, coming back to this row', async () => {

@@ -133,15 +133,10 @@ export function newBillQuery(source, kind = 'orden') {
   return { desde: source, de: kind }
 }
 
-/** The draft bill of `source` (an order, or a receipt with `kind` «recepcion»), asked once: the bill page gets the same call; `fresh` starts again when the last one already answered. `seed` is what the page shows while it prepares (party_label, currency). */
-export function startBilling(
-  source,
-  kind = 'orden',
-  seed = null,
-  { fresh = false } = {},
-) {
+/** The draft bill of `source` (an order, or a receipt with `kind` «recepcion»), asked once: the bill page gets the same call. `seed` is what the page shows while it prepares (party_label, currency). */
+export function startBilling(source, kind = 'orden', seed = null) {
   const known = billing.get(source)
-  if (known?.promise && !(fresh && known.settled)) {
+  if (known?.promise) {
     if (seed) known.seed = seed
     return known
   }
@@ -149,7 +144,6 @@ export function startBilling(
     // Same id after a lost answer; a definite one frees it.
     request: known?.promise === null ? known.request : requestId(),
     seed: seed || known?.seed || null,
-    settled: false,
     promise: null,
   }
   entry.promise = resendLost(() =>
@@ -159,7 +153,6 @@ export function startBilling(
       ...(kind === 'recepcion' ? {} : { with_bill: 1 }),
     }),
   ).then((answer) => {
-    entry.settled = true
     if (answer.status === 'done') return answer.result
     if (answer.status === 'unknown') entry.promise = null
     else billing.delete(source)

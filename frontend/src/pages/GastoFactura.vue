@@ -48,9 +48,13 @@
           @pick="onBolt"
           @tools="kit.openTools()"
         />
-        <!-- Preparing: the island's place, so the bar keeps its rows when
-             the bill arrives. -->
-        <span v-else-if="preparing" class="flex gap-1" aria-hidden="true">
+        <!-- Preparing on a phone: the island's place, so the title keeps
+             its rows when the bill arrives (a desk's title never wraps). -->
+        <span
+          v-else-if="preparing && phone"
+          class="flex gap-1"
+          aria-hidden="true"
+        >
           <span class="size-12" />
           <span class="size-12" />
         </span>
