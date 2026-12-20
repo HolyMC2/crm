@@ -98,7 +98,7 @@
   </div>
 
   <!-- pending attach (a picked file, a catálogo photo) — sent together with the edited text;
-       a picked photo shows at once and uploads behind, a thin line its progress -->
+       a picked photo shows at once and uploads behind, a thin line over its foot the progress -->
   <div
     v-if="mode === 'reply' && (picked || whatsapp.attach)"
     class="flex items-center px-3 pt-2 sm:px-10"
@@ -118,7 +118,7 @@
       <img
         v-if="picked?.thumb"
         :src="picked.thumb"
-        alt=""
+        :alt="attachKindLabel(picked.kind || 'image')"
         class="size-10 flex-none rounded-4 bg-surface-gray-4 object-cover"
         decoding="async"
         @error="picked.thumb = ''"
@@ -129,17 +129,16 @@
         aria-hidden="true"
       />
       <span v-if="picked?.error" class="min-w-0 flex-1 basis-48">
-        <span class="font-semibold text-ink-red-6">{{
+        <span class="font-semibold text-ink-red-7">{{
           __('Not uploaded.')
         }}</span>
         {{ picked.error }}
       </span>
-      <span v-else class="min-w-0 flex-1">
+      <!-- the picture says what goes; without one, its kind -->
+      <span v-else-if="!picked?.thumb" class="min-w-0 flex-1">
         {{
-          __('{0} — se envía con tu mensaje', [
-            attachKindLabel(picked?.kind || whatsapp.content_type || 'image') ||
-              attachKindLabel('document'),
-          ])
+          attachKindLabel(picked?.kind || whatsapp.content_type || 'image') ||
+          attachKindLabel('document')
         }}
       </span>
       <!-- on a phone the reason takes the line and these go under it -->
@@ -155,11 +154,12 @@
         </Button>
         <button
           type="button"
-          class="press text-[13px] leading-none"
+          class="press -m-2 p-2 text-ink-gray-6"
           :aria-label="__('Quitar adjunto')"
+          :title="__('Quitar adjunto')"
           @click="removeAttachment"
         >
-          ✕
+          <span class="lucide-x block size-4" aria-hidden="true" />
         </button>
       </span>
       <span
@@ -169,8 +169,10 @@
         aria-valuemax="100"
         :aria-valuenow="Math.round(picked.progress * 100)"
         :aria-label="__('Subiendo archivo…')"
-        class="absolute right-3 h-0.5 overflow-hidden rounded-full bg-[var(--muelle-secondary-container)]"
-        :class="picked.thumb ? 'bottom-1 left-[52px]' : 'bottom-0.5 left-3'"
+        class="absolute h-0.5 overflow-hidden rounded-full bg-[var(--muelle-secondary-container)]"
+        :class="
+          picked.thumb ? 'bottom-2 left-2 w-8' : 'bottom-0.5 left-3 right-3'
+        "
       >
         <span
           class="block h-full rounded-full bg-[var(--muelle-accent)]"
@@ -868,10 +870,11 @@ function onDocumentSent(res) {
 // bubble in the thread, sent in the conversation's order. The answer names its row; a
 // refusal takes the bubble away and reopens the dialog with why (the promise rejects).
 // A lost answer keeps the bubble until a read of the thread, and «Reintentar» looks
-// in the thread before it sends again. Any other channel sends as it is.
+// in the thread before it sends again. Any other channel has no bubble here: null
+// hands the send back to the dialog, which shows it going.
 function deliverDocument(payload) {
   const key = conversationKey(props.doctype, doc.value?.name)
-  if (payload.channel !== 'whatsapp' || !key) return sendDocument(payload)
+  if (payload.channel !== 'whatsapp' || !key) return null
   const known = new Set((whatsapp.value.data || []).map((row) => row.name))
   let tried = false
   return new Promise((resolve, reject) => {

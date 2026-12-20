@@ -260,7 +260,7 @@
         data-testid="document-refused"
       >
         <!-- a lost answer may have gone out: no «No se envió.» for it -->
-        <span v-if="!refusalLost" class="font-semibold text-ink-red-6">{{
+        <span v-if="!refusalLost" class="font-semibold text-ink-red-7">{{
           __('Not sent.')
         }}</span>
         {{ refusal }}
@@ -302,8 +302,8 @@ const props = defineProps({
   doctype: { type: String, default: '' },
   channel: { type: String, default: 'whatsapp' },
   catalog: { type: Object, default: null },
-  // The composer's way to send (WhatsAppBox: a bubble in the thread at the tap); its
-  // answer carries `inThread` when the thread already shows the document.
+  // The composer's way to send (WhatsAppBox: a bubble in the thread at the tap): a
+  // promise whose answer carries `inThread`, or null when no bubble will show it.
   send: { type: Function, default: null },
 })
 const emit = defineEmits(['sent'])
@@ -494,8 +494,8 @@ watch([docname, ch], () => {
   if (show.value) loadPreview()
 })
 
-// The dialog closes at the tap; the composer shows the document going (or the
-// success toast says it went), and a refusal opens the dialog again with why.
+// The dialog closes at the tap; the thread's bubble or a loading toast shows the
+// document going, and a refusal opens the dialog again with why.
 async function submit() {
   if (!canSend.value) return
   const payload = {
@@ -536,17 +536,23 @@ async function submit() {
   ]
   refusal.value = ''
   show.value = false
+  // the composer's bubble carries the send (props.send answers null when none will);
+  // otherwise a toast says it is going until the server answers
+  const thread = props.send?.(payload) || null
+  const going = thread ? null : toast.loading(__('Enviando documento…'))
   try {
-    const res = await (props.send ? props.send(payload) : sendDocument(payload))
-    if (!res?.inThread) toast.success(__('Documento enviado'))
+    const res = await (thread || sendDocument(payload))
+    if (going !== null) toast.success(__('Documento enviado'), { id: going })
+    else if (!res?.inThread) toast.success(__('Documento enviado'))
     remember(memory)
     emit('sent', { ...(res || {}), channel: payload.channel })
   } catch (e) {
+    if (going !== null) toast.dismiss(going)
     // no answer: it may have gone out, so it is never offered again as unsent
     const lostAnswer = answerLost(e)
     const reason = lostAnswer
       ? __(
-          'Sin respuesta del servidor: revisa la conversación antes de enviarlo otra vez.',
+          'Sin respuesta del servidor: revisa si llegó antes de enviarlo otra vez.',
         )
       : errorText(e, __('No se pudo enviar el documento'))
     if (gone || show.value) return toast.error(reason)

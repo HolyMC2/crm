@@ -136,7 +136,12 @@ vi.mock('frappe-ui', async (importOriginal) =>
       }),
       chatReadingSettings: () => ({ call: (...args) => state3.call(...args) }),
       composerDialogs: () => {
-        state4.toast = { success: vi.fn(), error: vi.fn() }
+        state4.toast = {
+          success: vi.fn(),
+          error: vi.fn(),
+          loading: vi.fn(() => 'going-1'),
+          dismiss: vi.fn(),
+        }
         return {
           call: (...args) => state4.call(...args),
           toast: state4.toast,
@@ -303,6 +308,8 @@ describe('composerDialogs', () => {
     el?.remove()
     state4.toast.success.mockClear()
     state4.toast.error.mockClear()
+    state4.toast.loading.mockClear()
+    state4.toast.dismiss.mockClear()
   })
   const refused = (message, status = 417) =>
     Object.assign(new Error(message), { messages: [message], status })
@@ -443,6 +450,7 @@ describe('composerDialogs', () => {
     answer({ sent: ['WA-DOC'], channel: 'whatsapp', inThread: true })
     await settle()
     // the bubble in the thread says it: no toast on top
+    expect(state4.toast.loading).not.toHaveBeenCalled()
     expect(state4.toast.success).not.toHaveBeenCalled()
     expect(events.at(-1)[0]).toBe('sent')
   })
@@ -479,7 +487,7 @@ describe('composerDialogs', () => {
     button('Enviar').click()
     await settle()
     const said = el.querySelector('[data-testid="document-refused"]')
-    expect(said.textContent).toContain('revisa la conversación')
+    expect(said.textContent).toContain('revisa si llegó')
     // it may have gone out: never «No se envió.»
     expect(said.textContent).not.toContain('Not sent.')
   })
@@ -498,16 +506,54 @@ describe('composerDialogs', () => {
     button('Enviar').click()
     await nextTick()
     expect(open.value).toBe(false)
+    expect(state4.toast.loading).toHaveBeenCalledWith('Enviando documento…')
     await settle()
     expect(state4.call).toHaveBeenCalledWith(
       'doco_marketing.api.composer.send_document',
       expect.objectContaining({ channel: 'email', to: 'ana@example.test' }),
     )
-    expect(state4.toast.success).toHaveBeenCalled()
+    // the toast that said it was going says it went
+    expect(state4.toast.success).toHaveBeenCalledWith('Documento enviado', {
+      id: 'going-1',
+    })
     expect(events.at(-1)).toEqual([
       'sent',
       expect.objectContaining({ channel: 'email' }),
     ])
+  })
+
+  it('a document no bubble carries shows it going until the answer, and a refusal takes that away and says why', async () => {
+    let refuse
+    state4.call = vi.fn((method) =>
+      method === 'doco_marketing.api.composer.send_document'
+        ? new Promise((resolve, reject) => (refuse = reject))
+        : Promise.resolve(null),
+    )
+    // the conversation has no bubble for an email: it hands the send back
+    const send = vi.fn(() => null)
+    const { open } = mount(
+      SendDocumentDialog,
+      documentProps({ channel: 'email', send }),
+    )
+    await settle()
+    button('Enviar').click()
+    await nextTick()
+    expect(open.value).toBe(false)
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ channel: 'email' }),
+    )
+    expect(state4.toast.loading).toHaveBeenCalledWith('Enviando documento…')
+    refuse(refused('El correo del cliente rebotó.'))
+    await settle()
+    expect(state4.toast.dismiss).toHaveBeenCalledWith('going-1')
+    expect(state4.toast.success).not.toHaveBeenCalled()
+    expect(open.value).toBe(true)
+    expect(
+      el
+        .querySelector('[data-testid="document-refused"]')
+        .textContent.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('Not sent. El correo del cliente rebotó.')
   })
 })
 

@@ -113,7 +113,7 @@
         role="alert"
         data-testid="template-refused"
       >
-        <span class="font-semibold text-ink-red-6">{{ __('Not saved.') }}</span>
+        <span class="font-semibold text-ink-red-7">{{ __('Not saved.') }}</span>
         {{ refusal }}
       </p>
       <div class="flex justify-end gap-2">

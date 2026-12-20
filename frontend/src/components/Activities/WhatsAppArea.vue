@@ -85,7 +85,7 @@
               data-testid="save-failed"
             >
               <span class="min-w-0 flex-1 basis-48">
-                <span class="font-semibold text-ink-red-6">{{
+                <span class="font-semibold text-ink-red-7">{{
                   __('Not saved.')
                 }}</span>
                 {{ note._reason }}

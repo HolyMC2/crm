@@ -890,6 +890,12 @@ describe('the composer’s files, notes and documents', () => {
     // before anything went up: the photo itself and the line at its start
     expect(chip().querySelector('img').getAttribute('src')).toBe('blob:foto')
     expect(chip().querySelector('[role="progressbar"]')).not.toBeNull()
+    // the picture says what goes: no words beside it, a named ✕ to take it off
+    expect(chip().textContent.trim()).toBe('')
+    expect(chip().querySelector('img').getAttribute('alt')).toBe('Foto adjunta')
+    expect(
+      chip().querySelector('button[title="Quitar adjunto"]'),
+    ).not.toBeNull()
     await flush()
     expect(api.prepare).toHaveBeenCalledTimes(1)
     const sent = xhrs[0].body.get('file')
