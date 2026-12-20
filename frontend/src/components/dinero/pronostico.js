@@ -127,3 +127,127 @@ export function gastoTexto(g, fmt) {
     return `¿Se repite cada mes? ${fmt(g.monto)}${when}, ${g.meses || 3} meses seguidos`
   return `${fmt(g.monto)}${when} cada mes`
 }
+
+// What changes with the horizon; the rest of the page is the same for both.
+const CUT = [
+  'dias',
+  'filas',
+  'semanas',
+  'final',
+  'bajo',
+  'falta',
+  'falta_pronto',
+  'fuentes',
+]
+
+/** The page from an `estado` answer: what does not depend on the horizon, and each horizon it holds as `cortes` ({7: …, 30: …}). */
+export function paginaDe(answer) {
+  const { horizontes, ...page } = answer
+  const cortes = {
+    [answer.dias]: Object.fromEntries(CUT.map((k) => [k, answer[k]])),
+  }
+  for (const [dias, cut] of Object.entries(horizontes || {})) cortes[dias] = cut
+  return { ...page, cortes }
+}
+
+/** The repeating expenses in the server's order: the suggested ones first, then by amount. */
+export function ordenGastos(gastos) {
+  const later = (g) => (g.estado === 'sugerido' ? 0 : 1)
+  return [...(gastos || [])].sort(
+    (a, b) =>
+      later(a) - later(b) || (Number(b.monto) || 0) - (Number(a.monto) || 0),
+  )
+}
+
+/** The month's sales against a new goal, as the server counts it (puro.ritmo). */
+export function conMeta(ventas, meta) {
+  if (!meta) return { ...ventas, meta: null, falta: null, llega: undefined }
+  const pronostico = Number(ventas?.pronostico) || 0
+  return {
+    ...ventas,
+    meta,
+    falta: Math.round(Math.max(meta - pronostico, 0) * 100) / 100,
+    llega: pronostico >= meta - 0.005,
+  }
+}
+
+const round2 = (n) => Math.round(n * 100) / 100
+
+function plusDays(iso, n) {
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
+}
+
+/** Every day `dia` of a month in [desde, hasta] (ISO days; the 31st is the month's last day), as the forecast places a monthly expense (puro.mensuales). */
+export function fechasDelMes(dia, desde, hasta) {
+  const out = []
+  let [y, m] = desde.split('-').map(Number)
+  while (`${y}-${String(m).padStart(2, '0')}-01` <= hasta) {
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
+    const day = Math.min(Math.max(Number(dia) || 1, 1), last)
+    const iso = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    if (iso >= desde && iso <= hasta) out.push(iso)
+    ;[y, m] = m === 12 ? [y + 1, 1] : [y, m + 1]
+  }
+  return out
+}
+
+// The label an expense's lines carry in the forecast: confirmed it counts,
+// suggested it only widens the band, dismissed it has none.
+function etiquetaGasto(g) {
+  if (!(Number(g.monto) > 0)) return null
+  if (g.estado === 'confirmado') return g.concepto
+  if (g.estado === 'sugerido') return `${g.concepto} (sin confirmar)`
+  return null
+}
+
+/** One window's sources after a repeating expense went from `antes` to `despues` ({concepto, estado, monto, dia}): its lines leave «Gastos que se repiten» and its new ones come in, so the total answers at the tap. A source cut short by the line cap is left for the forecast's read. */
+export function gastoEnFuentes(fuentes, antes, despues, { hoy, dias, todas }) {
+  const list = fuentes || []
+  const src = list.find((s) => s.fuente === 'recurrentes')
+  if (src && src.n > src.lineas.length) return list
+  const old = etiquetaGasto(antes)
+  const gone = old ? (src?.lineas || []).filter((l) => l.etiqueta === old) : []
+  const label = etiquetaGasto(despues)
+  const en = despues.estado === 'confirmado' ? 'base' : 'banda'
+  const sameDay = gone.length && Number(antes.dia) === Number(despues.dia)
+  const dates = !label
+    ? []
+    : sameDay
+      ? gone.map((l) => l.fecha)
+      : hoy
+        ? fechasDelMes(despues.dia, plusDays(hoy, 1), plusDays(hoy, dias))
+        : []
+  const added = dates.map((fecha) => ({
+    fecha,
+    fuente: 'recurrentes',
+    etiqueta: label,
+    monto: -round2(Number(despues.monto)),
+    en,
+  }))
+  if (!gone.length && !added.length) return list
+  const sum = (lines, side) =>
+    lines.filter((l) => l.en === side).reduce((a, l) => a + l.monto, 0)
+  const lineas = [
+    ...(src?.lineas || []).filter((l) => !gone.includes(l)),
+    ...added,
+  ].sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0))
+  const others = list.filter((s) => s !== src)
+  if (!lineas.length) return others
+  const next = {
+    fuente: 'recurrentes',
+    nombre: (todas || []).find((f) => f.fuente === 'recurrentes')?.nombre,
+    ...src,
+    base: round2((src?.base || 0) + sum(added, 'base') - sum(gone, 'base')),
+    banda: round2((src?.banda || 0) + sum(added, 'banda') - sum(gone, 'banda')),
+    n: lineas.length,
+    lineas,
+  }
+  // in the order the server lists the sources
+  const order = (todas || []).map((f) => f.fuente)
+  const at = (s) => {
+    const i = order.indexOf(s.fuente)
+    return i < 0 ? order.length : i
+  }
+  return [...others, next].sort((a, b) => at(a) - at(b))
+}

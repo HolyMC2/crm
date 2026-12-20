@@ -4544,7 +4544,7 @@ describe('pronostico', () => {
         'doco.workspaces.pronostico.guardar',
         {
           company: 'Mi Empresa',
-          dias: 7,
+          pagina: 0,
           cambios: JSON.stringify({
             gastos: [
               {
@@ -4565,7 +4565,10 @@ describe('pronostico', () => {
       await flush()
       save.click()
       await flush()
-      expect(JSON.parse(state2.call.mock.lastCall[1].cambios)).toEqual({
+      const saved = state2.call.mock.calls.filter(([method]) =>
+        method.endsWith('.guardar'),
+      )
+      expect(JSON.parse(saved.at(-1)[1].cambios)).toEqual({
         avisar: false,
         cuidar_colchon: true,
         minimo: 0,

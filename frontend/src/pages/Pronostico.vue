@@ -52,7 +52,7 @@
     <div v-else class="flex w-full flex-none flex-col lg:max-w-3xl">
       <div class="flex-none px-4 pt-2">
         <Segmented
-          :model-value="data.dias"
+          :model-value="shown"
           :options="DIAS"
           label="Días que mira"
           @update:model-value="pickDias"
@@ -290,14 +290,12 @@
               <Button
                 class="min-h-11 flex-none"
                 label="No"
-                :loading="busyGasto === `${g.cuenta}:no`"
                 :data-pronostico-gasto-no="g.cuenta"
                 @click="answer(g, 'descartado')"
               />
               <Button
                 class="min-h-11 flex-none"
                 label="Sí cuenta"
-                :loading="busyGasto === `${g.cuenta}:si`"
                 :data-pronostico-gasto-si="g.cuenta"
                 @click="answer(g, 'confirmado')"
               />
@@ -373,7 +371,6 @@
             class="min-h-11 flex-1"
             variant="solid"
             label="Guardar"
-            :loading="prefs.busy"
             :disabled="!prefsDirty"
             data-pronostico-guardar
             @click="saveSettings"
@@ -409,7 +406,6 @@
             class="min-h-11 flex-1"
             variant="solid"
             label="Guardar meta"
-            :loading="goal.busy"
             data-pronostico-meta-guardar
             @click="saveGoal"
           />
@@ -446,7 +442,6 @@
           <Button
             class="min-h-11 flex-1"
             label="Ya no cuenta"
-            :loading="cost.busy === 'descartado'"
             data-pronostico-gasto-quitar
             @click="saveCost('descartado')"
           />
@@ -454,7 +449,6 @@
             class="min-h-11 flex-1"
             variant="solid"
             label="Guardar"
-            :loading="cost.busy === 'confirmado'"
             data-pronostico-gasto-guardar
             @click="saveCost('confirmado')"
           />
@@ -466,7 +460,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { Button } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import {
   AppBar,
   BottomSheet,
@@ -481,22 +475,31 @@ import { parseAmount } from '@/components/dinero/colchon'
 import {
   DIAS,
   barras,
+  conMeta,
   diaCorto,
   diaTexto,
   fuenteMonto,
+  gastoEnFuentes,
   gastoTexto,
+  ordenGastos,
+  paginaDe,
   pisoTexto,
   pronosticoApi,
   ritmoPct,
 } from '@/components/dinero/pronostico'
+import { useTapWrites } from '@/composables/useTapWrites'
+
+// Answers close together share the forecast's read after them.
+const SETTLE_MS = 400
 
 const route = useRoute()
-const data = ref(null)
+// The last read: what does not depend on the horizon, and each horizon it holds (`cortes`).
+const page = ref(null)
+// The horizon on screen: a tap flips it from what the page holds.
+const shown = ref(null)
 const loading = ref(false)
 const error = ref('')
-const dias = ref(null)
 const abierta = ref('')
-const busyGasto = ref('')
 const gastoProblem = ref('')
 const prefs = reactive({
   open: false,
@@ -504,20 +507,41 @@ const prefs = reactive({
   cuidar_colchon: true,
   minimo: '',
   fuentes: [],
-  busy: false,
   problem: '',
 })
-const goal = reactive({ open: false, monto: '', busy: false, problem: '' })
+const goal = reactive({ open: false, monto: '', problem: '' })
 const cost = reactive({
   open: false,
   cuenta: '',
   concepto: '',
   monto: '',
   dia: '',
-  busy: '',
   problem: '',
 })
+// Every answer of the page shows at the tap; the server gets them one by one,
+// each without the forecast, and one read of it follows a run of them.
+const writes = useTapWrites({
+  settle: () => load({ quiet: true }),
+  settleMs: SETTLE_MS,
+})
+// The horizon the next visit opens on, per company: the server's (`kept`), the
+// owner's last tap (`wanted`); one write at a time, the last tap wins. `writes`
+// counts them, so a read that began before one does not say what is kept.
+const newHorizon = () => ({
+  kept: null,
+  wanted: null,
+  queued: false,
+  writes: 0,
+})
+let horizon = newHorizon()
+// Writes whose answer never came: the read after the run says whether the server kept each.
+const unanswered = []
 
+const data = computed(() => {
+  const p = page.value
+  if (!p) return null
+  return { ...p, ...(p.cortes[shown.value] || p.cortes[p.dias]) }
+})
 const companyQuery = computed(() =>
   route.query.empresa ? { empresa: route.query.empresa } : {},
 )
@@ -554,42 +578,97 @@ function shellPath(to) {
   return String(to || '').replace(/^\/crm/, '') || '/'
 }
 
-async function load() {
+// The server said no (its sentence comes with it); without an answer it may have kept it.
+function refused(e) {
+  return (
+    typeof e?.exc_type === 'string' && e.exc_type !== 'TooManyRequestsError'
+  )
+}
+
+function paint(answer, horizonWrites) {
+  page.value = paginaDe(answer)
+  shown.value ??= page.value.dias
+  if (horizonWrites === horizon.writes && !horizon.queued)
+    horizon.kept = page.value.ajustes?.horizonte ?? null
+  for (const w of unanswered.splice(0)) if (!w.kept(page.value)) w.say()
+}
+
+// A quiet read (after a run of answers) paints only when no write started or
+// ended since it began: that write's own run reads again.
+let reads = 0
+async function load({ quiet = false } = {}) {
+  const mine = ++reads
+  const from = writes.readFrom()
+  const horizonWrites = horizon.writes
   loading.value = true
-  error.value = ''
+  if (!quiet) error.value = ''
   try {
-    data.value = await pronosticoApi('estado', {
+    const answer = await pronosticoApi('estado', {
       company: route.query.empresa || undefined,
-      dias: dias.value || undefined,
+      dias: shown.value || undefined,
     })
+    if (mine !== reads || (quiet && !writes.isFresh(from))) return
+    paint(answer, horizonWrites)
   } catch (e) {
-    error.value = errorText(e)
+    if (mine === reads && !quiet) error.value = errorText(e)
   } finally {
-    loading.value = false
+    if (mine === reads) loading.value = false
   }
 }
 
-// The owner's choice is remembered: the page opens on it next time.
-async function pickDias(value) {
-  dias.value = value
-  if (!data.value?.can_edit || value === data.value.ajustes?.horizonte)
-    return load()
-  loading.value = true
-  try {
-    await save('guardar', { cambios: { horizonte: value }, dias: value })
-  } catch (e) {
-    error.value = errorText(e)
-  } finally {
-    loading.value = false
-  }
-}
-
-async function save(method, args) {
-  data.value = await pronosticoApi(method, {
-    company: data.value.company,
-    dias: data.value.dias,
-    ...args,
+// The other horizon is on screen at the tap; the choice is remembered for the
+// next visit by a write that answers without the forecast.
+function pickDias(value) {
+  shown.value = value
+  const p = page.value
+  if (!p.cortes[value]) load({ quiet: true }) // a server that answers one horizon
+  if (!p.can_edit) return
+  const h = horizon
+  h.wanted = value
+  if (h.queued) return
+  h.queued = true
+  writes.enqueue(async () => {
+    h.queued = false
+    const want = h.wanted
+    if (want === h.kept) return
+    h.writes++
+    try {
+      await pronosticoApi('guardar', {
+        company: p.company,
+        cambios: { horizonte: want },
+        pagina: 0,
+      })
+      h.kept = want
+    } catch (e) {
+      if (refused(e))
+        toast.error(`No se guardó «${want} días». ${errorText(e)}`)
+    }
   })
+}
+
+// One write of the page's queue, for the company it was tapped on: a refusal
+// puts back what the tap showed (`undo`) and says why (`say`); a lost answer
+// waits for the read after the run, which says whether the server kept it.
+function write(p, task, { undo, say, kept, settleMs = SETTLE_MS }) {
+  return writes.run(
+    async () => {
+      try {
+        await task()
+      } catch (e) {
+        const text = errorText(e)
+        const here = page.value?.company === p.company
+        if (!refused(e)) {
+          if (here) unanswered.push({ kept, say: () => say(text) })
+          return
+        }
+        if (here) {
+          if (page.value === p) undo()
+          say(text)
+        } else toast.error(text)
+      }
+    },
+    { settleMs },
+  )
 }
 
 function openSettings() {
@@ -606,35 +685,73 @@ function openSettings() {
   })
 }
 
-async function saveSettings() {
+// The sheet closes at the tap with the settings in place and the sources left
+// out gone from «De dónde sale»; the numbers come with the read after it.
+function saveSettings() {
   const minimo = prefs.minimo === '' ? 0 : parseAmount(prefs.minimo)
   if (minimo === null || minimo < 0) {
     prefs.problem = 'Escribe el monto en números, por ejemplo 20000.'
     return
   }
-  prefs.busy = true
-  prefs.problem = ''
-  try {
-    const fuentes = Object.fromEntries(
-      (data.value.todas_las_fuentes || []).map((f) => [
-        f.fuente,
-        prefs.fuentes.includes(f.fuente),
-      ]),
-    )
-    await save('guardar', {
-      cambios: {
-        avisar: prefs.avisar,
-        cuidar_colchon: prefs.cuidar_colchon,
-        minimo,
-        fuentes,
-      },
-    })
+  if (!prefsDirty.value) {
     prefs.open = false
-  } catch (e) {
-    prefs.problem = errorText(e)
-  } finally {
-    prefs.busy = false
+    return
   }
+  const p = page.value
+  const on = Object.fromEntries(
+    (p.todas_las_fuentes || []).map((f) => [
+      f.fuente,
+      prefs.fuentes.includes(f.fuente),
+    ]),
+  )
+  const cambios = {
+    avisar: prefs.avisar,
+    cuidar_colchon: prefs.cuidar_colchon,
+    minimo,
+    fuentes: on,
+  }
+  const before = { ajustes: p.ajustes, todas: p.todas_las_fuentes }
+  const removed = {}
+  p.ajustes = {
+    ...p.ajustes,
+    avisar: cambios.avisar,
+    cuidar_colchon: cambios.cuidar_colchon,
+    minimo,
+  }
+  p.todas_las_fuentes = before.todas.map((f) => ({
+    ...f,
+    cuenta: on[f.fuente],
+  }))
+  for (const [dias, cut] of Object.entries(p.cortes)) {
+    removed[dias] = cut.fuentes.filter((s) => on[s.fuente] === false)
+    cut.fuentes = cut.fuentes.filter((s) => on[s.fuente] !== false)
+  }
+  prefs.problem = ''
+  prefs.open = false
+  const order = before.todas.map((f) => f.fuente)
+  write(
+    p,
+    () => pronosticoApi('guardar', { company: p.company, cambios, pagina: 0 }),
+    {
+      settleMs: 0,
+      undo: () => {
+        Object.assign(p, {
+          ajustes: before.ajustes,
+          todas_las_fuentes: before.todas,
+        })
+        for (const [dias, cut] of Object.entries(p.cortes))
+          cut.fuentes = [...cut.fuentes, ...(removed[dias] || [])].sort(
+            (a, b) => order.indexOf(a.fuente) - order.indexOf(b.fuente),
+          )
+      },
+      say: (text) => Object.assign(prefs, { open: true, problem: text }),
+      kept: (now) =>
+        ['avisar', 'cuidar_colchon', 'minimo'].every(
+          (k) => now.ajustes?.[k] === cambios[k],
+        ) &&
+        (now.todas_las_fuentes || []).every((f) => f.cuenta === on[f.fuente]),
+    },
+  )
 }
 
 function openMeta() {
@@ -645,37 +762,102 @@ function openMeta() {
   })
 }
 
-async function saveGoal() {
+// The new goal shows at the tap; the same goal closes the sheet with no write.
+function saveGoal() {
   const monto = parseAmount(goal.monto)
   if (monto === null || monto < 0) {
     goal.problem = 'Escribe la meta en números, por ejemplo 150000.'
     return
   }
-  goal.busy = true
+  const p = page.value
+  const before = p.ventas
   goal.problem = ''
-  try {
-    await save('meta', { monto })
-    goal.open = false
-  } catch (e) {
-    goal.problem = errorText(e)
-  } finally {
-    goal.busy = false
-  }
+  goal.open = false
+  if ((before?.meta || 0) === monto) return
+  const typed = goal.monto
+  p.ventas = conMeta(before, monto)
+  write(
+    p,
+    () => pronosticoApi('meta', { company: p.company, monto, pagina: 0 }),
+    {
+      settleMs: 0,
+      undo: () => (p.ventas = before),
+      say: (text) =>
+        Object.assign(goal, { open: true, monto: typed, problem: text }),
+      kept: (now) => (now.ventas?.meta || 0) === monto,
+    },
+  )
 }
 
-async function answer(g, estado) {
-  busyGasto.value = `${g.cuenta}:${estado === 'confirmado' ? 'si' : 'no'}`
-  gastoProblem.value = ''
-  try {
-    const row = { cuenta: g.cuenta, estado }
-    if (estado === 'confirmado')
-      Object.assign(row, { monto: g.monto, dia: g.dia })
-    await save('guardar', { cambios: { gastos: [row] } })
-  } catch (e) {
-    gastoProblem.value = errorText(e)
-  } finally {
-    busyGasto.value = ''
+// An expense moves at the tap: its row, its place among the others and its
+// lines in «Gastos que se repiten», in every horizon the page holds.
+function moveGasto(p, cuenta, antes, despues) {
+  const g = p.recurrentes.find((r) => r.cuenta === cuenta)
+  if (!g) return
+  Object.assign(g, {
+    estado: despues.estado,
+    monto: despues.monto,
+    dia: despues.dia,
+  })
+  p.recurrentes = ordenGastos(p.recurrentes)
+  const counts = (p.todas_las_fuentes || []).find(
+    (f) => f.fuente === 'recurrentes',
+  )
+  if (counts && !counts.cuenta) return
+  for (const [dias, cut] of Object.entries(p.cortes))
+    cut.fuentes = gastoEnFuentes(cut.fuentes, antes, despues, {
+      hoy: p.hoy,
+      dias: Number(dias),
+      todas: p.todas_las_fuentes,
+    })
+}
+
+function changeGasto(cuenta, cambio, say, settleMs = SETTLE_MS) {
+  const p = page.value
+  const g = p.recurrentes.find((r) => r.cuenta === cuenta)
+  if (!g) return
+  const antes = {
+    concepto: g.concepto,
+    estado: g.estado,
+    monto: g.monto,
+    dia: g.dia,
   }
+  const despues = { ...antes, ...cambio }
+  moveGasto(p, cuenta, antes, despues)
+  const row = { cuenta, ...cambio }
+  write(
+    p,
+    () =>
+      pronosticoApi('guardar', {
+        company: p.company,
+        cambios: { gastos: [row] },
+        pagina: 0,
+      }),
+    {
+      settleMs,
+      undo: () => moveGasto(p, cuenta, despues, antes),
+      say,
+      kept: (now) => {
+        const it = now.recurrentes?.find((r) => r.cuenta === cuenta)
+        return (
+          it?.estado === despues.estado &&
+          (despues.estado !== 'confirmado' ||
+            (Number(it.monto) === Number(despues.monto) &&
+              Number(it.dia) === Number(despues.dia)))
+        )
+      },
+    },
+  )
+}
+
+// «Sí cuenta» turns the row into a counted expense, «No» into one that does not.
+function answer(g, estado) {
+  gastoProblem.value = ''
+  const cambio =
+    estado === 'confirmado'
+      ? { estado, monto: g.monto, dia: g.dia }
+      : { estado }
+  changeGasto(g.cuenta, cambio, (text) => (gastoProblem.value = text))
 }
 
 function openGasto(g) {
@@ -685,13 +867,13 @@ function openGasto(g) {
     concepto: g.concepto,
     monto: g.monto ? String(g.monto) : '',
     dia: g.dia ? String(g.dia) : '',
-    busy: '',
     problem: '',
   })
 }
 
-async function saveCost(estado) {
-  const row = { cuenta: cost.cuenta, estado }
+// The sheet closes at the tap; what it left unchanged writes nothing.
+function saveCost(estado) {
+  const cambio = { estado }
   if (estado === 'confirmado') {
     const monto = parseAmount(cost.monto)
     const dia = Number(cost.dia)
@@ -699,19 +881,34 @@ async function saveCost(estado) {
       cost.problem = 'Escribe cuánto es al mes y qué día (1 a 31).'
       return
     }
-    Object.assign(row, { monto, dia })
+    Object.assign(cambio, { monto, dia })
   }
-  cost.busy = estado
+  const g = page.value.recurrentes.find((r) => r.cuenta === cost.cuenta)
+  const typed = { ...cost, problem: '' }
   cost.problem = ''
-  try {
-    await save('guardar', { cambios: { gastos: [row] } })
-    cost.open = false
-  } catch (e) {
-    cost.problem = errorText(e)
-  } finally {
-    cost.busy = ''
-  }
+  cost.open = false
+  const same =
+    g?.estado === estado &&
+    (estado !== 'confirmado' ||
+      (Number(g.monto) === cambio.monto && Number(g.dia) === cambio.dia))
+  if (!g || same) return
+  changeGasto(
+    cost.cuenta,
+    cambio,
+    (text) => Object.assign(cost, typed, { open: true, problem: text }),
+    0,
+  )
 }
 
-watch(() => route.query.empresa, load, { immediate: true })
+watch(
+  () => route.query.empresa,
+  () => {
+    writes.reset()
+    unanswered.length = 0
+    horizon = newHorizon()
+    shown.value = null
+    load()
+  },
+  { immediate: true },
+)
 </script>
