@@ -375,9 +375,10 @@ describe('CFDI card', () => {
     expect(here().path).toBe('/gastos/factura/ACC-PINV-0010')
   })
 
-  it('needs_supplier: adds the supplier, then the purchase, with no card read in between', async () => {
+  it('needs_supplier: adds the supplier, then the purchase, with no card read in between; the step after it shows on the card as it is now', async () => {
+    const missing = cardResponse({ party: null })
     const calls = stubApi({
-      '.card': cardResponse({ party: null }),
+      '.card': [missing, missing, cardResponse()],
       '.create_purchase': [
         {
           status: 'needs_supplier',
@@ -403,7 +404,10 @@ describe('CFDI card', () => {
       'card',
       'create_supplier',
       'create_purchase',
+      'card',
     ])
+    // The step comes back to the card as the new supplier left it.
+    expect(root.textContent).toContain('Supplier: Refacciones')
     expect(calls.find(([m]) => m.endsWith('.create_supplier'))[1]).toEqual({
       name: 'DOC-1',
       fila: 0,
@@ -413,6 +417,34 @@ describe('CFDI card', () => {
     expect(
       calls.filter(([m, a]) => m.endsWith('.card') && a.name === 'DOC-2'),
     ).toHaveLength(2)
+  })
+
+  it('a lost answer with no purchase made: «Reintentar» carries the version the card read after it, so a capture the first try made is found, not refused as a conflict', async () => {
+    const later = '2026-10-15 10:05:00.000001'
+    const calls = stubApi({
+      '.card': [cardResponse(), cardResponse({ modified: later })],
+      '.create_purchase': [
+        () => {
+          throw new TypeError('Failed to fetch')
+        },
+        {
+          status: 'capture',
+          capture: 'CAP-0001',
+          duplicate: true,
+          open_url: '/crm/gastos/captura/CAP-0001',
+        },
+      ],
+    })
+    await mount(CfdiCard, { name: 'DOC-1' })
+    await click(button('Create purchase from this CFDI'))
+    expect(here().query).toEqual({ document: 'DOC-1' })
+    await click(button('Try again'))
+    expect(
+      calls
+        .filter(([m]) => m.endsWith('.create_purchase'))
+        .map(([, a]) => a.expected_modified),
+    ).toEqual(['2026-10-15 10:00:00.000001', later])
+    expect(here().path).toBe('/gastos/captura/CAP-0001')
   })
 
   it('a step that comes after the worker went back to the document shows on the card, with no toast', async () => {

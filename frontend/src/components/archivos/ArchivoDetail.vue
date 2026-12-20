@@ -1047,11 +1047,17 @@ watch(manualOpen, (open) => {
         : props.boot.link_types?.[0] || ''
 })
 
+/** Which document a refusal that comes after the worker left it is about: its title and company at the tap. */
+function whose() {
+  return { title: doc.value?.title || '', company: doc.value?.company || '' }
+}
+
 /** «Guardar datos»: the form reads saved at the tap; the save queues behind the document's other writes. */
 function save() {
   if (!dirty.value || !doc.value) return
   formProblem.value = null
   const name = props.name
+  const named = whose()
   const submitted = { ...form }
   const values = {}
   for (const k of FIELDS)
@@ -1095,6 +1101,7 @@ function save() {
             kind: 'classify',
             values: submitted,
             error,
+            ...named,
           })
         baseline.value = previous
         writeDraft()
@@ -1138,6 +1145,7 @@ function confirmLink() {
   const item = pending.value
   if (!item || !doc.value) return
   const name = props.name
+  const named = whose()
   const same = (row) =>
     row.reference_doctype === item.doctype && row.reference_name === item.name
   const before = doc.value
@@ -1170,7 +1178,8 @@ function confirmLink() {
   write.then(
     (answer) => alive && saved(answer),
     async (error) => {
-      if (!alive) return writes.refuse(name, { kind: 'link', item, error })
+      if (!alive)
+        return writes.refuse(name, { kind: 'link', item, error, ...named })
       doc.value = { ...doc.value, status: before.status, links: before.links }
       // A write before it was refused, and already says why.
       if (followsRefusal(error)) return
@@ -1211,6 +1220,7 @@ function onLinkGuard(action) {
 function setStatus(status) {
   if (!doc.value || doc.value.status === status) return
   const name = props.name
+  const named = whose()
   const before = doc.value.status
   statusProblem.value = null
   doc.value = { ...doc.value, status }
@@ -1223,7 +1233,8 @@ function setStatus(status) {
   write.then(
     (answer) => alive && saved(answer),
     (error) => {
-      if (!alive) return writes.refuse(name, { kind: 'status', status, error })
+      if (!alive)
+        return writes.refuse(name, { kind: 'status', status, error, ...named })
       doc.value = { ...doc.value, status: before }
       if (!followsRefusal(error)) handleWriteError(error, statusProblem)
     },

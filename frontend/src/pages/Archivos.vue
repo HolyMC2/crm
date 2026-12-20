@@ -837,18 +837,28 @@ const documentWrites = useArchivoWrites({
   settle: () => loadList({ quiet: true }),
   // A rename waits for a move of the same file tapped before it.
   before: () => fileWrites.enqueue(() => {}),
+  // Away from the Bandeja (another page, or an Explorar view, which has no
+  // document pane) a toast names the document and says why; «Abrir» brings it.
   reopen: (name, refusal) => {
-    if (!pageAlive || route.name !== 'Archivos')
-      return toast.error(problem(refusal.error).message, {
-        duration: 8000,
-        action: {
-          label: __('Open', null, 'Open a record'),
-          onClick: () =>
-            router.push({ name: 'Archivos', query: { document: name } }),
-        },
-      })
-    if (documentName.value !== name)
-      patch({ document: name, compra: undefined })
+    if (pageAlive && route.name === 'Archivos' && !browsing.value) {
+      if (documentName.value !== name)
+        patch({ document: name, compra: undefined })
+      return
+    }
+    const reason = problem(refusal.error).message
+    const company = refusal.company || ''
+    toast.error(refusal.title || reason, {
+      ...(refusal.title ? { description: reason } : {}),
+      duration: 8000,
+      action: {
+        label: __('Open', null, 'Open a record'),
+        onClick: () =>
+          router.push({
+            name: 'Archivos',
+            query: { ...(company ? { company } : {}), document: name },
+          }),
+      },
+    })
   },
 })
 provide(ARCHIVO_WRITES, documentWrites)
@@ -1350,9 +1360,16 @@ function shiftFolder(name, by) {
   )
 }
 /** One file write in the queue; a refusal runs `putBack` and says why. */
-function fileWrite(names, method, args, { putBack, said = null } = {}) {
+function fileWrite(
+  names,
+  method,
+  args,
+  { putBack, said = null, skip = null } = {},
+) {
   return fileWrites
     .run(async () => {
+      // an undo whose write was refused has nothing left to undo
+      if (skip?.()) return null
       const answer = await archivosApi(`${MANAGE}.${method}`, args)
       for (const name of names) {
         fileWrites.leaves(name)
@@ -1634,7 +1651,12 @@ function trashFiles(names) {
   if (!names.length) return
   const putList = leaveList(items)
   shiftSummary(items, 1)
+  // «Deshacer» and a refused trash both put the files back, once between them.
+  let back = false
+  let refused = false
   const putBack = () => {
+    if (back) return
+    back = true
     putList()
     shiftSummary(items, -1)
   }
@@ -1647,16 +1669,30 @@ function trashFiles(names) {
       label: __('Undo'),
       onClick: () => {
         putBack()
-        fileWrite(names, 'restore_documents', { names }).catch(() => {
+        fileWrite(
+          names,
+          'restore_documents',
+          { names },
+          { skip: () => refused },
+        ).catch(() => {
           leaveList(items)
           shiftSummary(items, 1)
         })
       },
     },
   })
-  fileWrite(names, 'trash_documents', { names }, { putBack, said }).catch(
-    () => {},
-  )
+  fileWrite(
+    names,
+    'trash_documents',
+    { names },
+    {
+      putBack: () => {
+        refused = true
+        putBack()
+      },
+      said,
+    },
+  ).catch(() => {})
 }
 /** «Restaurar»: out of the trash at the tap. */
 function restoreFiles(names) {

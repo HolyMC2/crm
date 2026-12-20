@@ -891,8 +891,9 @@ async function createSupplier() {
 
 /**
  * «Crear compra desde este CFDI»: the purchase page opens at the tap, painted
- * from this card, while the create runs once for this CFDI. With `supplier`,
- * the CFDI's issuer is added as a supplier first.
+ * from this card, while the create runs once for this CFDI (from Explorar's
+ * file pane, in the document's Bandeja page). With `supplier`, the CFDI's issuer
+ * is added as a supplier first.
  */
 function createPurchase({ supplier = false } = {}) {
   const shown = data.value
@@ -913,6 +914,7 @@ function createPurchase({ supplier = false } = {}) {
       lines: cfdi.conceptos || [],
     },
     expected: () => writes.latest(props.name, shown.modified),
+    keep: (modified) => writes.keep(props.name, modified),
     before: writes.idle(props.name),
     supplier,
     fallback: (invoice) =>
@@ -925,10 +927,18 @@ watch(
   () => compraFor(card.value?.uuid)?.state,
   (state) => (state === 'step' || state === 'refused') && showOutcome(),
 )
-/** What the purchase left for this document (a step it needs, or why it was refused), in view. */
-function showOutcome() {
+/** What the purchase left for this document (a step it needs, or why it was refused), in view, on the card as it is now. */
+async function showOutcome() {
   const outcome = takePurchaseOutcome(card.value?.uuid)
   if (!outcome) return
+  // The supplier the run added (or what a lost answer's read found) changed the card.
+  if (outcome.card) data.value = outcome.card
+  else if (outcome.supplier) {
+    const name = props.name
+    const now = await archivosApi(`${FISCAL}.card`, { name }).catch(() => null)
+    if (name !== props.name) return
+    if (now) data.value = now
+  }
   if (outcome.state === 'step') step.value = outcome.result
   else purchaseProblem.value = outcome.problem
   nextTick(() =>

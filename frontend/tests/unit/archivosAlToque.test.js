@@ -296,14 +296,41 @@ describe('archivosAlToque', () => {
       app = null
       refused.resolve(refusal(NOT_REVIEWER))
       await flush()
+      // The toast names the document it is about.
       const [said, options] = error.mock.lastCall
-      expect(said).toBe(NOT_REVIEWER)
+      expect(said).toBe('Ticket DOC-1')
+      expect(options.description).toBe(NOT_REVIEWER)
       expect(options.action.label).toBe('Open')
       await router.push('/gastos/factura/ACC-PINV-0001')
       options.action.onClick()
       await flush()
       expect(here().name).toBe('Archivos')
-      expect(here().query).toEqual({ document: 'DOC-1' })
+      expect(here().query).toEqual({ company: 'Doco MX', document: 'DOC-1' })
+    })
+
+    it('a refusal that comes while the worker is in an Explorar view says why in a toast, and «Abrir» brings the document back', async () => {
+      const error = vi.spyOn(toast, 'error')
+      const refused = deferred()
+      await mountAt('/archivos?company=Doco%20MX&document=DOC-1', {
+        set_status: () => refused.promise,
+        files: { items: [], page: 1, has_more: false, total: 0 },
+      })
+      await click(button('File without linking'))
+      // Recientes has no document pane: a quiet return there would say nothing.
+      await router.push({ query: { company: 'Doco MX', view: 'recientes' } })
+      await flush()
+      refused.resolve(refusal(NOT_REVIEWER))
+      await flush()
+      await flush()
+      expect(here().query).toEqual({ company: 'Doco MX', view: 'recientes' })
+      const [said, options] = error.mock.lastCall
+      expect(said).toBe('Ticket DOC-1')
+      expect(options.description).toBe(NOT_REVIEWER)
+      options.action.onClick()
+      await flush()
+      await flush()
+      expect(here().query).toEqual({ company: 'Doco MX', document: 'DOC-1' })
+      expect(root.textContent).toContain(NOT_REVIEWER)
     })
 
     it('a refused «Guardar datos» stops the «Archivar» queued behind it: one return, with the typed data', async () => {
@@ -479,6 +506,66 @@ describe('archivosAlToque', () => {
       await flush()
       expect(here().query.document).toBe('DOC-1')
       expect(root.textContent).toContain(refused)
+    })
+
+    it('from Explorar’s file pane it opens «Creando la compra…» in the document’s Bandeja page at the tap; a refusal says why once, on the card', async () => {
+      const error = vi.spyOn(toast, 'error')
+      const created = deferred()
+      const refused = 'Este CFDI no está dirigido al RFC de la empresa.'
+      const xml = {
+        id: 'doc:DOC-9',
+        source: 'document',
+        name: 'DOC-9',
+        title: 'factura.xml',
+        file_name: 'factura.xml',
+        media_type: 'application/xml',
+        preview: 'xml',
+        file_url: '/private/files/factura.xml',
+        modified: V1,
+        kind: 'factura',
+        status: 'Review',
+        visibility: 'Company',
+        can_edit: true,
+        links: [],
+      }
+      const browse =
+        '/archivos?company=Doco%20MX&view=recientes&file=doc%3ADOC-9'
+      const calls = await mountAt(browse, {
+        files: { items: [xml], page: 1, has_more: false, total: 1 },
+        file: xml,
+        detail: (args) =>
+          detailOf(args.name, { media_type: 'application/xml' }),
+        card: { ...cfdiCard, document: 'DOC-9' },
+        create_purchase: () => created.promise,
+      })
+      await click(button('Create purchase from this CFDI'))
+      // No browse key and no stray `compra` on a browse address.
+      expect(here().query).toEqual({
+        company: 'Doco MX',
+        document: 'DOC-9',
+        compra: UUID,
+      })
+      const creating = root.querySelector('[data-compra-creando]')
+      expect(creating.textContent).toContain('Creating the purchase…')
+      expect(named(calls, 'create_purchase')[0][1]).toEqual({
+        name: 'DOC-9',
+        expected_modified: V1,
+        fila: 0,
+      })
+      created.resolve(refusal(refused, 'not_addressed'))
+      await flush()
+      await flush()
+      expect(here().query).toEqual({ company: 'Doco MX', document: 'DOC-9' })
+      expect(root.textContent.split(refused)).toHaveLength(2)
+      expect(error.mock.calls.some(([said]) => said === refused)).toBe(false)
+      // Atrás goes back to Explorar.
+      router.back()
+      await flush()
+      expect(here().query).toEqual({
+        company: 'Doco MX',
+        view: 'recientes',
+        file: 'doc:DOC-9',
+      })
     })
   })
 
@@ -732,6 +819,41 @@ describe('archivosAlToque', () => {
         names: ['DOC-9'],
       })
       expect(root.textContent).toContain('escaneo.jpg')
+    })
+
+    it('«Deshacer» tapped while the trash saves, then the trash refused: the file is back once and no restore is sent', async () => {
+      const success = vi.spyOn(toast, 'success')
+      const error = vi.spyOn(toast, 'error')
+      const trashed = deferred()
+      const kept = 'Este archivo está vinculado a una compra.'
+      const calls = await mountAt('/archivos?view=recientes&file=doc%3ADOC-9', {
+        files: { items: [scan], page: 1, has_more: false, total: 1 },
+        file: scan,
+        folders: tree,
+        summary: { total: 1, kinds: { foto: 1 }, trash: 0 },
+        trash_documents: () => trashed.promise,
+        restore_documents: { restored: ['DOC-9'] },
+      })
+      const recent = () =>
+        [...root.querySelectorAll('nav button')]
+          .find((b) => b.textContent.includes('Recent'))
+          .textContent.replace(/\D/g, '')
+      expect(recent()).toBe('1')
+      await click(button('Send to trash'))
+      expect(recent()).toBe('0')
+      success.mock.lastCall[1].action.onClick()
+      await flush()
+      trashed.resolve(refusal(kept, 'linked'))
+      await flush()
+      await flush()
+      expect(error.mock.lastCall[0]).toBe(kept)
+      expect(named(calls, 'restore_documents')).toHaveLength(0)
+      expect(recent()).toBe('1')
+      expect(
+        [...root.querySelectorAll('[data-key-row]')].filter((el) =>
+          el.textContent.includes('escaneo.jpg'),
+        ),
+      ).toHaveLength(1)
     })
   })
 })
