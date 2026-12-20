@@ -846,7 +846,6 @@ import { createReadGate, hoyLive } from '@/composables/useHoy'
 import { useOwnEcho } from '@/composables/useHoyTaps'
 import {
   answerLost,
-  pendienteToast,
   usePendienteActions,
 } from '@/composables/usePendienteActions'
 import { tempRow } from '@/composables/usePendientes'
@@ -1699,6 +1698,7 @@ const actions = usePendienteActions({
   replace: replaceTask,
   place: placeTask,
   settle: settleRead,
+  around: (row, run) => withEcho(row.name, run),
   today: () => todayDate.value,
   slideMs: 0,
 })
@@ -1717,16 +1717,19 @@ function settleRead() {
   touched.clear()
   return load({ quiet: true })
 }
+/** `name`'s live echo reads nothing from the tap until its write ends, and a moment after. */
+function withEcho(name, run) {
+  echo.begin(name)
+  return Promise.resolve(run()).finally(() => echo.end(name))
+}
 /** One write of a tap on the queue; `name` is the record whose live echo it skips. */
 function queue(name, task) {
+  return withEcho(name, () => writes.run(task))
+}
+/** A record this page just made: its echo reads nothing either. */
+function made(name) {
   echo.begin(name)
-  return writes.run(async () => {
-    try {
-      return await task()
-    } finally {
-      echo.end(name)
-    }
-  })
+  echo.end(name)
 }
 const recordName = (event) =>
   String(event?.seriesId || event?.id || '').split('@')[0]
@@ -1961,7 +1964,7 @@ function reassignable(event) {
     label: row.id === '__unassigned__' ? __('Unassigned') : row.title,
   }))
 }
-// The event goes to the other person's calendar at the tap.
+// The event goes to the other person's calendar at the tap, and says so.
 function reassign(event, id) {
   const current = (event?.sourceResourceIds || event?.resourceIds || [])[0]
   if (!event || !id || id === current) return
@@ -1970,9 +1973,28 @@ function reassign(event, id) {
     sourceResourceIds: event.sourceResourceIds,
     resourceIds: event.resourceIds,
   }
+  const name = reassignable(event).find((row) => row.id === id)?.label || id
+  let saved = null
   patchLocal(event, { sourceResourceIds: [id], resourceIds: [id] })
   panelConstraints.value = []
   touch(event.start)
+  const said = toast.success(__('Assigned to {0}', [name]), {
+    action: {
+      label: __('Undo'),
+      onClick: () =>
+        reassign(
+          events.value.find((row) => eventKey(row) === key) ||
+            (saved && { ...saved, source: event.source }) ||
+            event,
+          current,
+        ),
+    },
+    duration: 8000,
+  })
+  const putBack = () => {
+    toast.dismiss?.(said)
+    patchLocal(event, before)
+  }
   return queue(recordName(event), async () => {
     try {
       const result = await moveEvent(
@@ -1980,28 +2002,14 @@ function reassign(event, id) {
         { start: event.start, end: event.end },
       )
       if (result?.constraints) {
-        patchLocal(event, before)
+        putBack()
         return refuse(event, result.constraints)
       }
+      saved = result
       if (eventKey(result) === key)
         patchLocal(event, { version: result.version })
-      const name = reassignable(event).find((row) => row.id === id)?.label || id
-      toast.success(__('Assigned to {0}', [name]), {
-        action: {
-          label: __('Undo'),
-          onClick: () =>
-            reassign(
-              events.value.find((row) => eventKey(row) === key) || {
-                ...result,
-                source: event.source,
-              },
-              current,
-            ),
-        },
-        duration: 8000,
-      })
     } catch (error) {
-      patchLocal(event, before)
+      putBack()
       refuse(event, unreachable(error))
     }
   })
@@ -2341,23 +2349,18 @@ function moveDays(event, delta) {
 }
 // A pendiente's tap goes through the shared pendiente actions (fila=0, the
 // version chain, put back with the reason); its live echo reads nothing.
-function onTask(row, write) {
-  echo.begin(row.name)
-  return Promise.resolve(write()).finally(() => echo.end(row.name))
-}
 // `to` is a day, or {date, minutes} from the grid: the pendiente stays where it
 // landed. A timed pendiente keeps its hour when only its day changes and goes
 // through the editor's writer (it saves the time).
 function moveTask(event, to) {
   const row = taskShown(event.id)?.task || event.task
   if (!row) return
-  if (typeof to === 'string' && !event.timed)
-    return onTask(row, () => actions.reschedule(row, to))
+  if (typeof to === 'string' && !event.timed) return actions.reschedule(row, to)
   const values =
     typeof to === 'string'
       ? { date: to }
       : { date: to.date, time: clockText(to.minutes) }
-  return onTask(row, () => moveTimedTask(row, values))
+  return moveTimedTask(row, values)
 }
 function moveTimedTask(row, values, said = true) {
   const key = `${row.doctype}:${row.name}`
@@ -2377,41 +2380,46 @@ function moveTimedTask(row, values, said = true) {
           label: __('Undo'),
           onClick: () => {
             const now = taskShown(key)?.task
-            if (now) onTask(now, () => moveTimedTask(now, back, false))
+            if (now) moveTimedTask(now, back, false)
           },
         },
         duration: 8000,
       })
     : null
+  // A refusal takes «Pendiente movido» with it; the actions' toast says why.
   return actions.edit(row, values, values, {
-    refused: (reason, error) => {
+    refused: () => {
       if (shown != null) toast.dismiss?.(shown)
-      pendienteToast(error, { reason, refresh: settleRead })
+      return false
     },
   })
 }
-// «Marcar como hecha» / «Reabrir»: the panel answers at the tap; a refusal
-// puts the pendiente back with the reason in its panel.
+// «Marcar como hecha» / «Reabrir»: the panel answers at the tap; the server's
+// reasoned «no» puts the pendiente back with the reason in its panel. A lost
+// answer, or a panel on something else by then, gets the actions' own toast:
+// its «Reintentar» sends the same request again.
 function taskStatus(event, action) {
   const row = event?.task && (taskShown(event.id)?.task || event.task)
   if (!row) return
   panelConstraints.value = []
   const refused = (reason, error) => {
-    if (selectedEvent.value?.id !== event.id)
-      return pendienteToast(error, { reason, refresh: settleRead })
+    if (
+      !['conflict', 'permission', 'error'].includes(reason.kind) ||
+      (error && answerLost(error, reason.kind)) ||
+      selectedEvent.value?.id !== event.id
+    )
+      return false
     panelConstraints.value = [
       {
-        code: reason.kind === 'conflict' ? 'changed' : 'unavailable',
+        code: reason.kind === 'conflict' ? 'changed' : 'refused',
         message: reason.detail || reason.title,
         severity: 'block',
       },
     ]
   }
-  return onTask(row, () =>
-    action === 'complete'
-      ? actions.complete(row, { refused })
-      : actions.reopen(row, { refused }),
-  )
+  return action === 'complete'
+    ? actions.complete(row, { refused, said: __('Marked as done') })
+    : actions.reopen(row, { refused })
 }
 // The swatch is picked at the tap.
 function recolor(event, hex) {
@@ -2728,6 +2736,7 @@ function saveQuick(payload, confirm = 0) {
       drop()
       return reopenQuick(current, result.constraints)
     }
+    made(recordName(result))
     if (current.context?.fromRecord && returnTo.value) return returnDone(result)
     swapPending(pending.id, result)
     toast.success(__('Event saved'), {
@@ -2781,6 +2790,7 @@ function saveQuickTask(current, payload) {
     })
     .then((answer) => {
       if (!answer) return
+      made(answer.row?.name)
       toast.success(__('Task saved'), {
         action: {
           label: __('Open task'),
@@ -2980,6 +2990,7 @@ function saveForm(payload, confirm = 0) {
   const body = { ...payload }
   if (!editing && sync.value?.google?.connected && !prefs.syncGoogle)
     body.syncGoogle = false
+  // Plain values only: a structured clone refuses the reactive rows inside.
   current.typed = JSON.parse(JSON.stringify(eventFormRef.value?.form || null))
   current.confirmDiscard = false
   form.value = null
@@ -3000,6 +3011,7 @@ function saveForm(payload, confirm = 0) {
         return reopenForm(current, result.constraints)
       }
       drawn.saved(result)
+      if (!editing) made(recordName(result))
       if (!editing && returnTo.value) return returnDone(result)
       toast.success(
         editing ? __('Changes saved') : __('Event saved'),
@@ -3080,8 +3092,8 @@ function reopenForm(current, constraints) {
 // its first values as the base, so an edit still sends only what changed.
 watch(eventFormRef, (view) => {
   const typed = form.value?.typed
-  if (!view?.form || !typed) return
-  Object.assign(view.form, typed)
+  if (!view?.restore || !typed) return
+  view.restore(typed)
   form.value.typed = null
 })
 async function sendProposal(current, payload) {

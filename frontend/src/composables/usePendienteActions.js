@@ -121,6 +121,8 @@ export function sheetActions() {
  *   slideMs            how long a completed row stays in place, ticked (0: none)
  *   place(row)         shows a new pendiente still saving where it belongs → a function
  *                      that takes the server's row in its place (null: takes it off)
+ *   around(row, run)   wraps each write of a row from its tap to its end, Undo's
+ *                      included (the page's own-echo window); returns run()'s promise
  * Sheets opened inside the page find these actions (PENDIENTE_ACTIONS).
  */
 export function usePendienteActions({
@@ -131,6 +133,7 @@ export function usePendienteActions({
   settleMs = SETTLE_MS,
   slideMs = SLIDE_MS,
   place = null,
+  around = (row, run) => run(),
 }) {
   const writes = useTapWrites({ settle, settleMs })
   // Ticked a moment ago: checked in place until it slides away.
@@ -154,7 +157,8 @@ export function usePendienteActions({
    * same id, same version, so a write the server kept is answered from its receipt.
    * A sheet's save brings its own `ticket` (stableRequest): its id, and the
    * request its first try built, ride every try of the same words; its
-   * `refused(reason, error)` takes the refusal instead of the toast.
+   * `refused(reason, error)` takes the refusal instead of the toast, or
+   * returns false to leave it to the toast (a lost answer's «Reintentar»).
    */
   function send(row, method, args, show, options = {}) {
     const { pinned = null, ticket = null } = options
@@ -162,7 +166,7 @@ export function usePendienteActions({
     const key = rowKey(row)
     const putBack = show()
     let request = pinned || ticket?.request || null
-    return writes.run(async () => {
+    const task = async () => {
       try {
         if (refused.has(key)) {
           putBack?.()
@@ -190,20 +194,26 @@ export function usePendienteActions({
       } catch (error) {
         putBack?.()
         const sent = request
-        const reason = sheetRefused
-          ? pendienteError(error)
-          : pendienteToast(error, {
-              retry:
-                sent && (() => send(row, method, args, show, { pinned: sent })),
-              refresh: settle,
-            })
-        sheetRefused?.(reason, error)
+        const reason = pendienteError(error)
+        if (!sheetRefused || sheetRefused(reason, error) === false)
+          pendienteToast(error, {
+            reason,
+            retry:
+              sent &&
+              (() =>
+                send(row, method, args, show, {
+                  pinned: sent,
+                  refused: sheetRefused,
+                })),
+            refresh: settle,
+          })
         if (reason.kind === 'conflict') refused.set(key, reason)
         return null
       } finally {
         if (writes.queued <= 1) refused.clear()
       }
-    })
+    }
+    return around(row, () => writes.run(task))
   }
   const patched = (row, patch) => () => replace(rowKey(row), patch)
 
@@ -218,8 +228,8 @@ export function usePendienteActions({
   // toast's «Deshacer» would undo nothing.
   const unsay = (id) => id != null && toast.dismiss?.(id)
 
-  /** «Hecho» in one tap, with Undo; a row already on its way stays as it is (`refused(reason, error)` takes a refusal instead of the toast). */
-  function complete(row, { toastDone = true, refused = null } = {}) {
+  /** «Hecho» in one tap, with Undo; a row already on its way stays as it is (`refused(reason, error)` takes a refusal instead of the toast; `said`: the toast's words, the button's own verb). */
+  function complete(row, { toastDone = true, refused = null, said = '' } = {}) {
     const key = rowKey(row)
     if (completing.has(key) || row.status !== 'Open' || row.pending) return
     const closed = { status: 'Closed', group: 'done' }
@@ -241,8 +251,8 @@ export function usePendienteActions({
         slides.set(key, stop)
         timer = setTimeout(slide, slideMs)
       } else slide()
-      const said = toastDone
-        ? toast.success(t('Pendiente completed'), {
+      const shown = toastDone
+        ? toast.success(said || t('Pendiente completed'), {
             duration: 8000,
             action: {
               label: t('Undo'),
@@ -252,7 +262,7 @@ export function usePendienteActions({
         : null
       return () => {
         stop()
-        unsay(said)
+        unsay(shown)
         putBack?.()
       }
     }

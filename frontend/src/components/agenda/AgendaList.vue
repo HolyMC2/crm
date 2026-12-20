@@ -22,7 +22,11 @@
           <button
             type="button"
             class="flex min-h-16 w-full items-start gap-3 px-3 py-2.5 text-left hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-4"
-            :class="isShift(event) ? 'bg-surface-gray-1' : ''"
+            :class="[
+              isShift(event) ? 'bg-surface-gray-1' : '',
+              // Saved on this screen, on its way to the server.
+              event.pending ? 'is-pending pointer-events-none opacity-70' : '',
+            ]"
             :aria-current="selected === key(event) ? 'true' : undefined"
             :data-event-id="event.id"
             @click="

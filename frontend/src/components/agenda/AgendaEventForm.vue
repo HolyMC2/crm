@@ -664,5 +664,12 @@ onMounted(async () => {
   if (props.mode === 'create')
     titleInput.value?.$el?.querySelector('input')?.focus()
 })
-defineExpose({ dirty, submit, form })
+// A form opened again after a refusal takes back what was typed: its start is
+// where the duration counts from, and its folded fields show when they hold a value.
+function restore(values) {
+  Object.assign(form, values)
+  lastStart = form.startTime
+  if (form.description || form.repeat || form.public) more.value = true
+}
+defineExpose({ dirty, submit, form, restore })
 </script>

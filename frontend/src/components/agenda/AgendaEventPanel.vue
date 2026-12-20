@@ -179,7 +179,7 @@
         <Button
           v-if="event.status !== 'Done'"
           class="min-h-11"
-          variant="solid"
+          :variant="constraints.length ? 'subtle' : 'solid'"
           :icon-left="LucideCheck"
           :loading="busy"
           :label="__('Mark as done')"

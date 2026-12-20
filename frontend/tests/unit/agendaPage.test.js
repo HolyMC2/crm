@@ -9,6 +9,7 @@ import {
 } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { toast } from 'frappe-ui'
 import '@/uiHost'
 import Agenda from '@/pages/Agenda.vue'
 import { resetAgendaPrefsForTests } from '@/composables/useAgendaPrefs'
@@ -1087,6 +1088,8 @@ describe('agendaPage', () => {
       ])
       select.value = 'DR-2'
       select.dispatchEvent(new Event('change'))
+      // Said at the tap, before the move answers.
+      expect(toast.success.mock.lastCall[0]).toBe('Assigned to Dr. Soto')
       await flush()
       expect(last('move')).toMatchObject({
         source: 'Patient Appointment',
@@ -1565,10 +1568,65 @@ describe('agendaPage', () => {
       refuse()
       await flush()
       expect(bar('TD-1').className).not.toContain('is-done')
-      expect(tapButton('Mark as done')).toBeTruthy()
       expect(document.body.textContent).toContain(
         'El pendiente cambió. Actualiza antes de volver a guardar.',
       )
+      // One filled button: the guard's way out; the task's own goes tonal.
+      expect(tapButton('Refresh agenda').dataset.kitButton).toBe('solid')
+      expect(tapButton('Mark as done').dataset.kitButton).toBe('subtle')
+    })
+
+    it('a lost answer to «Mark as done» offers «Retry» in a toast, which sends the same request', async () => {
+      let online = false
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url, init) => {
+          if (online || !String(url).endsWith('.complete'))
+            return fetchAnswer(url, init)
+          calls.push([
+            'doco.pendientes.api.complete',
+            JSON.parse(init?.body || '{}'),
+          ])
+          return Promise.reject(new TypeError('Failed to fetch'))
+        }),
+      )
+      await mountAt('/agenda?view=week&date=2026-10-07&event=tasks:ToDo:TD-1')
+      tapButton('Mark as done').click()
+      await flush()
+      const first = last('complete')
+      // Put back, and nothing in the panel claims the write was refused.
+      expect(bar('TD-1').className).not.toContain('is-done')
+      expect(document.body.textContent).not.toContain(
+        'We could not save this change',
+      )
+      const [, options] = toast.error.mock.lastCall
+      expect(options.action.label).toBe('Retry')
+      online = true
+      options.action.onClick()
+      await flush()
+      expect(bar('TD-1').className).toContain('is-done')
+      expect(
+        calls.filter(([method]) => method === 'doco.pendientes.api.complete'),
+      ).toHaveLength(2)
+      expect(last('complete')).toEqual(first)
+    })
+
+    it('«Undo» in the «Marked as done» toast skips its own echo too', async () => {
+      await mountAt('/agenda?view=week&date=2026-10-07&event=tasks:ToDo:TD-1')
+      tapButton('Mark as done').click()
+      await flush()
+      const [words, options] = toast.success.mock.lastCall
+      expect(words).toBe('Marked as done')
+      // Past the tap's own moment: the Undo's write opens its own.
+      vi.useFakeTimers({ toFake: ['Date'] })
+      onTestFinished(() => vi.useRealTimers())
+      vi.setSystemTime(Date.now() + 5000)
+      const echo = { names: ['TD-1'], full: false, reason: 'change' }
+      expect(live.refetch(echo)).not.toBe(true)
+      options.action.onClick()
+      expect(live.refetch(echo)).toBe(true)
+      await flush()
+      expect(last('reopen')).toMatchObject({ name: 'TD-1', fila: 0 })
     })
 
     it('a dragged pendiente stays where it landed while its move saves', async () => {
@@ -1787,50 +1845,115 @@ describe('agendaPage', () => {
       await flush()
     })
 
-    it('«Save» closes the event form at the tap; a refusal opens it again on what was typed', async () => {
-      let answer
+    const title = () =>
+      document.body.querySelector('input[placeholder="Call, visit, delivery…"]')
+    const type = (input, value) => {
+      input.value = value
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    const submit = () =>
+      document.body
+        .querySelector('form')
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    // The event form, new, with its create answered by `answer`.
+    async function newEventForm(answer, view = 'week') {
       const base = handler
       handler = (method, args) =>
         method === 'doco.agenda.api.create'
-          ? new Promise((resolve) => (answer = resolve))
+          ? new Promise((resolve) => answer(resolve))
           : base(method, args)
       // A new event starts at the next half hour: «now» is in the week on screen.
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(new Date('2026-10-07T15:10:00Z'))
       onTestFinished(() => vi.useRealTimers())
-      await mountAt('/agenda?view=week&date=2026-10-07')
+      await mountAt(`/agenda?view=${view}&date=2026-10-07`)
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c' }))
       await flush()
-      const title = () =>
-        document.body.querySelector(
-          'input[placeholder="Call, visit, delivery…"]',
-        )
       // The event form loads on first use.
       await vi.waitFor(() => expect(title()).not.toBeNull())
-      title().value = 'Visita a Rosa'
-      title().dispatchEvent(new Event('input', { bubbles: true }))
-      document.body
-        .querySelector('form')
-        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    }
+    const overlap = {
+      constraints: [
+        {
+          code: 'overlap',
+          message: 'Ya tienes algo a esa hora.',
+          severity: 'warn',
+        },
+      ],
+    }
+
+    it('«Save» closes the event form at the tap; a refusal opens it again on what was typed', async () => {
+      let answer
+      await newEventForm((resolve) => (answer = resolve))
+      type(title(), 'Visita a Rosa')
+      submit()
       await nextTick()
       // Closed and drawn, still saving.
       expect(title()).toBeNull()
       expect(
         [...root.querySelectorAll('.is-pending')].map((row) => row.textContent),
       ).toEqual([expect.stringContaining('Visita a Rosa')])
-      answer({
-        constraints: [
-          {
-            code: 'overlap',
-            message: 'Ya tienes algo a esa hora.',
-            severity: 'warn',
-          },
-        ],
-      })
+      answer(overlap)
       await flush()
       expect(root.querySelector('.is-pending')).toBeNull()
       expect(title().value).toBe('Visita a Rosa')
       expect(document.body.textContent).toContain('Ya tienes algo a esa hora.')
+    })
+
+    it('a refused form comes back at the hours typed, after its start moved', async () => {
+      let answer
+      await newEventForm((resolve) => (answer = resolve))
+      // «Starts» and «Ends» (time pickers: typed, then Enter).
+      const times = () => [
+        ...document.body.querySelectorAll(
+          'form input[aria-haspopup="listbox"]',
+        ),
+      ]
+      expect(times().map((input) => input.value)).toEqual(['09:30', '10:30'])
+      type(times()[0], '11:00')
+      times()[0].dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
+      await flush()
+      // The end keeps the hour's length.
+      expect(times()[1].value).toBe('12:00')
+      type(title(), 'Visita a Rosa')
+      submit()
+      await flush()
+      answer(overlap)
+      await flush()
+      expect(times().map((input) => input.value)).toEqual(['11:00', '12:00'])
+      // «Choose another time», then «Save»: the hours typed go.
+      tapButton('Choose another time').click()
+      await flush()
+      submit()
+      await flush()
+      expect(JSON.parse(last('create').payload)).toMatchObject({
+        start: '2026-10-07T17:00:00.000Z',
+        end: '2026-10-07T18:00:00.000Z',
+      })
+    })
+
+    it('the list draws a new event greyed while it saves', async () => {
+      await newEventForm(() => {}, 'list')
+      type(title(), 'Visita a Rosa')
+      submit()
+      await nextTick()
+      expect(
+        [...root.querySelectorAll('.is-pending')].map((row) => row.textContent),
+      ).toEqual([expect.stringContaining('Visita a Rosa')])
+    })
+
+    it('the echo of an event made here reads nothing', async () => {
+      await newEventForm((resolve) =>
+        resolve(event('EV-9', '2026-10-07T15:30:00Z', '2026-10-07T16:30:00Z')),
+      )
+      type(title(), 'Visita a Rosa')
+      submit()
+      await flush()
+      expect(
+        live.refetch({ names: ['EV-9'], full: false, reason: 'change' }),
+      ).toBe(true)
     })
 
     it('the quick «Task» is drawn at the tap and comes back as typed when refused', async () => {
