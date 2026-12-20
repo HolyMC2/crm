@@ -205,7 +205,7 @@ const props = defineProps({
   task: { type: Object, default: null },
   // The list name to offer for several products (the filter that found them).
   suggestedName: { type: String, default: '' },
-  // The page's write ({ kind, method, args, name, said }): with it the dialog
+  // The page's write ({ kind, method, args, name, day, said }): with it the dialog
   // closes at the tap, the page says `said` and queues the call; a refusal
   // opens the dialog again as typed, with the reason. Without it the dialog
   // waits for Doco and says the answer itself.
@@ -397,6 +397,7 @@ function request() {
     kind: 'count',
     method: 'request_counts',
     name,
+    day: day.value || options.value.today,
     args: {
       request_id: rid,
       warehouse: warehouse.value,

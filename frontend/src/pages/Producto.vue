@@ -3617,16 +3617,29 @@ function requested(result) {
 function sendCount(asked) {
   const item = props.item
   const wh = asked.args.warehouse
+  const storeRow = () =>
+    data.value?.stock?.rows?.find((r) => r.warehouse === wh)
   notice.value = { text: asked.said }
   const shown = notice.value
+  // The store's line says who was asked, where the worker tapped.
+  const before = storeRow()?.counts_pending
+  const asking =
+    asked.kind === 'count' && storeRow()
+      ? {
+          task: `pedido:${asked.args.request_id}`,
+          assigned_to: asked.name,
+          assigned_date: asked.day,
+        }
+      : null
+  if (asking) storeRow().counts_pending = [...(before || []), asking]
   return write(`conteo:${wh}`, () => productosApi(asked.method, asked.args), {
     apply: (answer) => {
       if (asked.kind !== 'count') return
-      const rows = answer.requested?.[item]
-      const row = data.value?.stock?.rows?.find((r) => r.warehouse === wh)
-      if (!rows) readOwed = true
+      const row = storeRow()
+      // An older server's answer names no counts: the record is read once.
+      if (!answer.requested) readOwed = true
       else if (row)
-        row.counts_pending = rows.map((r) => ({
+        row.counts_pending = (answer.requested[item] || []).map((r) => ({
           task: r.task,
           assigned_to: r.assigned_to_name || r.assigned_to,
           assigned_date: r.assigned_date,
@@ -3634,6 +3647,9 @@ function sendCount(asked) {
     },
     undo: () => {
       if (notice.value === shown) notice.value = null
+      const row = storeRow()
+      if (asking && row?.counts_pending?.includes(asking))
+        row.counts_pending = row.counts_pending.filter((p) => p !== asking)
     },
     // A count asked of that person shows on the store's line.
     kept: (record) =>

@@ -1797,6 +1797,7 @@ function sendCount(asked) {
           .filter((key) => selected.value.has(key))
   dropSelected(keys)
   notice.value = asked.said
+  const undo = countShown(asked)
   counting++
   return taps
     .run(async () => {
@@ -1808,6 +1809,7 @@ function sendCount(asked) {
       return answer
     })
     .catch((error) => {
+      undo()
       addSelected(keys)
       if (notice.value === asked.said) notice.value = ''
       throw error
@@ -1816,6 +1818,37 @@ function sendCount(asked) {
       counting--
       lastCount = Date.now()
     })
+}
+// The rows asked say who at the tap (a count: its line on each product; a
+// reassignment: the count's person); the answer replaces it. Returns the undo.
+function countShown(asked) {
+  const before = []
+  const keep = (row, field) => before.push([row, field, row[field]])
+  for (const row of rows.value) {
+    if (asked.kind === 'reassign' && row.kind === 'task') {
+      if (row.task !== asked.args.task) continue
+      keep(row, 'assigned_to_name')
+      row.assigned_to_name = asked.name
+    } else if (
+      asked.kind === 'count' &&
+      row.warehouse === asked.args.warehouse &&
+      asked.args.items.includes(row.name)
+    ) {
+      keep(row, 'requested')
+      row.requested = [
+        {
+          task: `pedido:${asked.args.request_id}`,
+          assigned_to: asked.args.assignee,
+          assigned_to_name: asked.name,
+          assigned_date: asked.day,
+        },
+        ...(row.requested || []),
+      ]
+    }
+  }
+  return () => {
+    for (const [row, field, value] of before) row[field] = value
+  }
 }
 // The rows the answer names say who was asked; an answer without them (an
 // older server) leaves the list to the read after the run.
@@ -1842,12 +1875,16 @@ function countPatched(asked, answer) {
     load({ quiet: true })
     return
   }
+  // A product it could not ask keeps only the counts it already had.
+  const mine = `pedido:${asked.args.request_id}`
   for (const row of rows.value)
     if (
-      row.warehouse === answer.warehouse &&
-      answer.requested[row.name]?.length
+      row.warehouse === asked.args.warehouse &&
+      asked.args.items.includes(row.name)
     )
-      row.requested = answer.requested[row.name]
+      row.requested =
+        answer.requested[row.name] ||
+        (row.requested || []).filter((pending) => pending.task !== mine)
 }
 // What the answer adds to «Pedido a …», and the products it could not ask
 // back in the selection.
