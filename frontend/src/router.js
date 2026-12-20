@@ -1346,6 +1346,18 @@ const routes = [
     },
   },
   {
+    // Curated industry profiles: activate vertical doctypes in the shell without Desk.
+    path: '/negocio/modulos',
+    name: 'NegocioModulos',
+    component: () => import('@/pages/PerfilesGiro.vue'),
+    meta: {
+      app: 'negocio',
+      title: 'Módulos por giro',
+      ownPhoneHeader: true,
+      listParent: 'AjustesNegocio',
+    },
+  },
+  {
     // «Avisos del equipo» (doco entrega): how a mention, a pendiente or an
     // approval reaches each person. Its door: a row in «Ajustes del negocio».
     // The page says who may change it (Entrega Settings' write).

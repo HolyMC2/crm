@@ -304,6 +304,7 @@ describe('routeHomes', async () => {
       const account = pages.filter((route) => ACCOUNT.has(route.meta?.app))
       expect(account.map((route) => [route.path, route.meta.app])).toEqual([
         ['/perfil/avisos', 'perfil'],
+        ['/negocio/modulos', 'negocio'],
         ['/negocio/avisos', 'negocio'],
         ['/negocio/autonomia', 'negocio'],
         ['/negocio/app-clientes', 'negocio'],
