@@ -133,9 +133,12 @@
       </div>
 
       <div class="mt-2 flex flex-wrap gap-1.5">
+        <!-- A step's button keeps its width while it works (its label stays in the
+             cell, hidden) and its full ink; the other steps wait greyed. -->
         <button
-          class="inline-flex items-center gap-1 rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-          :disabled="!!acting || !detail.lines.length"
+          class="inline-grid place-items-center rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+          :disabled="(!!acting && acting !== 'send') || !detail.lines.length"
+          :aria-disabled="acting === 'send' ? 'true' : undefined"
           :aria-busy="acting === 'send' ? 'true' : undefined"
           :title="
             __('Enviar la cotización en PDF a la conversación de WhatsApp')
@@ -143,26 +146,39 @@
           data-quote-send
           @click="sendWhatsapp"
         >
-          <template v-if="acting === 'send'"
+          <span
+            class="col-start-1 row-start-1"
+            :class="{ invisible: acting === 'send' }"
+            >{{ __('Enviar por WhatsApp') }}</span
+          >
+          <span
+            v-if="acting === 'send'"
+            class="col-start-1 row-start-1 inline-flex items-center gap-1"
             ><span
               class="lucide-loader-circle size-3.5 animate-spin"
               aria-hidden="true"
-            />{{ __('Sending…') }}</template
-          ><template v-else>{{ __('Enviar por WhatsApp') }}</template>
+            />{{ __('Sending…') }}</span
+          >
         </button>
         <button
-          class="inline-flex items-center gap-1 rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
-          :disabled="!!acting || !detail.lines.length"
+          class="inline-grid place-items-center rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
+          :disabled="(!!acting && acting !== 'accept') || !detail.lines.length"
+          :aria-disabled="acting === 'accept' ? 'true' : undefined"
           :aria-busy="acting === 'accept' ? 'true' : undefined"
           :title="__('Crea la orden de venta (borrador)')"
           data-quote-accept
           @click="accept"
         >
           <span
+            class="col-start-1 row-start-1"
+            :class="{ 'opacity-0': acting === 'accept' }"
+            >{{ __('Cliente aceptó') }}</span
+          >
+          <span
             v-if="acting === 'accept'"
-            class="lucide-loader-circle size-3.5 animate-spin"
+            class="lucide-loader-circle col-start-1 row-start-1 size-3.5 animate-spin"
             aria-hidden="true"
-          />{{ __('Cliente aceptó') }}
+          />
         </button>
         <button
           class="press rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
@@ -177,18 +193,24 @@
         </button>
         <button
           v-if="editable"
-          class="inline-flex items-center gap-1 rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] text-ink-gray-7 disabled:opacity-50"
-          :disabled="!!acting || !detail.lines.length"
+          class="inline-grid place-items-center rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] text-ink-gray-7 disabled:opacity-50"
+          :disabled="(!!acting && acting !== 'submit') || !detail.lines.length"
+          :aria-disabled="acting === 'submit' ? 'true' : undefined"
           :aria-busy="acting === 'submit' ? 'true' : undefined"
           :title="__('Emitir la cotización (ya no será editable aquí)')"
           data-quote-submit
           @click="submit"
         >
           <span
+            class="col-start-1 row-start-1"
+            :class="{ 'opacity-0': acting === 'submit' }"
+            >{{ __('Emitir') }}</span
+          >
+          <span
             v-if="acting === 'submit'"
-            class="lucide-loader-circle size-3.5 animate-spin"
+            class="lucide-loader-circle col-start-1 row-start-1 size-3.5 animate-spin"
             aria-hidden="true"
-          />{{ __('Emitir') }}
+          />
         </button>
       </div>
       <p
@@ -345,6 +367,8 @@ function queueLine(op, request) {
       if (out?.deleted) return deleted()
       server.value = out
       quoteTotalAnswered(props.deal, props.quotation, out.total)
+      // an earlier write on this line that came back refused is behind this one
+      delete refusals[op.row]
     } catch (e) {
       let reason = reasonOf(e)
       if (lost(e)) {
@@ -509,10 +533,12 @@ function onFirmaChanged() {
 // («Enviando»), and only the worker sends it again.
 function sendWhatsapp() {
   if (acting.value) return
-  const caption = (total) =>
+  const onScreen = (total) =>
     __('Quote {0} · Total {1}', [props.quotation, money(total)])
-  // the total on screen now; the server's once the line writes before it answered
-  let words = caption(detail.value?.total)
+  // The server's caption is the one its row in the chat carries, so a read of the
+  // thread finds the bubble's row; while a line edit saves, the total on screen.
+  const caption = () => server.value?.caption || onScreen(server.value?.total)
+  let words = ops.value.length ? onScreen(detail.value?.total) : caption()
   const request = () =>
     call(`${API}send_quotation_whatsapp`, {
       deal: props.deal,
@@ -538,8 +564,8 @@ function sendWhatsapp() {
   return step(
     'send',
     () => {
-      // the caption the server writes carries the total it holds now
-      const now = caption(server.value?.total)
+      // the line writes before the send have answered: the server's caption now
+      const now = caption()
       if (now !== words) {
         words = now
         bubble.message = now

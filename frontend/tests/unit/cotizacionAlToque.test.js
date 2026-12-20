@@ -86,7 +86,11 @@ import { toast } from 'frappe-ui'
 import QuoteEditor from '@/components/doco/inbox/QuoteEditor.vue'
 import ItemWorkspace from '@/components/doco/inbox/ItemWorkspace.vue'
 import QuoteFirmaPanel from '@/components/doco/inbox/QuoteFirmaPanel.vue'
-import { conversationKey, pendingSends } from '@/composables/threadSends'
+import {
+  conversationKey,
+  pendingSends,
+  threadSeen,
+} from '@/composables/threadSends'
 import { ensureSalesSummary, salesSummary } from '@/composables/salesDocs'
 import { quoteOnScreen } from '@/utils/quoteLines'
 
@@ -351,6 +355,15 @@ describe('QuoteEditor', () => {
     $('[data-quote-submit]').click()
     await flush()
     expect($('[data-quote-submit]').getAttribute('aria-busy')).toBe('true')
+    // its label stays in the button (hidden under the spinner), so the row keeps its
+    // width; the button keeps its full ink and a second tap does nothing
+    expect($('[data-quote-submit]').textContent).toContain('Emitir')
+    expect($('[data-quote-submit]').disabled).toBe(false)
+    expect($('[data-quote-submit]').getAttribute('aria-disabled')).toBe('true')
+    expect($('[data-quote-send]').disabled).toBe(true)
+    $('[data-quote-submit]').click()
+    await flush()
+    expect(called('submit_quotation')).toHaveLength(1)
     expect($('[data-quote-send]').hasAttribute('aria-busy')).toBe(false)
     expect(line('L1').querySelector('[data-quote-qty]').disabled).toBe(true)
     answer.resolve({ ...QUOTE(), docstatus: 1 })
@@ -373,6 +386,7 @@ describe('QuoteEditor', () => {
     const bubble = pendingSends(conversationKey('CRM Deal', 'D1')).at(-1)
     expect(bubble.message).toBe('Quote Q1 · Total $522.00')
     expect($('[data-quote-send]').textContent).toContain('Sending…')
+    expect($('[data-quote-send]').textContent).toContain('Enviar por WhatsApp')
     answer.reject(lostError())
     await flush()
     expect(called('send_quotation_whatsapp')).toHaveLength(1)
@@ -381,6 +395,63 @@ describe('QuoteEditor', () => {
     )
     // the bubble waits for a read of the thread before it says it did not go out
     expect(bubble._failed).toBe(false)
+  })
+
+  it("a lost «Enviar por WhatsApp» leaves its bubble once the thread shows the server's row", async () => {
+    const caption = 'Cotización Q1 · Total $ 522.00'
+    state.handler = async (name) => {
+      if (name === 'get_quotation_detail') return { ...QUOTE(), caption }
+      if (name === 'send_quotation_whatsapp') throw lostError()
+      return {}
+    }
+    await mount()
+    $('[data-quote-send]').click()
+    await nextTick()
+    const key = conversationKey('CRM Deal', 'D1')
+    const bubble = pendingSends(key).at(-1)
+    // the words the server writes under the PDF, its money format included
+    expect(bubble.message).toBe(caption)
+    await flush()
+    threadSeen(
+      key,
+      [
+        {
+          name: 'WA-0001',
+          type: 'Outgoing',
+          message: caption,
+          attach: '/private/files/Q1.pdf',
+        },
+      ],
+      Date.now(),
+    )
+    expect(pendingSends(key)).not.toContain(bubble)
+    expect(bubble._failed).toBe(false)
+  })
+
+  it('a line saved after a refused write on it shows no refusal', async () => {
+    const first = later()
+    const second = later()
+    let writes = 0
+    state.handler = (name) =>
+      name === 'get_quotation_detail'
+        ? QUOTE()
+        : name === 'update_quotation_line'
+          ? ++writes === 1
+            ? first.promise
+            : second.promise
+          : {}
+    await mount()
+    await change(line('L1').querySelector('[data-quote-qty]'), 7)
+    await change(line('L1').querySelector('[data-quote-qty]'), 2)
+    first.reject(refused('Cantidad inválida.'))
+    await flush()
+    second.resolve({
+      ...QUOTE(),
+      lines: [{ ...QUOTE().lines[0], qty: 2, amount: 300 }, QUOTE().lines[1]],
+    })
+    await flush()
+    expect(line('L1').querySelector('[data-quote-qty]').value).toBe('2')
+    expect(line('L1').querySelector('[data-quote-line-reason]')).toBeNull()
   })
 
   it('«Enviar por WhatsApp» tapped while a discount saves does not go when the discount is refused', async () => {
@@ -428,14 +499,17 @@ describe('QuoteEditor', () => {
     $('[data-quote-send]').click()
     await nextTick()
     const bubble = pendingSends(conversationKey('CRM Deal', 'D1')).at(-1)
+    // at the tap, the total on screen while the edit saves
+    expect(bubble.message).toBe('Quote Q1 · Total $870.00')
     answer.resolve({
       ...QUOTE(),
       total: 871.5,
+      caption: 'Cotización Q1 · Total $ 871.50',
       lines: [{ ...QUOTE().lines[0], qty: 3, amount: 450 }, QUOTE().lines[1]],
     })
     await flush()
     expect(called('send_quotation_whatsapp')).toHaveLength(1)
-    expect(bubble.message).toBe('Quote Q1 · Total $871.50')
+    expect(bubble.message).toBe('Cotización Q1 · Total $ 871.50')
     send.resolve({})
     await flush()
     expect(toast.success).toHaveBeenCalledWith(
@@ -603,6 +677,33 @@ describe('ItemWorkspace', () => {
     expect(row(`+${id}:MICA`)).toBeNull()
   })
 
+  it('an add whose answer is lost twice stays closed when the draft read shows its lines', async () => {
+    let reads = 0
+    state.handler = async (name) => {
+      if (name === 'get_workspace') return workspace([doc('Quotation', 'Q1')])
+      if (name === 'get_document_items')
+        return ++reads === 1
+          ? items()
+          : {
+              ...items(),
+              total: 530,
+              lines: withMica().lines.map((l) => ({ ...l, uom: 'Nos' })),
+            }
+      if (name === 'add_items_to_quotation') throw lostError()
+      return {}
+    }
+    await mount()
+    state.picker.add([{ item_code: 'MICA', qty: 1 }], {
+      MICA: { item_name: 'Mica', price: 80, currency: 'MXN' },
+    })
+    await wait(1100)
+    await flush()
+    expect(called('add_items_to_quotation')).toHaveLength(2)
+    expect($('[data-picker]')).toBeNull()
+    expect(row('L3')).not.toBeNull()
+    expect($('[data-item-total]').textContent.trim()).toBe('$530.00')
+  })
+
   it('a refused add takes its lines out and reopens the picker with the reason; the same choice keeps its request id', async () => {
     state.handler = async (name) => {
       if (name === 'get_workspace') return workspace([doc('Quotation', 'Q1')])
@@ -752,6 +853,11 @@ describe('QuoteFirmaPanel', () => {
     const bubble = pendingSends(conversationKey('CRM Deal', 'D2')).at(-1)
     expect(bubble.message).toBe('Acéptala aquí: https://x/f/abc')
     expect($('[data-firma-send]').textContent).toContain('Sending…')
+    // the label stays in the button, hidden, so the row does not rewrap
+    expect($('[data-firma-send]').textContent).toContain(
+      'Enviar el enlace al chat',
+    )
+    expect($('[data-firma-send]').disabled).toBe(false)
     answer.reject(lostError())
     await flush()
     expect(called('send_message')).toHaveLength(1)

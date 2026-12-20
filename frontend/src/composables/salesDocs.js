@@ -80,25 +80,8 @@ export function getQuotationDetail(deal, quotation) {
     quotation,
   })
 }
-export function updateQuotationLine(deal, quotation, row_name, patch) {
-  return _quoteCall('update_quotation_line', {
-    deal,
-    quotation,
-    row_name,
-    ...patch,
-  })
-}
-export function removeQuotationLine(deal, quotation, row_name) {
-  return _quoteCall('remove_quotation_line', { deal, quotation, row_name })
-}
-export function submitQuotation(deal, quotation) {
-  return _quoteCall('submit_quotation', { deal, quotation })
-}
 export function acceptQuotation(deal, quotation) {
   return _quoteCall('accept_quotation', { deal, quotation })
-}
-export function sendQuotationWhatsapp(deal, quotation, to) {
-  return _quoteCall('send_quotation_whatsapp', { deal, quotation, to })
 }
 
 // «Pedir firma»: the customer reviews, signs and accepts the quote from a link

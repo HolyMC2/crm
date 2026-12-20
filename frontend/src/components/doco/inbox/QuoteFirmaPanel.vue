@@ -36,16 +36,22 @@
         <p>{{ sheet.off.message }}</p>
         <button
           v-if="sheet.off.actions?.includes('enable')"
-          class="press mt-1.5 inline-flex items-center gap-1 rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-          :disabled="!!acting"
+          class="press mt-1.5 inline-grid place-items-center rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+          :disabled="!!acting && acting !== 'enable'"
+          :aria-disabled="acting === 'enable' ? 'true' : undefined"
           :aria-busy="acting === 'enable' ? 'true' : undefined"
           @click="enable"
         >
           <span
+            class="col-start-1 row-start-1"
+            :class="{ 'opacity-0': acting === 'enable' }"
+            >{{ __('Encender aceptación en línea') }}</span
+          >
+          <span
             v-if="acting === 'enable'"
-            class="lucide-loader-circle size-3.5 animate-spin"
+            class="lucide-loader-circle col-start-1 row-start-1 size-3.5 animate-spin"
             aria-hidden="true"
-          />{{ __('Encender aceptación en línea') }}
+          />
         </button>
       </div>
 
@@ -89,39 +95,55 @@
           {{ sheet.problems[0].message }}
         </p>
 
+        <!-- A step's button keeps its width and its full ink while it works: its
+             label stays in the cell, hidden, under «Enviando…» or the spinner. -->
         <div class="mt-1.5 flex flex-wrap gap-1.5">
           <button
             v-if="canSend"
-            class="press inline-flex items-center gap-1 rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-            :disabled="acting === 'send' || acting === 'cancel'"
+            class="press inline-grid place-items-center rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+            :disabled="acting === 'cancel'"
+            :aria-disabled="acting === 'send' ? 'true' : undefined"
             :aria-busy="acting === 'send' ? 'true' : undefined"
             data-firma-send
             @click="sendToChat"
           >
-            <template v-if="acting === 'send'"
+            <span
+              class="col-start-1 row-start-1"
+              :class="{ invisible: acting === 'send' }"
+              >{{
+                open
+                  ? __('Enviar el enlace al chat')
+                  : __('Crear enlace y enviarlo al chat')
+              }}</span
+            >
+            <span
+              v-if="acting === 'send'"
+              class="col-start-1 row-start-1 inline-flex items-center gap-1"
               ><span
                 class="lucide-loader-circle size-3.5 animate-spin"
                 aria-hidden="true"
-              />{{ __('Sending…') }}</template
-            ><template v-else>{{
-              open
-                ? __('Enviar el enlace al chat')
-                : __('Crear enlace y enviarlo al chat')
-            }}</template>
+              />{{ __('Sending…') }}</span
+            >
           </button>
           <button
             v-if="canSend"
-            class="press inline-flex items-center gap-1 rounded-6 border border-outline-gray-2 px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
-            :disabled="acting === 'copy' || acting === 'cancel'"
+            class="press inline-grid place-items-center rounded-6 border border-outline-gray-2 px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
+            :disabled="acting === 'cancel'"
+            :aria-disabled="acting === 'copy' ? 'true' : undefined"
             :aria-busy="acting === 'copy' ? 'true' : undefined"
             data-firma-copy
             @click="copyLink"
           >
             <span
+              class="col-start-1 row-start-1"
+              :class="{ 'opacity-0': acting === 'copy' }"
+              >{{ __('Copiar enlace') }}</span
+            >
+            <span
               v-if="acting === 'copy'"
-              class="lucide-loader-circle size-3.5 animate-spin"
+              class="lucide-loader-circle col-start-1 row-start-1 size-3.5 animate-spin"
               aria-hidden="true"
-            />{{ __('Copiar enlace') }}
+            />
           </button>
           <a
             v-if="sheet.share?.url"

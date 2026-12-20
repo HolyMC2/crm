@@ -608,7 +608,7 @@ import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { formatMoney } from '@/composables/crmFormat'
 import { reloadSalesSummary } from '@/composables/salesDocs'
 import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
-import { keptIn, quoteOnScreen } from '@/utils/quoteLines'
+import { addedIn, keptIn, quoteOnScreen } from '@/utils/quoteLines'
 import { useReloadOnReturn } from '@/composables/reloadOnReturn'
 import { tallerIntakeHref, tallerOrderHref } from '@/utils/repairOrders'
 import { useRoute } from 'vue-router'
@@ -911,6 +911,8 @@ function queueLine(op, request) {
       if (!alive) return
       if (out?.deleted) return dropQuote(quotation)
       takeQuote(out)
+      // an earlier write on this line that came back refused is behind this one
+      delete refusals[op.row]
     } catch (e) {
       let reason = message(e)
       if (lost(e)) {
@@ -970,6 +972,8 @@ function addItems(items, details = {}) {
         items: choice,
         request_id: id,
       })
+    // the draft as the server last answered, once the writes before this one ended
+    const before = draftLines()
     try {
       let out
       try {
@@ -984,6 +988,9 @@ function addItems(items, details = {}) {
       takeQuote(out)
       if (out.warnings?.length) notice.value = out.warnings.join('\n')
     } catch (e) {
+      // no answer twice: the draft read again says whether the lines are on it
+      if (lost(e) && before !== undefined && (await addLanded(before, items)))
+        return
       const reason = lost(e) ? __('No connection') : message(e)
       failedWrites++
       addTicket = { id, choice }
@@ -995,6 +1002,40 @@ function addItems(items, details = {}) {
       ops.value = ops.value.filter((o) => o !== op)
     }
   })
+}
+// The deal's draft as last read (null with no draft; undefined when its lines are not on screen).
+function draftLines() {
+  const draft = draftDoc.value
+  if (!draft) return null
+  const base = detail.value
+  return base?.doctype === 'Quotation' && base.name === draft.name
+    ? base
+    : undefined
+}
+// After a lost add: the deal's draft read again. When it holds the chosen lines it
+// takes the screen and the picker stays closed.
+async function addLanded(before, items) {
+  try {
+    let workspace = null
+    let name = draftDoc.value?.name
+    if (!name) {
+      workspace = await api('get_workspace')
+      name = workspace.documents.find(
+        (d) => d.doctype === 'Quotation' && d.docstatus === 0,
+      )?.name
+      if (!name) return false
+    }
+    const now = await api('get_document_items', { doctype: 'Quotation', name })
+    if (!addedIn(before, now, items)) return false
+    if (!alive) return true
+    if (workspace) data.value = workspace
+    detail.value = now
+    selectedKey.value = key(now)
+    return true
+  } catch {
+    // no read either: the picker comes back with its choice
+    return false
+  }
 }
 function updateQuantity(line, event) {
   const qty = Number(event.target.value)

@@ -95,3 +95,20 @@ export function keptIn(quote, op) {
     ([field, value]) => Number(line[field]) === Number(value),
   )
 }
+
+/** Whether a quote read after a lost add holds its `items`: each article at least its quantity in `before` plus the one added. */
+export function addedIn(before, now, items) {
+  const qty = (quote, code) =>
+    (quote?.lines || []).reduce(
+      (sum, line) => (line.item_code === code ? sum + Number(line.qty) : sum),
+      0,
+    )
+  return (
+    !!now &&
+    items.every(
+      (item) =>
+        qty(now, item.item_code) >=
+        qty(before, item.item_code) + Number(item.qty),
+    )
+  )
+}
