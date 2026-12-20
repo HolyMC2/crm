@@ -168,8 +168,8 @@ import {
   sendQuoteFirmaText,
 } from '@/composables/salesDocs'
 import { useTapWrites } from '@/composables/useTapWrites'
-import { conversationKey, lost, queueSends } from '@/composables/threadSends'
-import { errorText } from '@/utils/errorText'
+import { conversationKey, queueSends } from '@/composables/threadSends'
+import { errorText, lost } from '@/utils/errorText'
 import { firmaLine, paymentLine } from '@/utils/quoteFirma'
 
 const props = defineProps({
@@ -266,7 +266,11 @@ async function link() {
   )
   if (!out?.ok) {
     await reread()
-    throw new Error(out?.refusal?.message || __('No se pudo crear el enlace.'))
+    // the server answered: a refusal in its words, never a lost connection
+    throw Object.assign(
+      new Error(out?.refusal?.message || __('No se pudo crear el enlace.')),
+      { status: 409 },
+    )
   }
   requestKey = newRequestKey()
   sheet.value = {

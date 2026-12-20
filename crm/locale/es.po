@@ -63021,10 +63021,32 @@ msgstr "{0} no se guardó. {1}"
 msgid "Expense saved: {0} {1}. Send it for approval when you have the photo."
 msgstr "Gasto guardado: {0} {1}. Envíalo a aprobar cuando tengas la foto."
 msgid "The discount goes from 0 to 100%."
+#: frontend/src/components/doco/inbox/QuoteEditor.vue
+msgid "El descuento va de 0 a 100 %."
 msgstr "El descuento va de 0 a 100 %."
 
+#: frontend/src/components/doco/inbox/QuoteEditor.vue
+#: frontend/src/components/doco/inbox/QuoteFirmaPanel.vue
 msgid "No answer came back. Check the chat before sending it again."
 msgstr "No llegó respuesta. Revisa el chat antes de enviarla otra vez."
 
+#: frontend/src/components/doco/inbox/QuoteEditor.vue
 msgid "Quote {0} · Total {1}"
 msgstr "Cotización {0} · Total {1}"
+
+#: frontend/src/components/doco/inbox/QuoteEditor.vue
+msgid "No se envió: una línea no se guardó. Revísala y vuelve a intentarlo."
+msgstr "No se envió: una línea no se guardó. Revísala y vuelve a intentarlo."
+
+#: frontend/src/components/doco/inbox/QuoteEditor.vue
+msgid "No se emitió: una línea no se guardó. Revísala y vuelve a intentarlo."
+msgstr "No se emitió: una línea no se guardó. Revísala y vuelve a intentarlo."
+
+#: frontend/src/components/doco/inbox/QuoteEditor.vue
+#: frontend/src/components/doco/inbox/ItemWorkspace.vue
+msgid "No se creó la orden: una línea no se guardó. Revísala y vuelve a intentarlo."
+msgstr "No se creó la orden: una línea no se guardó. Revísala y vuelve a intentarlo."
+
+#: frontend/src/components/doco/inbox/QuoteEditor.vue
+msgid "Orden de venta creada (borrador)."
+msgstr "Orden de venta creada (borrador)."

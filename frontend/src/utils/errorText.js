@@ -64,3 +64,9 @@ export function saidNo(error) {
     error.exc_type !== 'TooManyRequestsError'
   )
 }
+
+/** No answer at all (offline, a gateway timeout): what was sent may be on the server, so nothing says it failed before a read. */
+export function lost(error) {
+  const status = error?.status ?? error?.response?.status
+  return !status || [502, 503, 504].includes(status)
+}

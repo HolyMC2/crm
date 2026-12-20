@@ -110,7 +110,7 @@
           <p
             v-if="refusals[l.name]"
             role="alert"
-            class="mt-1 text-[10px] text-ink-red-7"
+            class="mt-1 text-[11px] text-ink-red-7"
             data-quote-line-reason
           >
             {{ refusals[l.name] }}
@@ -148,7 +148,7 @@
               class="lucide-loader-circle size-3.5 animate-spin"
               aria-hidden="true"
             />{{ __('Sending…') }}</template
-          ><template v-else>📤 {{ __('Enviar por WhatsApp') }}</template>
+          ><template v-else>{{ __('Enviar por WhatsApp') }}</template>
         </button>
         <button
           class="inline-flex items-center gap-1 rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
@@ -162,7 +162,7 @@
             v-if="acting === 'accept'"
             class="lucide-loader-circle size-3.5 animate-spin"
             aria-hidden="true"
-          /><template v-else>🤝</template> {{ __('Cliente aceptó') }}
+          />{{ __('Cliente aceptó') }}
         </button>
         <button
           class="press rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
@@ -173,7 +173,7 @@
           "
           @click="firmaOpen = !firmaOpen"
         >
-          ✍️ {{ __('Pedir firma') }}
+          {{ __('Pedir firma') }}
         </button>
         <button
           v-if="editable"
@@ -231,8 +231,12 @@ import {
 } from '@/composables/salesDocs'
 import { requestNextStep } from '@/composables/useNextStep'
 import { useTapWrites } from '@/composables/useTapWrites'
-import { conversationKey, lost, queueSends } from '@/composables/threadSends'
-import { errorText, httpStatus } from '@/utils/errorText'
+import {
+  conversationKey,
+  queueSends,
+  updateSend,
+} from '@/composables/threadSends'
+import { errorText, httpStatus, lost } from '@/utils/errorText'
 import { keptIn, quoteOnScreen } from '@/utils/quoteLines'
 
 const QuoteFirmaPanel = defineAsyncComponent(
@@ -256,6 +260,9 @@ const server = ref(null)
 const ops = shallowRef([])
 // line → why the server refused its edit (the line is back as it was)
 const refusals = reactive({})
+// Line writes that ended refused, or lost and not kept: a step tapped before one
+// of them ended does not run on a quote the worker did not see.
+let failedWrites = 0
 const loading = ref(false)
 const error = ref('')
 // The document step running ('send', 'accept', 'submit'): its own button spins.
@@ -352,6 +359,7 @@ function queueLine(op, request) {
             return deleted()
         }
       }
+      failedWrites++
       if (gone) toast.error(reason)
       else refusals[op.row] = reason
     } finally {
@@ -371,7 +379,7 @@ function patchLine(l, field, input) {
     refusals[l.name] =
       field === 'qty'
         ? __('La cantidad debe ser mayor que cero y no superar 999.')
-        : __('The discount goes from 0 to 100%.')
+        : __('El descuento va de 0 a 100 %.')
     return
   }
   if (value === Number(l[field])) return
@@ -397,28 +405,48 @@ function dropLine(l) {
 }
 
 // A document step: its button spins until the server answers, behind the line
-// writes queued before it; it is never sent again on its own.
-function step(kind, request, done) {
+// writes queued before it; it is never sent again on its own. When one of those
+// writes did not save, the step does not go (`halted` takes back what it showed).
+function step(kind, request, done, { halted, kept } = {}) {
   if (acting.value) return
+  const seen = failedWrites
   acting.value = kind
   actionError.value = ''
+  const say = (reason) => {
+    if (gone) toast.error(reason)
+    else actionError.value = reason
+  }
   return writes.run(async () => {
     try {
+      if (failedWrites !== seen) {
+        halted?.()
+        return say(HALTED[kind]())
+      }
       await done(await request())
     } catch (e) {
-      const reason = !lost(e)
-        ? reasonOf(e)
-        : kind === 'send'
-          ? __('No answer came back. Check the chat before sending it again.')
-          : __('No connection')
-      if (gone) toast.error(reason)
-      else actionError.value = reason
+      if (!lost(e)) return say(reasonOf(e))
       // what the server kept, if it kept anything
-      if (lost(e)) await reread()
+      await reread()
+      if (kept?.()) return
+      say(
+        kind === 'send'
+          ? __('No answer came back. Check the chat before sending it again.')
+          : __('No connection'),
+      )
     } finally {
       acting.value = ''
     }
   })
+}
+const HALTED = {
+  send: () =>
+    __('No se envió: una línea no se guardó. Revísala y vuelve a intentarlo.'),
+  submit: () =>
+    __('No se emitió: una línea no se guardó. Revísala y vuelve a intentarlo.'),
+  accept: () =>
+    __(
+      'No se creó la orden: una línea no se guardó. Revísala y vuelve a intentarlo.',
+    ),
 }
 function submit() {
   return step(
@@ -430,12 +458,25 @@ function submit() {
       }),
     (out) => {
       server.value = out
-      toast.success(__('Cotización emitida.'))
-      requestNextStep({ deal: props.deal, reason: 'quote' })
+      issued()
+    },
+    // a lost answer: the quote read again says whether it went
+    {
+      kept: () => {
+        if (server.value?.docstatus !== 1) return false
+        issued()
+        return true
+      },
     },
   )
 }
+function issued() {
+  toast.success(__('Cotización emitida.'))
+  requestNextStep({ deal: props.deal, reason: 'quote' })
+}
 function accept() {
+  // A draft is submitted and its order made in one write: submitted now means made.
+  const draft = server.value?.docstatus === 0
   return step(
     'accept',
     () =>
@@ -451,6 +492,13 @@ function accept() {
       )
       await reread()
     },
+    {
+      kept: () => {
+        if (!draft || server.value?.docstatus !== 1) return false
+        toast.success(__('Orden de venta creada (borrador).'))
+        return true
+      },
+    },
   )
 }
 function onFirmaChanged() {
@@ -461,10 +509,10 @@ function onFirmaChanged() {
 // («Enviando»), and only the worker sends it again.
 function sendWhatsapp() {
   if (acting.value) return
-  const words = __('Quote {0} · Total {1}', [
-    props.quotation,
-    money(detail.value?.total),
-  ])
+  const caption = (total) =>
+    __('Quote {0} · Total {1}', [props.quotation, money(total)])
+  // the total on screen now; the server's once the line writes before it answered
+  let words = caption(detail.value?.total)
   const request = () =>
     call(`${API}send_quotation_whatsapp`, {
       deal: props.deal,
@@ -475,7 +523,7 @@ function sendWhatsapp() {
   const outcome = new Promise(
     (resolve, reject) => (answer = { resolve, reject }),
   )
-  queueSends(
+  const [bubble] = queueSends(
     conversationKey('CRM Deal', props.deal),
     [
       {
@@ -489,18 +537,27 @@ function sendWhatsapp() {
   )
   return step(
     'send',
-    () =>
-      request().catch((e) => {
+    () => {
+      // the caption the server writes carries the total it holds now
+      const now = caption(server.value?.total)
+      if (now !== words) {
+        words = now
+        bubble.message = now
+        updateSend(bubble, { match: { message: now, attach: null } })
+      }
+      return request().catch((e) => {
         // a refusal is the bubble's to say; a lost answer waits for a read of the thread
         if (lost(e)) answer.reject(e)
         else answer.resolve({ reason: reasonOf(e) })
         throw e
-      }),
+      })
+    },
     () => {
       answer.resolve({ ok: true })
       toast.success(__('Cotización enviada a la conversación.'))
       requestNextStep({ deal: props.deal, reason: 'quote' })
     },
+    { halted: () => answer.resolve({ drop: true }) },
   )
 }
 </script>

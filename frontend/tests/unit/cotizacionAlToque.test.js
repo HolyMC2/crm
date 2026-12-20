@@ -382,6 +382,107 @@ describe('QuoteEditor', () => {
     // the bubble waits for a read of the thread before it says it did not go out
     expect(bubble._failed).toBe(false)
   })
+
+  it('«Enviar por WhatsApp» tapped while a discount saves does not go when the discount is refused', async () => {
+    const answer = later()
+    state.handler = (name) =>
+      name === 'get_quotation_detail'
+        ? QUOTE()
+        : name === 'update_quotation_line'
+          ? answer.promise
+          : {}
+    await mount()
+    // the blur saves the discount, then the click sends
+    await change(line('L1').querySelector('[data-quote-discount]'), 20)
+    $('[data-quote-send]').click()
+    await nextTick()
+    const key = conversationKey('CRM Deal', 'D1')
+    const bubble = pendingSends(key).at(-1)
+    expect(bubble.message).toBe('Quote Q1 · Total $487.20')
+    answer.reject(refused('Descuento máximo 15% — más requiere un gerente.'))
+    await flush()
+    expect(called('send_quotation_whatsapp')).toHaveLength(0)
+    expect(pendingSends(key)).not.toContain(bubble)
+    expect($('[data-quote-action-reason]').textContent).toContain(
+      'No se envió: una línea no se guardó',
+    )
+    expect(
+      line('L1').querySelector('[data-quote-line-reason]').textContent,
+    ).toContain('Descuento máximo 15%')
+    expect($('[data-quote-send]').hasAttribute('aria-busy')).toBe(false)
+  })
+
+  it('a send behind a saved edit goes with the total the server answered', async () => {
+    const answer = later()
+    const send = later()
+    state.handler = (name) =>
+      name === 'get_quotation_detail'
+        ? QUOTE()
+        : name === 'update_quotation_line'
+          ? answer.promise
+          : name === 'send_quotation_whatsapp'
+            ? send.promise
+            : {}
+    await mount()
+    await change(line('L1').querySelector('[data-quote-qty]'), 3)
+    $('[data-quote-send]').click()
+    await nextTick()
+    const bubble = pendingSends(conversationKey('CRM Deal', 'D1')).at(-1)
+    answer.resolve({
+      ...QUOTE(),
+      total: 871.5,
+      lines: [{ ...QUOTE().lines[0], qty: 3, amount: 450 }, QUOTE().lines[1]],
+    })
+    await flush()
+    expect(called('send_quotation_whatsapp')).toHaveLength(1)
+    expect(bubble.message).toBe('Quote Q1 · Total $871.50')
+    send.resolve({})
+    await flush()
+    expect(toast.success).toHaveBeenCalledWith(
+      'Cotización enviada a la conversación.',
+    )
+  })
+
+  it('«Emitir» tapped while an edit saves does not go when the edit is refused', async () => {
+    const answer = later()
+    state.handler = (name) =>
+      name === 'get_quotation_detail'
+        ? QUOTE()
+        : name === 'update_quotation_line'
+          ? answer.promise
+          : {}
+    await mount()
+    await change(line('L2').querySelector('[data-quote-qty]'), 5)
+    $('[data-quote-submit]').click()
+    await nextTick()
+    answer.reject(refused('Línea no encontrada.'))
+    await flush()
+    expect(called('submit_quotation')).toHaveLength(0)
+    expect($('[data-quote-action-reason]').textContent).toContain(
+      'No se emitió: una línea no se guardó',
+    )
+    // the draft stays editable
+    expect(line('L2').querySelector('[data-quote-qty]').disabled).toBe(false)
+  })
+
+  it('a lost «Emitir» answer says nothing more once the quote reads back issued', async () => {
+    let reads = 0
+    state.handler = async (name) => {
+      if (name === 'get_quotation_detail') {
+        reads += 1
+        return reads === 1 ? QUOTE() : { ...QUOTE(), docstatus: 1 }
+      }
+      if (name === 'submit_quotation') throw lostError()
+      return {}
+    }
+    await mount()
+    $('[data-quote-submit]').click()
+    await flush()
+    expect(reads).toBe(2)
+    expect($('[data-quote-action-reason]')).toBeNull()
+    expect(toast.success).toHaveBeenCalledWith('Cotización emitida.')
+    expect(called('submit_quotation')).toHaveLength(1)
+  })
 })
 
 describe('ItemWorkspace', () => {
@@ -545,6 +646,58 @@ describe('ItemWorkspace', () => {
       'Confirm the order',
     )
   })
+
+  it('«Crear factura» tapped again after a lost answer sends the same request id', async () => {
+    let tries = 0
+    state.handler = async (name) => {
+      if (name === 'get_workspace')
+        return workspace([doc('Sales Order', 'SO1', { docstatus: 1 })])
+      if (name === 'get_document_items')
+        return { name: 'SO1', doctype: 'Sales Order', docstatus: 1, lines: [] }
+      if (name === 'create_invoice') {
+        tries += 1
+        if (tries === 1) throw lostError()
+        return { name: 'SI1' }
+      }
+      return {}
+    }
+    await mount()
+    buttonWith('Crear factura').click()
+    await flush()
+    buttonWith('Crear factura').click()
+    await flush()
+    const ids = called('create_invoice').map(([, a]) => a.request_id)
+    expect(ids).toHaveLength(2)
+    expect(ids[1]).toBe(ids[0])
+  })
+
+  it('«Confirmar y crear orden» tapped while a qty saves does not go when the qty is refused', async () => {
+    const answer = later()
+    state.handler = (name) =>
+      name === 'get_workspace'
+        ? workspace([doc('Quotation', 'Q1')])
+        : name === 'get_document_items'
+          ? items()
+          : name === 'update_quotation_line'
+            ? answer.promise
+            : {}
+    await mount()
+    await change(row('L2').querySelector('input'), 9)
+    buttonWith('Crear orden de venta').click()
+    await flush()
+    buttonWith('Confirmar y crear orden').click()
+    await nextTick()
+    answer.reject(refused('Sin existencias para 9.'))
+    await flush()
+    expect(called('accept_quotation')).toHaveLength(0)
+    expect($('[role="dialog"]')).toBeNull()
+    expect($('[data-item-action-reason]').textContent).toContain(
+      'No se creó la orden: una línea no se guardó',
+    )
+    expect(
+      row('L2').querySelector('[data-item-line-reason]').textContent,
+    ).toContain('Sin existencias')
+  })
 })
 
 describe('QuoteFirmaPanel', () => {
@@ -605,6 +758,25 @@ describe('QuoteFirmaPanel', () => {
     expect($('[data-firma-reason]').textContent).toContain(
       'Check the chat before sending it again',
     )
+  })
+
+  it("a refused link on «Enviar al chat» says the server's reason and sends nothing", async () => {
+    await mount(sheet({ request: null, share: null }))
+    state.handler = (name) =>
+      name === 'deal_request'
+        ? {
+            ok: false,
+            refusal: { message: 'La cotización cambió desde que la viste.' },
+          }
+        : name === 'deal_sheet'
+          ? sheet({ request: null, share: null })
+          : {}
+    $('[data-firma-send]').click()
+    await flush()
+    expect($('[data-firma-reason]').textContent).toContain(
+      'La cotización cambió desde que la viste.',
+    )
+    expect(called('send_message')).toHaveLength(0)
   })
 
   it('«Cancelar enlace» stops the link at the tap; a refusal brings it back with the reason', async () => {

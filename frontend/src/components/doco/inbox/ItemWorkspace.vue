@@ -594,7 +594,7 @@
 </template>
 
 <script setup>
-import { errorText } from '@/utils/errorText'
+import { errorText, lost } from '@/utils/errorText'
 import {
   computed,
   onBeforeUnmount,
@@ -608,7 +608,6 @@ import LucideLoaderCircle from '~icons/lucide/loader-circle'
 import { formatMoney } from '@/composables/crmFormat'
 import { reloadSalesSummary } from '@/composables/salesDocs'
 import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
-import { lost } from '@/composables/threadSends'
 import { keptIn, quoteOnScreen } from '@/utils/quoteLines'
 import { useReloadOnReturn } from '@/composables/reloadOnReturn'
 import { tallerIntakeHref, tallerOrderHref } from '@/utils/repairOrders'
@@ -643,6 +642,9 @@ const pickerOpen = ref(false),
 // The quote's line writes still saving, in tap order, and why a refused one came back.
 const ops = shallowRef([]),
   refusals = reactive({})
+// Quote writes that ended refused, or lost and not kept: «Crear orden de venta»
+// tapped before one of them ended does not run on lines the worker did not see.
+let failedWrites = 0
 // The document step whose button spins ('order', 'confirm', 'invoice') and its refusal.
 const acting = ref(''),
   actionError = ref('')
@@ -895,7 +897,7 @@ function dropQuote(name) {
   }
   selectedKey.value = pickKey(data.value.documents)
 }
-const queueSoon = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // One line write in the queue: the line and the total answer at the tap; a refusal
 // brings the line back with the reason; a lost answer asks the quote itself first.
@@ -924,6 +926,7 @@ function queueLine(op, request) {
           // the read after the run says what the server kept
         }
       }
+      failedWrites++
       if (alive) refusals[op.row] = reason
       else toast.error(reason)
     } finally {
@@ -974,7 +977,7 @@ function addItems(items, details = {}) {
       } catch (e) {
         if (!lost(e)) throw e
         // the same id again: the server answers a kept add with its first result
-        await queueSoon(1000)
+        await pause(1000)
         out = await send()
       }
       if (!alive) return
@@ -982,6 +985,7 @@ function addItems(items, details = {}) {
       if (out.warnings?.length) notice.value = out.warnings.join('\n')
     } catch (e) {
       const reason = lost(e) ? __('No connection') : message(e)
+      failedWrites++
       addTicket = { id, choice }
       if (!alive) return toast.error(reason)
       pickerRestore.value = { items, details }
@@ -1017,22 +1021,42 @@ function removeLine(line) {
     quoteApi('remove_quotation_line', { quotation, row_name: line.name }),
   )
 }
+// A step's request id, kept while its answer is lost: the server answers it once.
+const tickets = new Map()
+function ticketId(ticket) {
+  if (!tickets.has(ticket)) tickets.set(ticket, newRequestId())
+  return tickets.get(ticket)
+}
 // A step that makes or confirms a document: its own button spins until the
 // server answers and the workspace shows it, behind the line writes queued before.
-function docStep(kind, request, done) {
+// `onLines`: a step on the draft's lines does not go when one of those writes did
+// not save. `ticket`: the step's request id stays for a re-tap after a lost answer.
+function docStep(kind, request, done, { onLines = false, ticket = '' } = {}) {
   if (acting.value) return
+  const seen = failedWrites
   acting.value = kind
   actionError.value = ''
   notice.value = ''
   return writes.run(
     async () => {
       try {
+        if (onLines && failedWrites !== seen) {
+          const reason = __(
+            'No se creó la orden: una línea no se guardó. Revísala y vuelve a intentarlo.',
+          )
+          if (!alive) return toast.error(reason)
+          orderConfirm.value = false
+          actionError.value = reason
+          return
+        }
         const out = await request()
+        tickets.delete(ticket)
         if (!alive) return
         const want = done(out)
         reloadSalesSummary(props.deal)
         await refresh({ quiet: true, inside: true, want })
       } catch (e) {
+        if (!lost(e)) tickets.delete(ticket)
         const reason = lost(e) ? __('No connection') : message(e)
         if (!alive) return toast.error(reason)
         actionError.value = reason
@@ -1059,17 +1083,19 @@ function createOrder() {
       notice.value = __('Orden de venta disponible:') + ' ' + out.sales_order
       return `Sales Order:${out.sales_order}`
     },
+    { onLines: true },
   )
 }
 function confirmOrder() {
   const order = selectedDoc.value
+  const ticket = `confirm:${order.name}`
   return docStep(
     'confirm',
     () =>
       quoteApi('confirm_sales_order', {
         sales_order: order.name,
         modified: order.modified || null,
-        request_id: newRequestId(),
+        request_id: ticketId(ticket),
       }),
     () => {
       notice.value = __('Order {0} confirmed. Next: create the invoice.', [
@@ -1077,18 +1103,24 @@ function confirmOrder() {
       ])
       return key(order)
     },
+    { ticket },
   )
 }
 function invoice() {
   const order = selectedDoc.value.name
+  const ticket = `invoice:${order}`
   return docStep(
     'invoice',
     () =>
-      api('create_invoice', { sales_order: order, request_id: newRequestId() }),
+      api('create_invoice', {
+        sales_order: order,
+        request_id: ticketId(ticket),
+      }),
     (out) => {
       notice.value = __('Factura en borrador:') + ' ' + out.name
       return `Sales Invoice:${out.name}`
     },
+    { ticket },
   )
 }
 function selectDocument(doc) {
@@ -1137,7 +1169,7 @@ function linkDoc(doc) {
           await send()
         } catch (e) {
           if (!lost(e)) throw e
-          await queueSoon(1000)
+          await pause(1000)
           await send()
         }
         if (!alive) return

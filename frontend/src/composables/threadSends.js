@@ -1,7 +1,9 @@
 import { reactive } from 'vue'
 import { call } from 'frappe-ui'
 import { useTapWrites } from '@/composables/useTapWrites'
-import { errorText } from '@/utils/errorText'
+import { errorText, lost } from '@/utils/errorText'
+
+export { lost }
 
 // A conversation's outgoing WhatsApp messages from the tap until its thread shows
 // them: a bubble at once, the sends one after another (one useTapWrites queue per
@@ -127,12 +129,6 @@ function runJob(key, bubbles, send) {
     }
     bubbles.forEach((bubble, i) => answered(bubble, outcomes?.[i]))
   })
-}
-
-/** No answer at all (offline, a gateway timeout): what was sent may be on the server, so nothing says it failed before a read. */
-export function lost(error) {
-  const status = error?.status ?? error?.response?.status
-  return !status || [502, 503, 504].includes(status)
 }
 
 function missed(bubble, error) {
