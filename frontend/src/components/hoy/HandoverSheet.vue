@@ -202,6 +202,15 @@ watch(
   },
   { immediate: true },
 )
+// Opened again while the handover was on its way: its refusal lands here.
+watch(
+  () => props.refused,
+  (refused) => {
+    if (!refused || !props.open) return
+    problem.value = refused.problem
+    if (!note.value) note.value = refused.note
+  },
+)
 
 // The sheet closes at the tap: Hoy saves the handover, and a refusal opens it
 // again as typed, with the reason beside the button.

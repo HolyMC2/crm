@@ -239,16 +239,26 @@ def hand_over(note: str = "", request_id: str | None = None) -> dict:
 	try:
 		# Hoy's own gate (every staff account) decides; the doctype grants Desk reads only.
 		doc.insert(ignore_permissions=True, set_name=name)
-	except frappe.DuplicateEntryError:
-		if not name:
+	except frappe.QueryDeadlockError:
+		# MariaDB's snapshot isolation refuses a name saved after this copy's read began.
+		if not (name and _saved_by_first_copy(name)):
 			raise
-		# The same request, sent twice at once: the first one wrote it.
+		return _given(frappe.get_doc(DOCTYPE, name))
+	if name and doc.name != name:
+		# A taken random name gets another one: the first copy of this request saved it.
+		_saved_by_first_copy(name)
 		return _given(frappe.get_doc(DOCTYPE, name))
 	return _given(doc)
 
 
 def _given(doc) -> dict:
 	return {"message": _("Shift handed over. The next person sees it on their Hoy."), "last": _dto(doc)}
+
+
+def _saved_by_first_copy(name: str) -> bool:
+	"""The same request, sent twice at once: this copy's own write goes and the note is read anew, past this copy's older read."""
+	frappe.db.rollback()
+	return bool(frappe.db.exists(DOCTYPE, name))
 
 
 def _request_name(request_id) -> str | None:

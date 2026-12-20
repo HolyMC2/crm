@@ -1084,7 +1084,7 @@ import {
   LIVE_DOCTYPES,
   RESYNC_FRESH_MS,
   SALES_DOCTYPES,
-  SUMMARY_FRESH_MS,
+  SUMMARY_IDLE_MS,
   accesos,
   agendaPlan,
   continuarCards,
@@ -1351,7 +1351,8 @@ function openOutcome(row) {
   outcomeOpen.value = true
 }
 
-// «Resumen de ayer»: loads on its first open; the morning notice opens it with ?resumen=1.
+// «Resumen de ayer»: loads at idle once the day is on screen (warmSheets), or on
+// its first open if that comes first; the morning notice opens it with ?resumen=1.
 const loadMorningSheet = afterWholeDictionary(
   () => import('@/components/hoy/MorningSheet.vue'),
 )
@@ -1373,7 +1374,8 @@ async function followMorning() {
 watch(() => route.query.resumen, followMorning)
 onMounted(followMorning)
 
-// «Entrega de turno»: the sheet loads on its first open, not with the page.
+// «Entrega de turno»: the sheet loads at idle once the day is on screen
+// (warmSheets), or on its first open if that comes first.
 const loadHandoverSheet = afterWholeDictionary(
   () => import('@/components/hoy/HandoverSheet.vue'),
 )
@@ -1397,7 +1399,7 @@ function warmSheets() {
         () => {},
       )
       const kept = readCachedSummary(scope, timeZone.value)
-      if (!kept || Date.now() - kept.at >= SUMMARY_FRESH_MS)
+      if (!kept || Date.now() - kept.at >= SUMMARY_IDLE_MS)
         loadHoySummary((answer) => writeCachedSummary(scope, answer)).catch(
           () => {},
         )
@@ -1535,7 +1537,7 @@ function acknowledgeHandover() {
         acknowledged.delete(name)
         turnoProblem.value = errorText(
           error,
-          __('The handover was not saved. Try again.'),
+          __('Could not mark it as seen. Try again.'),
         )
       }
     },

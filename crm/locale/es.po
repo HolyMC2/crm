@@ -62757,3 +62757,7 @@ msgstr "No se pudo deshacer."
 #: frontend/src/components/hoy/MorningSheet.vue
 msgid "The summary could not refresh. Try again."
 msgstr "No se pudo actualizar el resumen. Vuelve a intentar."
+
+#: frontend/src/pages/Hoy.vue
+msgid "Could not mark it as seen. Try again."
+msgstr "No se pudo marcar como enterado. Vuelve a intentar."

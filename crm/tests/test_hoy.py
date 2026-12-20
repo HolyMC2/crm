@@ -2,6 +2,7 @@
 
 import datetime
 import json
+from contextlib import ExitStack
 from unittest.mock import patch
 
 import frappe
@@ -561,7 +562,9 @@ class TestMorning(IntegrationTestCase):
 			with self.assertRaises(frappe.ValidationError):
 				handover.save_settings({"morning_hour": 3})
 
-	def test_the_summary_is_read_once_per_person_and_day_and_its_settings_live(self):
+	def test_the_summary_is_kept_for_minutes_per_person_and_day_and_its_settings_live(self):
+		from crm.utils import read_cache
+
 		owner = self.owner()
 		other = self.owner()
 		built = []
@@ -574,12 +577,16 @@ class TestMorning(IntegrationTestCase):
 		with (
 			patch.object(hoy, "check_hoy_permission", return_value=True),
 			patch.object(morning, "rows", side_effect=rows),
+			patch.object(read_cache, "keep", wraps=read_cache.keep) as keep,
 		):
 			first = morning_api.summary()
 			with patch.object(handover, "_stored", return_value={"morning_hour": 9}):
 				second = morning_api.summary()
+			# Hoy's idle read and the sheet's read at the tap share one computation.
 			self.assertEqual(len(built), 1)
 			self.assertEqual(second["rows"], first["rows"])
+			# The rows count what is still open: the copy lasts minutes, not the day.
+			self.assertLessEqual(keep.call_args.args[3], 10 * 60)
 			# The owner's choices are always as they are now.
 			self.assertEqual(first["settings"]["morning_hour"], 8)
 			self.assertEqual(second["settings"]["morning_hour"], 9)
@@ -751,6 +758,46 @@ class TestHandingOver(HandoverCase):
 		with patch.object(handover, "_paths", return_value=[]):
 			theirs = handover.hand_over("", request_id="r-1")
 		self.assertNotEqual(theirs["last"]["name"], first["last"]["name"])
+
+	def test_a_copy_of_the_request_that_began_before_the_first_saved_answers_with_its_note(self):
+		from crm.fcrm.doctype.crm_shift_note.crm_shift_note import CRMShiftNote
+
+		frappe.set_user(self.closer)
+		with patch.object(handover, "_paths", return_value=[]):
+			first = handover.hand_over("nota", request_id="r-1")["last"]["name"]
+		real_exists = frappe.db.exists
+		rollbacks = []
+
+		def exists(dt, dn=None, *args, **kwargs):
+			# Until it rolls back, the second copy reads from before the first one saved.
+			if dt == handover.DOCTYPE and dn == first and not rollbacks:
+				return None
+			return real_exists(dt, dn, *args, **kwargs)
+
+		def at_once(*more):
+			rollbacks.clear()
+			stack = ExitStack()
+			for each in (
+				patch.object(handover, "_paths", return_value=[]),
+				patch.object(frappe.db, "exists", side_effect=exists),
+				patch.object(frappe.db, "rollback", side_effect=lambda *a, **k: rollbacks.append(1)),
+				*more,
+			):
+				stack.enter_context(each)
+			return stack
+
+		# Its insert finds the name taken and Frappe names it again: that note goes.
+		with at_once():
+			again = handover.hand_over("nota", request_id="r-1")
+		self.assertEqual(again["last"]["name"], first)
+		self.assertEqual(rollbacks, [1])
+		# Snapshot isolation refuses the insert instead.
+		with at_once(patch.object(CRMShiftNote, "insert", side_effect=frappe.QueryDeadlockError)):
+			again = handover.hand_over("nota", request_id="r-1")
+			self.assertEqual(again["last"]["name"], first)
+			# A deadlock of its own, with no note saved, still fails.
+			with self.assertRaises(frappe.QueryDeadlockError):
+				handover.hand_over("nota", request_id="r-2")
 
 	def test_got_it_twice_is_got_it_once_and_answers_with_the_turno(self):
 		frappe.set_user(self.closer)

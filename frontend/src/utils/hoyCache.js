@@ -87,8 +87,8 @@ export function writeCachedHoy(scope, answer) {
   }
 }
 
-// «Resumen de ayer» is fixed for the day (the server keeps one per person and
-// day): the device keeps it beside Hoy's copy, so the sheet opens filled.
+// «Resumen de ayer»: the device keeps its last answer beside Hoy's copy, so the
+// sheet opens filled while it reads the summary again.
 const SUMMARY_PREFIX = HOY_CACHE_PREFIX + 'resumen:' + VERSION
 
 /** The day before «YYYY-MM-DD». */

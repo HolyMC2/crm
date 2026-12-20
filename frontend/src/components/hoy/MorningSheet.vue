@@ -117,11 +117,7 @@ import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
 import { errorText } from '@/utils/errorText'
 import { readCachedSummary, writeCachedSummary } from '@/utils/hoyCache'
 import { currentScope } from '@/composables/muelleShell'
-import {
-  SUMMARY_FRESH_MS,
-  loadHoySummary,
-  withReturn,
-} from '@/composables/useHoy'
+import { loadHoySummary, withReturn } from '@/composables/useHoy'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -150,14 +146,13 @@ function linkOf(row) {
   return {}
 }
 
-// The device's copy paints at once; an older one is read again behind it, and
-// a read that fails leaves it on screen and says so.
+// The device's copy paints at once and the summary is read again behind it:
+// counts the worker changed since move in place. A read that fails leaves the
+// copy on screen and says so.
 async function read() {
   problem.value = ''
   const scope = currentScope()
-  const kept = readCachedSummary(scope, props.timeZone)
-  state.value = kept?.answer || null
-  if (kept && Date.now() - kept.at < SUMMARY_FRESH_MS) return
+  state.value = readCachedSummary(scope, props.timeZone)?.answer || null
   const from = saves
   try {
     const answer = await loadHoySummary((fresh) =>

@@ -4175,13 +4175,16 @@ describe('hoyPage', () => {
     afterEach(() => delete window.shell_scope)
 
     it('reads both sheets at idle once the day is on screen, so they open filled', async () => {
+      const behind = deferred()
+      let summaries = 0
       serve({
         'crm.api.hoy.page': turnoDay(
           { last: LAST },
           { resumen: { available: true } },
         ),
         'crm.api.hoy.continuar': { continuar: CONTINUAR },
-        'crm.api.morning.summary': summary,
+        'crm.api.morning.summary': () =>
+          ++summaries === 1 ? summary() : behind.promise,
         'crm.api.handover.prepare': PREPARE,
       })
       await mount()
@@ -4194,12 +4197,13 @@ describe('hoyPage', () => {
       await vi.waitFor(() =>
         expect(host.querySelector('[data-morning="ventas"]')).toBeTruthy(),
       )
+      // Filled from the idle read while its own read behind it is still out.
+      expect(calls('crm.api.morning.summary')).toHaveLength(2)
+      behind.resolve(summary())
       host.querySelector('[data-testid="hoy-entregar-turno"]').click()
       await vi.waitFor(() =>
         expect(sheet().textContent).toContain('Llamar a Juan'),
       )
-      // Neither sheet read again.
-      expect(calls('crm.api.morning.summary')).toHaveLength(1)
       expect(calls('crm.api.handover.prepare')).toHaveLength(1)
     })
 
@@ -4285,6 +4289,38 @@ describe('hoyPage', () => {
       expect(calls('crm.api.handover.hand_over')).toHaveLength(1)
     })
 
+    it('a handover refused while its sheet is open again shows the reason there', async () => {
+      const given = deferred()
+      serve({
+        'crm.api.hoy.page': turnoDay({ last: LAST }),
+        'crm.api.hoy.continuar': { continuar: CONTINUAR },
+        'crm.api.handover.prepare': PREPARE,
+        'crm.api.handover.hand_over': () => given.promise,
+      })
+      await mount()
+      await openHandover()
+      await give('Falta cobrar RO-00706')
+      expect(sheet()).toBeNull()
+      host.querySelector('[data-testid="hoy-entregar-turno"]').click()
+      await vi.waitFor(() => expect(sheet()).toBeTruthy())
+      given.reject(
+        refusal(
+          'crm.api.handover.hand_over',
+          417,
+          'The shift handover is off in this shop.',
+        ),
+      )
+      await vi.waitFor(() =>
+        expect(
+          host.querySelector('footer [data-handover-problem]')?.textContent,
+        ).toContain('The shift handover is off in this shop.'),
+      )
+      expect(sheet().querySelector('[data-handover-note]').value).toBe(
+        'Falta cobrar RO-00706',
+      )
+      expect(tileLine().textContent).toBe('Last: yesterday at 21:05')
+    })
+
     it('a lost answer goes once more as the same request, so it never writes two notes', async () => {
       let tries = 0
       const last = { name: 'N-1', by_name: 'Ana', when: 'today at 21:30' }
@@ -4360,7 +4396,7 @@ describe('hoyPage', () => {
       expect(
         notice().querySelector('[data-testid="hoy-turno-problema"]')
           .textContent,
-      ).toContain('The handover was not saved. Try again.')
+      ).toContain('Could not mark it as seen. Try again.')
     })
 
     it('a handover that no longer exists stays off', async () => {

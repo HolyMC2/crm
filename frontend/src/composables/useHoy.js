@@ -95,8 +95,9 @@ export function loadHoyAvisos() {
 
 // The two sheets of Accesos open filled: Hoy reads what they show once the day
 // is on screen, and an open sheet shares a read still on its way.
-// «Resumen de ayer» changes once a day: younger than this, a copy is not read again.
-export const SUMMARY_FRESH_MS = 15 * 60 * 1000
+// «Resumen de ayer» counts what is still open: an open sheet always reads behind
+// the device's copy, and Hoy reads it at idle only when that copy is older than this.
+export const SUMMARY_IDLE_MS = 15 * 60 * 1000
 // «Entregar turno» lists work that moves with the worker's own taps: an open
 // sheet reads again behind a copy older than this.
 export const HANDOVER_FRESH_MS = 30 * 1000

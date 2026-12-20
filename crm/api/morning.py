@@ -12,9 +12,10 @@ from crm import handover, morning
 from crm.api.hoy import _require
 from crm.utils import read_cache
 
-# Yesterday's rows are read once per person and day: the key carries the day, so the copy
-# ends at the shop's midnight, and the person's roles and language, so it never outlives them.
-SUMMARY_CACHE_TTL = 24 * 3600
+# Most rows count what is still open, and the worker closes it from the rows' own links: a copy
+# lasts minutes, long enough for Hoy's idle read and the sheet's read at the tap to share one.
+# The key carries the person's roles, language and day, so a copy never outlives them.
+SUMMARY_CACHE_TTL = 5 * 60
 
 
 @frappe.whitelist(methods=["GET", "POST"])

@@ -261,17 +261,37 @@ describe('morningSheet', () => {
       expect($('[data-morning-hour]')).toBeNull()
     })
 
-    it('opens filled from the device’s copy of the day, with no read of its own', async () => {
+    it('opens filled from the device’s copy, then reads behind it', async () => {
       writeCachedSummary(currentScope(), { ...SUMMARY, day: yesterday() })
-      await mount(null, { settle: false })
+      await mount({ ...SUMMARY, day: yesterday() }, { settle: false })
       expect($('[data-morning="ventas"]').textContent).toContain('$12,400')
       expect($('[role="status"]')).toBeNull()
       await flush()
-      expect(state.call).not.toHaveBeenCalled()
+      expect(state.call).toHaveBeenCalledWith('crm.api.morning.summary')
+      expect($('[role="alert"]')).toBeNull()
     })
 
-    it('an older copy shows at once and is read again behind it; a failed read keeps it and says so', async () => {
-      keepCopy({ ...SUMMARY, day: yesterday() }, 20 * 60 * 1000)
+    it('a count the worker changed since moves in place when the read behind the copy answers', async () => {
+      writeCachedSummary(currentScope(), { ...SUMMARY, day: yesterday() })
+      const rows = SUMMARY.rows.map((row) =>
+        row.key === 'seguimientos' ? { ...row, value: '4' } : row,
+      )
+      await mount({ ...SUMMARY, day: yesterday(), rows }, { settle: false })
+      const followUps = () =>
+        $('[data-morning="seguimientos"] .tabular-nums').textContent
+      expect(followUps()).toBe('26')
+      await flush()
+      expect(followUps()).toBe('4')
+      // The device's copy is the new answer for the next open.
+      expect(
+        readCachedSummary(currentScope(), 'UTC').answer.rows.find(
+          (row) => row.key === 'seguimientos',
+        ).value,
+      ).toBe('4')
+    })
+
+    it('a failed read behind the copy keeps it and says so', async () => {
+      keepCopy({ ...SUMMARY, day: yesterday() })
       state.call.mockRejectedValueOnce(new TypeError('Failed to fetch'))
       await mount(null, { settle: false })
       expect($('[data-morning="ventas"]')).toBeTruthy()
@@ -454,6 +474,23 @@ describe('handoverSheet', () => {
       await nextTick()
       expect(events.give).toHaveBeenCalledWith('Falta cobrar RO-00706')
       expect($('[data-handover-problem]')).toBeNull()
+    })
+
+    it('a refusal that lands while the sheet is open again shows beside the button and keeps what is typed', async () => {
+      await mount(PREPARE, { giving: true })
+      const note = $('[data-handover-note]')
+      note.value = 'Otra nota'
+      note.dispatchEvent(new Event('input'))
+      props.refused = {
+        note: 'Falta cobrar RO-00706',
+        problem: 'Close the register before handing over.',
+      }
+      props.giving = false
+      await flush()
+      expect($('[data-actions] [data-handover-problem]').textContent).toContain(
+        'Close the register before handing over.',
+      )
+      expect($('[data-handover-note]').value).toBe('Otra nota')
     })
 
     it('a handover on its way takes no second one', async () => {
