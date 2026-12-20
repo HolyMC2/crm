@@ -298,12 +298,13 @@ async function boot() {
   return true
 }
 
-async function load({ more = false } = {}) {
+// recount: the counts again too, over the rows on screen
+async function load({ more = false, recount = false } = {}) {
   const mine = ++ticket
   loading.value = true
   guard.value = null
   try {
-    if (!loaded.value && !(await boot())) return
+    if ((recount || !loaded.value) && !(await boot())) return
     const result = await enLineaApi('queue', {
       estado: state.value,
       texto: search.value,
@@ -374,17 +375,14 @@ function runPull() {
   pull.open = false
   startPull(pull.dias, pull.rid)
 }
-// the counts and the rows again once the pull has filed the purchases
+// the counts and the rows again once the pull has filed the purchases; a read
+// that fails says so with «Reintentar», as any read of the list
 watch(
   () => pulling.state,
-  async (state) => {
+  (state) => {
     if (state !== 'listo') return
     clearPull()
-    try {
-      if (await boot()) load()
-    } catch {
-      // the next visit reads them
-    }
+    load({ recount: true })
   },
 )
 

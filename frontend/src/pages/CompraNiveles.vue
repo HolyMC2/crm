@@ -822,7 +822,6 @@ function saveLevel() {
         })
         saving.delete(key)
         data.value = { ...data.value, ...out }
-        toast.success(__('Level saved', null, 'Niveles'))
       } catch (error) {
         saving.delete(key)
         reopenLevel(typed, problemOf(error).detail)

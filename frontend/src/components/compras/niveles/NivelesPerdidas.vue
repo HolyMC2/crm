@@ -242,11 +242,6 @@ function decide(row, action) {
       await comprasApi(`doco.workspaces.ventas_perdidas.${action}`, {
         name: row.name,
       })
-      toast.success(
-        action === 'confirm'
-          ? __('Confirmed: it counts as demand', null, 'Niveles')
-          : __('Discarded', null, 'Niveles'),
-      )
     } catch (error) {
       const reason = problemOf(error).detail
       if (gone) {

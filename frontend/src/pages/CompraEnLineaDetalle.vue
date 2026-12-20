@@ -489,6 +489,7 @@ import { BTN } from '@/documentos/tools'
 import {
   comprasApi,
   money,
+  outcomeUnknown,
   problemOf,
   requestId,
 } from '@/composables/useCompras'
@@ -652,26 +653,38 @@ async function review(tool, args, verb) {
 // «guardando» while the card is applied behind with its request id (a resend
 // after a lost answer answers the receipt it made). What the purchase became
 // (a bill, paid or not, an expense, set aside) shows only from the server: the
-// receipt, then one read of the purchase. A refusal opens the card again with
-// the reason. «Deshacer» goes the same way.
+// receipt, then one read of the purchase. A card that applied nothing says why
+// in its receipt and leaves the purchase to register. A refusal opens the card
+// again with the reason; an answer still lost after the resends is decided by a
+// read of the purchase first. «Deshacer» goes the same way.
 const stage = ref('')
 // the purchase on screen is the server's since the last card: its chip says
 // «Guardando…» from the tap until the read after the card shows what it became
 const settled = ref(true)
 const undoProblem = ref('')
+const APPLIED = ['Aplicada', 'Parcial']
 const writes = useTapWrites({
   settle: () => route.name === 'CompraEnLineaDetalle' && load({ quiet: true }),
 })
 // A card's answer for a purchase the worker has left: a refusal still says why
-// (with the purchase it was for); what went through shows when it is opened.
-function elsewhere(name, error) {
+// (with what the purchase was called); what went through shows when it is opened.
+function elsewhere(name, what, error) {
   if (route.params.name === name) return false
-  if (error) toast.error(__('{0}: {1}', [name, problemOf(error).detail]))
+  if (error) toast.error(__('{0}: {1}', [what, problemOf(error).detail]))
   return true
+}
+// The purchase as the server has it now, or null when it cannot be read either.
+async function readNow(name) {
+  try {
+    return await enLineaApi('purchase', { name })
+  } catch {
+    return null
+  }
 }
 function apply() {
   const card = { ...sheet, lines: [...sheet.lines] }
   const name = route.params.name
+  const what = title.value
   sheet.open = false
   sheet.problem = ''
   undoProblem.value = ''
@@ -681,14 +694,21 @@ function apply() {
   writes.run(async () => {
     try {
       const result = await applyUntilAnswered(card.tool, card.args, card.rid)
-      if (elsewhere(name)) return
-      stage.value = 'aplicada'
+      if (elsewhere(name, what)) return
+      stage.value = APPLIED.includes(result?.state) ? 'aplicada' : ''
       done.value = result
     } catch (error) {
-      if (elsewhere(name, error)) return
+      const now = outcomeUnknown(error) ? await readNow(name) : null
+      const went = now && now.estado_compra !== 'por revisar'
+      if (elsewhere(name, what, went ? null : error)) return
       stage.value = ''
       settled.value = true
       done.value = null
+      if (went) {
+        // the card went through: the purchase says what it became
+        reading.value = now
+        return
+      }
       Object.assign(sheet, card, {
         open: true,
         problem: problemOf(error).detail,
@@ -699,17 +719,18 @@ function apply() {
 function undo() {
   const applied = done.value
   const name = route.params.name
+  const what = title.value
   undoProblem.value = ''
   stage.value = 'deshaciendo'
   settled.value = false
   writes.run(async () => {
     try {
       const result = await undoAction(applied.action)
-      if (elsewhere(name)) return
+      if (elsewhere(name, what)) return
       stage.value = ''
       done.value = { receipt: result.receipt }
     } catch (error) {
-      if (elsewhere(name, error)) return
+      if (elsewhere(name, what, error)) return
       stage.value = 'aplicada'
       settled.value = true
       undoProblem.value = problemOf(error).detail

@@ -60,6 +60,7 @@ export function startBuild(supplier) {
       // Surtido left before the draft was made: the toast is where it shows.
       if (!entry.shown) {
         builds.delete(supplier)
+        for (const note of entry.notes) toast.info(note)
         toast.success(
           tr('Draft order ready: {0}', [money(entry.total)], 'ComprasHoy'),
         )
@@ -68,7 +69,8 @@ export function startBuild(supplier) {
     },
     (error) => {
       Object.assign(entry, { state: 'refused', problem: problemOf(error) })
-      if (!entry.shown && !hoyOpen) toast.error(entry.problem.detail)
+      if (!entry.shown && !hoyOpen)
+        toast.error(tr('{0}: {1}', [supplier, entry.problem.detail]))
       throw error
     },
   )

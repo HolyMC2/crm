@@ -466,6 +466,8 @@ describe('Niveles › Sugerencias', () => {
       }
       expect(calls('.suggestions_apply')).toHaveLength(3)
       expect(root.textContent).not.toContain('Saving…')
+      // the rows are the answer: no toast says it again
+      expect(state.toast.success).not.toHaveBeenCalled()
       expect(calls('.suggestions')).toHaveLength(1)
       await vi.advanceTimersByTimeAsync(1000)
       expect(calls('.suggestions')).toHaveLength(2)
@@ -543,15 +545,19 @@ describe('Niveles › Sugerencias', () => {
           : new Promise((_, reject) => (refuse = reject)),
       )
       await mount(NivelesSugerencias)
+      vi.useFakeTimers()
       button('Use 3').click()
       await nextTick()
       app.unmount()
       app = null
       refuse(new Error('Solo el dueño cambia los niveles.'))
-      await flush()
+      await tick()
       expect(state.toast.error).toHaveBeenCalledWith(
-        'Solo el dueño cambia los niveles.',
+        'iPhone 12, Moto G15, Redmi 13: Solo el dueño cambia los niveles.',
       )
+      // the section has gone: no read after the run
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(calls('.suggestions')).toHaveLength(1)
     })
   })
 
@@ -626,6 +632,8 @@ describe('Niveles › Perdidas at the tap', () => {
     answer({})
     await flush()
     expect(calls('ventas_perdidas.confirm')[0][1]).toEqual({ name: 'VP-1' })
+    // the draft leaving is the answer: no toast says it again
+    expect(state.toast.success).not.toHaveBeenCalled()
   })
 
   it('a refused decision brings the draft back with the reason', async () => {
@@ -746,6 +754,74 @@ describe('Niveles › Piso at the tap', () => {
       'iPhone 12: Escáner no tiene la tienda Bodega.',
     )
   })
+
+  describe('«Crear conteo»', () => {
+    const counted = () => ({
+      ...floor(),
+      transfers: [],
+      counts: [
+        {
+          model: 'iPhone 12',
+          warehouse: 'Centro',
+          item_group: 'Fundas',
+          reason: 'Dice 3 y no se vende',
+          items: ['F12-N'],
+        },
+      ],
+    })
+    const counts = () => root.querySelector('[data-testid=niveles-contar]')
+    const sheet = () => root.querySelector('[data-sheet]')
+    async function countIt(create) {
+      state.api.mockImplementation((method) => {
+        if (method.endsWith('.floor')) return Promise.resolve(counted())
+        if (method.endsWith('.count_workers'))
+          return Promise.resolve([
+            { user: 'ana@example.test', full_name: 'Ana' },
+          ])
+        return create()
+      })
+      await mount(NivelesPiso)
+      button('Count it').click()
+      await flush()
+      button('Create count').click()
+      await nextTick()
+    }
+
+    it('closes its sheet at the tap and the row reads «Creando…», then «En Escáner»', async () => {
+      let answer
+      await countIt(() => new Promise((resolve) => (answer = resolve)))
+      expect(sheet()).toBeNull()
+      expect(counts().querySelector('[data-status]').textContent).toBe(
+        'Creating…',
+      )
+      answer({ task: 'TASK-2' })
+      await flush()
+      expect(counts().querySelector('[data-status]').textContent).toBe(
+        'In Escáner',
+      )
+      expect(calls('.count_create')[0][1]).toMatchObject({
+        model: 'iPhone 12',
+        warehouse: 'Centro',
+        assignee: 'ana@example.test',
+      })
+      expect(calls('.floor')).toHaveLength(1)
+    })
+
+    it('a refused count opens its sheet again with the person and the reason', async () => {
+      let refuse
+      await countIt(() => new Promise((_, reject) => (refuse = reject)))
+      expect(sheet()).toBeNull()
+      refuse(new Error('Ana no cuenta en Centro.'))
+      await flush()
+      expect(sheet().querySelector('[role=alert]').textContent).toBe(
+        'Ana no cuenta en Centro.',
+      )
+      expect(
+        sheet().querySelector('[aria-pressed=true]').textContent.trim(),
+      ).toBe('Ana')
+      expect(counts().querySelector('[data-status]')).toBeNull()
+    })
+  })
 })
 
 describe('Niveles › a level saved at the tap', () => {
@@ -801,6 +877,8 @@ describe('Niveles › a level saved at the tap', () => {
     expect(root.querySelector('[data-nivel-guardando]')).toBeNull()
     expect(root.textContent).toContain('3 of 12')
     expect(calls('.levels')).toHaveLength(1)
+    // the row is the answer: no toast says it again
+    expect(state.toast.success).not.toHaveBeenCalled()
   })
 
   it('a refused level opens its sheet again with the reason', async () => {
@@ -1101,10 +1179,40 @@ describe('Compras › Hoy', () => {
     button('Build the order').click()
     // Surtido opened on it and left (its onBeforeUnmount)
     builds.get('Accesorios').shown = false
-    answer({ pedido: 'PED-0001', total: 450, budget: 450, notes: [] })
+    state.toast.info.mockClear()
+    answer({
+      pedido: 'PED-0001',
+      total: 450,
+      budget: 450,
+      notes: ['Funda A05 no tiene precio del proveedor.'],
+    })
     await flush()
     expect(builds.has('Accesorios')).toBe(false)
     expect(state.toast.success.mock.calls[0][0]).toMatch(/^Draft order ready/)
+    // what the build noted is said too, as Surtido would have
+    expect(state.toast.info).toHaveBeenCalledWith(
+      'Funda A05 no tiene precio del proveedor.',
+    )
+  })
+
+  it('a build refused while neither Hoy nor Surtido shows it names the supplier', async () => {
+    builds.clear()
+    let refuse
+    state.api.mockImplementation((method) =>
+      method.endsWith('.board')
+        ? Promise.resolve(board)
+        : new Promise((_, reject) => (refuse = reject)),
+    )
+    await mount(CompraHoy)
+    button('Build the order').click()
+    builds.get('Accesorios').shown = false
+    app.unmount()
+    app = null
+    refuse(new Error('El plan no tiene líneas.'))
+    await flush()
+    expect(state.toast.error).toHaveBeenCalledWith(
+      'Accesorios: El plan no tiene líneas.',
+    )
   })
 
   describe('a build whose answer did not come', () => {

@@ -199,7 +199,7 @@ const picked = ref([])
 // marked «guardando» while its write is on its way, until a read shows it.
 const used = reactive(new Set())
 const writes = useTapWrites({
-  settle: () => load({ quiet: true }),
+  settle: () => !gone && load({ quiet: true }),
   settleMs: SETTLE_MS,
 })
 const rows = computed(() =>
@@ -283,6 +283,13 @@ function apply() {
   )
   if (!keys.length) return
   const rows = applyPayload(data.value.rows, new Set(keys))
+  const models = [
+    ...new Set(
+      data.value.rows
+        .filter((r) => keys.includes(suggestionKey(r)))
+        .map((r) => r.model),
+    ),
+  ].join(', ')
   refused.value = ''
   refusedKeys = []
   picked.value = picked.value.filter((k) => !keys.includes(k))
@@ -296,12 +303,11 @@ function apply() {
         () => comprasApi(API + 'suggestions_apply', { rows }),
         { lost: outcomeUnknown, waits: LOST_WAITS },
       )
-      toast.success(__('{0} levels saved', [out.saved?.length || 0], 'Niveles'))
       props.onSaved?.(out)
     } catch (error) {
       const reason = problemOf(error).detail
       if (gone) {
-        toast.error(reason)
+        toast.error(__('{0}: {1}', [models, reason]))
         return
       }
       for (const k of keys) used.delete(k)

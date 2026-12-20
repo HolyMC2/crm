@@ -1219,7 +1219,11 @@ describe('comprasRegistros', () => {
           : {},
       )
     answers.preview = { lines: [{ n: 1, label: 'Cable USB-C, 1 pza' }] }
-    answers.apply = { receipt: 'Compra registrada', action: 'ACT-1' }
+    answers.apply = {
+      receipt: 'Compra registrada',
+      action: 'ACT-1',
+      state: 'Aplicada',
+    }
     answers.undo = { receipt: 'Compra deshecha' }
     await mountAt('/compras/en-linea/MP-1')
     root.querySelector('[data-en-linea-revisar]').click()
@@ -1269,7 +1273,11 @@ describe('comprasRegistros', () => {
       ).toContain('Cable USB-C, 1 pza')
       expect(root.querySelector('[data-en-linea-tienda]')).toBeNull()
       registered = true
-      answer({ receipt: 'Compra registrada', action: 'ACT-1' })
+      answer({
+        receipt: 'Compra registrada',
+        action: 'ACT-1',
+        state: 'Aplicada',
+      })
       await flush()
       expect(root.textContent).toContain('Compra registrada')
       // what the purchase became comes from the server: one read after
@@ -1295,7 +1303,11 @@ describe('comprasRegistros', () => {
       )
       answers.apply = () => {
         registered = true
-        return { receipt: 'Compra registrada', action: 'ACT-1' }
+        return {
+          receipt: 'Compra registrada',
+          action: 'ACT-1',
+          state: 'Aplicada',
+        }
       }
       await review()
       card().click()
@@ -1435,11 +1447,133 @@ describe('comprasRegistros', () => {
       gate.release()
       await vi.waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith(
-          'MP-1: La compra ya está registrada.',
+          'Cable USB-C: La compra ya está registrada.',
         ),
       )
       // the purchase on screen is the other one: no card of MP-1 over it
       expect(card()).toBeNull()
+    })
+
+    it('a card that applied nothing says why and gives the form back', async () => {
+      answers.apply = {
+        receipt:
+          'No se registró: el periodo contable de diciembre está cerrado.',
+        action: 'ACT-2',
+        state: 'Fallida',
+      }
+      await review()
+      card().click()
+      // the read after the card
+      await vi.waitFor(() => expect(sent('purchase')).toHaveLength(2))
+      await flush()
+      expect(root.querySelector('[data-en-linea-tienda]')).not.toBeNull()
+      expect(
+        root.querySelector('[data-en-linea-recibo]').textContent,
+      ).toContain('el periodo contable de diciembre está cerrado')
+      // nothing was applied: nothing to undo, and the purchase is still to register
+      expect(root.querySelector('[data-en-linea-deshacer]')).toBeNull()
+      expect(
+        root.querySelector('[data-en-linea-estado]').textContent.trim(),
+      ).toBe('To register')
+    })
+
+    describe('an answer lost through every resend', () => {
+      afterEach(() => vi.useRealTimers())
+      function loseEveryApply() {
+        const fetch = globalThis.fetch
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async (url, init) => {
+            if (!String(url).endsWith('.apply')) return fetch(url, init)
+            calls.push(['apply', JSON.parse(init.body)])
+            throw new TypeError('Failed to fetch')
+          }),
+        )
+      }
+      async function tapAndWait() {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        card().click()
+        for (const wait of [0, 1500, 3000, 6000, 0, 0])
+          await vi.advanceTimersByTimeAsync(wait)
+        vi.useRealTimers()
+        await flush()
+      }
+
+      it('is decided by a read of the purchase: one that went through is not refused', async () => {
+        await review()
+        loseEveryApply()
+        // the first send went through; only its answer was lost
+        registered = true
+        await tapAndWait()
+        const [first, ...again] = sent('apply').map(([, a]) => a.request_id)
+        expect(again).toEqual([first, first, first])
+        expect(card()).toBeNull()
+        expect(
+          root.querySelector('[data-en-linea-estado]').textContent.trim(),
+        ).toBe('Registered')
+      })
+
+      it('a purchase still to register opens the card again with the same request id', async () => {
+        await review()
+        loseEveryApply()
+        await tapAndWait()
+        expect(card()).not.toBeNull()
+        expect(
+          root.querySelector('[data-en-linea-estado]').textContent.trim(),
+        ).toBe('To register')
+        const rid = sent('apply')[0][1].request_id
+        card().click()
+        await flush()
+        expect(sent('apply').at(-1)[1].request_id).toBe(rid)
+      })
+    })
+
+    it('a refused «Deshacer» comes back with the reason', async () => {
+      answers.apply = {
+        receipt: 'Compra registrada',
+        action: 'ACT-1',
+        state: 'Aplicada',
+      }
+      let refuse
+      const fetch = globalThis.fetch
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, init) => {
+          if (!String(url).endsWith('.undo')) return fetch(url, init)
+          calls.push(['undo', JSON.parse(init.body)])
+          await new Promise((resolve) => (refuse = resolve))
+          return {
+            ok: false,
+            status: 417,
+            json: async () => ({
+              exc_type: 'ValidationError',
+              _server_messages: JSON.stringify([
+                JSON.stringify({ message: 'La factura ya está pagada.' }),
+              ]),
+            }),
+          }
+        }),
+      )
+      await review()
+      registered = true
+      card().click()
+      const undoButton = () => root.querySelector('[data-en-linea-deshacer]')
+      await vi.waitFor(() => expect(undoButton()).not.toBeNull())
+      undoButton().click()
+      await nextTick()
+      // at the tap: the receipt stays, its «Deshacer» goes while it is asked
+      expect(undoButton()).toBeNull()
+      expect(
+        root.querySelector('[data-en-linea-estado]').textContent.trim(),
+      ).toBe('Saving…')
+      refuse()
+      await vi.waitFor(() => expect(undoButton()).not.toBeNull())
+      expect(
+        root.querySelector('[data-en-linea-recibo] [role=alert]').textContent,
+      ).toContain('La factura ya está pagada.')
+      expect(
+        root.querySelector('[data-en-linea-estado]').textContent.trim(),
+      ).toBe('Registered')
     })
 
     it('a card answered after another purchase opened leaves that purchase’s form alone', async () => {
@@ -1454,7 +1588,11 @@ describe('comprasRegistros', () => {
           : purchase(name, name === 'MP-2' ? 'Funda A05' : 'Cable USB-C')
       await router.push('/compras/en-linea/MP-2')
       await flush()
-      answerApply({ receipt: 'Compra registrada', action: 'ACT-1' })
+      answerApply({
+        receipt: 'Compra registrada',
+        action: 'ACT-1',
+        state: 'Aplicada',
+      })
       await flush()
       answerSecond(purchase('MP-2', 'Funda A05'))
       await flush()

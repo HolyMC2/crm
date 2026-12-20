@@ -1813,6 +1813,112 @@ describe('listaPagina', () => {
     })
   })
 
+  describe('a line corrected or linked at the tap', () => {
+    const form = () => document.querySelector('#lista-forma')
+    const tap = (text) =>
+      [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === text)
+        .click()
+    async function openTheLine(line = LINE) {
+      answers.workbench = () => ({
+        ...bench('CAT-A', { candidates: [], tags: [], ...line }),
+        owner: true,
+      })
+      await mount('/compras/lista/CAT-A')
+      const row = () =>
+        [...root.querySelectorAll('button')].find((b) =>
+          b.textContent.includes('Moto G15'),
+        )
+      await vi.waitFor(() => expect(row()).toBeTruthy())
+      row().click()
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain('Correct the read'),
+      )
+    }
+    async function correctModel(model) {
+      await openTheLine()
+      tap('Correct the read')
+      await vi.waitFor(() => expect(form()).not.toBeNull())
+      const input = form().querySelectorAll('input')[1]
+      input.value = model
+      input.dispatchEvent(new Event('input'))
+      await nextTick()
+      form().dispatchEvent(new Event('submit', { cancelable: true }))
+      await nextTick()
+    }
+
+    it('a correction closes its sheet and shows on the line before its answer', async () => {
+      let answer
+      answers.edit_line = () => new Promise((resolve) => (answer = resolve))
+      await correctModel('G15 Plus')
+      await vi.waitFor(() => expect(form()).toBeNull())
+      expect(root.textContent).toContain('Moto G15 Plus')
+      expect(sent.filter(([name]) => name === 'edit_line')[0][1]).toMatchObject(
+        { linea: 'L-A1', fields: { model: 'G15 Plus' } },
+      )
+      answer({
+        line: { ...LINE, model: 'G15 Plus', candidates: [], tags: [] },
+        rows: {},
+      })
+      await settle()
+      expect(root.textContent).toContain('Moto G15 Plus')
+      // its answer carries the line: the list is not read again
+      expect(sent.filter(([name]) => name === 'workbench')).toHaveLength(1)
+    })
+
+    it('a refused correction opens its sheet again as typed, with the reason', async () => {
+      let refuse
+      answers.edit_line = () => new Promise((_, reject) => (refuse = reject))
+      await correctModel('G15 Plus')
+      await vi.waitFor(() => expect(form()).toBeNull())
+      refuse(new Error('Esa línea ya está en un pedido enviado.'))
+      await vi.waitFor(() => expect(form()).not.toBeNull())
+      expect(form().querySelectorAll('input')[1].value).toBe('G15 Plus')
+      expect(form().querySelector('[role=alert]').textContent).toContain(
+        'Esa línea ya está en un pedido enviado.',
+      )
+      expect(root.textContent).not.toContain('Moto G15 Plus')
+    })
+
+    const linked = {
+      ...LINE,
+      item: 'PANT-G15-OLED',
+      item_name: 'Pantalla G15 OLED',
+    }
+
+    it('«Desligar» shows on the line before its answer', async () => {
+      let answer
+      answers.link_item = () => new Promise((resolve) => (answer = resolve))
+      await openTheLine(linked)
+      tap('Unlink')
+      await nextTick()
+      expect(document.body.textContent).toContain('Not linked to a product yet')
+      expect(sent.filter(([name]) => name === 'link_item')[0][1]).toEqual({
+        linea: 'L-A1',
+        item: null,
+      })
+      answer({ line: { ...LINE, candidates: [], tags: [] }, rows: {} })
+      await settle()
+      expect(document.body.textContent).not.toContain('Pantalla G15 OLED')
+      expect(sent.filter(([name]) => name === 'workbench')).toHaveLength(1)
+    })
+
+    it('a refused link puts the product back and names the line', async () => {
+      let refuse
+      answers.link_item = () => new Promise((_, reject) => (refuse = reject))
+      await openTheLine(linked)
+      tap('Unlink')
+      await nextTick()
+      refuse(new Error('Ese producto está en un pedido abierto.'))
+      await vi.waitFor(() =>
+        expect(document.body.textContent).toContain('Pantalla G15 OLED'),
+      )
+      expect(state.toast.error).toHaveBeenCalledWith(
+        'Moto G15: Ese producto está en un pedido abierto.',
+      )
+    })
+  })
+
   describe('«Marcar como enviado» at the tap', () => {
     const order = () =>
       document.querySelector('[data-ui-sheet] [aria-label="Order rows"]')
@@ -1859,6 +1965,8 @@ describe('listaPagina', () => {
       await markSent()
       await vi.waitFor(() => expect(order()).toBeNull())
       expect(strip().textContent).toContain('Marking the order as sent…')
+      // the order being marked takes no quantity
+      expect(plus().disabled).toBe(true)
       mark({ pedido: 'PED-1', status: 'Enviado' })
       await vi.waitFor(() =>
         expect(strip().textContent).toContain('Order to Gamma sent'),
@@ -1898,6 +2006,19 @@ describe('listaPagina', () => {
       await vi.waitFor(() => expect(order()).not.toBeNull())
       expect(document.body.textContent).not.toContain(
         'Falta el proveedor del pedido.',
+      )
+    })
+
+    it('an order part that cannot be read again is said', async () => {
+      answers.mark_sent = () => ({ pedido: 'PED-1', status: 'Enviado' })
+      answers.estado = () => {
+        throw new Error('Sin conexión.')
+      }
+      await markSent()
+      await vi.waitFor(() =>
+        expect(root.querySelector('[role=alert]')?.textContent).toContain(
+          'Sin conexión.',
+        ),
       )
     })
 

@@ -790,7 +790,7 @@
                   <td class="border-t border-outline-gray-1 py-1.5 text-center">
                     <ListaStepper
                       :qty="qtyOf(line)"
-                      :disabled="!canOrder || line.pending"
+                      :disabled="!canOrder || line.pending || sent?.saving"
                       :label="__('Quantity of {0}', [lineTitle(line)], 'Lista')"
                       @step="(d) => step(line.name, d)"
                       @set="(v) => setQty(line.name, v)"
@@ -971,7 +971,7 @@
                     <span class="flex flex-none flex-col items-end gap-0.5">
                       <ListaStepper
                         :qty="qtyOf(line)"
-                        :disabled="!canOrder || line.pending"
+                        :disabled="!canOrder || line.pending || sent?.saving"
                         large
                         :label="
                           __('Quantity of {0}', [lineTitle(line)], 'Lista')
@@ -1823,6 +1823,9 @@ const lineTitle = (line) =>
   line.name1 ||
   line.code ||
   ''
+// a refusal said away from its line names the line
+const namedReason = (line, reason) =>
+  lineTitle(line) ? __('{0}: {1}', [lineTitle(line), reason]) : reason
 const qtyOf = (line) => Number(rows.value[line.name]?.qty || 0)
 
 // The draft: pieces, the total while a tap settles, the promo sentences.
@@ -2544,13 +2547,14 @@ function saveForm(payload) {
         if (!line && out?.line && !anySheetOpen()) openLine(out.line)
       } catch (error) {
         const reason = problemOf(error).detail
+        const said = namedReason(shown, reason)
         if (gone || catalogo !== props.name) {
-          toast.error(reason)
+          toast.error(said)
           return
         }
         if (line) mergeLine(before)
         else dropLine(shown.name)
-        if (formOpen.value) toast.error(reason)
+        if (formOpen.value) toast.error(said)
         else openForm(line, { draft: payload, problem: reason })
       }
     },
@@ -2600,7 +2604,7 @@ function linkItem(line, item, itemName = '') {
         )
       } catch (error) {
         if (!gone && catalogo === props.name) mergeLine(before)
-        toast.error(problemOf(error).detail)
+        toast.error(namedReason(before, problemOf(error).detail))
       }
     },
     { settle: false },
@@ -2657,6 +2661,7 @@ function onMarked(mode) {
   const order = pedido.value?.pedido
   if (!order) return
   const catalogo = props.name
+  const supplier = title.value
   pedidoProblem.value = ''
   pedidoOpen.value = false
   sent.value = { pedido: order, saving: true }
@@ -2672,7 +2677,7 @@ function onMarked(mode) {
       } catch (error) {
         const reason = problemOf(error).detail
         if (gone || catalogo !== props.name) {
-          toast.error(reason)
+          toast.error(__('{0}: {1}', [supplier, reason]))
           return
         }
         if (sent.value?.pedido !== order) return
@@ -2684,8 +2689,9 @@ function onMarked(mode) {
       try {
         const out = await call('estado', { catalogo })
         if (!gone && catalogo === props.name) applyState(out)
-      } catch {
-        // the next order announcement or the hub's resync reads it again
+      } catch (error) {
+        // the order went; the list's strip says it could not be read again
+        if (!gone && catalogo === props.name) problem.value = problemOf(error)
       }
     },
     { settle: false },
