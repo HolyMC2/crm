@@ -750,6 +750,19 @@ describe('registrarLlamada', () => {
     expect(parseDuration('tres')).toBeNull()
   })
 
+  it('a bad duration is said once, on its field', async () => {
+    const { host } = await mount()
+    await type(host, '[data-llamada-numero]', '669 111 2233')
+    await type(host, '[data-llamada-duracion]', 'tres')
+    const button = host.querySelector('[data-llamada-guardar]')
+    expect(button.textContent.trim()).toBe('Registrar llamada')
+    expect(button.disabled).toBe(true)
+    expect(host.textContent).toContain('Escribe minutos y segundos, como 3:20.')
+    button.click()
+    await flush()
+    expect(logs()).toHaveLength(0)
+  })
+
   it('words the chips as the list words a call', async () => {
     const { host } = await mount()
     const chips = [...host.querySelectorAll('[data-llamada-chip]')].map((b) =>
@@ -877,6 +890,58 @@ describe('registrarLlamada', () => {
         (el) => el.dataset.call,
       )
       expect(order).toEqual([id, 'CL-1'])
+    })
+
+    it('a tab that leaves the call out says it was kept with a toast; on «Todas» the row says it', async () => {
+      const answers = []
+      frappeCall.mockImplementation((method, args) =>
+        method === 'crm.api.calls.log'
+          ? new Promise((resolve) => answers.push(() => resolve(saved(args))))
+          : [],
+      )
+      const boardReads = () =>
+        frappeCall.mock.calls.filter(([m]) => m === 'crm.api.calls.board')
+          .length
+      const tab = (host, label) =>
+        [...host.querySelectorAll('button')]
+          .find((b) => b.textContent.trim().startsWith(label))
+          .click()
+      const host = await page(true)
+      tab(host, 'Perdidas')
+      await flush()
+      await logCall(host)
+      await type(host, '[data-llamada-numero]', '669 111 2233')
+      host.querySelector('[data-llamada-guardar]').click()
+      await flush()
+      const first = logs()[0][1].request_id
+      // an answered call is no missed call: no row on «Perdidas»
+      expect(host.querySelector(`[data-call="${first}"]`)).toBeNull()
+      expect(toast.success).not.toHaveBeenCalled()
+      const before = boardReads()
+      answers[0]()
+      await flush()
+      await new Promise((r) => setTimeout(r, 5))
+      expect(toast.success).toHaveBeenCalledWith('Llamada registrada')
+      // the run's read takes the board too: its tiles count the call
+      expect(boardReads()).toBe(before + 1)
+
+      toast.success.mockClear()
+      tab(host, 'Todas')
+      await flush()
+      await logCall(host)
+      await type(host, '[data-llamada-numero]', '669 111 4455')
+      host.querySelector('[data-llamada-guardar]').click()
+      await flush()
+      const second = logs()[1][1].request_id
+      expect(host.querySelector(`[data-call="${second}"]`)).not.toBeNull()
+      answers[1]()
+      await flush()
+      expect(
+        host
+          .querySelector(`[data-call="${second}"]`)
+          .hasAttribute('data-pending'),
+      ).toBe(false)
+      expect(toast.success).not.toHaveBeenCalled()
     })
 
     it('a call on a deal reads the name the list gives that deal', async () => {

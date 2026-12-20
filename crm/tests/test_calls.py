@@ -946,9 +946,16 @@ class TestLogByHand(IntegrationTestCase):
 
 	def test_a_name_in_place_of_the_number_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):
-			self._log(number="MARGARITO")
+			self._log(number="ANA LOPEZ")
 		with self.assertRaises(frappe.ValidationError):
 			self._log(request_id="no")
+
+	def test_half_a_reference_is_refused(self):
+		with self.assertRaises(frappe.PermissionError):
+			self._log(reference_doctype="CRM Deal")
+		with self.assertRaises(frappe.PermissionError):
+			self._log(reference_docname="D-0001")
+		self.assertFalse(frappe.db.exists("CRM Call Log", self.request))
 
 	def test_the_number_is_kept_as_digits(self):
 		self._log(number="+52 (669) 111-2233")

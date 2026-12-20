@@ -185,6 +185,8 @@ def log(
 	if len(_digits(number)) < 7:
 		frappe.throw(_("Write the number of the person you talked to."))
 	if reference_doctype or reference_docname:
+		if bool(reference_doctype) != bool(reference_docname):
+			frappe.throw(_("You cannot log a call for this record."), frappe.PermissionError)
 		if reference_doctype not in PEOPLE or not frappe.has_permission(
 			reference_doctype, "read", reference_docname
 		):

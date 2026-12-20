@@ -298,7 +298,7 @@ import {
 import { formatPhone } from '@/composables/crmFormat'
 import { statusLabel } from '@/utils/display'
 import { scrollWithin } from '@/utils/scrollWithin'
-import { call } from 'frappe-ui'
+import { call, toast } from 'frappe-ui'
 
 // Direction, contact, when, how long, who was on shift, then what the
 // analysis found: why they called, whether it worked, the customer's mood.
@@ -307,7 +307,9 @@ const GRID =
 
 // «Registrar llamada»: the sheet mounts on its first open and closes at the
 // tap; the call is at the top of the list from then on, «Registrando…» until
-// the server keeps it, and one quiet read of the list follows the run.
+// the server keeps it, and one quiet read of the list and the board follows
+// the run. A tab or a board tile that leaves the call out gets a toast once
+// it is kept, since no row there says so.
 const RegistrarLlamadaSheet = defineAsyncComponent(
   () => import('@/components/doco/calls/RegistrarLlamadaSheet.vue'),
 )
@@ -317,7 +319,14 @@ function logCall() {
   registrarUsed.value = true
   registrarOpen.value = true
 }
-const registro = useRegistrarLlamada({ reload: () => calls.reload() })
+const registro = useRegistrarLlamada({
+  // the tiles count the call and a returned one leaves «Sin devolver»; in a
+  // tile the board's read reads the list again with the tile's new names
+  reload: () => Promise.all([focus.value ? null : calls.reload(), loadBoard()]),
+  onSaved: (row) => {
+    if (!inView(row)) toast.success(__('Llamada registrada'))
+  },
+})
 // the list that scrolls: the new call comes into view when the board or a
 // scrolled list hides it, and nothing moves when it shows already
 const list = ref(null)

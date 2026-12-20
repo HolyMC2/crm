@@ -145,7 +145,7 @@
           class="flex-1"
           size="lg"
           variant="solid"
-          :label="ready ? __('Registrar llamada') : missing"
+          :label="missing || __('Registrar llamada')"
           :disabled="!ready"
           data-llamada-guardar
           @click="save"
@@ -210,13 +210,14 @@ const found = ref([])
 const searched = ref(false)
 
 const seconds = computed(() => parseDuration(duration.value))
-const missing = computed(() => {
-  if (!dialDigits(number.value)) return __('Falta el número')
-  if (form.outcome === 'Completed' && seconds.value === null)
-    return __('Revisa la duración')
-  return ''
-})
-const ready = computed(() => !missing.value)
+// the button names a missing number; a bad duration has its field's own line
+const missing = computed(() =>
+  dialDigits(number.value) ? '' : __('Falta el número'),
+)
+const ready = computed(
+  () =>
+    !missing.value && !(form.outcome === 'Completed' && seconds.value === null),
+)
 const dirty = computed(
   () => !!(picked.value || number.value.trim() || note.value.trim()),
 )

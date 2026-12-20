@@ -63078,9 +63078,6 @@ msgstr "Cancelar"
 msgid "Falta el número"
 msgstr "Falta el número"
 #: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
-msgid "Revisa la duración"
-msgstr "Revisa la duración"
-#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
 msgid "Entrante o saliente"
 msgstr "Entrante o saliente"
 #: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
