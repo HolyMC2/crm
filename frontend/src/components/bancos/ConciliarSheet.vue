@@ -30,11 +30,13 @@
         </p>
       </div>
 
+      <!-- also where an undo's candidates come back, until the books answer -->
       <div
-        v-if="loading && !detail"
+        v-if="(loading && !detail) || detail?.skeleton"
         role="status"
         aria-label="Buscando su pago…"
         class="space-y-3"
+        data-bancos-buscando
       >
         <div class="h-24 animate-pulse rounded-7 bg-surface-gray-2" />
         <div class="h-12 animate-pulse rounded-7 bg-surface-gray-2" />
@@ -146,13 +148,15 @@
           </p>
           <CandidateLine :candidate="suggested" :currency="m.currency" />
           <p class="mt-2 text-sm text-ink-gray-7">{{ suggested.reason }}</p>
+          <!-- an undo's candidates keep the button's place until the books answer -->
           <Button
             v-if="detail.can.conciliar"
             class="mt-3 min-h-11 w-full"
+            :class="rereading ? 'invisible' : ''"
             variant="solid"
             label="Conciliar"
             :loading="busy.has(suggested.name)"
-            data-bancos-conciliar-btn
+            :data-bancos-conciliar-btn="rereading ? undefined : ''"
             @click="conciliar(suggested)"
           />
         </section>
@@ -172,6 +176,7 @@
               <Button
                 v-if="detail.can.conciliar"
                 class="mt-2 min-h-11"
+                :class="rereading ? 'invisible' : ''"
                 label="Conciliar con este"
                 :loading="busy.has(option.name)"
                 @click="conciliar(option)"
@@ -184,6 +189,7 @@
         <section
           v-if="
             m.remaining > 0 &&
+            !detail.skeleton &&
             (detail.drafts.length ||
               detail.invoices.length ||
               detail.can.gasto ||
@@ -195,13 +201,29 @@
           <h3 class="text-sm font-semibold text-ink-gray-7">
             {{ suggested || others.length ? '¿No es ninguno?' : '¿No está?' }}
           </h3>
+          <!-- a draft made or confirmed at the tap says so, its buttons keeping their places
+               until the books answer -->
           <div
             v-for="draft in detail.drafts"
             :key="draft.name"
             class="rounded-7 border border-outline-gray-2 p-3"
             data-bancos-draft
+            :data-bancos-guardando="
+              draft.pending || draft.confirming ? '' : undefined
+            "
           >
-            <p class="text-sm text-ink-gray-6">{{ draft.word }} en borrador</p>
+            <p class="flex items-center gap-2 text-sm text-ink-gray-6">
+              <span
+                v-if="draft.pending || draft.confirming"
+                class="lucide-loader-circle size-4 flex-none animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              {{
+                draft.confirming
+                  ? `Confirmando ${draft.word.toLowerCase()}…`
+                  : `${draft.word} en borrador`
+              }}
+            </p>
             <p class="flex items-baseline justify-between gap-3">
               <span class="min-w-0 break-words text-base text-ink-gray-9">{{
                 draft.party || draft.name
@@ -210,9 +232,16 @@
                 money(draft.amount, m.currency)
               }}</span>
             </p>
-            <div class="mt-2 flex flex-wrap gap-2">
+            <div
+              class="mt-2 flex flex-wrap gap-2"
+              :class="
+                draft.pending || draft.confirming || rereading
+                  ? 'invisible'
+                  : ''
+              "
+            >
               <Button
-                v-if="draft.can_submit"
+                v-if="draft.can_submit || draft.pending"
                 class="min-h-11"
                 variant="solid"
                 :label="`Confirmar ${draft.word.toLowerCase()}`"
@@ -249,6 +278,7 @@
             </span>
             <Button
               class="min-h-11 flex-none"
+              :class="rereading ? 'invisible' : ''"
               :label="
                 invoice.doctype === 'Sales Invoice'
                   ? 'Registrar cobro'
@@ -268,6 +298,7 @@
           <Button
             v-if="detail.scope === 'near' && !detail.matches.length"
             class="min-h-11"
+            :class="rereading ? 'invisible' : ''"
             variant="ghost"
             label="Buscar en todo el mes"
             @click="load('month')"
@@ -285,7 +316,7 @@
   </BottomSheet>
 </template>
 <script setup>
-import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
+import { computed, defineComponent, h, reactive, ref, toRaw, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
@@ -319,14 +350,20 @@ const busy = reactive(new Set())
 const writes = useTapWrites()
 const problem = ref('')
 let requestId = ''
+// the movement's last read with nothing matched: what «Deshacer» paints at the tap
+let unmatched = null
 
 const m = computed(() => detail.value?.movement || props.movement || null)
 const saving = computed(() =>
   (detail.value?.matches || []).some((match) => match.pending),
 )
-// a match drawn at the tap: «Deshacer» waits for a read of the movement to say
+// an undo drawn at the tap: its candidates wait for the books' answer to be tapped
+const rereading = computed(() => Boolean(detail.value?.rereading))
+// a match or an undo drawn at the tap: «Deshacer» waits for the books to say
 // whether this worker may undo
-const held = computed(() => saving.value || Boolean(detail.value?.optimistic))
+const held = computed(
+  () => saving.value || Boolean(detail.value?.optimistic) || rereading.value,
+)
 const subtitle = computed(() => {
   const row = m.value
   if (!row?.date) return ''
@@ -447,7 +484,7 @@ async function load(
       scope,
     })
     if (mine === reads && (!quiet || writes.isFresh(from))) {
-      detail.value = answer
+      paint(answer)
       const matched = (answer?.matches || []).some(
         (x) => x.doctype === kept?.doctype && x.name === kept?.name,
       )
@@ -457,6 +494,51 @@ async function load(
     if (!quiet && mine === reads) problem.value = errorText(error)
   } finally {
     if (mine === reads) loading.value = false
+  }
+}
+
+// The books' movement on the sheet; one with nothing matched is kept for an undo's tap.
+function paint(answer) {
+  detail.value = answer
+  if (answer && !answer.matches?.length) unmatched = answer
+}
+
+// The movement as the books have it now, for a write whose answer was lost (null if
+// this read fails too): nothing is called refused before it.
+async function reread(name, scope) {
+  try {
+    return await bancosApi('movimiento', { bank_transaction: name, scope })
+  } catch {
+    return null
+  }
+}
+
+// What a tap drew answers with the books' movement, or with `before` and the reason
+// when there is none; a sheet another tap or movement changed since is left to the
+// read after the run.
+function tapAnswer(name, before, shown) {
+  const tap = { painted: false }
+  tap.settle = (answer, reason = '') => {
+    if (props.movement?.name !== name || toRaw(detail.value) !== shown) return
+    tap.painted = true
+    if (answer) paint(answer)
+    else detail.value = before
+    problem.value = reason
+  }
+  return tap
+}
+
+function rowOf(d) {
+  const remaining = d.movement.remaining
+  return {
+    state:
+      remaining <= 0
+        ? 'conciliado'
+        : d.matches.length
+          ? 'parcial'
+          : 'pendiente',
+    remaining,
+    matches: d.matches,
   }
 }
 
@@ -508,7 +590,7 @@ function changed(name, result) {
 // it in, and a refusal (closed month, moved payment) puts the sheet back with
 // the reason. The movement is read again behind it.
 async function conciliar(candidate) {
-  if (busy.has(candidate.name) || !detail.value) return
+  if (busy.has(candidate.name) || !detail.value || rereading.value) return
   busy.add(candidate.name)
   problem.value = ''
   const name = m.value.name
@@ -528,7 +610,7 @@ async function conciliar(candidate) {
   let kept = null
   const refuse = (reason) => {
     if (!here()) return
-    if (detail.value === shown) detail.value = before
+    if (toRaw(detail.value) === shown) detail.value = before
     problem.value = reason
     kept = { doctype: candidate.doctype, name: candidate.name, reason }
   }
@@ -552,79 +634,170 @@ async function conciliar(candidate) {
   load(before.scope, { quiet: true, name, kept })
 }
 
-// The undo answers with the movement's state; its candidates come with the read after it.
+// The sheet as the books will read once the undo is saved: the movement's last read
+// with nothing matched when the sheet has one, else «Sin conciliar» with its
+// candidates still to come. Contador undoes the whole movement, ERPNext one link.
+function undoneFrom(d, target) {
+  const gone = d.matches.filter(
+    (x) =>
+      d.engine === 'contador' ||
+      (x.doctype === target.doctype && x.name === target.name),
+  )
+  const left = d.matches.filter((x) => !gone.includes(x))
+  if (!left.length && unmatched?.movement?.name === d.movement?.name)
+    return { ...unmatched, rereading: true }
+  const freed = gone.reduce((sum, x) => sum + (Number(x.amount) || 0), 0)
+  const remaining = Math.min(
+    Math.abs(Number(d.movement?.amount) || 0),
+    Math.round((Number(d.movement?.remaining || 0) + freed) * 100) / 100,
+  )
+  return {
+    ...d,
+    movement: { ...d.movement, remaining },
+    matches: left,
+    optimistic: false,
+    rereading: true,
+    skeleton: true,
+    candidates: [],
+    invoices: [],
+    drafts: [],
+  }
+}
+
+// «Sin conciliar» at the tap: the undo answers with the movement, so nothing is read
+// after it. A refusal (closed month, Contador) puts the match back with the reason;
+// a lost answer reads the movement before it says anything.
 async function deshacer() {
-  if (busy.has('deshacer') || held.value) return
+  if (busy.has('deshacer') || held.value || !detail.value) return
+  const before = detail.value
+  const target =
+    before.matches.find((x) => !x.created_here) || before.matches[0]
+  if (!target) return
   busy.add('deshacer')
   problem.value = ''
   const name = m.value.name
-  const here = () => props.movement?.name === name
-  const match = detail.value.matches[0]
-  const args = {
-    bank_transaction: name,
-    doctype: match?.doctype,
-    name: match?.name,
+  const scope = before.scope
+  const shown = undoneFrom(before, target)
+  detail.value = shown
+  const tap = tapAnswer(name, before, shown)
+  const undone = (d) =>
+    Boolean(d) &&
+    !d.matches.some(
+      (x) => x.doctype === target.doctype && x.name === target.name,
+    )
+  const done = (row) => {
+    changed(name, row)
+    if (props.movement?.name === name) requestId = writes.requestId()
   }
   await writes.run(async () => {
     try {
-      const result = await bancosApi('deshacer', args)
-      if (result.ok === false) {
-        if (here()) problem.value = result.message
-        return
-      }
-      changed(name, result)
-      if (here()) requestId = writes.requestId()
+      const result = await bancosApi('deshacer', {
+        bank_transaction: name,
+        doctype: target.doctype,
+        name: target.name,
+        scope,
+      })
+      // a retry of an undo the books already made answers «no link» with the movement unmatched
+      if (result.ok === false && !undone(result.detail))
+        return tap.settle(result.detail, result.message)
+      done(result)
+      if (result.detail) tap.settle(result.detail)
     } catch (error) {
-      if (here()) problem.value = errorText(error)
+      const read = await reread(name, scope)
+      if (undone(read)) done(rowOf(read))
+      tap.settle(read, undone(read) ? '' : errorText(error))
+    } finally {
+      busy.delete('deshacer')
     }
   })
-  await load(detail.value?.scope, { quiet: true, name })
-  busy.delete('deshacer')
+  if (!tap.painted) load(scope, { quiet: true, name })
 }
 
+// The sheet once the draft is saved: the invoice is its draft card, «Pago en borrador».
+function withDraft(d, invoice) {
+  return {
+    ...d,
+    invoices: [],
+    drafts: [
+      {
+        doctype: 'Payment Entry',
+        name: `${invoice.doctype}:${invoice.name}`,
+        word: invoice.doctype === 'Sales Invoice' ? 'Cobro' : 'Pago',
+        party: invoice.party,
+        amount: invoice.amount,
+        pending: true,
+      },
+    ],
+  }
+}
+
+// The draft card at the tap; crear_pago answers with the movement. A refusal (the
+// invoice paid meanwhile) reads the movement first: a draft already in the books is
+// the next step, not an error.
 async function crearPago(invoice) {
-  if (busy.has(invoice.name)) return
+  if (busy.has(invoice.name) || rereading.value || !detail.value) return
   busy.add(invoice.name)
   problem.value = ''
   const name = m.value.name
-  const args = {
-    bank_transaction: name,
-    invoice_doctype: invoice.doctype,
-    invoice: invoice.name,
-  }
-  const made = await writes.run(async () => {
+  const before = detail.value
+  const scope = before.scope
+  const shown = withDraft(before, invoice)
+  detail.value = shown
+  const tap = tapAnswer(name, before, shown)
+  await writes.run(async () => {
     try {
-      await bancosApi('crear_pago', args)
-      return true
+      const made = await bancosApi('crear_pago', {
+        bank_transaction: name,
+        invoice_doctype: invoice.doctype,
+        invoice: invoice.name,
+        scope,
+      })
+      if (made?.detail) tap.settle(made.detail)
     } catch (error) {
-      if (props.movement?.name === name) problem.value = errorText(error)
-      return false
+      const read = await reread(name, scope)
+      tap.settle(read, read?.drafts?.length ? '' : errorText(error))
+    } finally {
+      busy.delete(invoice.name)
     }
   })
-  if (made) await load(detail.value?.scope, { quiet: true, name })
-  busy.delete(invoice.name)
+  if (!tap.painted) load(scope, { quiet: true, name })
 }
 
+// «Confirmando pago…» at the tap: submitting is the books' to say, so the card shows
+// what was asked until they answer with the movement, where the payment waits to be
+// conciliated. A lost answer reads the movement before it says anything.
 async function confirmarPago(draft) {
-  if (busy.has(draft.name)) return
+  if (busy.has(draft.name) || draft.pending || rereading.value) return
   busy.add(draft.name)
   problem.value = ''
   const name = m.value.name
-  const here = () => props.movement?.name === name
-  const args = {
-    bank_transaction: name,
-    payment_entry: draft.name,
+  const before = detail.value
+  const scope = before.scope
+  const shown = {
+    ...before,
+    drafts: before.drafts.map((x) =>
+      x === draft ? { ...x, confirming: true } : x,
+    ),
   }
+  detail.value = shown
+  const tap = tapAnswer(name, before, shown)
   await writes.run(async () => {
     try {
-      const answer = await bancosApi('confirmar_pago', args)
-      if (here()) detail.value = answer
+      tap.settle(
+        await bancosApi('confirmar_pago', {
+          bank_transaction: name,
+          payment_entry: draft.name,
+        }),
+      )
     } catch (error) {
-      if (here()) problem.value = errorText(error)
+      const read = await reread(name, scope)
+      const submitted = read && !read.drafts.some((x) => x.name === draft.name)
+      tap.settle(read, submitted ? '' : errorText(error))
     } finally {
       busy.delete(draft.name)
     }
   })
+  if (!tap.painted) load(scope, { quiet: true, name })
 }
 
 async function openVoucher(voucher) {
@@ -639,6 +812,7 @@ watch(
   ([open]) => {
     if (!open) return
     detail.value = null
+    unmatched = null
     requestId = writes.requestId()
     load()
   },

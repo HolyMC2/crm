@@ -1467,8 +1467,17 @@ def conciliar(
 	return _result(doc.name)
 
 
+def _with_detail(answer, bank_transaction, scope):
+	"""With the sheet's `scope`, a write answers the movement as «movimiento» reads it under `detail`, so the sheet needs no second call."""
+	if scope:
+		answer["detail"] = movimiento(bank_transaction, scope)
+	return answer
+
+
 @frappe.whitelist(methods=["POST"])
-def deshacer(bank_transaction: str, doctype: str | None = None, name: str | None = None) -> dict:
+def deshacer(
+	bank_transaction: str, doctype: str | None = None, name: str | None = None, scope: str | None = None
+) -> dict:
 	"""Undo a link: Contador's audited undo, or ERPNext's unlink of one matched voucher."""
 	_require()
 	doc = _transaction(bank_transaction)
@@ -1476,8 +1485,12 @@ def deshacer(bank_transaction: str, doctype: str | None = None, name: str | None
 	if contador:
 		answer = contador.undo_movement(doc.company, doc.name)
 		if isinstance(answer, dict) and answer.get("ok") is False:
-			return _result(doc.name, ok=False, message=answer.get("message"), code=answer.get("code"))
-		return _result(doc.name)
+			return _with_detail(
+				_result(doc.name, ok=False, message=answer.get("message"), code=answer.get("code")),
+				doc.name,
+				scope,
+			)
+		return _with_detail(_result(doc.name), doc.name, scope)
 	doc.check_permission("write")
 	rows = [
 		row
@@ -1486,13 +1499,20 @@ def deshacer(bank_transaction: str, doctype: str | None = None, name: str | None
 		and row.reconciliation_type != "Voucher Created"
 	]
 	if not rows:
-		return _result(
-			doc.name, ok=False, code="undo_unsafe", message="No hay un vínculo que se pueda deshacer aquí."
+		return _with_detail(
+			_result(
+				doc.name,
+				ok=False,
+				code="undo_unsafe",
+				message="No hay un vínculo que se pueda deshacer aquí.",
+			),
+			doc.name,
+			scope,
 		)
 	for row in rows:
 		doc.remove_payment_entry(row)
 	doc.save()
-	return _result(doc.name)
+	return _with_detail(_result(doc.name), doc.name, scope)
 
 
 def _lock_conflict(exc) -> bool:
@@ -1518,7 +1538,7 @@ def _retry_on_conflict(fn, attempts: int = 4):
 
 
 @frappe.whitelist(methods=["POST"])
-def crear_pago(bank_transaction: str, invoice_doctype: str, invoice: str) -> dict:
+def crear_pago(bank_transaction: str, invoice_doctype: str, invoice: str, scope: str | None = None) -> dict:
 	"""A draft cobro/pago of an open invoice for this movement: same bank, date and reference."""
 	_require()
 	if invoice_doctype not in OPEN_INVOICE.values():
@@ -1544,7 +1564,7 @@ def crear_pago(bank_transaction: str, invoice_doctype: str, invoice: str) -> dic
 		pe.insert()
 		return {"doctype": "Payment Entry", "name": pe.name, "payment_type": pe.payment_type}
 
-	return _retry_on_conflict(_run)
+	return _with_detail(_retry_on_conflict(_run), bank_transaction, scope)
 
 
 @frappe.whitelist(methods=["POST"])

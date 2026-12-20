@@ -720,8 +720,8 @@ class TestCuadreSite(IntegrationTestCase):
 		self.assertEqual(after["pairs"], [])
 		self.assertEqual(after["difference"], -350.0)  # linking moves no money
 
-	def _paid_purchase(self, date, amount, is_return=False):
-		"""A purchase paid from the account (is_paid): the charge's own record in the books, no Payment Entry; its return puts the money back."""
+	def _paid_purchase(self, date, amount, is_return=False, paid=True):
+		"""A purchase paid from the account (is_paid): the charge's own record in the books, no Payment Entry; its return puts the money back; unpaid, an open invoice."""
 		tag = uuid.uuid4().hex[:6]
 		supplier = (
 			frappe.get_doc(
@@ -773,9 +773,15 @@ class TestCuadreSite(IntegrationTestCase):
 						"expense_account": expense,
 					}
 				],
-				"is_paid": 1,
-				"cash_bank_account": self.ledger,
-				"paid_amount": -amount if is_return else amount,
+				**(
+					{
+						"is_paid": 1,
+						"cash_bank_account": self.ledger,
+						"paid_amount": -amount if is_return else amount,
+					}
+					if paid
+					else {}
+				),
 			}
 		).insert()
 		doc.submit()
@@ -913,6 +919,41 @@ class TestCuadreSite(IntegrationTestCase):
 		self.assertEqual(
 			sorted(row["movimiento"] for row in answer["rechazados"]), sorted([self.b1, self.b2])
 		)
+
+	def test_the_sheets_undo_and_draft_answer_the_movement(self):
+		"""With the sheet's scope «Deshacer» and «Registrar pago» answer the movement, so the sheet reads nothing after them; doco's callers send none."""
+		with patch.object(bancos, "_contador_module", return_value=None):
+			self.assertTrue(bancos.conciliar(self.b1, "Journal Entry", self.je2)["ok"])
+			undone = bancos.deshacer(self.b1, "Journal Entry", self.je2, scope="near")
+			self.assertEqual((undone["ok"], undone["state"], undone["remaining"]), (True, "pendiente", 500.0))
+			detail = undone["detail"]
+			self.assertEqual(
+				(
+					detail["movement"]["name"],
+					detail["movement"]["remaining"],
+					detail["matches"],
+					detail["scope"],
+				),
+				(self.b1, 500.0, [], "near"),
+			)
+			self.assertIn(
+				("Journal Entry", self.je2), [(row["doctype"], row["name"]) for row in detail["candidates"]]
+			)
+			# a retry after a lost answer: refused, and the movement it answers shows the undo done
+			again = bancos.deshacer(self.b1, "Journal Entry", self.je2, scope="near")
+			self.assertEqual((again["ok"], again["detail"]["matches"]), (False, []))
+			self.assertNotIn("detail", bancos.deshacer(self.b1, "Journal Entry", self.je2))
+
+			date = add_days(self.start, 3)
+			invoice = self._paid_purchase(date, 80, paid=False)
+			charge = self._bt(date, -80, "PAGO A PROVEEDOR")
+			made = bancos.crear_pago(charge, "Purchase Invoice", invoice, scope="near")
+			self.assertEqual(made["doctype"], "Payment Entry")
+			self.assertEqual([row["name"] for row in made["detail"]["drafts"]], [made["name"]])
+			self.assertEqual(made["detail"]["invoices"], [])
+			self.assertEqual(made["detail"]["movement"]["remaining"], 80.0)
+			with self.assertRaises(frappe.ValidationError):
+				bancos.crear_pago(charge, "Purchase Invoice", invoice, scope="near")
 
 	def test_a_pair_from_another_account_is_refused(self):
 		answer = bancos_cuadre.ligar(

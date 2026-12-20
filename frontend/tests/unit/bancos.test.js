@@ -862,6 +862,365 @@ describe('bancos', () => {
         bank_transaction: MOVEMENT.name,
         invoice_doctype: 'Sales Invoice',
         invoice: 'ACC-SINV-2026-00009',
+        scope: 'near',
+      })
+    })
+
+    describe('answers at the tap', () => {
+      const MATCH = {
+        doctype: 'Payment Entry',
+        name: 'ACC-PAY-2026-00001',
+        word: 'Cobro',
+        party: 'Mercado Pago',
+        amount: 190,
+        readable: true,
+      }
+      const matched = (extra = {}) =>
+        detail({
+          movement: { ...MOVEMENT, remaining: 0 },
+          candidates: [],
+          matches: [MATCH],
+          ...extra,
+        })
+      const INVOICE = {
+        doctype: 'Sales Invoice',
+        name: 'ACC-SINV-2026-00009',
+        party: 'Laura S.A.',
+        amount: 190,
+        currency: 'MXN',
+      }
+      const DRAFT = {
+        doctype: 'Payment Entry',
+        name: 'ACC-PAY-2026-00042',
+        word: 'Cobro',
+        party: 'Laura S.A.',
+        payment_type: 'Receive',
+        amount: 190,
+        can_submit: true,
+      }
+      const withInvoice = () => detail({ candidates: [], invoices: [INVOICE] })
+      const withDraft = () => detail({ candidates: [], drafts: [DRAFT] })
+      const calls = (name) =>
+        state.call.mock.calls.filter(([m]) => m.endsWith(`.${name}`))
+      const problem = () =>
+        host.querySelector('[data-bancos-problem]')?.textContent || ''
+      const conciliarBtn = () =>
+        host.querySelector('[data-bancos-suggested] button')
+      const undo = () => host.querySelector('[data-bancos-deshacer]')
+
+      // The sheet opened on `first`, every later read answering `reads()`; `writes`
+      // maps a method to its answer (a function may return a pending promise).
+      const serve = (first, reads, writes) => {
+        let n = 0
+        state.call.mockImplementation(async (method, args) => {
+          const key = method.split('.').pop()
+          if (key === 'movimiento') return n++ === 0 ? first : reads(args)
+          const answer = writes[key]
+          return typeof answer === 'function' ? answer(args) : answer
+        })
+      }
+      const pending = () => {
+        let resolve, reject
+        const promise = new Promise((res, rej) => {
+          resolve = res
+          reject = rej
+        })
+        return { promise, resolve, reject }
+      }
+
+      it('«Deshacer» paints the movement as it was before «Conciliar» before the books answer', async () => {
+        const answer = pending()
+        let after = matched()
+        serve(detail(), () => after, {
+          conciliar: {
+            ok: true,
+            state: 'conciliado',
+            remaining: 0,
+            matches: [MATCH],
+          },
+          deshacer: () => answer.promise,
+        })
+        const events = mount()
+        await flush()
+        conciliarBtn().click()
+        await flush()
+        expect(undo()).not.toBeNull()
+        const readsBefore = calls('movimiento').length
+        undo().click()
+        await nextTick()
+        // «Sin conciliar» at the tap: the suggestion is back, its button's place kept
+        expect(host.querySelector('[data-bancos-matched]')).toBeNull()
+        expect(
+          host.querySelector('[data-bancos-suggested]').textContent,
+        ).toContain('Mercado Pago')
+        expect(conciliarBtn().classList.contains('invisible')).toBe(true)
+        expect(host.querySelector('[data-bancos-conciliar-btn]')).toBeNull()
+        expect(
+          host.querySelector('[data-bancos-sheet-amount]').textContent,
+        ).toMatch(/\$190\.00$/)
+        // a tap on the held suggestion sends nothing
+        conciliarBtn().click()
+        await flush()
+        expect(calls('conciliar')).toHaveLength(1)
+        expect(calls('deshacer')[0][1]).toEqual({
+          bank_transaction: MOVEMENT.name,
+          doctype: MATCH.doctype,
+          name: MATCH.name,
+          scope: 'near',
+        })
+        after = null
+        answer.resolve({
+          ok: true,
+          state: 'pendiente',
+          remaining: 190,
+          matches: [],
+          detail: detail(),
+        })
+        await flush()
+        // the undo's answer carries the movement: no read after it
+        expect(calls('movimiento')).toHaveLength(readsBefore)
+        expect(host.querySelector('[data-bancos-conciliar-btn]')).not.toBeNull()
+        expect(conciliarBtn().classList.contains('invisible')).toBe(false)
+        expect(events.at(-1)).toEqual({
+          name: MOVEMENT.name,
+          row: { state: 'pendiente', remaining: 190, matches: [] },
+        })
+      })
+
+      it('a sheet opened already matched undoes to «Sin conciliar» with its candidates on their way', async () => {
+        const answer = pending()
+        serve(matched(), () => detail(), { deshacer: () => answer.promise })
+        mount()
+        await flush()
+        undo().click()
+        await nextTick()
+        expect(host.querySelector('[data-bancos-matched]')).toBeNull()
+        expect(host.querySelector('[data-bancos-buscando]')).not.toBeNull()
+        expect(
+          host.querySelector('[data-bancos-sheet-amount]').textContent,
+        ).toMatch(/\$190\.00$/)
+        // nothing below the candidates jumps in before them
+        expect(host.querySelector('[aria-label="¿No está?"]')).toBeNull()
+        answer.resolve({
+          ok: true,
+          state: 'pendiente',
+          remaining: 190,
+          matches: [],
+          detail: detail(),
+        })
+        await flush()
+        expect(host.querySelector('[data-bancos-buscando]')).toBeNull()
+        expect(host.querySelector('[data-bancos-conciliar-btn]')).not.toBeNull()
+      })
+
+      it('a refused undo puts the match back with the books’ reason', async () => {
+        const answer = pending()
+        serve(matched(), () => matched(), { deshacer: () => answer.promise })
+        const events = mount()
+        await flush()
+        undo().click()
+        await nextTick()
+        expect(host.querySelector('[data-bancos-matched]')).toBeNull()
+        answer.resolve({
+          ok: false,
+          code: 'period_closed',
+          message: 'Ese mes ya está cerrado.',
+          remaining: 0,
+          state: 'conciliado',
+          matches: [MATCH],
+          detail: matched(),
+        })
+        await flush()
+        expect(
+          host.querySelector('[data-bancos-matched]').textContent,
+        ).toContain('Mercado Pago')
+        expect(undo()).not.toBeNull()
+        expect(problem()).toContain('Ese mes ya está cerrado.')
+        // the refusal carries the movement: nothing is read after it
+        expect(calls('movimiento')).toHaveLength(1)
+        expect(events).toEqual([])
+      })
+
+      it('a lost undo answer reads the movement before it calls anything refused', async () => {
+        const read = pending()
+        serve(matched(), () => read.promise, {
+          deshacer: async () => {
+            throw new TypeError('Failed to fetch')
+          },
+        })
+        const events = mount()
+        await flush()
+        undo().click()
+        await flush()
+        // the read is on its way: no reason yet, the undo still drawn
+        expect(problem()).toBe('')
+        expect(host.querySelector('[data-bancos-matched]')).toBeNull()
+        // the books did undo it: no reason at all, and the row hears it
+        read.resolve(detail())
+        await flush()
+        expect(problem()).toBe('')
+        expect(host.querySelector('[data-bancos-conciliar-btn]')).not.toBeNull()
+        expect(events.at(-1).row.state).toBe('pendiente')
+      })
+
+      it('a lost undo answer the books never got puts the match back with the reason', async () => {
+        const read = pending()
+        serve(matched(), () => read.promise, {
+          deshacer: async () => {
+            throw { messages: ['Traceback (most recent call last): …'] }
+          },
+        })
+        const events = mount()
+        await flush()
+        undo().click()
+        await flush()
+        // nothing is called refused until the books are read
+        expect(host.querySelector('[data-bancos-matched]')).toBeNull()
+        expect(problem()).toBe('')
+        read.resolve(matched())
+        await flush()
+        expect(host.querySelector('[data-bancos-matched]')).not.toBeNull()
+        expect(undo()).not.toBeNull()
+        expect(problem()).toContain('Revisa tu conexión')
+        expect(events).toEqual([])
+      })
+
+      it('«Registrar cobro» shows its draft at the tap and costs one call', async () => {
+        const answer = pending()
+        serve(withInvoice(), () => withDraft(), {
+          crear_pago: () => answer.promise,
+        })
+        mount()
+        await flush()
+        host.querySelector('[data-bancos-crear-pago]').click()
+        await nextTick()
+        const card = host.querySelector('[data-bancos-draft]')
+        expect(card.textContent).toContain('Cobro en borrador')
+        expect(card.textContent).toContain('Laura S.A.')
+        expect(card.textContent).toContain('$190.00')
+        expect(card.hasAttribute('data-bancos-guardando')).toBe(true)
+        expect(host.querySelector('[data-bancos-invoice]')).toBeNull()
+        // its buttons keep their places until the books say who may confirm
+        const confirm = host.querySelector('[data-bancos-confirmar-pago]')
+        expect(confirm.parentElement.classList.contains('invisible')).toBe(true)
+        const reads = calls('movimiento').length
+        answer.resolve({
+          doctype: 'Payment Entry',
+          name: DRAFT.name,
+          payment_type: 'Receive',
+          detail: withDraft(),
+        })
+        await flush()
+        expect(calls('movimiento')).toHaveLength(reads)
+        expect(calls('crear_pago')).toHaveLength(1)
+        const saved = host.querySelector('[data-bancos-draft]')
+        expect(saved.hasAttribute('data-bancos-guardando')).toBe(false)
+        expect(
+          host
+            .querySelector('[data-bancos-confirmar-pago]')
+            .parentElement.classList.contains('invisible'),
+        ).toBe(false)
+      })
+
+      it('a refused draft reads the movement first, then says why with the invoice back', async () => {
+        const read = pending()
+        serve(withInvoice(), () => read.promise, {
+          crear_pago: async () => {
+            throw {
+              exc_type: 'ValidationError',
+              messages: [
+                'Esa factura ya no está abierta por este importe. Actualiza y revisa de nuevo.',
+              ],
+            }
+          },
+        })
+        mount()
+        await flush()
+        host.querySelector('[data-bancos-crear-pago]').click()
+        await flush()
+        expect(problem()).toBe('')
+        expect(
+          host
+            .querySelector('[data-bancos-draft]')
+            .hasAttribute('data-bancos-guardando'),
+        ).toBe(true)
+        read.resolve(withInvoice())
+        await flush()
+        expect(host.querySelector('[data-bancos-draft]')).toBeNull()
+        expect(host.querySelector('[data-bancos-invoice]')).not.toBeNull()
+        expect(problem()).toContain('Esa factura ya no está abierta')
+      })
+
+      it('a lost draft answer the books kept shows the draft, not an error', async () => {
+        serve(withInvoice(), () => withDraft(), {
+          crear_pago: async () => {
+            throw new TypeError('Failed to fetch')
+          },
+        })
+        mount()
+        await flush()
+        host.querySelector('[data-bancos-crear-pago]').click()
+        await flush()
+        expect(problem()).toBe('')
+        const card = host.querySelector('[data-bancos-draft]')
+        expect(card.hasAttribute('data-bancos-guardando')).toBe(false)
+        expect(
+          host.querySelector('[data-bancos-confirmar-pago]'),
+        ).not.toBeNull()
+      })
+
+      it('«Confirmar cobro» says it confirms at the tap, then shows the books’ movement', async () => {
+        const answer = pending()
+        const PAID = {
+          doctype: 'Payment Entry',
+          name: DRAFT.name,
+          word: 'Cobro',
+          party: 'Laura S.A.',
+          amount: 190,
+          apply_amount: 190,
+          reason: 'Referencia e importe exactos; misma cuenta.',
+          suggested: true,
+        }
+        serve(withDraft(), () => detail({ candidates: [PAID] }), {
+          confirmar_pago: () => answer.promise,
+        })
+        mount()
+        await flush()
+        host.querySelector('[data-bancos-confirmar-pago]').click()
+        await nextTick()
+        const card = host.querySelector('[data-bancos-draft]')
+        // the asked state, never «Conciliado» before the books say so
+        expect(card.textContent).toContain('Confirmando cobro…')
+        expect(card.hasAttribute('data-bancos-guardando')).toBe(true)
+        expect(host.querySelector('[data-bancos-matched]')).toBeNull()
+        answer.resolve(detail({ candidates: [PAID] }))
+        await flush()
+        expect(host.querySelector('[data-bancos-draft]')).toBeNull()
+        expect(
+          host.querySelector('[data-bancos-suggested]').textContent,
+        ).toContain('Laura S.A.')
+        expect(calls('movimiento')).toHaveLength(1)
+      })
+
+      it('a lost confirm answer reads the movement: confirmed after all means no error', async () => {
+        const read = pending()
+        serve(withDraft(), () => read.promise, {
+          confirmar_pago: async () => {
+            throw new TypeError('Failed to fetch')
+          },
+        })
+        mount()
+        await flush()
+        host.querySelector('[data-bancos-confirmar-pago]').click()
+        await flush()
+        expect(problem()).toBe('')
+        expect(host.querySelector('[data-bancos-draft]').textContent).toContain(
+          'Confirmando cobro…',
+        )
+        read.resolve(detail({ candidates: [] }))
+        await flush()
+        expect(problem()).toBe('')
+        expect(host.querySelector('[data-bancos-draft]')).toBeNull()
       })
     })
 
