@@ -558,6 +558,7 @@ describe('conversationControlStrip', () => {
   beforeAll(() => useStubs('conversationControlStrip'))
 
   const cleanups = []
+  let stripProps = null
 
   afterEach(() => {
     cleanups.splice(0).forEach((fn) => fn())
@@ -573,12 +574,16 @@ describe('conversationControlStrip', () => {
     })
     const el = document.createElement('div')
     document.body.appendChild(el)
-    const app = createApp(ConversationControlStrip, {
+    // reactive: a test may switch the strip to another conversation
+    stripProps = reactive({
       referenceDoctype: 'CRM Deal',
       referenceName: 'DEAL-1',
       phone: '5215550100999',
       whatsappAccount: 'Branch',
       ...props,
+    })
+    const app = createApp({
+      render: () => h(ConversationControlStrip, stripProps),
     })
     app.config.globalProperties.__ = (s, args = []) =>
       s.replace(/\{(\d)\}/g, (_, i) => args[i])
@@ -776,6 +781,47 @@ describe('conversationControlStrip', () => {
         ),
       )
       expect(el.textContent).toContain('El asistente atiende esta conversación')
+    })
+
+    it('a switch to another conversation while a change saves shows that conversation at once', async () => {
+      const other = {
+        ...bot,
+        name: 'conv-2',
+        control_state: 'Human',
+        human_owner: 'luis@x.invalid',
+        owner_name: 'Luis',
+        generation: 9,
+      }
+      let refuse = null
+      call.mockImplementation((method, args) => {
+        if (method.endsWith('thread_control'))
+          return Promise.resolve(args.reference_name === 'DEAL-2' ? other : bot)
+        return new Promise((_, reject) => (refuse = reject))
+      })
+      const el = await mount()
+      await vi.waitFor(() =>
+        expect(el.textContent).toContain(
+          'El asistente atiende esta conversación',
+        ),
+      )
+      ;[...el.querySelectorAll('button')]
+        .find((b) => b.textContent.includes('Tomar control'))
+        .click()
+      await nextTick()
+      expect(el.textContent).toContain('Atiendes tú esta conversación')
+      stripProps.referenceName = 'DEAL-2'
+      stripProps.phone = '5215550100888'
+      await vi.waitFor(() =>
+        expect(el.textContent).toContain('Luis atiende esta conversación'),
+      )
+      // the first conversation's refusal leaves the one on screen alone
+      refuse({
+        exc_type: 'TimestampMismatchError',
+        messages: ['La conversación cambió. Recárgala antes de reintentar.'],
+      })
+      await vi.waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(el.textContent).toContain('Luis atiende esta conversación')
+      expect(el.querySelector('input[placeholder="Motivo"]')).toBeNull()
     })
   })
 })

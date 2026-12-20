@@ -203,7 +203,8 @@ const saveLabel = computed(() => {
 })
 const reasonLine = computed(() => {
   const reason = nextStepDialog.reason
-  if (reason === 'call') return __('Call logged. When is the next step?')
+  // asked at the tap on «Guardar», while the call's outcome still saves
+  if (reason === 'call') return __('When is the next step?')
   if (reason === 'quote') return __('Quote sent. When do you follow up?')
   if (reason === 'stage') return __('Stage changed. What is the next step?')
   return state.value?.task && draft.mode !== 'complete'

@@ -62917,3 +62917,6 @@ msgstr "Tarea hecha"
 #: frontend/src/components/doco/inbox/DealContextPanel.vue
 msgid "Could not assign."
 msgstr "No se pudo asignar."
+#: frontend/src/components/doco/deals/NextStepDialog.vue
+msgid "When is the next step?"
+msgstr "¿Cuándo es el siguiente paso?"

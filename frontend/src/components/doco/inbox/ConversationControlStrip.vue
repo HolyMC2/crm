@@ -108,6 +108,10 @@ const readArgs = () => ({
   whatsapp_account: props.whatsappAccount || undefined,
 })
 
+// conversation → the write count from which a read of it sees its last write
+// (Infinity while that write runs)
+const writtenFrom = new Map()
+
 let seq = 0
 async function load() {
   const mine = ++seq
@@ -116,17 +120,19 @@ async function load() {
     return
   }
   const from = writes.readFrom()
-  // a read that crossed a write paints nothing: the read after the run does
-  const current = () => mine === seq && writes.isFresh(from)
+  // A read that crossed a write on its own conversation paints nothing (the
+  // read after the run does); another conversation's read paints at once.
+  const crossed = (name) =>
+    !writes.isFresh(from) && writtenFrom.get(name) > from
   try {
     const result = await call(
       'crm.api.outbox_bridge.thread_control',
       readArgs(),
     )
-    if (current()) control.value = result
+    if (mine === seq && !crossed(result?.name)) control.value = result
   } catch {
     // The strip is advisory; the composer still explains any refused send.
-    if (current()) control.value = null
+    if (mine === seq && writes.isFresh(from)) control.value = null
   }
 }
 
@@ -153,6 +159,7 @@ function apply(action, why) {
   reasonFor.value = ''
   control.value = shown
   writes.pending.add(before.name)
+  writtenFrom.set(before.name, Infinity)
   return writes.run(async () => {
     const here = () => control.value?.name === before.name
     try {
@@ -191,6 +198,8 @@ function apply(action, why) {
       )
     } finally {
       writes.pending.delete(before.name)
+      // reads that start once this write has ended see it
+      writtenFrom.set(before.name, writes.readFrom() + 1)
     }
   })
 }

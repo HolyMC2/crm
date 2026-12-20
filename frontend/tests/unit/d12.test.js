@@ -1086,6 +1086,42 @@ describe('d12-correo', async () => {
       expect(said('borrador')).toEqual([])
     })
 
+    it('a template that fills a part empty takes the record’s own there, as the server’s draft does', async () => {
+      const draft = {
+        ...DRAFT,
+        plantillas: [
+          ...DRAFT.plantillas,
+          {
+            name: 'Solo mensaje',
+            label: 'Solo mensaje',
+            asunto: '',
+            cuerpo: 'Gracias por tu compra.',
+            vista: 'Gracias por tu compra.',
+            encaja: true,
+          },
+        ],
+      }
+      const el = await mountIt(
+        CorreoSheet,
+        sheetOn({ draft: () => Promise.resolve(draft) }),
+      )
+      const pick = async (name) => {
+        await tap(el, '[data-testid="correo-plantilla"]')
+        ;[...el.querySelectorAll('[data-row]')]
+          .find((row) => row.dataset.row === name)
+          .click()
+        await nextTick()
+      }
+      await pick('Seguimiento')
+      await pick('Solo mensaje')
+      expect(el.querySelector('[data-testid="correo-asunto"]').value).toBe(
+        'Factura SINV-1',
+      )
+      expect(el.querySelector('[data-testid="correo-cuerpo"]').value).toBe(
+        'Gracias por tu compra.',
+      )
+    })
+
     it('«Enviar» closes at the tap and says «Enviando…» until the server answers', async () => {
       const sent = later()
       mail.reply = (method) =>

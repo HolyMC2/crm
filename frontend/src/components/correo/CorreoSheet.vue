@@ -572,12 +572,14 @@ function onComma(event) {
 }
 
 // The list carries each template filled with this record: a pick fills the
-// subject and the message on the device.
+// subject and the message on the device. A part the template leaves empty
+// takes the record's own, as the server's draft does.
 function pickTemplate(p) {
   plantilla.value = p ? p.name : null
-  const filled = p || data.value
-  if (filled.asunto) asunto.value = filled.asunto
-  if (filled.cuerpo) cuerpo.value = filled.cuerpo
+  const nuevoAsunto = p?.asunto || data.value.asunto
+  const nuevoCuerpo = p?.cuerpo || data.value.cuerpo
+  if (nuevoAsunto) asunto.value = nuevoAsunto
+  if (nuevoCuerpo) cuerpo.value = nuevoCuerpo
   step.value = 'redactar'
   nextTick(grow)
 }
