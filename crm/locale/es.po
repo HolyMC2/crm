@@ -62828,3 +62828,8 @@ msgstr "No se subió."
 #: frontend/src/components/Activities/WhatsAppBubble.vue
 msgid "Not saved."
 msgstr "No se guardó."
+
+#: frontend/src/pages/CapturaRevision.vue
+msgctxt "Captura"
+msgid "A change to the capture of {0} was not saved: {1}"
+msgstr "No se guardó un cambio en la captura de {0}: {1}"

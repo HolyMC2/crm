@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick } from 'vue'
+import { toast } from 'frappe-ui'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +29,13 @@ import {
   settlementText,
   totalsSummary,
 } from '../../src/composables/useCaptura.js'
+import CapturaRevision from '@/pages/CapturaRevision.vue'
+import { memoryRouter } from './helpers/memoryRouter.js'
+
+vi.mock('frappe-ui', async (importOriginal) => ({
+  ...(await importOriginal()),
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+}))
 
 const here = dirname(fileURLToPath(import.meta.url))
 const source = (path) => readFileSync(resolve(here, '../../src', path), 'utf8')
@@ -791,10 +800,9 @@ describe('review answers before the draft', () => {
   })
   it('answers «¿Ya se pagó?» with taps as well as in the chat', () => {
     const page = source('pages/CapturaRevision.vue')
-    expect(page).toContain("act('answer_payment', { choice: option.value })")
-    expect(page).toMatch(
-      /act\('answer_payment', \{\s*choice: 'other',\s*account: value,?\s*\}\)/,
-    )
+    expect(page).toContain('@click="answerPayment(option.value)"')
+    expect(page).toContain("(value) => value && answerPayment('other', value)")
+    expect(page).toContain("tap('payment', 'answer_payment', args, () => {")
   })
 
   it('lets a chat capture it cannot draft be discarded, and says why', () => {
@@ -805,6 +813,330 @@ describe('review answers before the draft', () => {
     )
     expect(page).toMatch(
       /v-if="review\.supported !== false"\s*variant="solid"[^>]*:label="__\('Create draft'\)"/,
+    )
+  })
+})
+
+// Supplier, «Es este producto», leave out or restore, warehouse and «¿Ya se
+// pagó?» answer at the tap; their writes queue one after another and the
+// newest answer is the review once the run ends.
+describe('review line taps answer at the tap', () => {
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+  const line = (idx, description, fields = {}) => ({
+    idx,
+    description,
+    qty: 1,
+    rate: 10,
+    amount: 10,
+    item_code: null,
+    item_name: null,
+    candidates: [],
+    state: 'ask',
+    new_item: null,
+    ...fields,
+  })
+  const mapped = (idx, description, code, name) =>
+    line(idx, description, {
+      item_code: code,
+      item_name: name,
+      state: 'mapped',
+      paid: { rate: 9, date: '2026-12-01' },
+      selling: 20,
+    })
+  const review = (lines = {}, extra = {}) => ({
+    name: 'CAP-1',
+    status: 'Pendiente',
+    processing: false,
+    error: null,
+    doc_type: 'Purchase Invoice',
+    doc_label: 'Bill',
+    company: 'Shop',
+    supported: true,
+    supplier: { name: 'SUP-1', title: 'Supplier One', read_as: '' },
+    lines: [
+      lines.a || mapped(0, 'LINE A', 'ITEM-A', 'Item A'),
+      lines.b ||
+        line(1, 'LINE B', {
+          candidates: [{ item_code: 'ITEM-B', item_name: 'Item B' }],
+        }),
+      lines.c ||
+        line(2, 'LINE C', {
+          candidates: [{ item_code: 'ITEM-C', item_name: 'Item C' }],
+        }),
+    ],
+    totals: { lines: 30, document: 30, matches: true, currency: 'MXN' },
+    checks: [],
+    questions: [
+      {
+        n: 1,
+        type: 'payment_confirmation',
+        text: '',
+        amount: 30,
+        options: [
+          { value: 'yes', label: 'Yes, from Bank' },
+          { value: 'no', label: 'No, still owed' },
+        ],
+        accounts: [{ name: 'BANK', label: 'Bank' }],
+      },
+    ],
+    warehouse: null,
+    settlement: null,
+    payment: null,
+    created: null,
+    can: {
+      edit: true,
+      create_draft: true,
+      create_item: false,
+      discard: true,
+      blockers: [],
+    },
+    ...extra,
+  })
+  const B_MAPPED = mapped(1, 'LINE B', 'ITEM-B', 'Item B')
+  const C_OUT = line(2, 'LINE C', { state: 'dropped' })
+
+  // The capture service in this test: reads answer at once, writes wait for the test.
+  function captureServer(first) {
+    const calls = []
+    const held = []
+    const state = { review: first }
+    const answer = (data) => ({
+      ok: true,
+      status: 200,
+      // a fresh copy, as a real answer is parsed anew
+      json: async () => ({ message: structuredClone(data) }),
+    })
+    const fetch = vi.fn((url, init) => {
+      const method = String(url).split('.').pop()
+      const args = JSON.parse(init.body)
+      calls.push(method)
+      if (method === 'review') return Promise.resolve(answer(state.review))
+      return new Promise((resolve, reject) =>
+        held.push({ method, args, resolve, reject }),
+      )
+    })
+    return {
+      fetch,
+      calls,
+      state,
+      waiting: () => held.map((w) => w.method),
+      async ok(data) {
+        held.shift().resolve(answer(data))
+        await flush()
+      },
+      async refuse(message) {
+        held.shift().resolve({
+          ok: false,
+          status: 417,
+          json: async () => ({
+            exc_type: 'ValidationError',
+            _server_messages: JSON.stringify([JSON.stringify({ message })]),
+          }),
+        })
+        await flush()
+      },
+      async lose() {
+        held.shift().reject(new TypeError('Failed to fetch'))
+        await flush()
+      },
+    }
+  }
+
+  let mounted = []
+  beforeEach(() => {
+    toast.error.mockClear()
+  })
+  afterEach(() => {
+    for (const [app, el] of mounted) {
+      app.unmount()
+      el.remove()
+    }
+    mounted = []
+    vi.unstubAllGlobals()
+  })
+
+  async function open(server) {
+    vi.stubGlobal('fetch', server.fetch)
+    const router = memoryRouter()
+    await router.push('/compras/captura/CAP-1')
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const app = createApp({
+      render: () => h(CapturaRevision, { name: 'CAP-1' }),
+    })
+    app.config.globalProperties.__ = window.__
+    app.use(router)
+    app.mount(el)
+    mounted.push([app, el])
+    await vi.waitFor(() => expect(el.textContent).toContain('LINE C'))
+    return { el, router }
+  }
+  const lineOf = (el, description) =>
+    [...el.querySelectorAll('li')].find((li) =>
+      li.textContent.includes(description),
+    )
+  const buttonOf = (root, label) =>
+    [...root.querySelectorAll('button')].find(
+      (b) => b.textContent.trim() === label,
+    )
+  const tap = async (root, label) => {
+    buttonOf(root, label).click()
+    await nextTick()
+  }
+
+  it('a line reads as assigned or left out before the books answer', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    expect(lineOf(el, 'LINE B').textContent).toContain('Item assigned')
+    expect(lineOf(el, 'LINE B').textContent).toContain('Item B')
+    // its prices come with the answer; the search is gone already
+    expect(lineOf(el, 'LINE B').textContent).not.toContain('Search item')
+    await tap(lineOf(el, 'LINE C'), 'Leave out')
+    expect(lineOf(el, 'LINE C').textContent).toContain('Left out')
+    expect(el.textContent).not.toContain('waiting for an item')
+    await flush()
+    expect(server.waiting()).toEqual(['map_line'])
+  })
+
+  it('two quick taps both land, in order, and the run ends on the newest answer', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    await tap(lineOf(el, 'LINE C'), 'Leave out')
+    await flush()
+    // the second waits for the first
+    expect(server.waiting()).toEqual(['map_line'])
+    // the first answer comes before the second write: the screen keeps both taps
+    await server.ok(review({ b: B_MAPPED }))
+    expect(server.waiting()).toEqual(['drop_line'])
+    expect(lineOf(el, 'LINE C').textContent).toContain('Left out')
+    await server.ok(review({ b: B_MAPPED, c: C_OUT }))
+    expect(lineOf(el, 'LINE B').textContent).toContain('Item assigned')
+    expect(lineOf(el, 'LINE C').textContent).toContain('Left out')
+    expect(
+      lineOf(el, 'LINE B').querySelector('[data-testid="captura-line-prices"]'),
+    ).not.toBeNull()
+    // one write per tap and no read after: each answer is the whole review
+    expect(server.calls).toEqual(['review', 'map_line', 'drop_line'])
+  })
+
+  it('a refusal puts back only that line, with the reason on it', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    await tap(lineOf(el, 'LINE C'), 'Leave out')
+    await server.refuse('El artículo ITEM-B no existe o está deshabilitado.')
+    expect(lineOf(el, 'LINE B').textContent).toContain('Choose the item')
+    expect(lineOf(el, 'LINE B').textContent).toContain(
+      'El artículo ITEM-B no existe o está deshabilitado.',
+    )
+    expect(lineOf(el, 'LINE C').textContent).toContain('Left out')
+    expect(lineOf(el, 'LINE C').textContent).not.toContain('El artículo')
+    await server.ok(review({ c: C_OUT }))
+    expect(lineOf(el, 'LINE B').textContent).toContain('Choose the item')
+    expect(lineOf(el, 'LINE B').textContent).toContain('no existe')
+    // the next tap on that line clears its reason
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    expect(lineOf(el, 'LINE B').textContent).not.toContain('no existe')
+  })
+
+  it('a lost answer is decided by reading the review after the run', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    // the write never answered and was not kept: the read says so
+    await server.lose()
+    expect(server.calls).toEqual(['review', 'map_line', 'review'])
+    expect(lineOf(el, 'LINE B').textContent).toContain('Choose the item')
+    // kept after all: the read shows it, and nothing is refused
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    server.state.review = review({ b: B_MAPPED })
+    await server.lose()
+    expect(lineOf(el, 'LINE B').textContent).toContain('Item assigned')
+    expect(el.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('«¿Ya se pagó?» shows as asked until the books keep the answer', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(el, 'No, still owed')
+    expect(buttonOf(el, 'No, still owed').getAttribute('aria-busy')).toBe(
+      'true',
+    )
+    expect(buttonOf(el, 'Yes, from Bank').disabled).toBe(true)
+    // never claims what only the books know
+    expect(el.textContent).not.toContain('Pending, as you answered')
+    await server.ok(
+      review(
+        {},
+        {
+          questions: [],
+          settlement: { state: 'pending', answered: true, source: 'answer' },
+        },
+      ),
+    )
+    expect(el.textContent).toContain('Pending, as you answered')
+    expect(buttonOf(el, 'No, still owed')).toBeUndefined()
+  })
+
+  it('«Crear borrador» still waits, after the taps before it', async () => {
+    const server = captureServer(review())
+    const { el, router } = await open(server)
+    await tap(lineOf(el, 'LINE C'), 'Leave out')
+    await tap(el, 'Create draft')
+    await flush()
+    expect(server.waiting()).toEqual(['drop_line'])
+    expect(buttonOf(el, 'Create draft').getAttribute('aria-busy')).toBe('true')
+    await server.ok(review({ c: C_OUT }))
+    expect(server.waiting()).toEqual(['create_draft'])
+    expect(router.currentRoute.value.path).toBe('/compras/captura/CAP-1')
+    await server.ok(
+      review(
+        { c: C_OUT },
+        {
+          created: {
+            doctype: 'Purchase Invoice',
+            name: 'PINV-1',
+            label: 'Bill',
+            route: '/app/purchase-invoice/PINV-1',
+          },
+        },
+      ),
+    )
+    expect(router.currentRoute.value.path).toBe(
+      '/documentos/tipo/Purchase%20Invoice/PINV-1',
+    )
+  })
+
+  it('no draft is made when a tap before it was refused', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    await tap(el, 'Create draft')
+    await server.refuse('El artículo ITEM-B no existe o está deshabilitado.')
+    expect(server.waiting()).toEqual([])
+    expect(server.calls).not.toContain('create_draft')
+    expect(lineOf(el, 'LINE B').textContent).toContain('no existe')
+    expect(buttonOf(el, 'Create draft').disabled).toBe(false)
+  })
+
+  it('a refusal after leaving the review says so in a toast', async () => {
+    const server = captureServer(review())
+    const { el } = await open(server)
+    await tap(lineOf(el, 'LINE B'), 'Item B')
+    const [app, node] = mounted.pop()
+    app.unmount()
+    node.remove()
+    expect(el.isConnected).toBe(false)
+    await server.refuse('El artículo ITEM-B no existe o está deshabilitado.')
+    expect(toast.error).toHaveBeenCalledWith(
+      'A change to the capture of Supplier One was not saved: El artículo ITEM-B no existe o está deshabilitado.',
     )
   })
 })

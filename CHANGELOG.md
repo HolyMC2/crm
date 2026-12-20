@@ -2,6 +2,18 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-19 — Compras › Captura: line taps answer at the tap, and none is dropped (lane captura-al-toque; not deployed)
+
+- **Why (Marco 2026-12-19: «are there any other action button that is slow? fix it»; acciones-lentas productos-compras-7):** on a capture's review every line answer (supplier, «¿Es alguno de estos?», a searched item, «Quitar» and «Restaurar», the destination warehouse, «¿Ya se pagó?») locked the whole page until the capture service answered with the whole review, so a bill of N lines cost N waits in a row, and a line tapped while another was saving was dropped without a word (`act()` returned on `busy`).
+- **Change:**
+  - Those taps change the review at once and their writes queue one after another (`useTapWrites`); each answer is the whole review, so the newest one replaces the screen when the run of taps ends and nothing is read after it. A line tapped as assigned shows its item at once; what it cost and sells for come with the answer.
+  - A refusal puts back only what it refused, with the service's reason on that line (or on the supplier, warehouse or payment question). A lost answer (no connection, a server fault) is settled by reading the review after the run, never shown as refused. A refusal after leaving the review says so in a toast.
+  - «¿Ya se pagó?» shows the asked state (its button spinning, the other answers off) until the books keep it: no «Pagado» or «Pendiente» before the answer. The totals' «Cuadra» and the draft's blockers stay the service's until it answers.
+  - «Crear borrador», «Crear artículo», «Guardar datos del pago» and «Descartar» still wait for their answer, after the taps queued before them have landed; no draft is made when one of those taps was refused or its answer is still unknown.
+  - A mapped line with no price history no longer shows the item search under it (the waiting block hung off the prices row).
+- **Numbers (lane preview, a review answered in the browser with each write after 400 ms; 5 runs, medians):** tap → line answered 430 → 13–19 ms for item, leave out, restore, supplier and warehouse; «¿Ya se pagó?» 422 → 14 ms to its asked state; the next tap possible 420–435 → 0 ms; two quick taps 1 write (the second lost) → 2 in order. Details: `qc-proof/20261218-ui-taste/lanes/captura-al-toque/numeros.md`.
+- **Tests:** `captura.test.js` › review line taps answer at the tap (a line reads as assigned or left out before the answer, two quick taps both land in order on the newest answer, a refusal puts back only that line with its reason, a lost answer decided by the read after the run, the asked state of «¿Ya se pagó?», «Crear borrador» after the taps before it, no draft after a refused tap, the toast after leaving). They fail on the code before.
+
 ## 2026-12-19 — Precios: a later save's sheet no longer hides an earlier refusal; nothing on a saving row takes a tap it ignores (lane precios-al-toque; not deployed)
 
 - **Why (the lane's review):** a refusal of an earlier «Guardar» that landed while the sheet showed a later save was told only on its row; «Sigue igual» and «Mantener margen» looked tappable on a saving row and did nothing; the toast after leaving said «Tu precio» for several products; a read started before a save could put the old row back after a draft restore or a CSV import; an answer without a saved product's row (a server not yet sending rows) left the old revision, so the next edit read as «Cambió en otro equipo».

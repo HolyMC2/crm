@@ -52,13 +52,7 @@
               <Badge class="ml-1" :theme="status.theme" :label="status.label" />
             </p>
             <h1 class="truncate text-2xl font-semibold text-ink-gray-9">
-              {{
-                review.supplier?.title ||
-                review.payment?.invoice?.supplier_name ||
-                review.supplier?.read_as ||
-                review.doc_label ||
-                __('Capture document')
-              }}
+              {{ title }}
             </h1>
             <p v-if="review.company" class="mt-1 text-sm text-ink-gray-6">
               {{ review.company }}
@@ -205,9 +199,16 @@
               :invalid="!review.supplier?.name"
               :disabled="Boolean(busy)"
               :load="(q) => searchFor('supplier', q)"
-              @pick="(o) => act('set_supplier', { supplier: o.value })"
+              @pick="setSupplier"
             />
-            <p v-else class="text-base text-ink-gray-9">
+            <p
+              v-if="refused.supplier"
+              role="alert"
+              class="text-sm text-ink-red-6"
+            >
+              {{ refused.supplier }}
+            </p>
+            <p v-if="!canEdit" class="text-base text-ink-gray-9">
               {{
                 review.supplier?.title ||
                 review.supplier?.name ||
@@ -373,6 +374,13 @@
                     money(line.amount, totals.currency)
                   }}</strong>
                 </p>
+                <p
+                  v-if="refused[`line:${line.idx}`]"
+                  role="alert"
+                  class="text-sm text-ink-red-6"
+                >
+                  {{ refused[`line:${line.idx}`] }}
+                </p>
 
                 <!-- Mapped: the item, and a way to change it. -->
                 <div
@@ -460,7 +468,12 @@
 
                 <!-- Waiting (or changing): candidates, create, search. -->
                 <div
-                  v-else-if="line.state !== 'dropped' && canEdit"
+                  v-if="
+                    (line.state === 'ask' ||
+                      line.state === 'new' ||
+                      changing[line.idx]) &&
+                    canEdit
+                  "
                   class="space-y-2"
                 >
                   <!-- What the web said about a line the bot was unsure of. -->
@@ -499,7 +512,7 @@
                       class="min-h-11 sm:min-h-8"
                       :label="c.item_name || c.item_code"
                       :disabled="Boolean(busy)"
-                      @click="mapLine(line, c.item_code)"
+                      @click="mapLine(line, c.item_code, c.item_name)"
                     />
                   </div>
                   <!-- Create: the Item it would make, before making it. -->
@@ -622,7 +635,7 @@
                     clear-on-pick
                     :disabled="Boolean(busy)"
                     :load="(q) => searchFor('item', q)"
-                    @pick="(o) => mapLine(line, o.value)"
+                    @pick="(o) => mapLine(line, o.value, o.label)"
                   />
                   <Button
                     v-if="changing[line.idx]"
@@ -641,7 +654,7 @@
                     :icon-left="LucideRotateCcw"
                     :label="__('Restore')"
                     :disabled="Boolean(busy)"
-                    @click="act('drop_line', { idx: line.idx, dropped: 0 })"
+                    @click="dropLine(line, false)"
                   />
                   <Button
                     v-else
@@ -650,7 +663,7 @@
                     :icon-left="LucideX"
                     :label="__('Leave out')"
                     :disabled="Boolean(busy)"
-                    @click="act('drop_line', { idx: line.idx, dropped: 1 })"
+                    @click="dropLine(line, true)"
                   />
                 </div>
               </li>
@@ -675,12 +688,17 @@
                   value: w.name,
                 })),
               ]"
-              @update:model-value="
-                (value) => value && act('set_warehouse', { warehouse: value })
-              "
+              @update:model-value="setWarehouse"
             />
             <p v-else class="text-base text-ink-gray-9">
               {{ review.warehouse.value }}
+            </p>
+            <p
+              v-if="refused.warehouse"
+              role="alert"
+              class="text-sm text-ink-red-6"
+            >
+              {{ refused.warehouse }}
             </p>
             <p v-if="review.warehouse.reason" class="text-sm text-ink-amber-9">
               {{ review.warehouse.reason }}
@@ -795,8 +813,10 @@
                     v-if="option.value === 'other'"
                     type="select"
                     :label="option.label"
-                    :model-value="''"
-                    :disabled="Boolean(busy)"
+                    :model-value="
+                      asked?.choice === 'other' ? asked.account : ''
+                    "
+                    :disabled="Boolean(busy) || Boolean(asked)"
                     :options="[
                       { label: __('Choose an account'), value: '' },
                       ...(q.accounts || []).map((a) => ({
@@ -805,22 +825,29 @@
                       })),
                     ]"
                     @update:model-value="
-                      (value) =>
-                        value &&
-                        act('answer_payment', {
-                          choice: 'other',
-                          account: value,
-                        })
+                      (value) => value && answerPayment('other', value)
                     "
                   />
+                  <!-- The answer shows as asked until the books keep it. -->
                   <Button
                     v-else
                     class="min-h-11 sm:min-h-8"
                     :label="option.label"
-                    :disabled="Boolean(busy)"
-                    @click="act('answer_payment', { choice: option.value })"
+                    :loading="asked?.choice === option.value"
+                    :disabled="
+                      Boolean(busy) ||
+                      (Boolean(asked) && asked.choice !== option.value)
+                    "
+                    @click="answerPayment(option.value)"
                   />
                 </template>
+                <p
+                  v-if="refused.payment"
+                  role="alert"
+                  class="text-sm text-ink-red-6"
+                >
+                  {{ refused.payment }}
+                </p>
                 <p v-if="!q.accounts?.length" class="text-sm text-ink-gray-6">
                   {{
                     __('This company has no active bank account to pay from.')
@@ -923,13 +950,16 @@ import {
   onBeforeUnmount,
   reactive,
   ref,
+  toRaw,
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Badge, Button, FormControl, toast } from 'frappe-ui'
 import ComprasPicker from '@/components/compras/ComprasPicker.vue'
 import { money, qty as qtyText } from '@/composables/useCompras'
+import { useTapWrites } from '@/composables/useTapWrites'
 import { formatDate } from '@/utils/display'
+import { httpStatus } from '@/utils/errorText'
 import {
   POLL_LIMIT_MS,
   POLL_MS,
@@ -987,6 +1017,21 @@ let pollStart = 0
 let timer = 0
 let ticket = 0
 
+// Line taps (supplier, item, leave out or restore, warehouse, «¿Ya se pagó?»)
+// change the review at the tap and their writes queue one after another; every
+// answer is the whole review, so the newest one replaces the screen once the
+// run of taps ends, and a lost answer is settled by reading the review.
+const taps = useTapWrites({ settle: settleRun })
+let runAnswer = null
+let runLost = false
+let settling = Promise.resolve()
+let refusals = 0
+let gone = false
+// a refusal's reason, shown on what it refused: supplier, warehouse, payment, line:<idx>
+const refused = reactive({})
+// «¿Ya se pagó?» answered and not kept yet: { choice, account }
+const asked = ref(null)
+
 const back = computed(() => capturaReturn(route.query))
 const backLabel = computed(() =>
   back.value
@@ -995,6 +1040,14 @@ const backLabel = computed(() =>
 )
 const duplicate = computed(() => route.query.duplicate === '1')
 const status = computed(() => captureStatus(review.value))
+const title = computed(
+  () =>
+    review.value?.supplier?.title ||
+    review.value?.payment?.invoice?.supplier_name ||
+    review.value?.supplier?.read_as ||
+    review.value?.doc_label ||
+    __('Capture document'),
+)
 const totals = computed(() => totalsSummary(review.value?.totals))
 const settlement = computed(() =>
   settlementText(review.value?.settlement, (n) =>
@@ -1092,6 +1145,7 @@ function apply(data) {
   if (!data) return
   review.value = data
   loadError.value = ''
+  asked.value = null
   syncPayForm(data)
   for (const line of data.lines || []) {
     if (line.state !== 'mapped') delete changing[line.idx]
@@ -1150,14 +1204,16 @@ function lookAgain() {
   poll()
 }
 
-/** One review action at a time; every action answers with the whole review. */
-async function act(method, args = {}, key = method) {
-  if (busy.value) return null
+/** Creating the draft or an item, saving the payment details and discarding wait for their answer, after the line taps already queued have landed; `ready` says whether to go on once they have. */
+async function act(method, args = {}, key = method, ready = () => true) {
   busy.value = key
   problem.value = ''
   const mine = ticket
+  const name = props.name
   try {
-    const data = await capturaApi(method, { name: props.name, ...args })
+    await afterTaps()
+    if (mine !== ticket || !ready()) return null
+    const data = await capturaApi(method, { name, ...args })
     if (mine === ticket) apply(data)
     return data
   } catch (error) {
@@ -1166,6 +1222,153 @@ async function act(method, args = {}, key = method) {
   } finally {
     busy.value = ''
   }
+}
+
+// No answer came back (no connection, a server fault): the write may have been kept.
+function answerLost(error) {
+  const status = httpStatus(error)
+  return !status || status === 429 || status >= 500
+}
+
+/** A line tap: `change` shows it on the review now and returns how to take it back; the write queues behind the others. */
+function tap(key, method, args, change) {
+  const mine = ticket
+  const name = props.name
+  const where = title.value
+  delete refused[key]
+  problem.value = ''
+  const undo = change()
+  return taps.run(async () => {
+    try {
+      const data = await capturaApi(method, { name, ...args })
+      if (mine === ticket) runAnswer = data
+    } catch (error) {
+      if (!answerLost(error)) refuse(key, undo, error, mine, where)
+      else if (mine === ticket) runLost = true
+    }
+  })
+}
+
+function refuse(key, undo, error, mine, where) {
+  const reason = capturaMessage(error)
+  if (gone || mine !== ticket) {
+    toast.error(
+      __(
+        'A change to the capture of {0} was not saved: {1}',
+        [where, reason],
+        'Captura',
+      ),
+    )
+    return
+  }
+  refusals++
+  undo()
+  refused[key] = reason
+}
+
+// The run of taps ended: its newest answer is the review; a lost answer reads it.
+function settleRun() {
+  if (!runLost && !runAnswer) return settling
+  const lost = runLost
+  const answer = runAnswer
+  runLost = false
+  runAnswer = null
+  settling = lost ? readAfterRun() : Promise.resolve(apply(answer))
+  return settling
+}
+
+async function readAfterRun() {
+  const mine = ticket
+  const from = taps.readFrom()
+  try {
+    const data = await capturaApi('review', { name: props.name })
+    if (mine !== ticket) return
+    // a newer tap is on screen: the read after its run decides
+    if (!taps.isFresh(from)) runLost = true
+    else apply(data)
+  } catch (error) {
+    if (mine !== ticket) return
+    runLost = true
+    asked.value = null
+    problem.value = capturaMessage(error)
+  }
+}
+
+/** The line taps queued so far have landed and their review is on screen. */
+async function afterTaps() {
+  await taps.enqueue(() => {})
+  await settleRun()
+}
+
+/** Patches one line of the review; the undo puts it back unless a later tap changed it again. */
+function patchLine(idx, fields) {
+  const lines = review.value?.lines || []
+  const at = lines.findIndex((l) => l.idx === idx)
+  if (at < 0) return () => {}
+  const before = toRaw(lines[at])
+  const wasChanging = changing[idx]
+  const patched = { ...before, ...fields }
+  lines[at] = patched
+  return () => {
+    const now = review.value?.lines || []
+    const i = now.findIndex((l) => toRaw(l) === patched)
+    if (i < 0) return
+    now[i] = before
+    if (wasChanging === undefined) delete changing[idx]
+    else changing[idx] = wasChanging
+  }
+}
+
+function setSupplier(option) {
+  if (!option?.value) return
+  tap('supplier', 'set_supplier', { supplier: option.value }, () => {
+    const before = toRaw(review.value.supplier)
+    const patched = { ...before, name: option.value, title: option.label }
+    review.value.supplier = patched
+    return () => {
+      if (toRaw(review.value?.supplier) === patched)
+        review.value.supplier = before
+    }
+  })
+}
+
+function dropLine(line, dropped) {
+  const idx = line.idx
+  const state = line.candidates?.length ? 'ask' : 'new'
+  tap(`line:${idx}`, 'drop_line', { idx, dropped: dropped ? 1 : 0 }, () => {
+    const undo = patchLine(
+      idx,
+      dropped
+        ? { state: 'dropped', item_code: null, item_name: null }
+        : { state },
+    )
+    if (dropped) delete changing[idx]
+    return undo
+  })
+}
+
+function setWarehouse(value) {
+  if (!value || !review.value?.warehouse) return
+  tap('warehouse', 'set_warehouse', { warehouse: value }, () => {
+    const before = toRaw(review.value.warehouse)
+    const patched = { ...before, value, reason: null }
+    review.value.warehouse = patched
+    return () => {
+      if (toRaw(review.value?.warehouse) === patched)
+        review.value.warehouse = before
+    }
+  })
+}
+
+// Money: the answer shows as asked (its button spinning, the others off) until the books keep it.
+function answerPayment(choice, account = null) {
+  const args = account ? { choice, account } : { choice }
+  tap('payment', 'answer_payment', args, () => {
+    asked.value = { choice, account }
+    return () => {
+      asked.value = null
+    }
+  })
 }
 
 // A mapped line being changed has no staged proposal: ask what a new item
@@ -1187,10 +1390,22 @@ async function startChange(line) {
   }
 }
 
-async function mapLine(line, itemCode) {
+// «Es este producto»: the line reads as assigned now; what it cost and sells
+// for come with the answer.
+function mapLine(line, itemCode, itemName) {
   if (!itemCode) return
-  const data = await act('map_line', { idx: line.idx, item_code: itemCode })
-  if (data) changing[line.idx] = false
+  const idx = line.idx
+  tap(`line:${idx}`, 'map_line', { idx, item_code: itemCode }, () => {
+    const undo = patchLine(idx, {
+      item_code: itemCode,
+      item_name: itemName || itemCode,
+      state: 'mapped',
+      paid: null,
+      selling: null,
+    })
+    changing[idx] = false
+    return undo
+  })
 }
 
 async function createItem(line) {
@@ -1205,6 +1420,7 @@ async function createItem(line) {
   if (draft.stock_uom && draft.stock_uom !== spec.stock_uom)
     args.stock_uom = draft.stock_uom
   if (line.state === 'mapped') args.replace = 1
+  delete refused[`line:${line.idx}`]
   const data = await act('create_item', args, `create_item:${line.idx}`)
   if (data) changing[line.idx] = false
 }
@@ -1222,12 +1438,21 @@ function savePayment() {
 }
 
 async function createDraft() {
+  // The draft is built from what the worker sees: no line tap before it was
+  // refused or is still unknown.
+  const seen = refusals
+  const landed = () => refusals === seen && !runLost
   // Typed payment details go first, so the draft is built from them.
   if (review.value?.payment && payDirty.value) {
-    const saved = await act('set_payment', paymentArgs())
+    const saved = await act('set_payment', paymentArgs(), 'set_payment', landed)
     if (!saved || !saved.can?.create_draft) return
   }
-  const data = await act('create_draft')
+  const data = await act(
+    'create_draft',
+    {},
+    'create_draft',
+    () => landed() && canCreate.value,
+  )
   // Not created: the review now carries what is still missing (e.g. a
   // warehouse question); it is already on screen.
   if (data?.created) openDraft(data.created)
@@ -1279,12 +1504,20 @@ watch(
     for (const key of Object.keys(changing)) delete changing[key]
     for (const key of Object.keys(previews)) delete previews[key]
     for (const key of Object.keys(drafts)) delete drafts[key]
+    for (const key of Object.keys(refused)) delete refused[key]
+    taps.reset()
+    runAnswer = null
+    runLost = false
+    asked.value = null
     load()
   },
   { immediate: true },
 )
+// Taps still queued go out; a refusal then says so in a toast.
 onBeforeUnmount(() => {
+  gone = true
   ticket++
+  taps.reset()
   window.clearTimeout(timer)
 })
 </script>
