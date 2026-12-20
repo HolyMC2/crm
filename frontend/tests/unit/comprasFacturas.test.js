@@ -671,7 +671,7 @@ describe('comprasFacturas', () => {
       expect(calls('queue')).toHaveLength(1)
     })
 
-    it('a bill registering reads «Registering…» on its row; refused, why and «Resolve», which opens the bill', async () => {
+    it('a bill registering spins in its step’s pill, at that pill’s width; refused, why and «Resolve», which opens the bill', async () => {
       const { upsertRegistration, dismissRegistration } = await import(
         '@/composables/gastosRegistrations'
       )
@@ -691,8 +691,14 @@ describe('comprasFacturas', () => {
       const row = root.querySelector(
         '[data-row-key="Purchase Invoice:PINV-77"]',
       )
-      expect(row.textContent).toContain('Registering…')
-      expect(pill('Purchase Invoice:PINV-77')).toBeNull()
+      // The step's own pill, its word hidden under a spinner: the amount does
+      // not move, and the tray says it in words.
+      const busy = pill('Purchase Invoice:PINV-77')
+      expect(busy.disabled).toBe(true)
+      expect(busy.getAttribute('aria-label')).toContain('Registering…')
+      expect(busy.querySelector('.animate-spin')).toBeTruthy()
+      expect(busy.querySelector('.invisible').textContent).toBe('Register')
+      expect(row.textContent).not.toContain('Registering…')
       upsertRegistration({
         ...entry,
         state: 'failed',

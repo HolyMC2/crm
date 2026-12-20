@@ -2695,6 +2695,9 @@ describe('gastosPages', () => {
       expect(root.textContent).toContain('Review and register')
       expect(calls.filter(([m]) => m === 'start_bill')).toHaveLength(1)
       expect(calls.filter(([m]) => m === 'invoice')).toHaveLength(0)
+      // Its warehouse part is read for the draft, never for «nueva».
+      const almacen = calls.filter(([m]) => m === 'bill_warehouse')
+      expect(almacen.map(([, args]) => args)).toEqual([{ name: 'PI-1' }])
     })
 
     it('a «Facturar» refused goes back to where it was tapped, which says why', async () => {
@@ -3507,7 +3510,7 @@ describe('gastosPages', () => {
       expect(toast.success.mock.calls[0][0]).toContain('Renta Local')
     })
 
-    it('«Registrar» from a list: «Registrando…» before the quick checks answer; their refusal settles it there with why', async () => {
+    it('«Registrar» from a list: «Registrando…» before the quick checks answer; their refusal settles it there with why, and no toast says it again', async () => {
       let answer
       vi.stubGlobal(
         'fetch',
@@ -3545,9 +3548,8 @@ describe('gastosPages', () => {
         state: 'failed',
         message: 'Accounting Period is closed',
       })
-      expect(toast.error.mock.calls[0][0]).toContain(
-        'Accounting Period is closed',
-      )
+      // The row and the tray say it; a toast would be its third copy.
+      expect(toast.error).not.toHaveBeenCalled()
     })
 
     it('a refusal stays until dismissed, with the server sentence', async () => {

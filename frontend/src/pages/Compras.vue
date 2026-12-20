@@ -700,14 +700,23 @@
                   type="button"
                   class="flex min-h-14 shrink-0 items-center pr-4"
                   :aria-label="`${pillOf(row).label}: ${partyOf(row)}`"
-                  :disabled="busyRow === `${pillOf(row).verb}:${row.name}`"
+                  :disabled="
+                    pillOf(row).busy ||
+                    busyRow === `${pillOf(row).verb}:${row.name}`
+                  "
                   data-compras-pill
                   @click="runPill(row)"
                 >
                   <span
-                    class="press inline-flex h-8 items-center whitespace-nowrap rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8"
-                    >{{ pillOf(row).short || pillOf(row).label }}</span
-                  >
+                    class="press relative inline-flex h-8 items-center whitespace-nowrap rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8"
+                    ><span :class="{ invisible: pillOf(row).busy }">{{
+                      pillOf(row).short || pillOf(row).label
+                    }}</span
+                    ><span
+                      v-if="pillOf(row).busy"
+                      class="lucide-loader-circle absolute inset-0 m-auto size-4 animate-spin"
+                      aria-hidden="true"
+                  /></span>
                 </button>
               </div>
               <!-- The focused row's next steps, each with its key (desktop; a phone opens the record). -->
@@ -1016,7 +1025,6 @@ const handoff = reactive({
   title: '',
   reason: '',
 })
-// One request id per pending step: a retry after a lost answer reuses it.
 // The URL is the state: list, search and focused purchase.
 const state = computed(() => queueState(route.query))
 const caps = computed(() => boot.value?.capabilities || {})
@@ -1136,9 +1144,7 @@ function facturaLine(row) {
   return [
     folio ? `${kind} ${row.bill_no}` : kind,
     row.kind === 'factura' && Number(row.docstatus) === 0
-      ? registrationHere(row)?.state === 'queued'
-        ? __('Registering…')
-        : __('Draft', null, 'Compras')
+      ? __('Draft', null, 'Compras')
       : '',
     row.source !== kind ? row.source : '',
   ]
@@ -1192,7 +1198,17 @@ function registrationHere(row) {
 }
 function pillOf(row) {
   const registration = registrationHere(row)?.state
-  if (registration === 'queued') return null
+  // On its way: a spinner in the step's own pill, at its width, so the
+  // amount stays where it was.
+  if (registration === 'queued') {
+    const step = stepPill(row, { bills: facturasCaps.value.bills })
+    return {
+      verb: 'registrando',
+      label: __('Registering…'),
+      short: step?.short || step?.label || __('Register', null, 'Gastos'),
+      busy: true,
+    }
+  }
   if (registration === 'failed')
     return { verb: 'resolver', label: __('Resolve'), short: __('Resolve') }
   return stepPill(row, { bills: facturasCaps.value.bills })
@@ -1613,6 +1629,7 @@ function register() {
   if (!row) return
   registerOpen.value = false
   problem.value = null
+  // Its refusal settles on the row and in the tray (atTap).
   registerInBackground(row, { atTap: true }).catch(() => {})
 }
 

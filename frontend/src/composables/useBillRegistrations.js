@@ -81,11 +81,15 @@ async function queue(doc, method, args, { atTap = false } = {}) {
     sending.delete(name)
     const lost = outcomeUnknown(error)
     if (!lost) requests.delete(key)
-    // Shown since the tap: a refusal settles it with why; a lost answer is
-    // decided by the bill's registration state (none: it did not run).
+    // Shown since the tap: a refusal settles it on the row and in the tray,
+    // with no toast; a lost answer is decided by the bill's registration state
+    // (none: it did not run).
     if (atTap && lost) ensurePolling()
     else if (atTap)
-      settle({ ...entry, state: 'failed', message: problemOf(error).detail })
+      settle(
+        { ...entry, state: 'failed', message: problemOf(error).detail },
+        { quiet: true },
+      )
     throw error
   }
   sending.delete(name)
@@ -254,7 +258,7 @@ async function poll() {
   }
 }
 
-function settle(payload) {
+function settle(payload, { quiet = false } = {}) {
   const row = registrationOf(payload?.name)
   if (!row || row.state !== 'queued') return
   const outcome = {
@@ -269,7 +273,7 @@ function settle(payload) {
   }
   upsertRegistration(outcome)
   announce(outcome)
-  say(outcome)
+  if (!quiet) say(outcome)
   if (outcome.state === 'done')
     setTimeout(() => {
       if (registrationOf(outcome.name)?.state === 'done')

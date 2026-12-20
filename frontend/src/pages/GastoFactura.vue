@@ -1203,9 +1203,9 @@ const almacenRows = computed(() =>
     prices: pricesTo.value,
   }),
 )
-async function loadAlmacen() {
+async function loadAlmacen(name = props.name) {
   try {
-    almacen.value = await loadBillWarehouse(props.name)
+    almacen.value = await loadBillWarehouse(name)
   } catch {
     // Without it the bill still works; the section stays out.
     almacen.value = null
@@ -1356,8 +1356,9 @@ function prepare() {
         paint(result.invoice)
         shownAt = paymentReadFrom()
         loaded.value = true
-        loadAlmacen()
-        prefetchPay()
+        // The route still says «nueva» until the replace below lands.
+        loadAlmacen(result.bill)
+        prefetchPay(result.bill)
       }
       router.replace({ name: route.name, params: { name: result.bill }, query })
     },
@@ -1388,8 +1389,8 @@ watch(saving, (now, was) => was && !now && catchUp())
 // «Pagar» opens filled: its options are read once the bill is on screen, and
 // after a payment as the finger lands on «Pagar».
 const payAllowed = () => actions.value.some((a) => a.key === 'pay' && a.allowed)
-function prefetchPay() {
-  if (payAllowed()) prefetchPayOptions(props.name, doc.value.modified)
+function prefetchPay(name = props.name) {
+  if (payAllowed()) prefetchPayOptions(name, doc.value.modified)
 }
 function warmPay() {
   if (payAllowed()) warmPayOptions(props.name, doc.value.modified)

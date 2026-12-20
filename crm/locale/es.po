@@ -63161,7 +63161,7 @@ msgid "Open"
 msgstr "Abrir"
 #: frontend/src/pages/CompraOrden.vue
 msgid "Confirming {0} got no answer. Open it to check."
-msgstr "La confirmación de {0} no tuvo respuesta. Ábrela para comprobarla."
+msgstr "No hubo respuesta al confirmar la compra de {0}. Ábrela para comprobarlo."
 
 #: frontend/src/pages/GastoFactura.vue
 msgctxt "Gastos"
