@@ -43,8 +43,9 @@
           :subtitle-lines="followUp(r) ? 2 : 1"
           :subtitle-tone="MISSED.includes(r.status) ? 'danger' : ''"
           :data-fresh="live.fresh.value.has(r.name) || undefined"
+          :data-pending="r.pending || undefined"
           data-testid="call-row"
-          @click="openCall(r.name)"
+          @click="openCall(r)"
         >
           <template #leading>
             <span
@@ -71,11 +72,7 @@
           </template>
         </ListRow>
       </div>
-      <Fab
-        :label="__('Registrar llamada')"
-        icon="lucide-phone"
-        @click="logCall"
-      />
+      <Fab :label="__('Registrar llamada')" @click="logCall" />
     </template>
     <template v-else>
       <CallsBoard
@@ -108,12 +105,12 @@
             {{ t.label }}
           </button>
         </div>
-        <button
-          class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+        <Button
+          variant="solid"
+          icon-left="lucide-plus"
+          :label="__('Registrar llamada')"
           @click="logCall"
-        >
-          + {{ __('Registrar llamada') }}
-        </button>
+        />
       </div>
 
       <!-- header: sentence case, the reading order of a call -->
@@ -152,8 +149,9 @@
           class="grid w-full items-center gap-x-3 border-b border-outline-gray-1 px-5 py-2 text-left hover:bg-surface-gray-2"
           :style="`grid-template-columns:${GRID};min-height:52px`"
           :data-fresh="live.fresh.value.has(r.name) || undefined"
+          :data-pending="r.pending || undefined"
           data-testid="call-row"
-          @click="openCall(r.name)"
+          @click="openCall(r)"
         >
           <span
             class="flex size-8 items-center justify-center rounded-full"
@@ -245,13 +243,25 @@
       @close="selectedCall = null"
       @changed="calls.reload()"
     />
+    <RegistrarLlamadaSheet
+      v-if="registrarUsed"
+      v-model:open="registrarOpen"
+      @registrar="registrar"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 import { createListResource } from 'frappe-ui'
-import { useDoctypeModal } from '@/composables/doctypeModal'
 import { isMobile } from '@/composables/breakpoint'
 import CallDetailDrawer from '@/components/doco/calls/CallDetailDrawer.vue'
 import CallsBoard from '@/components/doco/calls/CallsBoard.vue'
@@ -263,6 +273,7 @@ import {
   verdictLine,
   verdictTone,
 } from '@/components/doco/calls/board'
+import { useRegistrarLlamada } from '@/components/doco/calls/registrarLlamada'
 import { openInboxSettings } from '@/components/Inbox/inboxSettings'
 import {
   GOAL,
@@ -275,6 +286,7 @@ import {
 import { globalStore } from '@/stores/global'
 import { useLiveList } from '@/composables/liveList'
 import {
+  Button,
   EmptyState,
   Fab,
   FilterChips,
@@ -290,13 +302,33 @@ import { call } from 'frappe-ui'
 const GRID =
   '32px minmax(140px,1fr) 156px minmax(110px,.8fr) minmax(120px,1.1fr) 96px 80px'
 
-const { showModal } = useDoctypeModal()
+// «Registrar llamada»: the sheet mounts on its first open and closes at the
+// tap; the call is at the top of the list from then on, «Registrando…» until
+// the server keeps it, and one quiet read of the list follows the run.
+const RegistrarLlamadaSheet = defineAsyncComponent(
+  () => import('@/components/doco/calls/RegistrarLlamadaSheet.vue'),
+)
+const registrarUsed = ref(false)
+const registrarOpen = ref(false)
 function logCall() {
-  showModal({
-    doctype: 'CRM Call Log',
-    title: __('Call Log'),
-    callbacks: { afterInsert: () => calls.reload() },
-  })
+  registrarUsed.value = true
+  registrarOpen.value = true
+}
+const registro = useRegistrarLlamada({ reload: () => calls.reload() })
+function registrar(entry) {
+  const docname = entry.args.reference_docname
+  // the title the row will read, known at the tap: no read for it
+  if (docname && entry.label)
+    refNames.value = { ...refNames.value, [docname]: entry.label }
+  registro.registrar(entry)
+}
+// Which calls the view shows: a call logged here joins the open tab's rows.
+function inView(r) {
+  if (focus.value) return false
+  if (tab.value === 'out') return r.type === 'Outgoing'
+  if (tab.value === 'in') return r.type === 'Incoming'
+  if (tab.value === 'missed') return MISSED.includes(r.status)
+  return true
 }
 
 const tab = ref('all')
@@ -370,7 +402,8 @@ const calls = createListResource({
   orderBy: 'start_time desc',
   pageLength: 100,
 })
-const rows = computed(() => calls.data || [])
+const read = computed(() => calls.data || [])
+const rows = computed(() => registro.withLocal(read.value, inView))
 // A call that comes in or a teammate logs shows at once, highlighted.
 const live = useLiveList('CRM Call Log', async () => {
   const before = rows.value.map((r) => r.name)
@@ -437,8 +470,9 @@ const refNames = ref({})
 const NAME_FIELDS = {
   'CRM Deal': ['name', 'lead_name', 'organization'],
   'CRM Lead': ['name', 'lead_name', 'first_name', 'last_name'],
+  Contact: ['name', 'full_name'],
 }
-watch(rows, async (list) => {
+watch(read, async (list) => {
   for (const doctype of Object.keys(NAME_FIELDS)) {
     const names = [
       ...new Set(
@@ -465,6 +499,7 @@ watch(rows, async (list) => {
       for (const row of found || [])
         next[row.name] =
           row.lead_name ||
+          row.full_name ||
           row.organization ||
           [row.first_name, row.last_name].filter(Boolean).join(' ')
       refNames.value = next
@@ -479,7 +514,7 @@ const context = ref({ analysis: {}, shifts: [] })
 const shifts = computed(() => context.value.shifts || [])
 let contextSeq = 0
 async function loadContext() {
-  const names = rows.value.map((r) => r.name)
+  const names = read.value.map((r) => r.name)
   const mine = ++contextSeq
   if (!names.length) return
   try {
@@ -491,7 +526,7 @@ async function loadContext() {
     // Without doco_marketing the page keeps CRM's columns.
   }
 }
-watch(rows, loadContext)
+watch(read, loadContext)
 function info(r) {
   return context.value.analysis?.[r.name] || {}
 }
@@ -513,6 +548,7 @@ function callTitle(r) {
 }
 function callLine(r) {
   return [
+    r.pending && __('Registrando…'),
     r.status && r.status !== 'Completed' && statusLabel(r.status, 'call'),
     refNames.value[r.reference_docname] && formatPhone(phoneOf(r)),
     callWhen(r.start_time),
@@ -529,6 +565,7 @@ function callSub(r) {
   return named ? formatPhone(phoneOf(r)) : r.reference_docname || ''
 }
 function timeLine(r) {
+  if (r.pending) return __('Registrando…')
   const how = MISSED.includes(r.status)
     ? statusLabel(r.status, 'call')
     : Number(r.duration) > 0 && fmtDur(r.duration)
@@ -558,7 +595,8 @@ function dirChip(r) {
     ? 'text-ink-green-8 bg-surface-green-2'
     : 'text-ink-blue-9 bg-surface-blue-1'
 }
-function openCall(name) {
-  selectedCall.value = name
+function openCall(r) {
+  // a call still being saved has nothing to open yet
+  if (!r.pending) selectedCall.value = r.name
 }
 </script>

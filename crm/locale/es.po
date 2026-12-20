@@ -63050,3 +63050,63 @@ msgstr "No se creó la orden: una línea no se guardó. Revísala y vuelve a int
 #: frontend/src/components/doco/inbox/QuoteEditor.vue
 msgid "Orden de venta creada (borrador)."
 msgstr "Orden de venta creada (borrador)."
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Persona o trato"
+msgstr "Persona o trato"
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Sin coincidencias"
+msgstr "Sin coincidencias"
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Quitar"
+msgstr "Quitar"
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Número"
+msgstr "Número"
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Duración"
+msgstr "Duración"
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Escribe minutos y segundos, como 3:20."
+msgstr "Escribe minutos y segundos, como 3:20."
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Notas"
+msgstr "Notas"
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Cancelar"
+msgstr "Cancelar"
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Falta el número"
+msgstr "Falta el número"
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Revisa la duración"
+msgstr "Revisa la duración"
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Entrante o saliente"
+msgstr "Entrante o saliente"
+#: frontend/src/components/doco/calls/RegistrarLlamadaSheet.vue
+msgid "Cómo salió"
+msgstr "Cómo salió"
+#: frontend/src/components/doco/calls/registrarLlamada.js
+msgid "Llamada registrada"
+msgstr "Llamada registrada"
+#: frontend/src/components/doco/calls/registrarLlamada.js
+msgid "No se pudo registrar. Revisa la conexión y vuelve a intentar."
+msgstr "No se pudo registrar. Revisa la conexión y vuelve a intentar."
+#: frontend/src/pages/CallsView.vue
+msgid "Registrando…"
+msgstr "Registrando…"
+#: crm/call_entry.py
+msgid "This call could not be logged. Try again."
+msgstr "No se pudo registrar la llamada. Vuelve a intentar."
+#: crm/call_entry.py
+msgid "Choose whether the call came in or went out, and how it went."
+msgstr "Elige si la llamada entró o salió, y cómo salió."
+#: crm/call_entry.py
+msgid "Write the number of the person you talked to."
+msgstr "Escribe el número de la persona con quien hablaste."
+#: crm/call_entry.py
+msgid "You cannot log a call for this record."
+msgstr "No puedes registrar una llamada en este registro."
+#: crm/call_entry.py
+msgid "Call note"
+msgstr "Nota de llamada"

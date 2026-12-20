@@ -19,7 +19,7 @@ from werkzeug.datastructures import MultiDict
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
-from crm import call_rule, call_team, calls_answer, calls_board, calls_sla, metas
+from crm import call_entry, call_rule, call_team, calls_answer, calls_board, calls_sla, metas
 from crm.integrations import api as integrations_api
 from crm.integrations.twilio import api, twilio_handler
 from crm.integrations.twilio.verification import request_is_authentic
@@ -881,6 +881,90 @@ class TestSummary(unittest.TestCase):
 		self.assertEqual(out["weeks"][1], {"start": "2026-11-23", "incoming": 4, "answered": 1, "missed": 3})
 		self.assertEqual(out["by_hour"][16], {"hour": 16, "answered": 0, "missed": 1, "open": True})
 		self.assertEqual(out["by_hour"][8]["missed"], 1)
+
+
+class TestLogByHand(IntegrationTestCase):
+	"""«Registrar llamada»: the call named after its request, the shop's line, a retry that logs nothing new."""
+
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		frappe.set_user("Administrator")
+		self.request = str(uuid4())
+		self.number = "669" + str(uuid4().int)[:7]
+
+	def _log(self, **kw):
+		args = {
+			"request_id": self.request,
+			"direction": "Outgoing",
+			"outcome": "Completed",
+			"number": self.number,
+			"duration": 200,
+		}
+		args.update(kw)
+		return call_entry.log(**args)
+
+	def test_logs_the_call_now_on_the_shop_line(self):
+		with patch.object(call_entry, "shop_line", return_value=SHOP):
+			row = self._log()
+		doc = frappe.get_doc("CRM Call Log", self.request)
+		self.assertEqual(row["name"], self.request)
+		self.assertEqual(
+			(doc.get("from"), doc.to, doc.type, doc.status), (SHOP, self.number, "Outgoing", "Completed")
+		)
+		self.assertEqual((doc.telephony_medium, doc.caller, doc.duration), ("Manual", "Administrator", 200))
+		self.assertLess(abs((now_datetime() - doc.start_time).total_seconds() - 200), 60)
+
+	def test_an_incoming_call_without_a_line_keeps_the_shop_side_blank(self):
+		with patch.object(call_entry, "shop_line", return_value=""):
+			self._log(direction="Incoming", outcome="No Answer")
+		doc = frappe.get_doc("CRM Call Log", self.request)
+		self.assertEqual((doc.get("from"), doc.to or "", doc.duration or 0), (self.number, "", 0))
+		self.assertEqual(doc.receiver, "Administrator")
+
+	def test_the_same_request_again_logs_nothing_new(self):
+		first = self._log()
+		again = self._log(number="6690000000")
+		self.assertEqual(again["name"], first["name"])
+		self.assertEqual(again["to"], first["to"])
+		self.assertEqual(frappe.db.count("CRM Call Log", {"id": self.request}), 1)
+
+	def test_another_persons_request_is_not_answered(self):
+		self._log()
+		seller = frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": f"vende-{uuid4().hex[:6]}@example.invalid",
+				"first_name": "Vende",
+				"send_welcome_email": 0,
+				"roles": [{"role": "Sales User"}],
+			}
+		).insert(ignore_permissions=True)
+		frappe.set_user(seller.name)
+		self.addCleanup(frappe.set_user, "Administrator")
+		with self.assertRaises(frappe.ValidationError):
+			self._log()
+
+	def test_a_name_in_place_of_the_number_is_refused(self):
+		with self.assertRaises(frappe.ValidationError):
+			self._log(number="MARGARITO")
+		with self.assertRaises(frappe.ValidationError):
+			self._log(request_id="no")
+
+	def test_the_note_is_kept_on_the_call(self):
+		self._log(note="Pidió precio de pantalla")
+		note = frappe.db.get_value("CRM Call Log", self.request, "note")
+		self.assertEqual(frappe.db.get_value("FCRM Note", note, "content"), "Pidió precio de pantalla")
+
+	def test_the_picker_brings_a_contacts_phone(self):
+		contact = frappe.get_doc(
+			{"doctype": "Contact", "first_name": "Ana", "last_name": f"Llamada {uuid4().hex[:6]}"}
+		)
+		contact.append("phone_nos", {"phone": self.number, "is_primary_mobile_no": 1})
+		contact.insert(ignore_permissions=True)
+		[row] = call_entry.people(doctype="Contact", name=contact.name)
+		self.assertEqual((row["label"], row["phone"]), (contact.full_name, self.number))
+		self.assertEqual(call_entry.people(doctype="User", name="Administrator"), [])
+		self.assertEqual(call_entry.people(q="a"), [])
 
 
 SHOP_CALLS_SLA = "6691112233"

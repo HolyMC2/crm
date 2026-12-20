@@ -4,7 +4,29 @@ import frappe
 from frappe import _
 from frappe.utils import cint, now_datetime
 
-from crm import call_team, calls_board
+from crm import call_entry, call_team, calls_board
+
+
+@frappe.whitelist()
+def people(q: str = "", doctype: str = "", name: str = ""):
+	"""«Registrar llamada»'s picker: whom the caller may read, each with a phone."""
+	return call_entry.people(q, doctype, name)
+
+
+@frappe.whitelist(methods=["POST"])
+def log(
+	request_id: str,
+	direction: str,
+	outcome: str,
+	number: str,
+	duration: int | str = 0,
+	note: str = "",
+	reference_doctype: str | None = None,
+	reference_docname: str | None = None,
+):
+	return call_entry.log(
+		request_id, direction, outcome, number, duration, note, reference_doctype, reference_docname
+	)
 
 
 @frappe.whitelist()

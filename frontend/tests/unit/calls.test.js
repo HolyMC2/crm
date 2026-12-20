@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   analysisAction,
   callAgo,
@@ -8,7 +8,8 @@ import {
   SENTIMENT,
   time12,
 } from '@/components/doco/calls/calls'
-import { computed, createApp, defineComponent, h, nextTick } from 'vue'
+import { computed, createApp, defineComponent, h, nextTick, ref } from 'vue'
+import { call as frappeCall, toast } from 'frappe-ui'
 import {
   hourBars,
   namesFor,
@@ -19,6 +20,11 @@ import {
   weekBars,
 } from '@/components/doco/calls/board'
 import CallsBoard from '@/components/doco/calls/CallsBoard.vue'
+import RegistrarLlamadaSheet from '@/components/doco/calls/RegistrarLlamadaSheet.vue'
+import {
+  parseDuration,
+  useRegistrarLlamada,
+} from '@/components/doco/calls/registrarLlamada'
 import {
   buildCadenceScaffold,
   CADENCE_TOUCH_WAITS_HOURS,
@@ -77,6 +83,25 @@ vi.mock('frappe-ui', () => ({
   call: vi.fn(),
   toast: { success: vi.fn() },
 }))
+
+vi.mock('@/components/ui', async (importOriginal) => {
+  const kit = await importOriginal()
+  return {
+    ...kit,
+    BottomSheet: defineComponent({
+      props: { open: Boolean, title: String },
+      setup:
+        (p, { slots }) =>
+        () =>
+          p.open
+            ? h('div', { 'data-sheet': p.title }, [
+                slots.default?.(),
+                slots.actions?.(),
+              ])
+            : null,
+    }),
+  }
+})
 
 vi.mock('@/components/Telephony/TwilioCallUI.vue', () => ({
   __esModule: true,
@@ -406,6 +431,268 @@ describe('callsBoard', () => {
         'Nadie en turno',
       )
     })
+  })
+})
+
+// «Registrar llamada» (RegistrarLlamadaSheet.vue + registrarLlamada.js): the
+// sheet closes at the tap with the call on top of the list, the write queues
+// with a request id, a refusal opens the sheet again as typed.
+describe('registrarLlamada', () => {
+  const cleanups = []
+  beforeEach(() => {
+    frappeCall.mockReset()
+    toast.success.mockReset()
+    localStorage.clear()
+  })
+  afterEach(() => cleanups.splice(0).forEach((c) => c()))
+
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) await nextTick()
+    await new Promise((r) => setTimeout(r, 0))
+    for (let i = 0; i < 4; i++) await nextTick()
+  }
+  // the page's side: the list's rows with the ones logged here on top
+  async function mount() {
+    const reads = []
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp(
+      defineComponent({
+        setup() {
+          const open = ref(true)
+          const registro = useRegistrarLlamada({
+            reload: () => reads.push('list'),
+          })
+          const rows = computed(() => registro.withLocal([]))
+          return () =>
+            h('div', [
+              h(RegistrarLlamadaSheet, {
+                open: open.value,
+                'onUpdate:open': (v) => (open.value = v),
+                onRegistrar: registro.registrar,
+              }),
+              ...rows.value.map((r) =>
+                h(
+                  'p',
+                  {
+                    'data-row': r.name,
+                    'data-pending': r.pending || undefined,
+                  },
+                  [r.to || r.from, r.pending ? ' Registrando…' : ''],
+                ),
+              ),
+            ])
+        },
+      }),
+    )
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(host)
+    cleanups.push(() => {
+      app.unmount()
+      host.remove()
+    })
+    await flush()
+    return { host, reads }
+  }
+  const type = async (host, selector, value) => {
+    const input = host.querySelector(selector)
+    input.value = value
+    input.dispatchEvent(new Event('input'))
+    await flush()
+  }
+  const logs = () =>
+    frappeCall.mock.calls.filter(([m]) => m === 'crm.api.calls.log')
+  const refusal = (text) =>
+    Object.assign(new Error(text), {
+      exc_type: 'ValidationError',
+      messages: [text],
+    })
+  const saved = (args) => ({
+    name: args.request_id,
+    type: args.direction,
+    status: args.outcome,
+    from: '',
+    to: args.number,
+    duration: args.duration,
+    start_time: '2026-12-20 03:40:00',
+  })
+
+  it('closes at the tap with the call on top, still saving, before the server answers', async () => {
+    let answer
+    frappeCall.mockImplementation((method, args) =>
+      method === 'crm.api.calls.log'
+        ? new Promise((resolve) => (answer = () => resolve(saved(args))))
+        : Promise.resolve([]),
+    )
+    const { host, reads } = await mount()
+    await type(host, '[data-llamada-numero]', '669 111 2233')
+    await type(host, '[data-llamada-duracion]', '3:20')
+    host.querySelector('[data-llamada-guardar]').click()
+    await flush()
+    expect(host.querySelector('[data-llamada-registrar]')).toBeNull()
+    const row = host.querySelector('[data-row]')
+    expect(row.textContent).toBe('669 111 2233 Registrando…')
+    expect(row.hasAttribute('data-pending')).toBe(true)
+    expect(logs()).toHaveLength(1)
+    expect(logs()[0][1]).toMatchObject({
+      direction: 'Outgoing',
+      outcome: 'Completed',
+      number: '669 111 2233',
+      duration: 200,
+    })
+    expect(toast.success).not.toHaveBeenCalled()
+    answer()
+    await flush()
+    expect(host.querySelector('[data-row]').hasAttribute('data-pending')).toBe(
+      false,
+    )
+    expect(toast.success).toHaveBeenCalledWith('Llamada registrada')
+    await new Promise((r) => setTimeout(r, 5))
+    expect(reads).toEqual(['list'])
+  })
+
+  it('a refusal takes the call back and opens the sheet as typed, with the reason', async () => {
+    frappeCall.mockImplementation(async (method) => {
+      if (method === 'crm.api.calls.log')
+        throw refusal('Escribe el número de la persona con quien hablaste.')
+      return []
+    })
+    const { host } = await mount()
+    host.querySelector('[data-llamada-chip="Incoming"]').click()
+    host.querySelector('[data-llamada-chip="No Answer"]').click()
+    await type(host, '[data-llamada-numero]', '669 111 2233')
+    await type(host, '[data-llamada-notas]', 'Pidió precio')
+    host.querySelector('[data-llamada-guardar]').click()
+    await flush()
+    expect(host.querySelector('[data-row]')).toBeNull()
+    expect(host.querySelector('[data-llamada-registrar]')).not.toBeNull()
+    expect(host.querySelector('[data-llamada-numero]').value).toBe(
+      '669 111 2233',
+    )
+    expect(host.querySelector('[data-llamada-notas]').value).toBe(
+      'Pidió precio',
+    )
+    expect(
+      host
+        .querySelector('[data-llamada-chip="Incoming"]')
+        .getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(
+      host
+        .querySelector('[data-llamada-chip="No Answer"]')
+        .getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(host.querySelector('[data-llamada-problema]').textContent).toContain(
+      'Escribe el número',
+    )
+  })
+
+  it('a retry keeps the request id; a change makes it another call', async () => {
+    frappeCall.mockImplementation(async (method) => {
+      if (method === 'crm.api.calls.log') throw refusal('No.')
+      return []
+    })
+    const { host } = await mount()
+    await type(host, '[data-llamada-numero]', '669 111 2233')
+    host.querySelector('[data-llamada-guardar]').click()
+    await flush()
+    host.querySelector('[data-llamada-guardar]').click()
+    await flush()
+    await type(host, '[data-llamada-numero]', '669 111 2234')
+    host.querySelector('[data-llamada-guardar]').click()
+    await flush()
+    const ids = logs().map(([, args]) => args.request_id)
+    expect(ids).toHaveLength(3)
+    expect(ids[1]).toBe(ids[0])
+    expect(ids[2]).not.toBe(ids[0])
+  })
+
+  it('a lost answer reads the call back before saying anything', async () => {
+    let kept = null
+    frappeCall.mockImplementation(async (method, args) => {
+      if (method === 'crm.api.calls.log') {
+        kept = saved(args)
+        throw new TypeError('Failed to fetch')
+      }
+      if (method === 'frappe.client.get_list') return [kept]
+      return []
+    })
+    const { host } = await mount()
+    await type(host, '[data-llamada-numero]', '669 111 2233')
+    host.querySelector('[data-llamada-guardar]').click()
+    await flush()
+    const reread = frappeCall.mock.calls.find(
+      ([m]) => m === 'frappe.client.get_list',
+    )
+    expect(reread[1].filters).toEqual({ name: kept.name })
+    expect(host.querySelector('[data-llamada-registrar]')).toBeNull()
+    expect(host.querySelector('[data-row]').hasAttribute('data-pending')).toBe(
+      false,
+    )
+    expect(toast.success).toHaveBeenCalledWith('Llamada registrada')
+  })
+
+  it('a lost answer the call was not kept for opens the sheet again', async () => {
+    frappeCall.mockImplementation(async (method) => {
+      if (method === 'crm.api.calls.log') throw new TypeError('Failed to fetch')
+      return []
+    })
+    const { host } = await mount()
+    await type(host, '[data-llamada-numero]', '669 111 2233')
+    host.querySelector('[data-llamada-guardar]').click()
+    await flush()
+    expect(host.querySelector('[data-row]')).toBeNull()
+    expect(host.querySelector('[data-llamada-problema]').textContent).toContain(
+      'Revisa la conexión',
+    )
+  })
+
+  it('picking someone fills the number and links the call to them', async () => {
+    frappeCall.mockImplementation(async (method, args) => {
+      if (method === 'crm.api.calls.people')
+        return [
+          {
+            doctype: 'Contact',
+            name: 'C-0001',
+            label: 'Ana López',
+            phone: '+526691112233',
+          },
+        ]
+      if (method === 'crm.api.calls.log') return saved(args)
+      return []
+    })
+    const { host } = await mount()
+    expect(host.querySelector('[data-llamada-guardar]').textContent).toContain(
+      'Falta el número',
+    )
+    await type(host, '[data-llamada-buscar]', 'ana')
+    await new Promise((r) => setTimeout(r, 300))
+    await flush()
+    const result = host.querySelector('[data-llamada-resultados] button')
+    expect(result.textContent).toContain('Ana López')
+    result.click()
+    await flush()
+    expect(host.querySelector('[data-llamada-numero]').value).toBe(
+      '+526691112233',
+    )
+    expect(host.querySelector('[data-llamada-persona]').textContent).toContain(
+      'Contacto',
+    )
+    host.querySelector('[data-llamada-guardar]').click()
+    await flush()
+    expect(logs()[0][1]).toMatchObject({
+      number: '+526691112233',
+      reference_doctype: 'Contact',
+      reference_docname: 'C-0001',
+    })
+  })
+
+  it('reads a duration as minutes and seconds', () => {
+    expect(parseDuration('3:20')).toBe(200)
+    expect(parseDuration('3')).toBe(180)
+    expect(parseDuration('')).toBe(0)
+    expect(parseDuration('3:75')).toBeNull()
+    expect(parseDuration('tres')).toBeNull()
   })
 })
 

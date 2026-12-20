@@ -10,7 +10,7 @@
       />
       <Button
         variant="solid"
-        :label="__('Create')"
+        :label="__('Registrar llamada')"
         :iconLeft="LucidePlus"
         @click="createCallLog"
       />
@@ -57,6 +57,11 @@
     v-model="showCallLogDetailModal"
     v-model:callLog="callLog"
   />
+  <RegistrarLlamadaSheet
+    v-if="registrarUsed"
+    v-model:open="registrarOpen"
+    @registrar="registro.registrar"
+  />
 </template>
 
 <script setup>
@@ -68,11 +73,11 @@ import ViewControls from '@/components/ViewControls.vue'
 import CallLogsListView from '@/components/ListViews/CallLogsListView.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import CallLogDetailModal from '@/components/Modals/CallLogDetailModal.vue'
-import { useDoctypeModal } from '@/composables/doctypeModal'
+import { useRegistrarLlamada } from '@/components/doco/calls/registrarLlamada'
 import { getCallLogDetail } from '@/utils/callLog'
 import { useTelemetry } from '@framework/ui'
 import { createResource } from 'frappe-ui'
-import { computed, ref, onMounted } from 'vue'
+import { computed, defineAsyncComponent, ref, onMounted } from 'vue'
 import LucidePlus from '~icons/lucide/plus'
 
 const callLogsListView = ref(null)
@@ -128,20 +133,22 @@ function showCallLog(name) {
   })
 }
 
-const { showModal } = useDoctypeModal()
 const { capture } = useTelemetry()
 
+// The calls page's own sheet: it closes at the tap, the queue saves the call
+// and the list is read again once it is kept.
+const RegistrarLlamadaSheet = defineAsyncComponent(
+  () => import('@/components/doco/calls/RegistrarLlamadaSheet.vue'),
+)
+const registrarUsed = ref(false)
+const registrarOpen = ref(false)
+const registro = useRegistrarLlamada({
+  reload: () => callLogs.value.reload?.(),
+  onSaved: () => capture('call_log_created'),
+})
 function createCallLog() {
-  showModal({
-    doctype: 'CRM Call Log',
-    title: 'Call Log',
-    callbacks: {
-      afterInsert: () => {
-        capture('call_log_created')
-        callLogs.value.reload()
-      },
-    },
-  })
+  registrarUsed.value = true
+  registrarOpen.value = true
 }
 
 const openCallLogFromURL = () => {
