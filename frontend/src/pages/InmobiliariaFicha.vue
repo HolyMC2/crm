@@ -104,7 +104,7 @@
             :carry="carry"
             :header="false"
             :wide="!phone"
-            @changed="load"
+            @changed="changed"
           />
           <RecordActivity
             v-if="data.doctype && data.name"
@@ -197,6 +197,12 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+// A step paints the record it carries (its next state at the tap, then the
+// app's answer) without reading it again; anything else reads it.
+function changed(update) {
+  if (update?.ficha) data.value = update.ficha
+  else load()
 }
 watch(
   () => [props.tipo, props.name],

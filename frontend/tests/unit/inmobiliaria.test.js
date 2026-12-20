@@ -7,7 +7,7 @@ import {
   it,
   vi,
 } from 'vitest'
-import { createApp, h, render } from 'vue'
+import { createApp, h, nextTick, ref, render } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { call, toast } from 'frappe-ui'
 import FichaView from '@/components/inmobiliaria/FichaView.vue'
@@ -37,6 +37,22 @@ vi.mock('frappe-ui', async (importOriginal) =>
           Button: {
             props: ['label'],
             setup: (props) => () => h('button', props.label),
+          },
+        }
+      },
+      inmobiliariaAlToque: async () => {
+        const { h } = await import('vue')
+        return {
+          call: vi.fn(),
+          toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+          Button: {
+            props: ['label', 'loading'],
+            setup: (props) => () =>
+              h(
+                'button',
+                { 'aria-busy': props.loading || undefined },
+                props.label,
+              ),
           },
         }
       },
@@ -473,6 +489,325 @@ describe('inmobiliariaExternalLink', () => {
       const otra = root.querySelector('[data-accion="otra"]')
       expect(otra.hasAttribute('href')).toBe(false)
       expect(otra.hasAttribute('target')).toBe(false)
+    })
+  })
+})
+
+describe('inmobiliariaAlToque', () => {
+  beforeAll(() => useStubs('inmobiliariaAlToque'))
+
+  const PASO = 'inmobiliaria.api.shell.paso'
+  const NO =
+    'Solo se bloquean unidades disponibles. La unidad U-1 está apartada.'
+  // A refusal as frappe-ui hands it over: the status and the app's own words.
+  const refusal = (status = 417) =>
+    Object.assign(new Error('ValidationError'), {
+      status,
+      exc_type: 'ValidationError',
+      messages: [NO],
+    })
+  const lostAnswer = () => new TypeError('Failed to fetch')
+  function deferred() {
+    let resolve, reject
+    const promise = new Promise((ok, no) => {
+      resolve = ok
+      reject = no
+    })
+    return { promise, resolve, reject }
+  }
+
+  // Steps as inmobiliaria.api.shell builds them: `cambio` marks a plain one.
+  const escriturar = {
+    id: 'escriturar',
+    etiqueta: 'Pasar a escriturar',
+    tipo: 'primary',
+    habilitada: true,
+    metodo: 'inmobiliaria.api.acciones.marcar_por_escriturar',
+    args: { venta: 'V-1' },
+    campos: [],
+    exito: 'Lista para escriturar.',
+    cambio: {
+      estado: 'Por escriturar',
+      etiqueta: 'Por escriturar',
+      tono: 'info',
+    },
+  }
+  const bloquear = {
+    id: 'bloquear',
+    etiqueta: 'Bloquear',
+    tipo: 'default',
+    habilitada: true,
+    metodo: 'inmobiliaria.api.acciones.bloquear_unidad',
+    args: { unidad: 'U-1' },
+    campos: [
+      {
+        fieldname: 'motivo',
+        label: 'Motivo',
+        fieldtype: 'Small Text',
+        reqd: true,
+      },
+    ],
+    exito: 'Unidad bloqueada.',
+    cambio: { estado: 'Bloqueada', etiqueta: 'Bloqueada', tono: 'danger' },
+  }
+  const recordatorio = {
+    id: 'recordatorio',
+    etiqueta: 'Enviar recordatorio de pago',
+    tipo: 'default',
+    habilitada: true,
+    metodo: 'inmobiliaria.api.cobranza.enviar_recordatorio',
+    args: { venta: 'V-2' },
+    externo: 'whatsapp_url',
+    cambio: null,
+  }
+  const venta = (name, acciones, estatus = 'Promesa firmada') => ({
+    tipo: 'venta',
+    tipo_label: 'Venta inmobiliaria',
+    titulo: 'Ana López',
+    doctype: 'Venta Inmobiliaria',
+    name,
+    estatus: { label: estatus, tone: 'info' },
+    secciones: [],
+    acciones,
+  })
+  const unidad = (name, acciones, estatus = 'Disponible') => ({
+    tipo: 'unidad',
+    tipo_label: 'Unidad inmobiliaria',
+    titulo: 'Departamento 1001',
+    doctype: 'Unidad Inmobiliaria',
+    name,
+    estatus: { label: estatus, tone: 'success' },
+    secciones: [],
+    acciones,
+  })
+
+  describe('a plain step of an Inmobiliaria ficha answers at the tap', () => {
+    let app, root, ficha, changes
+    beforeEach(() => {
+      vi.clearAllMocks()
+      call.mockReset()
+    })
+    afterEach(() => {
+      app?.unmount()
+      root?.remove()
+      app = root = ficha = changes = null
+    })
+    // The ficha as the page holds it: what `changed` carries is painted.
+    async function mountFicha(inicial) {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/:rest(.*)*', component: { render: () => null } }],
+      })
+      await router.push(`/inmobiliaria/${inicial.tipo}/${inicial.name}`)
+      await router.isReady()
+      ficha = ref(inicial)
+      changes = []
+      root = document.createElement('div')
+      document.body.append(root)
+      app = createApp({
+        render: () =>
+          h(FichaView, {
+            ficha: ficha.value,
+            onChanged: (update) => {
+              changes.push(update)
+              if (update?.ficha) ficha.value = update.ficha
+            },
+          }),
+      })
+      app.config.globalProperties.__ = (text) => text
+      app.use(router)
+      app.mount(root)
+    }
+    const $ = (selector) => document.body.querySelector(selector)
+    const chip = () =>
+      root.querySelector('[data-testid="inmo-ficha"] header').textContent
+    const problem = () =>
+      root.querySelector('[data-testid="inmo-accion-problema"]')
+
+    it('«Pasar a escriturar» shows «Por escriturar» before the app answers; the answer paints the record it carries and nothing is read again', async () => {
+      const answer = deferred()
+      call.mockImplementation((method) =>
+        method === PASO ? answer.promise : Promise.reject(refusal()),
+      )
+      await mountFicha(venta('V-1', [escriturar]))
+      root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
+      await nextTick()
+
+      // At the tap: the next state, where the step was and in the record's chip.
+      expect(
+        root.querySelector('[data-testid="inmo-paso-guardando"]').textContent,
+      ).toContain('Por escriturar')
+      expect(
+        root.querySelector('[data-testid="inmo-siguiente-paso"]'),
+      ).toBeNull()
+      expect(chip()).toContain('Por escriturar')
+      expect(call).toHaveBeenCalledTimes(1)
+      expect(call).toHaveBeenCalledWith(PASO, {
+        tipo: 'venta',
+        name: 'V-1',
+        accion: 'escriturar',
+        valores: {},
+        request_id: expect.any(String),
+      })
+      expect(toast.success).not.toHaveBeenCalled()
+
+      const after = venta(
+        'V-1',
+        [
+          {
+            id: 'escritura',
+            etiqueta: 'Registrar escritura',
+            tipo: 'primary',
+            habilitada: true,
+          },
+        ],
+        'Por escriturar',
+      )
+      answer.resolve({ respuesta: null, ficha: after })
+      await vi.waitFor(() =>
+        expect(changes.at(-1)).toEqual({ ficha: after, saved: true }),
+      )
+      await nextTick()
+      expect(
+        root.querySelector('[data-testid="inmo-paso-guardando"]'),
+      ).toBeNull()
+      expect(
+        root.querySelector('[data-testid="inmo-siguiente-paso"]').textContent,
+      ).toContain('Registrar escritura')
+      expect(toast.success).toHaveBeenCalledWith('Lista para escriturar.')
+      // the record came with the answer: no read of the ficha after it
+      expect(call).toHaveBeenCalledTimes(1)
+    })
+
+    it('a step that sends something keeps its spinner until the app answers', async () => {
+      const answer = deferred()
+      call.mockImplementation(() => answer.promise)
+      const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+      await mountFicha(venta('V-2', [recordatorio]))
+      root.querySelector('[data-accion="recordatorio"]').click()
+      await nextTick()
+      const button = root.querySelector('[data-accion="recordatorio"]')
+      expect(button.querySelector('.animate-spin')).not.toBeNull()
+      expect(
+        root.querySelector('[data-testid="inmo-paso-guardando"]'),
+      ).toBeNull()
+      expect(chip()).toContain('Promesa firmada')
+      expect(changes).toEqual([])
+      expect(call).toHaveBeenCalledWith(recordatorio.metodo, { venta: 'V-2' })
+      answer.resolve({ whatsapp_url: 'https://wa.me/5215512345678' })
+      await vi.waitFor(() => expect(open).toHaveBeenCalled())
+      open.mockRestore()
+    })
+
+    it('a refusal brings the record back as it was, with the app’s words on its line', async () => {
+      call.mockImplementation(() => Promise.reject(refusal()))
+      const before = venta('V-3', [escriturar])
+      await mountFicha(before)
+      root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
+      await vi.waitFor(() => expect(problem()).not.toBeNull())
+      expect(problem().textContent).toContain(NO)
+      expect(chip()).toContain('Promesa firmada')
+      expect(changes.at(-1)).toEqual({ ficha: before })
+      expect(
+        root.querySelector('[data-testid="inmo-paso-guardando"]'),
+      ).toBeNull()
+      expect(
+        root.querySelector('[data-testid="inmo-siguiente-paso"]'),
+      ).not.toBeNull()
+      // the app's reasoned «no» meets the same request again: no «Reintentar»
+      expect(problem().textContent).not.toContain('Reintentar')
+      // the refusal itself says what happened: nothing is read after it
+      expect(call).toHaveBeenCalledTimes(1)
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it('a lost answer reads the record before it says anything: a step the app kept shows as kept', async () => {
+      const kept = venta('V-4', [], 'Por escriturar')
+      call.mockImplementation((method) =>
+        method === PASO ? Promise.reject(lostAnswer()) : Promise.resolve(kept),
+      )
+      await mountFicha(venta('V-4', [escriturar]))
+      root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
+      await vi.waitFor(() =>
+        expect(changes.at(-1)).toEqual({ ficha: kept, saved: true }),
+      )
+      expect(call.mock.calls.map(([method]) => method)).toEqual([
+        PASO,
+        'inmobiliaria.api.shell.ficha',
+      ])
+      expect(call.mock.calls[1][1]).toEqual({ tipo: 'venta', name: 'V-4' })
+      expect(problem()).toBeNull()
+      expect(toast.success).toHaveBeenCalledWith('Lista para escriturar.')
+    })
+
+    it('a lost answer the record does not show is told with «Reintentar», which sends the same request again', async () => {
+      const before = venta('V-5', [escriturar])
+      let pasos = 0
+      call.mockImplementation((method) => {
+        if (method !== PASO) return Promise.resolve(before)
+        pasos++
+        return pasos === 1
+          ? Promise.reject(lostAnswer())
+          : Promise.resolve({
+              respuesta: null,
+              ficha: venta('V-5', [], 'Por escriturar'),
+            })
+      })
+      await mountFicha(before)
+      root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
+      await vi.waitFor(() => expect(problem()).not.toBeNull())
+      expect(chip()).toContain('Promesa firmada')
+      const retry = [...problem().querySelectorAll('button')].find(
+        (b) => b.textContent.trim() === 'Reintentar',
+      )
+      retry.click()
+      await vi.waitFor(() => expect(chip()).toContain('Por escriturar'))
+      const sent = call.mock.calls.filter(([method]) => method === PASO)
+      expect(sent).toHaveLength(2)
+      expect(sent[1][1].request_id).toBe(sent[0][1].request_id)
+    })
+
+    it('«Bloquear»: the sheet closes at the tap with «Bloqueada» on the record; refused, «Reintentar» opens it again as typed, with why', async () => {
+      const answer = deferred()
+      call.mockImplementation(() => answer.promise)
+      await mountFicha(unidad('U-1', [bloquear]))
+      root.querySelector('[data-accion="bloquear"]').click()
+      await vi.waitFor(() =>
+        expect($('[data-testid="inmo-accion-form"]')).not.toBeNull(),
+      )
+      const motivo = $('#inmo-motivo')
+      motivo.value = 'Obra en el piso'
+      motivo.dispatchEvent(new Event('input'))
+      $('[data-testid="inmo-accion-form"]').requestSubmit()
+      await nextTick()
+
+      expect(call).toHaveBeenCalledWith(PASO, {
+        tipo: 'unidad',
+        name: 'U-1',
+        accion: 'bloquear',
+        valores: { motivo: 'Obra en el piso' },
+        request_id: expect.any(String),
+      })
+      expect(
+        root.querySelector('[data-testid="inmo-paso-guardando"]').textContent,
+      ).toContain('Bloqueada')
+      expect(chip()).toContain('Bloqueada')
+      await vi.waitFor(() =>
+        expect($('[data-testid="inmo-accion-form"]')).toBeNull(),
+      )
+
+      answer.reject(refusal())
+      await vi.waitFor(() => expect(problem()).not.toBeNull())
+      expect(chip()).toContain('Disponible')
+      expect(problem().textContent).toContain(NO)
+      ;[...problem().querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Reintentar')
+        .click()
+      await vi.waitFor(() =>
+        expect($('[data-testid="inmo-accion-form"]')).not.toBeNull(),
+      )
+      expect($('#inmo-motivo').value).toBe('Obra en el piso')
+      expect($('[data-testid="inmo-accion-form"]').textContent).toContain(NO)
     })
   })
 })

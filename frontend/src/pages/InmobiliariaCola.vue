@@ -175,7 +175,7 @@
           v-if="ficha"
           :ficha="ficha"
           :carry="carry"
-          @changed="refresh"
+          @changed="changed"
         />
         <EmptyState
           v-else-if="fichaProblem"
@@ -395,6 +395,13 @@ function cerrarFicha() {
 function refresh() {
   load()
   loadFicha()
+}
+// A step paints the record it carries without reading it again; the list
+// reads once the app kept the step, since the record may leave this queue.
+function changed(update) {
+  if (!update?.ficha) return refresh()
+  ficha.value = update.ficha
+  if (update.saved) load({ keep: true })
 }
 
 // A teammate's change to one of this queue's records shows without a reload;

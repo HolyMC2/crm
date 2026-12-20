@@ -106,8 +106,10 @@ const props = defineProps({
   required: { type: Boolean, default: false },
   /** The app says this worker may add a missing supplier (Frappe permission). */
   crear: { type: Boolean, default: false },
+  /** The person already picked for `modelValue` (a sheet opened again as typed). */
+  elegido: { type: Object, default: null },
 })
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'elegido'])
 
 const PLACEHOLDER = {
   cliente: 'Nombre del cliente',
@@ -116,7 +118,11 @@ const PLACEHOLDER = {
 }
 const text = ref('')
 const options = ref([])
-const chosen = ref(null)
+const chosen = ref(
+  props.elegido?.value && props.elegido.value === props.modelValue
+    ? props.elegido
+    : null,
+)
 const loading = ref(false)
 const searchProblem = ref('')
 let timer = null
@@ -168,6 +174,7 @@ function choose(option) {
   options.value = []
   text.value = ''
   emit('update:modelValue', option.value)
+  emit('elegido', option)
 }
 const adding = ref(false)
 const addProblem = ref('')

@@ -94,66 +94,93 @@
             {{ valueText(ficha.hero) }}
           </p>
         </div>
-        <template v-if="primary">
-          <component
-            :is="
-              primary.url && primary.habilitada
-                ? linkTag(primary.url)
-                : NativeButton
-            "
-            v-bind="
-              primary.url && primary.habilitada
-                ? actionProps(primary)
-                : { type: 'button' }
-            "
-            :class="[FILLED, !primary.habilitada && DISABLED]"
-            :aria-disabled="!primary.habilitada || undefined"
-            :aria-busy="running === primary.id || undefined"
-            data-testid="inmo-siguiente-paso"
-            @click="(e) => act(primary, e)"
+        <!-- A plain step being saved: its next state where the steps were, in
+           their height, until the app answers with the record's next steps. -->
+        <div
+          v-if="savingStep"
+          class="flex items-start"
+          :style="{ minHeight: `${savingStep.alto}px` }"
+        >
+          <p
+            class="flex min-h-12 items-center gap-2 text-base-medium text-ink-gray-8"
+            role="status"
+            data-testid="inmo-paso-guardando"
           >
             <span
-              v-if="running === primary.id"
-              class="lucide-loader-circle size-5 animate-spin"
+              class="lucide-loader-circle size-5 animate-spin text-ink-gray-6"
               aria-hidden="true"
             />
-            {{ primary.etiqueta }}
-          </component>
-          <Blocked :accion="primary" />
-        </template>
-        <!-- Beside it, the other steps that move the record on (at most two);
-           every action, and the ones that cancel, wait behind the bolt. -->
-        <div v-if="inline.length" class="flex flex-wrap gap-2">
-          <component
-            :is="a.url && a.habilitada ? linkTag(a.url) : NativeButton"
-            v-for="a in inline"
-            :key="a.id"
-            v-bind="a.url && a.habilitada ? actionProps(a) : { type: 'button' }"
-            :class="[TONAL, !a.habilitada && DISABLED]"
-            :aria-disabled="!a.habilitada || undefined"
-            :title="a.habilitada ? undefined : a.motivo"
-            :data-accion="a.id"
-            @click="(e) => act(a, e)"
-          >
-            <span
-              v-if="running === a.id"
-              class="lucide-loader-circle size-5 animate-spin"
-              aria-hidden="true"
-            />
-            <span
-              v-else-if="a.id === 'whatsapp'"
-              class="lucide-message-circle size-5"
-              aria-hidden="true"
-            />
-            {{ a.etiqueta }}
-          </component>
+            {{ savingStep.etiqueta }}
+          </p>
         </div>
-        <Blocked
-          v-for="a in inline.filter((x) => !x.habilitada)"
-          :key="`m-${a.id}`"
-          :accion="a"
-          secundaria
-        />
+        <div
+          v-else-if="primary || inline.length"
+          ref="steps"
+          class="flex flex-col gap-3"
+        >
+          <template v-if="primary">
+            <component
+              :is="
+                primary.url && primary.habilitada
+                  ? linkTag(primary.url)
+                  : NativeButton
+              "
+              v-bind="
+                primary.url && primary.habilitada
+                  ? actionProps(primary)
+                  : { type: 'button' }
+              "
+              :class="[FILLED, !primary.habilitada && DISABLED]"
+              :aria-disabled="!primary.habilitada || undefined"
+              :aria-busy="running === primary.id || undefined"
+              data-testid="inmo-siguiente-paso"
+              @click="(e) => act(primary, e)"
+            >
+              <span
+                v-if="running === primary.id"
+                class="lucide-loader-circle size-5 animate-spin"
+                aria-hidden="true"
+              />
+              {{ primary.etiqueta }}
+            </component>
+            <Blocked :accion="primary" />
+          </template>
+          <!-- Beside it, the other steps that move the record on (at most two);
+             every action, and the ones that cancel, wait behind the bolt. -->
+          <div v-if="inline.length" class="flex flex-wrap gap-2">
+            <component
+              :is="a.url && a.habilitada ? linkTag(a.url) : NativeButton"
+              v-for="a in inline"
+              :key="a.id"
+              v-bind="
+                a.url && a.habilitada ? actionProps(a) : { type: 'button' }
+              "
+              :class="[TONAL, !a.habilitada && DISABLED]"
+              :aria-disabled="!a.habilitada || undefined"
+              :title="a.habilitada ? undefined : a.motivo"
+              :data-accion="a.id"
+              @click="(e) => act(a, e)"
+            >
+              <span
+                v-if="running === a.id"
+                class="lucide-loader-circle size-5 animate-spin"
+                aria-hidden="true"
+              />
+              <span
+                v-else-if="a.id === 'whatsapp'"
+                class="lucide-message-circle size-5"
+                aria-hidden="true"
+              />
+              {{ a.etiqueta }}
+            </component>
+          </div>
+          <Blocked
+            v-for="a in inline.filter((x) => !x.habilitada)"
+            :key="`m-${a.id}`"
+            :accion="a"
+            secundaria
+          />
+        </div>
         <!-- An action that failed: the worker stays here, reads why, and tries
            again or carries on with the record. -->
         <div
@@ -171,7 +198,7 @@
               v-if="actionProblem.reintentar"
               type="button"
               :class="TONAL"
-              @click="act(actionProblem.accion)"
+              @click="retry(actionProblem)"
             >
               Reintentar
             </button>
@@ -359,19 +386,46 @@
       :doctype="ficha.doctype"
       :name="ficha.name"
       :subtitle="ficha.titulo"
+      :al-toque="alToque(sheetAccion)"
+      :valores="sheetValores"
+      :problema="sheetProblema"
       @done="done"
+      @paso="({ accion, valores }) => step(accion, valores)"
     />
   </article>
 </template>
 
+<script>
+import { reactive } from 'vue'
+import { useTapWrites } from '@/composables/useTapWrites'
+
+// One queue for the plain steps of every ficha: a step shows its next state at
+// the tap and its write waits for the one before it to end.
+const writes = useTapWrites()
+// record (doctype:name) → the step it is saving: { etiqueta, alto }
+const saving = reactive(new Map())
+// The last step whose answer did not settle it, as sent (record, step, values):
+// sent again as it was, it keeps its request id, which `paso` answers once.
+let again = null
+</script>
+
 <script setup>
-import { computed, defineAsyncComponent, h, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  h,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { ListRow, StatusChip } from '@/components/ui'
 import AccionSheet from '@/components/inmobiliaria/AccionSheet.vue'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import { leaveTo } from '@/composables/leavePage'
+import { newRequestId } from '@/composables/useTapWrites'
+import { httpStatus } from '@/utils/errorText'
 import {
   NativeButton,
   SIN_METODO,
@@ -400,6 +454,10 @@ const props = defineProps({
   /** Desktop page: the record on the left, its connections beside it. */
   wide: { type: Boolean, default: false },
 })
+// `changed`: the record moved on. With `{ ficha }` it is the record to show (a
+// step's next state at the tap, the app's answer, or the record put back after
+// a refusal) and nothing is read; `saved` when the app kept the step, so a list
+// beside it reads again. Without it the screen reads the record again.
 const emit = defineEmits(['changed'])
 const route = useRoute()
 const router = useRouter()
@@ -541,16 +599,24 @@ function actionProps(a) {
 
 const sheetOpen = ref(false)
 const sheetAccion = ref(null)
+// A step's sheet opened again on what was typed, with why it did not go.
+const sheetValores = ref(null)
+const sheetProblema = ref('')
 const running = ref('')
-// The last action that failed here: { accion, etiqueta, texto, reintentar }.
+// The last action that failed here: { accion, etiqueta, texto, reintentar, valores }.
 const actionProblem = ref(null)
+const recordKey = (f) => `${f?.doctype}:${f?.name}`
+// Another record clears it; the same one painted again (its answer, a refusal
+// putting it back, a live read) keeps it.
 watch(
-  () => props.ficha,
+  () => recordKey(props.ficha),
   () => (actionProblem.value = null),
 )
-function openSheet(accion) {
+function openSheet(accion, { valores = null, problema = '' } = {}) {
   actionProblem.value = null
   sheetAccion.value = accion
+  sheetValores.value = valores
+  sheetProblema.value = problema
   sheetOpen.value = true
 }
 function refreshFicha() {
@@ -641,13 +707,34 @@ defineExpose({
   openTools: () => (toolsOpen.value = true),
 })
 
+// A step the app marks as a plain change of state (`cambio`, never one that
+// sends something) answers at the tap; the rest wait for the app's answer.
+function alToque(accion) {
+  return !!(accion?.cambio && accion.metodo && props.ficha.tipo)
+}
+const savingStep = computed(() => saving.get(recordKey(props.ficha)) || null)
+// The steps' block, measured at the tap so the record keeps its height.
+const steps = ref(null)
+let alive = true
+onBeforeUnmount(() => (alive = false))
+const onThisRecord = (before) =>
+  alive && recordKey(props.ficha) === recordKey(before)
+// No answer came back (no connection, a server fault): the step may be saved.
+const answerLost = (error) => {
+  const status = httpStatus(error)
+  return !status || status >= 500
+}
+const hasSheet = (accion) => !!(accion.campos?.length || accion.confirmar)
+
 async function act(accion, event) {
   if (!accion.habilitada) {
     event?.preventDefault()
     return
   }
   if (accion.url) return // a link: the router or the browser follows it
-  if (accion.campos?.length || accion.confirmar) return openSheet(accion)
+  if (savingStep.value) return // the record's next steps come with its answer
+  if (hasSheet(accion)) return openSheet(accion)
+  if (alToque(accion)) return step(accion)
   if (running.value) return
   actionProblem.value = null
   if (!accion.metodo) {
@@ -682,15 +769,97 @@ function done({ accion, answer }) {
     // Back from the other tab, the worker finds the record as it is now.
     return refreshFicha()
   }
-  const next = accion.abrir && answer?.[accion.abrir]
   if (accion.exito) toast.success(accion.exito)
   advise(answer)
-  if (next) {
-    const link = linkOf(next)
-    if (link.to) return router.push(withCarry(link.to))
-    if (link.href) return leaveTo(link.href)
+  if (!follow(accion, answer)) emit('changed')
+}
+
+// Opens the screen an answer names (`abrir`: the new hold, the sale); false
+// when it names none.
+function follow(accion, answer) {
+  const link = linkOf(accion.abrir && answer?.[accion.abrir])
+  if (link.to) router.push(withCarry(link.to))
+  else if (link.href) leaveTo(link.href)
+  else return false
+  return true
+}
+
+// A plain step: the record shows its next state at once and the write waits
+// its turn in the queue, with a request id per tap. The answer carries the
+// record as the app left it; a refusal puts it back with the app's words.
+function step(accion, valores = {}) {
+  const before = props.ficha
+  const key = recordKey(before)
+  if (saving.has(key)) return
+  actionProblem.value = null
+  const sent = JSON.stringify([key, accion.id, valores])
+  const requestId = again?.sent === sent ? again.requestId : newRequestId()
+  again = null
+  saving.set(key, {
+    etiqueta: accion.cambio.etiqueta,
+    alto: steps.value?.offsetHeight || 0,
+  })
+  emit('changed', {
+    ficha: {
+      ...before,
+      estatus: { label: accion.cambio.etiqueta, tone: accion.cambio.tono },
+    },
+  })
+  const where = { tipo: before.tipo, name: before.name }
+  return writes.enqueue(async () => {
+    let answer = null
+    let error = null
+    try {
+      answer = await inmobiliariaApi('paso', {
+        ...where,
+        accion: accion.id,
+        valores,
+        request_id: requestId,
+      })
+    } catch (e) {
+      error = e
+    }
+    let now = answer?.ficha || null
+    // A lost answer is no refusal yet: the record says whether the step went.
+    if (error && answerLost(error)) {
+      now = await inmobiliariaApi('ficha', where).catch(() => null)
+      if (now && now.estatus?.label !== before.estatus?.label) error = null
+    }
+    saving.delete(key)
+    if (error)
+      return refused({ accion, before, valores, error, now, sent, requestId })
+    if (accion.exito) toast.success(accion.exito)
+    advise(answer?.respuesta)
+    if (!onThisRecord(before) || follow(accion, answer?.respuesta)) return
+    emit('changed', now ? { ficha: now, saved: true } : undefined)
+  })
+}
+
+function refused({ accion, before, valores, error, now, sent, requestId }) {
+  const lost = answerLost(error)
+  if (lost) again = { sent, requestId }
+  const texto = problemText(error)
+  if (!onThisRecord(before)) return toast.error(`${accion.etiqueta}: ${texto}`)
+  emit('changed', { ficha: now || before })
+  actionProblem.value = {
+    accion,
+    etiqueta: accion.etiqueta,
+    texto,
+    // a lost answer goes again as it was; a refused sheet opens as typed
+    reintentar: lost || hasSheet(accion),
+    valores,
   }
-  emit('changed')
+}
+
+function retry(problem) {
+  const accion = problem.accion
+  if (!alToque(accion)) return act(accion)
+  if (hasSheet(accion))
+    return openSheet(accion, {
+      valores: problem.valores,
+      problema: problem.texto,
+    })
+  return step(accion, problem.valores || {})
 }
 
 // What the app warns about in an action's answer, all of it and in its own

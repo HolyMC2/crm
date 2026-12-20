@@ -59,6 +59,8 @@
           :tipo="campo.busqueda"
           :required="campo.reqd"
           :crear="campo.crear"
+          :elegido="elegidos[campo.fieldname]"
+          @elegido="(o) => (elegidos[campo.fieldname] = o)"
         />
         <div
           v-else-if="campo.fieldtype === 'Attach'"
@@ -171,8 +173,13 @@ const props = defineProps({
   doctype: { type: String, default: '' },
   name: { type: String, default: '' },
   subtitle: { type: String, default: '' },
+  /** A plain step (FichaView `alToque`): the sheet hands its values over (`paso`) and closes at the tap. */
+  alToque: { type: Boolean, default: false },
+  /** What was typed when the sheet opens again after a step did not go, and why. */
+  valores: { type: Object, default: null },
+  problema: { type: String, default: '' },
 })
-const emit = defineEmits(['update:open', 'done'])
+const emit = defineEmits(['update:open', 'done', 'paso'])
 
 const INPUT =
   'min-h-11 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 text-base text-ink-gray-9 focus:border-outline-gray-4 focus:outline-none'
@@ -182,6 +189,8 @@ const PILL =
 const values = reactive({})
 const uploading = reactive({})
 const fileNames = reactive({})
+// The person each picker chose, so a sheet opened again as typed shows them.
+const elegidos = reactive({})
 const busy = ref(false)
 const error = ref('')
 const busyUpload = computed(() => Object.values(uploading).some(Boolean))
@@ -192,9 +201,12 @@ watch(
     if (!props.open || !props.accion) return
     for (const key of Object.keys(values)) delete values[key]
     for (const key of Object.keys(fileNames)) delete fileNames[key]
+    for (const key of Object.keys(elegidos))
+      if (elegidos[key]?.value !== props.valores?.[key]) delete elegidos[key]
     for (const campo of props.accion.campos || [])
-      values[campo.fieldname] = campo.default ?? ''
-    error.value = ''
+      values[campo.fieldname] =
+        props.valores?.[campo.fieldname] ?? campo.default ?? ''
+    error.value = props.problema
   },
   { immediate: true },
 )
@@ -260,12 +272,18 @@ async function submit() {
     error.value = `Falta «${missing.label}».`
     return
   }
+  const typed = {}
+  for (const [key, value] of Object.entries(values))
+    if (value !== '' && value !== null) typed[key] = value
+  if (props.alToque) {
+    emit('paso', { accion, valores: typed })
+    emit('update:open', false)
+    return
+  }
   busy.value = true
   error.value = ''
   try {
-    const args = { ...(accion.args || {}) }
-    for (const [key, value] of Object.entries(values))
-      if (value !== '' && value !== null) args[key] = value
+    const args = { ...(accion.args || {}), ...typed }
     const answer = await inmobiliariaApi(accion.metodo, args)
     emit('done', { accion, answer })
     emit('update:open', false)
