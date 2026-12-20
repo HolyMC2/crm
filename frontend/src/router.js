@@ -1881,6 +1881,16 @@ const routes = [
     },
   },
   {
+    path: '/ventas/suscripciones',
+    name: 'VentasSuscripciones',
+    component: () => import('@/pages/SuscripcionesVentas.vue'),
+    meta: {
+      app: 'ventas',
+      title: 'Suscripciones y contratos',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/deal/:dealId',
     redirect: legacyDealRedirect,
   },
