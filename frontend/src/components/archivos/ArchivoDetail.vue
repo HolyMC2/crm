@@ -551,6 +551,10 @@
               )
             }}
           </p>
+          <!-- Why «Archivar» or «Volver a revisar» did not go in, beside them -->
+          <div v-if="statusProblem" ref="statusGuard">
+            <ArchivoGuard :state="statusProblem" @action="onGuardAction" />
+          </div>
           <div
             v-if="doc.can_edit"
             class="flex flex-wrap gap-2"
@@ -648,7 +652,7 @@
   </article>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { Badge, Button, Dialog, FormControl } from 'frappe-ui'
 import ArchivoGuard from './ArchivoGuard.vue'
@@ -670,6 +674,7 @@ import {
   statusTheme,
 } from '@/composables/useArchivos'
 import { errorKind } from '@/utils/contactos'
+import { scrollWithin } from '@/utils/scrollWithin'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
 import LucideChevronRight from '~icons/lucide/chevron-right'
 import LucideCheck from '~icons/lucide/check'
@@ -716,6 +721,8 @@ const doc = ref(null),
   confirmOpen = ref(false),
   linkProblem = ref(null),
   actionProblem = ref(null),
+  statusProblem = ref(null),
+  statusGuard = ref(null),
   assignOpen = ref(false),
   busy = ref('')
 const isAdmin = computed(() => Boolean(props.boot.can_configure))
@@ -946,6 +953,7 @@ async function load() {
   conflict.value = null
   formProblem.value = null
   actionProblem.value = null
+  statusProblem.value = null
   try {
     // A write still saving (an «Undo», a refused one put back) is read with it.
     await writes.idle(props.name)
@@ -984,7 +992,13 @@ function showRefusal(refusal) {
     pending.value = refusal.item
     linkProblem.value = conflicted ? changedWhileReviewing(state) : state
     confirmOpen.value = true
-  } else actionProblem.value = conflicted ? { ...state, actions: [] } : state
+  } else {
+    statusProblem.value = conflicted ? { ...state, actions: [] } : state
+    // Reopened at its top: the reason is brought into view, beside the buttons.
+    nextTick(() =>
+      scrollWithin(statusGuard.value, { block: 'center', behavior: 'auto' }),
+    )
+  }
 }
 function changedWhileReviewing(state) {
   return {
@@ -1196,7 +1210,7 @@ function setStatus(status) {
   if (!doc.value || doc.value.status === status) return
   const name = props.name
   const before = doc.value.status
-  actionProblem.value = null
+  statusProblem.value = null
   doc.value = { ...doc.value, status }
   const write = writes.send(
     name,
@@ -1209,7 +1223,7 @@ function setStatus(status) {
     (error) => {
       if (!alive) return writes.refuse(name, { kind: 'status', status, error })
       doc.value = { ...doc.value, status: before }
-      handleWriteError(error, actionProblem)
+      handleWriteError(error, statusProblem)
     },
   )
   if (status === 'Archived') emit('done', { name, outcome: 'archived', write })

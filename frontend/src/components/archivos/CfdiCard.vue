@@ -504,6 +504,7 @@
       <!-- Purchase hand-off to Compras -->
       <section
         v-if="showPurchase"
+        ref="purchaseSection"
         class="space-y-2 rounded-6 border border-outline-gray-2 p-4"
         :aria-labelledby="ids.purchase"
       >
@@ -659,11 +660,12 @@
   </section>
 </template>
 <script setup>
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Badge, Button } from 'frappe-ui'
 import ArchivoGuard from './ArchivoGuard.vue'
 import { archivoWrites, readOnce } from './archivoWrites'
+import { scrollParent, scrollWithin } from '@/utils/scrollWithin'
 import { compraFor, startPurchase, takePurchaseOutcome } from './compraCreando'
 import {
   archivosApi,
@@ -721,7 +723,8 @@ const data = ref(null),
   step = ref(null),
   purchaseProblem = ref(null),
   supplierProblem = ref(null),
-  undoProblem = ref(null)
+  undoProblem = ref(null),
+  purchaseSection = ref(null)
 // Retry from a guard repeats the action that failed.
 let lastAction = null
 
@@ -897,6 +900,7 @@ function createPurchase({ supplier = false } = {}) {
   lastAction = () => createPurchase({ supplier })
   step.value = null
   purchaseProblem.value = null
+  showFromTop()
   startPurchase({
     uuid: cfdi.uuid,
     document: props.name,
@@ -920,12 +924,26 @@ watch(
   () => compraFor(card.value?.uuid)?.state,
   (state) => (state === 'step' || state === 'refused') && showOutcome(),
 )
-/** What the purchase left for this document (a step it needs, or why it was refused). */
+/** What the purchase left for this document (a step it needs, or why it was refused), in view. */
 function showOutcome() {
   const outcome = takePurchaseOutcome(card.value?.uuid)
   if (!outcome) return
   if (outcome.state === 'step') step.value = outcome.result
   else purchaseProblem.value = outcome.problem
+  nextTick(() =>
+    scrollWithin(purchaseSection.value, { block: 'center', behavior: 'auto' }),
+  )
+}
+// The page in between starts at its top: the document's list goes back up,
+// and the shell's phone bar, which slid away while the list scrolled down,
+// comes back as it does for a scroll up (the shell reads a scroll from where
+// the list is now, then the one to the top).
+function showFromTop() {
+  const box = scrollParent(purchaseSection.value)
+  if (!box?.scrollTop) return
+  box.dispatchEvent(new Event('scroll'))
+  box.scrollTop = 0
+  box.dispatchEvent(new Event('scroll'))
 }
 
 async function learn(line, candidate) {

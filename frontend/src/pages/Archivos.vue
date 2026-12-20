@@ -1106,6 +1106,10 @@ function onUpdated(detail) {
   const index = rows.value.findIndex((r) => r.name === detail.name)
   if (index >= 0) rows.value[index] = { ...rows.value[index], ...detail }
 }
+function afterPaint(run) {
+  if (typeof requestAnimationFrame !== 'function') return setTimeout(run)
+  requestAnimationFrame(() => setTimeout(run))
+}
 /** «Por clasificar» counts one less (or one more, with -1 → +1) while the write saves. */
 function shiftCount(by) {
   counts.value = {
@@ -1169,7 +1173,12 @@ function onDone(event) {
         }
       : undefined,
   )
-  patch({ document: next || undefined })
+  // The toast and the row paint in this frame; the next document, which takes
+  // a long frame to draw, opens in the one after it.
+  afterPaint(() => {
+    if (documentName.value === event.name)
+      patch({ document: next || undefined })
+  })
   event.write?.catch(() => {
     if (said != null) toast.dismiss?.(said)
     if (leaving && row) putBack(row, index)
