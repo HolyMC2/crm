@@ -458,7 +458,7 @@
   </div>
 </template>
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import {
@@ -899,6 +899,9 @@ function saveCost(estado) {
     0,
   )
 }
+
+// Leaving: the writes still go, nothing is read after them.
+onBeforeUnmount(() => writes.reset())
 
 watch(
   () => route.query.empresa,
