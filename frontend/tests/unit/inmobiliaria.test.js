@@ -10,7 +10,10 @@ import {
 import { createApp, h, nextTick, ref, render } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { call, toast } from 'frappe-ui'
-import FichaView from '@/components/inmobiliaria/FichaView.vue'
+import FichaView, {
+  boltGroupsFor,
+  onStepAnswered,
+} from '@/components/inmobiliaria/FichaView.vue'
 import { externalLinkOf } from '@/composables/useInmobiliaria'
 import { useStubs } from './helpers/mockSwitch.js'
 
@@ -582,7 +585,7 @@ describe('inmobiliariaAlToque', () => {
   })
 
   describe('a plain step of an Inmobiliaria ficha answers at the tap', () => {
-    let app, root, ficha, changes
+    let app, root, ficha, changes, answers, off
     beforeEach(() => {
       vi.clearAllMocks()
       call.mockReset()
@@ -590,9 +593,11 @@ describe('inmobiliariaAlToque', () => {
     afterEach(() => {
       app?.unmount()
       root?.remove()
-      app = root = ficha = changes = null
+      off?.()
+      app = root = ficha = changes = answers = off = null
     })
-    // The ficha as the page holds it: what `changed` carries is painted.
+    // The ficha as the page holds it: what `changed` carries is painted, and
+    // so is the record a step's answer carries for it (onStepAnswered).
     async function mountFicha(inicial) {
       const router = createRouter({
         history: createMemoryHistory(),
@@ -602,6 +607,12 @@ describe('inmobiliariaAlToque', () => {
       await router.isReady()
       ficha = ref(inicial)
       changes = []
+      answers = []
+      off = onStepAnswered((paso) => {
+        answers.push(paso)
+        if (paso.ficha && paso.name === ficha.value.name)
+          ficha.value = paso.ficha
+      })
       root = document.createElement('div')
       document.body.append(root)
       app = createApp({
@@ -623,6 +634,8 @@ describe('inmobiliariaAlToque', () => {
       root.querySelector('[data-testid="inmo-ficha"] header').textContent
     const problem = () =>
       root.querySelector('[data-testid="inmo-accion-problema"]')
+    const labels = (node) =>
+      [...node.querySelectorAll('button')].map((b) => b.textContent.trim())
 
     it('«Pasar a escriturar» shows «Por escriturar» before the app answers; the answer paints the record it carries and nothing is read again', async () => {
       const answer = deferred()
@@ -665,7 +678,7 @@ describe('inmobiliariaAlToque', () => {
       )
       answer.resolve({ respuesta: null, ficha: after })
       await vi.waitFor(() =>
-        expect(changes.at(-1)).toEqual({ ficha: after, saved: true }),
+        expect(answers).toEqual([{ tipo: 'venta', name: 'V-1', ficha: after }]),
       )
       await nextTick()
       expect(
@@ -729,7 +742,7 @@ describe('inmobiliariaAlToque', () => {
       await mountFicha(venta('V-4', [escriturar]))
       root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
       await vi.waitFor(() =>
-        expect(changes.at(-1)).toEqual({ ficha: kept, saved: true }),
+        expect(answers).toEqual([{ tipo: 'venta', name: 'V-4', ficha: kept }]),
       )
       expect(call.mock.calls.map(([method]) => method)).toEqual([
         PASO,
@@ -765,6 +778,109 @@ describe('inmobiliariaAlToque', () => {
       const sent = call.mock.calls.filter(([method]) => method === PASO)
       expect(sent).toHaveLength(2)
       expect(sent[1][1].request_id).toBe(sent[0][1].request_id)
+    })
+
+    it('a lost answer whose record moved elsewhere (a teammate) is no «kept»: the record as it is, and «Reintentar»', async () => {
+      const elsewhere = venta('V-6', [], 'Cancelada')
+      call.mockImplementation((method) =>
+        method === PASO
+          ? Promise.reject(lostAnswer())
+          : Promise.resolve(elsewhere),
+      )
+      await mountFicha(venta('V-6', [escriturar]))
+      root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
+      await vi.waitFor(() => expect(problem()).not.toBeNull())
+      expect(chip()).toContain('Cancelada')
+      expect(labels(problem())).toContain('Reintentar')
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(answers).toEqual([])
+    })
+
+    it('a step the record no longer offers (it moved on meanwhile): the record as the app has it now, why, and nothing to redo', async () => {
+      const now = venta('V-7', [], 'Escriturada')
+      call.mockImplementation(() =>
+        Promise.resolve({
+          respuesta: null,
+          ficha: now,
+          rechazo: 'La ficha cambió mientras tanto y ya muestra cómo quedó.',
+        }),
+      )
+      await mountFicha(venta('V-7', [escriturar]))
+      root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
+      await vi.waitFor(() => expect(problem()).not.toBeNull())
+      expect(chip()).toContain('Escriturada')
+      expect(problem().textContent).toContain('ya muestra cómo quedó')
+      // fresh on screen: no «Reintentar» that meets the same «no», no re-read
+      expect(labels(problem())).toEqual(['Entendido'])
+      expect(answers).toEqual([{ tipo: 'venta', name: 'V-7', ficha: now }])
+      expect(call).toHaveBeenCalledTimes(1)
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it('an answer that lands after the worker went to another record still reaches the page; a refusal then names the record', async () => {
+      const first = deferred()
+      const second = deferred()
+      const pending = [first, second]
+      call.mockImplementation(() => pending.shift().promise)
+      await mountFicha(venta('V-8', [escriturar]))
+      root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
+      await nextTick()
+      ficha.value = venta('V-9', [escriturar]) // the next row
+      await nextTick()
+      const kept = venta('V-8', [], 'Por escriturar')
+      first.resolve({ respuesta: null, ficha: kept })
+      await vi.waitFor(() =>
+        expect(answers).toEqual([{ tipo: 'venta', name: 'V-8', ficha: kept }]),
+      )
+      expect(chip()).toContain('Promesa firmada') // V-9 stays as it is
+      expect(toast.success).toHaveBeenCalledWith('Lista para escriturar.')
+
+      root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
+      await nextTick()
+      ficha.value = unidad('U-2', [bloquear])
+      await nextTick()
+      second.reject(refusal())
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          `Pasar a escriturar Ana López: ${NO}`,
+        ),
+      )
+      expect(problem()).toBeNull()
+    })
+
+    it('while a step saves, the bolt offers its links only; the other steps say they wait', async () => {
+      const answer = deferred()
+      call.mockImplementation(() => answer.promise)
+      const expediente = {
+        id: 'expediente',
+        etiqueta: 'Expediente del cliente',
+        tipo: 'default',
+        habilitada: true,
+        url: '/crm/inmobiliaria/expediente/EXP-1',
+      }
+      const before = venta('V-10', [escriturar, recordatorio, expediente])
+      await mountFicha(before)
+      const allowed = (f) =>
+        Object.fromEntries(
+          boltGroupsFor(f)
+            .flatMap((g) => g.items)
+            .map((i) => [i.key, i.allowed || i.reason]),
+        )
+      expect(allowed(before)).toEqual({
+        'accion:escriturar': true,
+        'accion:recordatorio': true,
+        'accion:expediente': true,
+      })
+      root.querySelector('[data-testid="inmo-siguiente-paso"]').click()
+      await nextTick()
+      expect(allowed(ficha.value)).toEqual({
+        'accion:escriturar': 'Guardando…',
+        'accion:recordatorio': 'Guardando…',
+        'accion:expediente': true,
+      })
+      answer.resolve({ respuesta: null, ficha: venta('V-10', [expediente]) })
+      await vi.waitFor(() => expect(answers).toHaveLength(1))
+      expect(allowed(ficha.value)).toEqual({ 'accion:expediente': true })
     })
 
     it('«Bloquear»: the sheet closes at the tap with «Bloqueada» on the record; refused, «Reintentar» opens it again as typed, with why', async () => {

@@ -4085,6 +4085,87 @@ describe('Inmobiliaria in the shell: every record screen opens, every state lead
     expect(fichas[1]).toEqual({ tipo: 'aviso', name: 'AV-1' })
   })
 
+  it('desktop: a step tapped on a row, then the next row before the answer: the list reads once the step is kept and the next row stays open', async () => {
+    const COLA = {
+      key: 'ventas_por_escriturar',
+      etiqueta: 'Ventas por escriturar',
+      count: 2,
+      mas: false,
+      filas: ['V-1', 'V-2'].map((name) => ({
+        name,
+        title: `Venta ${name}`,
+        url: `/crm/inmobiliaria/venta/${name}`,
+      })),
+    }
+    // A plain step (`cambio`), as inmobiliaria.api.shell builds it.
+    const venta = (args, label = 'En pagos') => ({
+      ...FICHA(args),
+      tipo: args.tipo,
+      estatus: { label, tone: 'info' },
+      acciones:
+        label === 'En pagos'
+          ? [
+              {
+                id: 'escriturar',
+                etiqueta: 'Pasar a escriturar',
+                tipo: 'primary',
+                habilitada: true,
+                metodo: 'inmobiliaria.api.acciones.marcar_por_escriturar',
+                args: { venta: args.name },
+                campos: [],
+                exito: 'Lista para escriturar.',
+                cambio: {
+                  estado: 'Por escriturar',
+                  etiqueta: 'Por escriturar',
+                  tono: 'info',
+                },
+              },
+            ]
+          : [],
+    })
+    let colas = 0
+    let release
+    const held = new Promise((ok) => (release = ok))
+    answer({
+      'inmobiliaria.api.shell.cola': () => {
+        colas++
+        return COLA
+      },
+      'inmobiliaria.api.shell.ficha': (args) => venta(args),
+      'inmobiliaria.api.shell.paso': () => held,
+    })
+    await mountPage(
+      `/inmobiliaria/cola/ventas_por_escriturar?ver=${encodeURIComponent('/crm/inmobiliaria/venta/V-1')}`,
+    )
+    const paso = await until(() =>
+      root.querySelector(
+        '[data-testid="inmo-cola-detalle"] [data-testid="inmo-siguiente-paso"]',
+      ),
+    )
+    await until(() => root.querySelector('[data-fila="V-2"]'))
+    expect(colas).toBe(1)
+    paso.click()
+    await until(() => root.querySelector('[data-testid="inmo-paso-guardando"]'))
+    root.querySelector('[data-fila="V-2"]').click()
+    const titulo = () =>
+      root
+        .querySelector(
+          '[data-testid="inmo-cola-detalle"] [data-testid="inmo-ficha-titulo"]',
+        )
+        ?.textContent.trim()
+    await until(() => titulo() === 'Ficha V-2')
+    expect(colas).toBe(1)
+    release({
+      respuesta: null,
+      ficha: venta({ tipo: 'venta', name: 'V-1' }, 'Por escriturar'),
+    })
+    // V-1 may have left this queue: the list reads, though V-1 is not on screen.
+    await until(() => colas === 2)
+    expect(colas).toBe(2)
+    expect(titulo()).toBe('Ficha V-2')
+    expect(state.toasts).toContainEqual(['success', 'Lista para escriturar.'])
+  })
+
   it('phone: a row opens its record screen, a Desk-form row too, carrying the way back to the list', async () => {
     answer({ 'inmobiliaria.api.shell.cola': COLA_POR_PAGAR })
     await mountPage('/inmobiliaria/cola/por_pagar?inicio=administracion', {

@@ -210,12 +210,14 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { useWindowSize } from '@vueuse/core'
 import { AppBar, EmptyState, ListRow, StatusChip } from '@/components/ui'
-import FichaView from '@/components/inmobiliaria/FichaView.vue'
+import FichaView, {
+  onStepAnswered,
+} from '@/components/inmobiliaria/FichaView.vue'
 import { shellBoot } from '@/composables/muelleShell'
 import { safeReturn } from '@/composables/useCompras'
 import {
@@ -370,6 +372,8 @@ async function load({ more = false, keep = false } = {}) {
   }
 }
 
+// Each record painted from a step; a read started before it is older.
+let painted = 0
 async function loadFicha({ quiet = false } = {}) {
   // A quiet reload (live) keeps the record on screen until the new one lands.
   if (!quiet) ficha.value = null
@@ -377,12 +381,11 @@ async function loadFicha({ quiet = false } = {}) {
   const target = parseFicha(linkOf(selected.value).to)
   if (!desktop.value || !target) return (ficha.value = null)
   fichaLoading.value = !quiet
+  const at = painted
   try {
     const answer = await inmobiliariaApi('ficha', target)
     // Another row may have been chosen meanwhile.
-    const now = parseFicha(linkOf(selected.value).to)
-    if (now?.tipo === target.tipo && now?.name === target.name)
-      ficha.value = answer
+    if (isOpen(target) && at === painted) ficha.value = answer
   } catch (e) {
     fichaProblem.value = problemText(e)
   } finally {
@@ -396,13 +399,29 @@ function refresh() {
   load()
   loadFicha()
 }
-// A step paints the record it carries without reading it again; the list
-// reads once the app kept the step, since the record may leave this queue.
+function isOpen(record) {
+  const open = parseFicha(linkOf(selected.value).to)
+  return open?.tipo === record.tipo && open?.name === record.name
+}
+// A step paints its next state at the tap, or the record put back after a
+// refusal, without reading it again; anything else reads it.
 function changed(update) {
   if (!update?.ficha) return refresh()
+  painted++
   ficha.value = update.ficha
-  if (update.saved) load({ keep: true })
 }
+// The app's answer to a step, also one tapped on a row the worker has left:
+// the list reads once, since the record may have left this queue, and the
+// record beside it shows as the app left it.
+onBeforeUnmount(
+  onStepAnswered((paso) => {
+    load({ keep: true })
+    if (!desktop.value || !isOpen(paso)) return
+    painted++
+    if (paso.ficha) ficha.value = paso.ficha
+    else loadFicha({ quiet: true })
+  }),
+)
 
 // A teammate's change to one of this queue's records shows without a reload;
 // a row that just came in is marked for a moment.

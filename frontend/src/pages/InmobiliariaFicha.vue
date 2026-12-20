@@ -121,18 +121,27 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button } from 'frappe-ui'
 import { useWindowSize } from '@vueuse/core'
 import { AppBar, EmptyState, StatusChip } from '@/components/ui'
-import FichaView from '@/components/inmobiliaria/FichaView.vue'
+import FichaView, {
+  boltGroupsFor,
+  onStepAnswered,
+} from '@/components/inmobiliaria/FichaView.vue'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import { safeReturn } from '@/composables/useCompras'
 import { sanitizeReturnLabel } from '@/vendor/muelle-shell/contracts'
 import {
   TIPOS,
-  boltGroupsOf,
   inmobiliariaApi,
   problemText,
   volverA,
@@ -152,7 +161,7 @@ const { width } = useWindowSize()
 const phone = computed(() => width.value < 1024)
 const data = ref(null)
 const view = ref(null)
-const boltGroups = computed(() => (data.value ? boltGroupsOf(data.value) : []))
+const boltGroups = computed(() => (data.value ? boltGroupsFor(data.value) : []))
 const loading = ref(false)
 const problem = ref('')
 
@@ -183,14 +192,18 @@ function goBack(event) {
   router.replace('/inmobiliaria')
 }
 
+// Each record painted from a step; a read started before it is older.
+let painted = 0
 async function load() {
+  const at = painted
   loading.value = true
   problem.value = ''
   try {
-    data.value = await inmobiliariaApi('ficha', {
+    const answer = await inmobiliariaApi('ficha', {
       tipo: props.tipo,
       name: props.name,
     })
+    if (at === painted) data.value = answer
     document.title = `${data.value.titulo} · Inmobiliaria`
   } catch (e) {
     problem.value = problemText(e)
@@ -198,12 +211,25 @@ async function load() {
     loading.value = false
   }
 }
-// A step paints the record it carries (its next state at the tap, then the
-// app's answer) without reading it again; anything else reads it.
+function paint(ficha) {
+  painted++
+  data.value = ficha
+}
+// A step paints its next state at the tap, or the record put back after a
+// refusal, without reading it again; anything else reads it.
 function changed(update) {
-  if (update?.ficha) data.value = update.ficha
+  if (update?.ficha) paint(update.ficha)
   else load()
 }
+// The app's answer to a step on this record, even one tapped before the
+// worker left it and came back.
+onBeforeUnmount(
+  onStepAnswered((paso) => {
+    if (paso.tipo !== props.tipo || paso.name !== props.name) return
+    if (paso.ficha) paint(paso.ficha)
+    else load()
+  }),
+)
 watch(
   () => [props.tipo, props.name],
   () => {

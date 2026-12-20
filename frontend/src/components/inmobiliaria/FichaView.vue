@@ -202,7 +202,12 @@
             >
               Reintentar
             </button>
-            <button v-else type="button" :class="TONAL" @click="refreshFicha">
+            <button
+              v-else-if="!actionProblem.actual"
+              type="button"
+              :class="TONAL"
+              @click="refreshFicha"
+            >
               Actualizar la ficha
             </button>
             <button type="button" :class="TONAL" @click="actionProblem = null">
@@ -397,7 +402,8 @@
 
 <script>
 import { reactive } from 'vue'
-import { useTapWrites } from '@/composables/useTapWrites'
+import { newRequestId, useTapWrites } from '@/composables/useTapWrites'
+import { boltGroupsOf } from '@/composables/useInmobiliaria'
 
 // One queue for the plain steps of every ficha: a step shows its next state at
 // the tap and its write waits for the one before it to end.
@@ -407,6 +413,25 @@ const saving = reactive(new Map())
 // The last step whose answer did not settle it, as sent (record, step, values):
 // sent again as it was, it keeps its request id, which `paso` answers once.
 let again = null
+const recordKey = (f) => `${f?.doctype}:${f?.name}`
+
+// The pages hear each record the app answers a step with, whatever is on
+// screen by then: the worker may have gone on to the next row.
+const answered = new Set()
+/** `fn({ tipo, name, ficha })` for every record a step's answer carries (`ficha` null: read it); returns the off switch. */
+export function onStepAnswered(fn) {
+  answered.add(fn)
+  return () => answered.delete(fn)
+}
+
+/** The bolt of a record: while a step saves it offers only links, as the screen does. */
+export function boltGroupsFor(ficha) {
+  if (!saving.has(recordKey(ficha))) return boltGroupsOf(ficha)
+  const acciones = (ficha.acciones || []).map((a) =>
+    a.url ? a : { ...a, habilitada: false, motivo: 'Guardando…', solucion: '' },
+  )
+  return boltGroupsOf({ ...ficha, acciones })
+}
 </script>
 
 <script setup>
@@ -424,13 +449,11 @@ import { ListRow, StatusChip } from '@/components/ui'
 import AccionSheet from '@/components/inmobiliaria/AccionSheet.vue'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import { leaveTo } from '@/composables/leavePage'
-import { newRequestId } from '@/composables/useTapWrites'
 import { httpStatus } from '@/utils/errorText'
 import {
   NativeButton,
   SIN_METODO,
   accionOf,
-  boltGroupsOf,
   externalLinkOf,
   inmobiliariaApi,
   linkOf,
@@ -455,9 +478,9 @@ const props = defineProps({
   wide: { type: Boolean, default: false },
 })
 // `changed`: the record moved on. With `{ ficha }` it is the record to show (a
-// step's next state at the tap, the app's answer, or the record put back after
-// a refusal) and nothing is read; `saved` when the app kept the step, so a list
-// beside it reads again. Without it the screen reads the record again.
+// step's next state at the tap, or the record put back after a refusal) and
+// nothing is read; without it the screen reads the record again. The record a
+// step's answer carries reaches the pages through `onStepAnswered`.
 const emit = defineEmits(['changed'])
 const route = useRoute()
 const router = useRouter()
@@ -495,7 +518,7 @@ const inline = computed(() =>
       !String(a.id).startsWith('volver'),
   ),
 )
-const boltGroups = computed(() => boltGroupsOf(props.ficha))
+const boltGroups = computed(() => boltGroupsFor(props.ficha))
 
 // Figures read as figures (`.num`); a long text stacks under its label.
 const FIGURE = new Set(['money', 'date', 'percent'])
@@ -605,7 +628,6 @@ const sheetProblema = ref('')
 const running = ref('')
 // The last action that failed here: { accion, etiqueta, texto, reintentar, valores }.
 const actionProblem = ref(null)
-const recordKey = (f) => `${f?.doctype}:${f?.name}`
 // Another record clears it; the same one painted again (its answer, a refusal
 // putting it back, a live read) keeps it.
 watch(
@@ -823,30 +845,46 @@ function step(accion, valores = {}) {
     // A lost answer is no refusal yet: the record says whether the step went.
     if (error && answerLost(error)) {
       now = await inmobiliariaApi('ficha', where).catch(() => null)
-      if (now && now.estatus?.label !== before.estatus?.label) error = null
+      if (now?.estatus?.label === accion.cambio.etiqueta) error = null
     }
     saving.delete(key)
     if (error)
       return refused({ accion, before, valores, error, now, sent, requestId })
+    // Kept, or the record had moved on (`rechazo`): the pages show it as it is.
+    for (const hear of answered) hear({ ...where, ficha: now })
+    if (answer?.rechazo)
+      return refused({ accion, before, texto: answer.rechazo, now })
     if (accion.exito) toast.success(accion.exito)
     advise(answer?.respuesta)
-    if (!onThisRecord(before) || follow(accion, answer?.respuesta)) return
-    emit('changed', now ? { ficha: now, saved: true } : undefined)
+    if (onThisRecord(before)) follow(accion, answer?.respuesta)
   })
 }
 
-function refused({ accion, before, valores, error, now, sent, requestId }) {
-  const lost = answerLost(error)
+// `now`: the record as the app has it, when the answer brought it.
+function refused({
+  accion,
+  before,
+  valores,
+  error,
+  texto,
+  now,
+  sent,
+  requestId,
+}) {
+  const lost = !!error && answerLost(error)
   if (lost) again = { sent, requestId }
-  const texto = problemText(error)
-  if (!onThisRecord(before)) return toast.error(`${accion.etiqueta}: ${texto}`)
+  const words = texto ?? problemText(error)
+  if (!onThisRecord(before))
+    return toast.error(`${accion.etiqueta} ${before.titulo}: ${words}`)
   emit('changed', { ficha: now || before })
   actionProblem.value = {
     accion,
     etiqueta: accion.etiqueta,
-    texto,
-    // a lost answer goes again as it was; a refused sheet opens as typed
-    reintentar: lost || hasSheet(accion),
+    texto: words,
+    // a lost answer goes again as it was; a refused sheet opens as typed; a
+    // record that moved on is on screen as it is now, with nothing to redo
+    reintentar: lost || (!!error && hasSheet(accion)),
+    actual: !error,
     valores,
   }
 }
