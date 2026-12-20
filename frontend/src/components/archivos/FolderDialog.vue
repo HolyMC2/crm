@@ -98,7 +98,6 @@
         <Button
           variant="solid"
           :label="mode === 'create' ? __('Create folder') : __('Save')"
-          :loading="busy"
           :disabled="mode !== 'visibility' && !title.trim()"
           @click="submit"
         />
@@ -117,7 +116,6 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   mode: { type: String, default: 'create' },
   folder: { type: Object, default: null },
-  busy: { type: Boolean, default: false },
   errorText: { type: String, default: '' },
 })
 const emit = defineEmits(['update:open', 'submit'])

@@ -1,18 +1,18 @@
 import { reactive } from 'vue'
 import { toast } from 'frappe-ui'
 import { archivosApi, problem, safeReturn } from '@/composables/useArchivos'
-import { answerLost, CARD } from './archivoWrites'
+import { answerLost, CARD, forgetCards } from './archivoWrites'
 
 // «Crear compra desde este CFDI» at the tap: the page in between («Creando la
 // compra…») paints from the CFDI card, the create runs once per CFDI (a second
 // tap joins it; a resent one finds the purchase its first try made), and the
 // purchase page takes its place in the history. A refusal, or a step the
-// purchase still needs, goes back to the document; with the worker elsewhere a
-// toast says it.
+// purchase still needs, goes back to the document; with the worker elsewhere
+// (another document, another page) a toast says it.
 
 const FISCAL = 'doco.docoutils.documents.fiscal'
-const tr = (text, replace) =>
-  globalThis.window?.__ ? globalThis.window.__(text, replace) : text
+const tr = (text, replace, context) =>
+  globalThis.window?.__ ? globalThis.window.__(text, replace, context) : text
 
 // CFDI UUID → its purchase being created, or what the document must show
 export const compras = reactive(new Map())
@@ -47,8 +47,16 @@ export function startPurchase({
   fallback = () => '',
   router,
 }) {
+  const show = () =>
+    router
+      .push({ query: { ...router.currentRoute.value.query, compra: uuid } })
+      .catch(() => {})
   const running = compras.get(uuid)
-  if (running?.state === 'creating') return running
+  if (running?.state === 'creating') {
+    // A second tap joins the first: its page in between shows again.
+    show()
+    return running
+  }
   const entry = reactive({
     uuid,
     document,
@@ -59,13 +67,16 @@ export function startPurchase({
   })
   compras.set(uuid, entry)
   // The page in between opens at the tap; the answer waits for it to show.
-  const shown = router
-    .push({ query: { ...router.currentRoute.value.query, compra: uuid } })
-    .catch(() => {})
-  const here = () => {
+  const shown = show()
+  const at = (compra) => {
     const route = router.currentRoute.value
-    return route.name === 'Archivos' && route.query.compra === uuid
+    return (
+      route.name === 'Archivos' &&
+      route.query.document === document &&
+      (route.query.compra || '') === compra
+    )
   }
+  const here = () => at(uuid)
   const toDocument = () => {
     const query = { ...router.currentRoute.value.query }
     delete query.compra
@@ -77,11 +88,16 @@ export function startPurchase({
     if (here()) return router.replace(url)
     toast.success(tr('Purchase created'), {
       duration: 8000,
-      action: { label: tr('Open'), onClick: () => router.push(url) },
+      action: {
+        label: tr('Open', null, 'Open a record'),
+        onClick: () => router.push(url),
+      },
     })
   }
   const stopped = () => {
     if (here()) return toDocument()
+    // Back on the document: its card shows the step or the reason, in view.
+    if (at('')) return
     const message =
       entry.state === 'step'
         ? tr('The purchase needs one more step')
@@ -89,18 +105,21 @@ export function startPurchase({
     toast.error(message, {
       duration: 8000,
       action: {
-        label: tr('Open'),
+        label: tr('Open', null, 'Open a record'),
         onClick: () => router.push({ name: 'Archivos', query: { document } }),
       },
     })
   }
   async function create() {
     await before
-    if (supplier)
+    if (supplier) {
       await archivosApi(`${FISCAL}.create_supplier`, {
         name: document,
         fila: 0,
       })
+      // the issuer's other CFDIs, read ahead, still ask for the supplier
+      forgetCards()
+    }
     return archivosApi(`${FISCAL}.create_purchase`, {
       name: document,
       expected_modified: expected(),

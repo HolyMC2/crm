@@ -1,7 +1,12 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { toast } from 'frappe-ui'
 import CfdiCard from '../../src/components/archivos/CfdiCard.vue'
+import {
+  readAhead,
+  readOnce,
+} from '../../src/components/archivos/archivoWrites.js'
 import HuecosFiscales from '../../src/components/archivos/HuecosFiscales.vue'
 import ArchivosRegistroPanel from '../../src/components/archivos/ArchivosRegistroPanel.vue'
 import {
@@ -388,11 +393,14 @@ describe('CFDI card', () => {
     expect(root.textContent).toContain(
       'Refacciones del Norte is not one of your suppliers yet.',
     )
+    // The next CFDI of the same issuer, read ahead while this one is open.
+    readAhead(`${FISCAL}.card`, 'DOC-2')
     await click(button('Add supplier'))
     const methods = calls.map(([m]) => m.split('.').pop())
     expect(methods).toEqual([
       'card',
       'create_purchase',
+      'card',
       'create_supplier',
       'create_purchase',
     ])
@@ -400,6 +408,39 @@ describe('CFDI card', () => {
       name: 'DOC-1',
       fila: 0,
     })
+    // It no longer asks for the supplier: its card is read again.
+    await readOnce(`${FISCAL}.card`, 'DOC-2')
+    expect(
+      calls.filter(([m, a]) => m.endsWith('.card') && a.name === 'DOC-2'),
+    ).toHaveLength(2)
+  })
+
+  it('a step that comes after the worker went back to the document shows on the card, with no toast', async () => {
+    const error = vi.spyOn(toast, 'error')
+    let answer
+    stubApi({
+      '.card': cardResponse({ party: null }),
+      '.create_purchase': () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    })
+    await mount(CfdiCard, { name: 'DOC-1' })
+    await click(button('Create purchase from this CFDI'))
+    expect(here().query).toEqual({ document: 'DOC-1', compra: UUID })
+    router.back()
+    await settle()
+    expect(here().query).toEqual({ document: 'DOC-1' })
+    answer({
+      status: 'needs_supplier',
+      emisor: { rfc: 'AAA010101AAA', nombre: 'Refacciones del Norte' },
+      can_create_supplier: true,
+    })
+    await settle()
+    expect(root.textContent).toContain(
+      'Refacciones del Norte is not one of your suppliers yet.',
+    )
+    expect(error).not.toHaveBeenCalled()
   })
 
   it('«Agregar proveedor» on its own shows the card its answer carries', async () => {

@@ -6,8 +6,10 @@ import { errorKind } from '@/utils/contactos'
 // Archivos' writes answer at the tap: a document's set_status, link and
 // classify go into the page's one ordered queue, each with the version the
 // write before it left, so «Guardar datos» then «Archivar» never conflicts with
-// itself. The page puts a refused row back and reopens its document with the
-// reason (`refuse`); the document's page takes it when it loads (`takeRefusal`).
+// itself. A refused write stops the document's writes queued behind it, so an
+// «Archivar» never files a document whose data was not saved. The page puts a
+// refused row back and reopens its document with the reason (`refuse`); the
+// document's page takes it when it loads (`takeRefusal`).
 
 export const ARCHIVO_WRITES = Symbol('archivo writes')
 export const CARD = 'doco.docoutils.documents.fiscal.card'
@@ -20,6 +22,13 @@ export function answerLost(error) {
     (!errorKind(error) && !(status >= 400 && status < 500))
   )
 }
+
+/** The refusal of a write queued behind a refused one: it reads as that one, which already says why. */
+function following(error) {
+  if (!error || typeof error !== 'object') return error
+  return Object.create(error, { follows: { value: error } })
+}
+export const followsRefusal = (error) => Boolean(error?.follows)
 
 // Reads asked ahead (the next document of the queue, at idle), kept a minute.
 const KEPT_MS = 60000
@@ -57,14 +66,22 @@ export function forgetAhead(name) {
     if (key.endsWith(`\n${name}`)) ahead.delete(key)
 }
 
+/** A new supplier changes every card of its RFC («Agregar proveedor»): the cards read ahead are old. */
+export function forgetCards() {
+  for (const key of [...ahead.keys()])
+    if (key.startsWith(`${CARD}\n`)) ahead.delete(key)
+}
+
 /**
  * The page's queue of document writes.
- *   settle()      the one quiet read after a run of writes
- *   reopen(name)  shows a document whose write was refused after the worker left it
+ *   settle()              the one quiet read after a run of writes
+ *   before()              what a write waits for first (the page's file writes)
+ *   reopen(name, refusal) shows a document whose write was refused after the worker left it
  */
 export function useArchivoWrites({
   settle = null,
   settleMs = 800,
+  before = null,
   reopen = null,
 } = {}) {
   const writes = useTapWrites({ settle, settleMs })
@@ -74,6 +91,12 @@ export function useArchivoWrites({
   const refusals = reactive(new Map())
   // the last write queued for each document, settled either way
   const tails = new Map()
+  // writes queued per document while some are, and the refusal that stops
+  // those queued before it was known: name → { through, error }
+  const turns = new Map()
+  const stops = new Map()
+  // documents a write outside this queue changed (a move): version unknown
+  const unknown = new Set()
 
   function latest(name, shown = '') {
     const mine = versions.get(name) || ''
@@ -94,7 +117,16 @@ export function useArchivoWrites({
    */
   function send(name, method, build, { shown = '', landed = null } = {}) {
     forgetAhead(name)
+    const turn = (turns.get(name) || 0) + 1
+    turns.set(name, turn)
     const write = writes.run(async () => {
+      if (before) await before()
+      const stop = stops.get(name)
+      if (stop && turn <= stop.through) throw following(stop.error)
+      if (unknown.delete(name)) {
+        const now = await archivosApi('detail', { name }).catch(() => null)
+        keep(name, now?.modified)
+      }
       const args = { name, ...build(latest(name, shown)) }
       try {
         const answer = await archivosApi(method, args)
@@ -115,6 +147,7 @@ export function useArchivoWrites({
             }
           }
         }
+        stops.set(name, { through: turns.get(name), error })
         throw error
       }
     })
@@ -123,8 +156,20 @@ export function useArchivoWrites({
       () => {},
     )
     tails.set(name, tail)
-    tail.then(() => tails.get(name) === tail && tails.delete(name))
+    tail.then(() => {
+      if (tails.get(name) !== tail) return
+      tails.delete(name)
+      turns.delete(name)
+      stops.delete(name)
+    })
     return write
+  }
+
+  /** A write outside this queue (a move, the trash) changed the document: the next write here reads its version first. */
+  function changed(name) {
+    forgetAhead(name)
+    unknown.add(name)
+    if (unknown.size > 200) unknown.delete(unknown.values().next().value)
   }
 
   /** Settles once every write queued so far for the document has ended. */
@@ -132,10 +177,17 @@ export function useArchivoWrites({
     return tails.get(name) || Promise.resolve()
   }
 
-  /** A write refused after its document's page closed: kept for it, and the page shows it again. */
+  /** A write refused after its document's page closed: kept for it, and the page shows it again, once. */
   function refuse(name, refusal) {
+    if (followsRefusal(refusal.error)) {
+      // The first refusal brings the document back; what was typed comes with it.
+      const first = refusals.get(name)
+      if (first && refusal.values && !first.values)
+        refusals.set(name, { ...first, values: refusal.values })
+      return
+    }
     refusals.set(name, refusal)
-    reopen?.(name)
+    reopen?.(name, refusal)
   }
   function takeRefusal(name) {
     const refusal = refusals.get(name) || null
@@ -143,7 +195,17 @@ export function useArchivoWrites({
     return refusal
   }
 
-  return { writes, latest, keep, send, idle, refusals, refuse, takeRefusal }
+  return {
+    writes,
+    latest,
+    keep,
+    send,
+    idle,
+    changed,
+    refusals,
+    refuse,
+    takeRefusal,
+  }
 }
 
 /** The page's queue, or one of its own for a document shown alone. */

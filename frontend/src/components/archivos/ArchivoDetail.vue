@@ -659,7 +659,7 @@ import ArchivoGuard from './ArchivoGuard.vue'
 import ArchivoOcrAction from './ArchivoOcrAction.vue'
 import AssignReviewDialog from './AssignReviewDialog.vue'
 import CfdiCard from './CfdiCard.vue'
-import { archivoWrites, readOnce } from './archivoWrites'
+import { archivoWrites, followsRefusal, readOnce } from './archivoWrites'
 import {
   archivosApi,
   archivosHref,
@@ -1172,6 +1172,8 @@ function confirmLink() {
     async (error) => {
       if (!alive) return writes.refuse(name, { kind: 'link', item, error })
       doc.value = { ...doc.value, status: before.status, links: before.links }
+      // A write before it was refused, and already says why.
+      if (followsRefusal(error)) return
       const state = problem(error)
       pending.value = item
       if (state.code === 'conflict' || errorKind(error) === 'conflict') {
@@ -1223,7 +1225,7 @@ function setStatus(status) {
     (error) => {
       if (!alive) return writes.refuse(name, { kind: 'status', status, error })
       doc.value = { ...doc.value, status: before }
-      handleWriteError(error, statusProblem)
+      if (!followsRefusal(error)) handleWriteError(error, statusProblem)
     },
   )
   if (status === 'Archived') emit('done', { name, outcome: 'archived', write })

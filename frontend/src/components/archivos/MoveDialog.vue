@@ -51,9 +51,6 @@
         <p v-if="!rows.length" class="text-sm text-ink-gray-6">
           {{ __('There are no folders yet. Create one first.') }}
         </p>
-        <p v-if="errorText" role="alert" class="text-sm text-ink-red-7">
-          {{ errorText }}
-        </p>
       </div>
     </template>
     <template #actions>
@@ -62,7 +59,6 @@
         <Button
           variant="solid"
           :label="__('Move here')"
-          :loading="busy"
           @click="$emit('choose', picked)"
         />
       </div>
@@ -84,8 +80,6 @@ const props = defineProps({
   title: { type: String, default: '' },
   current: { type: String, default: '' },
   blocked: { type: Array, default: () => [] },
-  busy: { type: Boolean, default: false },
-  errorText: { type: String, default: '' },
 })
 defineEmits(['update:open', 'choose'])
 

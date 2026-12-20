@@ -63149,3 +63149,13 @@ msgstr "Compra creada"
 #: frontend/src/components/archivos/compraCreando.js
 msgid "The purchase needs one more step"
 msgstr "A la compra le falta un paso"
+
+#: frontend/src/components/archivos/ArchivoPreview.vue
+msgid "This document changed while you were looking at it. Check it and try again."
+msgstr "Este documento cambió mientras lo veías. Revísalo y vuelve a intentarlo."
+
+#: frontend/src/pages/Archivos.vue
+#: frontend/src/components/archivos/compraCreando.js
+msgctxt "Open a record"
+msgid "Open"
+msgstr "Abrir"

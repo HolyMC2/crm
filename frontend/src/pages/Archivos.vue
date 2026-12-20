@@ -602,6 +602,7 @@ import CompraCreando from '@/components/archivos/CompraCreando.vue'
 import {
   ARCHIVO_WRITES,
   CARD,
+  followsRefusal,
   readAhead,
   useArchivoWrites,
 } from '@/components/archivos/archivoWrites'
@@ -748,6 +749,14 @@ const folders = ref([]),
   browsePage = ref(1),
   browser = ref(null)
 
+// A folder made at the tap takes its real name when create_folder answers; a
+// tap on it (open it, move files into it) before then waits for that name.
+const madeFolders = new Map()
+function whenFolder(key, run) {
+  const made = madeFolders.get(key)
+  if (!made) return run(key)
+  made.then((real) => real && run(real))
+}
 const openFolder = computed(() =>
   view.value === 'carpeta' ? browseState.value.key : '',
 )
@@ -773,7 +782,7 @@ function receiveFile(file) {
   // On a phone only one pane shows: bring back the list, where intake lives.
   const wide = window.matchMedia?.('(min-width: 1024px)').matches
   if (!wide && (documentName.value || fileId.value))
-    patch({ document: undefined, file: undefined })
+    patch({ document: undefined, file: undefined, compra: undefined })
   openUpload()
 }
 function hasFiles(event) {
@@ -817,11 +826,27 @@ const emptyState = computed(() => {
 // with the version the one before it left; one quiet read follows a run.
 let pageAlive = true
 onBeforeUnmount(() => (pageAlive = false))
+// Explorar answers at the tap too: a file leaves, moves or takes its new name at
+// once, trash and move offer «Deshacer», and one quiet read follows a run. The
+// counts are patched here; the tree is read again only when a folder changed.
+const fileWrites = useTapWrites({
+  settle: () => loadBrowse({ quiet: true }),
+  settleMs: 800,
+})
 const documentWrites = useArchivoWrites({
   settle: () => loadList({ quiet: true }),
+  // A rename waits for a move of the same file tapped before it.
+  before: () => fileWrites.enqueue(() => {}),
   reopen: (name, refusal) => {
     if (!pageAlive || route.name !== 'Archivos')
-      return toast.error(problem(refusal.error).message)
+      return toast.error(problem(refusal.error).message, {
+        duration: 8000,
+        action: {
+          label: __('Open', null, 'Open a record'),
+          onClick: () =>
+            router.push({ name: 'Archivos', query: { document: name } }),
+        },
+      })
     if (documentName.value !== name)
       patch({ document: name, compra: undefined })
   },
@@ -830,14 +855,19 @@ provide(ARCHIVO_WRITES, documentWrites)
 const writes = documentWrites.writes
 
 const STICKY = ['company', 'target', 'return_to', 'return_label']
-function patch(query) {
-  const next = { ...route.query, ...query }
+function cleaned(query) {
+  const next = { ...query }
   for (const key of Object.keys(next))
     if (next[key] === undefined || next[key] === '') delete next[key]
-  return router.replace({ query: next })
+  return next
+}
+function patch(query) {
+  return router.replace({ query: cleaned({ ...route.query, ...query }) })
 }
 /** Change list: a new view or key starts clean, keeping only what follows us. */
 function go({ view: value, key = '' }) {
+  if (value === 'carpeta' && madeFolders.has(key))
+    return whenFolder(key, (real) => go({ view: value, key: real }))
   const next = {}
   for (const name of STICKY)
     if (route.query[name]) next[name] = route.query[name]
@@ -849,14 +879,23 @@ function go({ view: value, key = '' }) {
 function onFilter(patchValues) {
   patch({ ...patchValues, file: undefined })
 }
+// Another document (or none) leaves «Creando la compra…» of the one before: its
+// answer then comes as a toast.
 function selectCompany(value) {
-  patch({ company: value, document: undefined, file: undefined })
+  patch({
+    company: value,
+    document: undefined,
+    file: undefined,
+    compra: undefined,
+  })
 }
 function open(name) {
-  router.push({ query: { ...route.query, document: name } })
+  router.push({
+    query: cleaned({ ...route.query, document: name, compra: undefined }),
+  })
 }
 function closeDocument() {
-  patch({ document: undefined })
+  patch({ document: undefined, compra: undefined })
 }
 function clearTarget() {
   targetCtx.value = null
@@ -1099,6 +1138,7 @@ function onReceived(detail, { pending = false } = {}) {
         : route.query.company,
     view: undefined,
     document: detail.name,
+    compra: undefined,
   })
   loadList()
 }
@@ -1143,7 +1183,7 @@ function onDone(event) {
     event.doctype === target.value.doctype &&
     event.reference === target.value.name
   ) {
-    toast.success(
+    const going = toast.success(
       __('Linked. Returning to {0}', [returnLabel.value || event.reference]),
     )
     // A page outside the SPA: it opens once the link is saved.
@@ -1152,7 +1192,9 @@ function onDone(event) {
         window.location.assign(
           withDone(returnTo.value, event.doctype, event.reference),
         ),
-      () => {},
+      () => {
+        if (going != null) toast.dismiss?.(going)
+      },
     )
     return
   }
@@ -1199,6 +1241,8 @@ function undoArchive(row, index) {
     .then(
       (answer) => onUpdated(answer),
       (error) => {
+        // The archive before it was refused: the document never left review.
+        if (followsRefusal(error)) return
         if (view.value === 'por_clasificar') takeOff(name)
         toast.error(problem(error).message)
       },
@@ -1212,13 +1256,6 @@ function refresh() {
   if (browsing.value) loadBrowse()
   else loadList()
 }
-// Explorar answers at the tap too: a file leaves, moves or takes its new name at
-// once, trash and move offer «Deshacer», and one quiet read follows a run. The
-// counts are patched here; the tree is read again only when a folder changed.
-const fileWrites = useTapWrites({
-  settle: () => loadBrowse({ quiet: true }),
-  settleMs: 800,
-})
 // A new version or a promoted file re-reads the open file and the list.
 const previewVersion = ref(0)
 function afterWrite() {
@@ -1317,7 +1354,11 @@ function fileWrite(names, method, args, { putBack, said = null } = {}) {
   return fileWrites
     .run(async () => {
       const answer = await archivosApi(`${MANAGE}.${method}`, args)
-      for (const name of names) fileWrites.leaves(name)
+      for (const name of names) {
+        fileWrites.leaves(name)
+        // a rename queued after it reads the version this write left
+        documentWrites.changed(name)
+      }
       return answer
     })
     .catch((error) => {
@@ -1368,11 +1409,13 @@ function descendants(name) {
 }
 function onMoveChosen(folder) {
   moveState.open = false
-  if (moveState.folderName) moveFolder(moveState.folderName, folder || '')
-  else moveFiles(moveState.names, folder || '')
+  const { folderName, names } = moveState
+  whenFolder(folder || '', (into) =>
+    folderName ? moveFolder(folderName, into) : moveFiles(names, into),
+  )
 }
 function onMoveTo({ folder, names }) {
-  moveFiles(names, folder || '')
+  whenFolder(folder || '', (into) => moveFiles(names, into))
 }
 /** «Mover»: the files go at the tap (out of an open folder they leave), with «Deshacer». */
 function moveFiles(names, folder, { undo = false } = {}) {
@@ -1484,12 +1527,17 @@ function onFolderAction({ action, folder }) {
       () => {
         folders.value = before
       },
-      { summary: true },
-    ).then(() => toast.success(__('Done')))
+      { summary: true, said: toast.success(__('Done')) },
+    )
   }
 }
-/** One folder write in the file queue; the tree is read again after it, and a refusal runs `putBack`. */
-function folderTask(method, args, putBack, { summary: counts = false } = {}) {
+/** One folder write in the file queue; the tree is read again after it, and a refusal takes back `said`, runs `putBack` and says why. */
+function folderTask(
+  method,
+  args,
+  putBack,
+  { summary: counts = false, said = null } = {},
+) {
   return fileWrites
     .run(() => archivosApi(`${MANAGE}.${method}`, args))
     .then(
@@ -1499,12 +1547,12 @@ function folderTask(method, args, putBack, { summary: counts = false } = {}) {
         return answer
       },
       (error) => {
+        if (said != null) toast.dismiss?.(said)
         putBack()
         toast.error(problem(error).message)
-        throw error
+        return null
       },
     )
-    .catch(() => null)
 }
 /** «Crear carpeta», a new name, who sees it: the tree shows it at the tap; a refusal opens the dialog again with the reason. */
 function onFolderSubmit({ mode, title, visibility, roles }) {
@@ -1521,17 +1569,28 @@ function onFolderSubmit({ mode, title, visibility, roles }) {
       error: problem(error).message,
     })
   let method, args
+  let made = null
   if (mode === 'create') {
+    const shown = `nueva:${Date.now()}`
     folders.value = [
       ...before,
       {
-        name: `nueva:${Date.now()}`,
+        name: shown,
         title,
         parent_folder: parent || null,
         visibility,
         count: 0,
       },
     ]
+    let settle
+    madeFolders.set(shown, new Promise((resolve) => (settle = resolve)))
+    made = (answer) => {
+      settle(answer?.name || '')
+      if (!answer?.name) return
+      folders.value = folders.value.map((row) =>
+        row.name === shown ? { ...row, ...answer } : row,
+      )
+    }
     method = 'create_folder'
     args = {
       company: company.value,
@@ -1557,8 +1616,12 @@ function onFolderSubmit({ mode, title, visibility, roles }) {
   fileWrites
     .run(() => archivosApi(`${MANAGE}.${method}`, args))
     .then(
-      () => loadFolders({ force: true }),
+      (answer) => {
+        made?.(answer)
+        loadFolders({ force: true })
+      },
       (error) => {
+        made?.(null)
         folders.value = before
         reopen(error)
       },

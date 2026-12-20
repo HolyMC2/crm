@@ -664,7 +664,7 @@ import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Badge, Button } from 'frappe-ui'
 import ArchivoGuard from './ArchivoGuard.vue'
-import { archivoWrites, readOnce } from './archivoWrites'
+import { archivoWrites, forgetCards, readOnce } from './archivoWrites'
 import { scrollParent, scrollWithin } from '@/utils/scrollWithin'
 import { compraFor, startPurchase, takePurchaseOutcome } from './compraCreando'
 import {
@@ -879,6 +879,7 @@ async function createSupplier() {
     const result = await archivosApi(`${FISCAL}.create_supplier`, {
       name: props.name,
     })
+    forgetCards()
     if (result?.card) data.value = result.card
     else await load()
   } catch (error) {

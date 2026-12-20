@@ -539,7 +539,7 @@ function classifyNow(values, said) {
   item.value = { ...shown, ...values }
   emit('patched', { name, values })
   actionProblem.value = null
-  toast.success(said)
+  const toasted = toast.success(said)
   writes
     .send(
       name,
@@ -558,9 +558,32 @@ function classifyNow(values, said) {
           item.value = { ...item.value, modified }
       },
       (error) => {
-        if (item.value?.name === name) item.value = { ...item.value, ...old }
-        emit('patched', { name, values: old })
-        actionProblem.value = problem(error)
+        if (toasted != null) toast.dismiss?.(toasted)
+        const state = problem(error)
+        // Someone else changed it: the pane shows their version, which the next try carries.
+        const current =
+          state.code === 'conflict' ? state.retry_context?.current : null
+        const back = current
+          ? Object.fromEntries(Object.keys(values).map((k) => [k, current[k]]))
+          : old
+        if (current?.modified) writes.keep(name, current.modified)
+        if (item.value?.name === name)
+          item.value = {
+            ...item.value,
+            ...back,
+            ...(current?.modified ? { modified: current.modified } : {}),
+          }
+        emit('patched', { name, values: back })
+        actionProblem.value =
+          state.code === 'conflict'
+            ? {
+                ...state,
+                message: __(
+                  'This document changed while you were looking at it. Check it and try again.',
+                ),
+                actions: [],
+              }
+            : state
       },
     )
 }

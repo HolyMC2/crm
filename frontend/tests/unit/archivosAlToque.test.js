@@ -45,6 +45,35 @@ const detailOf = (name, extra = {}) => ({
   ...extra,
 })
 
+const cfdiCard = {
+  document: 'DOC-1',
+  modified: V1,
+  available: true,
+  source: 'xml',
+  direction: 'received',
+  card: {
+    uuid: UUID,
+    tipo: 'I',
+    stamped: true,
+    total: 1160,
+    moneda: 'MXN',
+    emisor: { rfc: 'AAA010101AAA', nombre: 'Refacciones del Norte' },
+    receptor: { rfc: 'DOC010101XX1', nombre: 'Doco MX' },
+    conceptos: [
+      {
+        descripcion: 'Pantalla iPhone 12',
+        cantidad: 2,
+        valor_unitario: 500,
+        importe: 1000,
+      },
+    ],
+  },
+  party: { doctype: 'Supplier', name: 'REFNORTE', title: 'Refacciones' },
+  records: [],
+  sat: {},
+  purchase: { allowed: true, reason: '', existing: null },
+  can_edit: true,
+}
 function deferred() {
   let resolve, reject
   const promise = new Promise((ok, no) => {
@@ -159,6 +188,8 @@ const named = (calls, method) =>
 afterEach(() => {
   // What a page read ahead stays with its own test.
   for (const name of ['DOC-1', 'DOC-2', 'DOC-3', 'DOC-9']) forgetAhead(name)
+  // and so does a draft a form kept
+  sessionStorage.clear()
   app?.unmount()
   root?.remove()
   document.body.innerHTML = ''
@@ -253,6 +284,57 @@ describe('archivosAlToque', () => {
       expect(root.textContent).toContain(NOT_REVIEWER)
     })
 
+    it('a refusal that comes after Archivos closed still says why, with «Abrir»', async () => {
+      const error = vi.spyOn(toast, 'error')
+      const refused = deferred()
+      await mountAt('/archivos?document=DOC-1', {
+        set_status: () => refused.promise,
+      })
+      await click(button('File without linking'))
+      // The worker leaves the module before the answer.
+      app.unmount()
+      app = null
+      refused.resolve(refusal(NOT_REVIEWER))
+      await flush()
+      const [said, options] = error.mock.lastCall
+      expect(said).toBe(NOT_REVIEWER)
+      expect(options.action.label).toBe('Open')
+      await router.push('/gastos/factura/ACC-PINV-0001')
+      options.action.onClick()
+      await flush()
+      expect(here().name).toBe('Archivos')
+      expect(here().query).toEqual({ document: 'DOC-1' })
+    })
+
+    it('a refused «Guardar datos» stops the «Archivar» queued behind it: one return, with the typed data', async () => {
+      const refused = deferred()
+      const calls = await mountAt('/archivos?document=DOC-1', {
+        classify: () => refused.promise,
+      })
+      const title = [...root.querySelectorAll('input')].find(
+        (input) => input.value === 'Ticket DOC-1',
+      )
+      title.value = 'Luz de diciembre'
+      title.dispatchEvent(new Event('input'))
+      await flush()
+      await click(button('Save details'))
+      await click(button('File without linking'))
+      expect(here().query.document).toBe('DOC-2')
+      refused.resolve(refusal(NOT_REVIEWER))
+      await flush()
+      await flush()
+      // The archive was never sent; the document is back once, with what was typed.
+      expect(named(calls, 'set_status')).toHaveLength(0)
+      expect(here().query.document).toBe('DOC-1')
+      expect(listed()[0]).toContain('Ticket DOC-1')
+      expect(
+        [...root.querySelectorAll('input')].some(
+          (input) => input.value === 'Luz de diciembre',
+        ),
+      ).toBe(true)
+      expect(root.textContent.split(NOT_REVIEWER)).toHaveLength(2)
+    })
+
     it('a lost answer reads the document once: saved after all, the row stays off', async () => {
       let lost = false
       const calls = await mountAt('/archivos?document=DOC-1', {
@@ -338,35 +420,7 @@ describe('archivosAlToque', () => {
   describe('«Crear compra desde este CFDI»', () => {
     it('opens «Creando la compra…» in the SPA at the tap and the purchase in its place', async () => {
       const created = deferred()
-      const card = {
-        document: 'DOC-1',
-        modified: V1,
-        available: true,
-        source: 'xml',
-        direction: 'received',
-        card: {
-          uuid: UUID,
-          tipo: 'I',
-          stamped: true,
-          total: 1160,
-          moneda: 'MXN',
-          emisor: { rfc: 'AAA010101AAA', nombre: 'Refacciones del Norte' },
-          receptor: { rfc: 'DOC010101XX1', nombre: 'Doco MX' },
-          conceptos: [
-            {
-              descripcion: 'Pantalla iPhone 12',
-              cantidad: 2,
-              valor_unitario: 500,
-              importe: 1000,
-            },
-          ],
-        },
-        party: { doctype: 'Supplier', name: 'REFNORTE', title: 'Refacciones' },
-        records: [],
-        sat: {},
-        purchase: { allowed: true, reason: '', existing: null },
-        can_edit: true,
-      }
+      const card = cfdiCard
       const calls = await mountAt('/archivos?document=DOC-1', {
         detail: (args) =>
           detailOf(args.name, { media_type: 'application/xml' }),
@@ -393,6 +447,39 @@ describe('archivosAlToque', () => {
       await flush()
       expect(here().path).toBe('/gastos/factura/ACC-PINV-0009')
     })
+
+    it('another row opened while the purchase is created: the refusal comes as a toast, the other document stays', async () => {
+      const error = vi.spyOn(toast, 'error')
+      const created = deferred()
+      const refused = 'Este CFDI no está dirigido al RFC de la empresa.'
+      await mountAt('/archivos?document=DOC-1', {
+        detail: (args) =>
+          detailOf(args.name, {
+            media_type:
+              args.name === 'DOC-1' ? 'application/xml' : 'text/plain',
+          }),
+        card: cfdiCard,
+        create_purchase: () => created.promise,
+      })
+      await click(button('Create purchase from this CFDI'))
+      expect(here().query.compra).toBe(UUID)
+      const second = [...root.querySelectorAll('button[data-key-row]')].find(
+        (b) => b.textContent.includes('Ticket DOC-2'),
+      )
+      await click(second)
+      // The page in between belongs to DOC-1: DOC-2 shows.
+      expect(here().query).toEqual({ document: 'DOC-2' })
+      expect(root.querySelector('[data-compra-creando]')).toBeNull()
+      created.resolve(refusal(refused, 'not_addressed'))
+      await flush()
+      expect(here().query).toEqual({ document: 'DOC-2' })
+      const [said, options] = error.mock.lastCall
+      expect(said).toBe(refused)
+      options.action.onClick()
+      await flush()
+      expect(here().query.document).toBe('DOC-1')
+      expect(root.textContent).toContain(refused)
+    })
   })
 
   describe('Explorar', () => {
@@ -416,9 +503,31 @@ describe('archivosAlToque', () => {
     }
     const tree = {
       folders: [
-        { name: 'F-1', title: 'Facturas', visibility: 'Company', count: 1 },
+        {
+          name: 'F-1',
+          title: 'Facturas',
+          visibility: 'Company',
+          count: 1,
+          can_manage: true,
+        },
         { name: 'F-2', title: 'Contratos', visibility: 'Company', count: 0 },
       ],
+    }
+    async function folderMenu(folderTitle, item) {
+      const row = [...root.querySelectorAll('nav div.group')].find((el) =>
+        el.textContent.includes(folderTitle),
+      )
+      const trigger = row.querySelector('button[aria-label="Folder actions"]')
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      trigger.click()
+      for (let i = 0; i < 20; i++) {
+        await flush()
+        const found = [
+          ...document.body.querySelectorAll('[role="menuitem"]'),
+        ].find((el) => el.textContent.trim() === item)
+        if (found) return click(found)
+      }
+      throw new Error(`no «${item}» in the folder menu`)
     }
 
     it('«Mover» moves the file at the tap and offers «Deshacer»; no summary read follows', async () => {
@@ -452,6 +561,151 @@ describe('archivosAlToque', () => {
         folder: 'F-1',
       })
       expect(named(calls, 'summary')).toHaveLength(summaries)
+    })
+
+    it('a refused folder trash takes back its «Listo» and says why', async () => {
+      const success = vi.spyOn(toast, 'success')
+      const dismiss = vi.spyOn(toast, 'dismiss')
+      const error = vi.spyOn(toast, 'error')
+      const trashed = deferred()
+      const busy = 'La carpeta tiene archivos de otra persona.'
+      await mountAt('/archivos?view=carpeta', {
+        files: { items: [], page: 1, has_more: false, total: 0 },
+        folders: tree,
+        trash_folder: () => trashed.promise,
+      })
+      await folderMenu('Facturas', 'Send to trash')
+      // «Listo» at the tap, before the server answers.
+      const done = success.mock.results.findLast(
+        (_, i) => success.mock.calls[i][0] === 'Done',
+      )
+      expect(done).toBeTruthy()
+      trashed.resolve(refusal(busy, 'not_owner'))
+      await flush()
+      expect(dismiss).toHaveBeenCalledWith(done.value)
+      expect(error.mock.lastCall[0]).toBe(busy)
+      expect(
+        success.mock.calls.filter(([said]) => said === 'Done'),
+      ).toHaveLength(1)
+    })
+
+    it('a folder made at the tap opens by its real name, even when tapped before the server answers', async () => {
+      const made = deferred()
+      const calls = await mountAt('/archivos?view=carpeta', {
+        files: { items: [], page: 1, has_more: false, total: 0 },
+        folders: tree,
+        create_folder: () => made.promise,
+      })
+      const create = [...root.querySelectorAll('nav button')].find(
+        (b) => b.textContent.trim() === 'New folder',
+      )
+      await click(create)
+      const dialog = document.body.querySelector('[role="dialog"]')
+      const input = dialog.querySelector('input')
+      input.value = 'Recibos'
+      input.dispatchEvent(new Event('input'))
+      await flush()
+      await click(button('Create folder', dialog))
+      const shown = [...root.querySelectorAll('nav div.group button')].find(
+        (b) => b.textContent.includes('Recibos'),
+      )
+      await click(shown)
+      // Not opened under a name the server never gave.
+      expect(String(here().query.key || '')).not.toMatch(/^nueva:/)
+      made.resolve({
+        name: 'F-9',
+        title: 'Recibos',
+        parent_folder: null,
+        visibility: 'Company',
+        can_manage: true,
+      })
+      await flush()
+      expect(here().query).toMatchObject({ view: 'carpeta', key: 'F-9' })
+      expect(named(calls, 'create_folder')).toHaveLength(1)
+    })
+
+    it('a rename someone else beat: its «Cambiado de nombre» goes, the pane shows their version and the next try carries it', async () => {
+      const success = vi.spyOn(toast, 'success')
+      const dismiss = vi.spyOn(toast, 'dismiss')
+      const theirs = { ...scan, title: 'Recibo de Laura', modified: V2 }
+      const calls = await mountAt('/archivos?view=recientes&file=doc%3ADOC-9', {
+        files: { items: [scan], page: 1, has_more: false, total: 1 },
+        file: scan,
+        folders: tree,
+        classify: [
+          {
+            __error: true,
+            status: 417,
+            body: {
+              exc_type: 'TimestampMismatchError',
+              guard: {
+                code: 'conflict',
+                message:
+                  'Alguien cambió este documento mientras lo revisabas. Tus cambios siguen en pantalla.',
+                actions: [{ label: 'Comparar cambios', kind: 'retry' }],
+                retry_context: { name: 'DOC-9', current: theirs },
+              },
+            },
+          },
+          { ...theirs, title: 'Recibo luz', modified: V3 },
+        ],
+      })
+      async function rename(to) {
+        await click(button('Rename'))
+        const input = [...root.querySelectorAll('input')].find(
+          (el) => el.value === 'escaneo.jpg' || el.value === theirs.title,
+        )
+        input.value = to
+        input.dispatchEvent(new Event('input'))
+        await flush()
+        await click(button('Save'))
+      }
+      await rename('Recibo luz')
+      const renamed = success.mock.results.at(-1).value
+      expect(success.mock.lastCall[0]).toBe('Renamed')
+      await flush()
+      expect(dismiss).toHaveBeenCalledWith(renamed)
+      expect(root.textContent).toContain(theirs.title)
+      expect(root.textContent).toContain(
+        'This document changed while you were looking at it. Check it and try again.',
+      )
+      await rename('Recibo luz')
+      await flush()
+      expect(
+        named(calls, 'classify').map(([, a]) => a.expected_modified),
+      ).toEqual([V1, V2])
+    })
+
+    it('a rename tapped while its move saves waits for it and carries the version the move left', async () => {
+      const moved = deferred()
+      const calls = await mountAt('/archivos?view=recientes&file=doc%3ADOC-9', {
+        files: { items: [scan], page: 1, has_more: false, total: 1 },
+        file: scan,
+        folders: tree,
+        detail: (args) => detailOf(args.name, { modified: V2 }),
+        move_documents: () => moved.promise,
+        classify: (args) => ({ ...scan, ...args.values, modified: V3 }),
+      })
+      await click(button('Move'))
+      const dialog = document.body.querySelector('[role="dialog"]')
+      await click(button('Contratos', dialog))
+      await click(button('Move here', dialog))
+      await click(button('Rename'))
+      const input = [...root.querySelectorAll('input')].find(
+        (el) => el.value === 'escaneo.jpg',
+      )
+      input.value = 'Recibo luz'
+      input.dispatchEvent(new Event('input'))
+      await flush()
+      await click(button('Save'))
+      expect(named(calls, 'classify')).toHaveLength(0)
+      moved.resolve({ moved: ['DOC-9'], folder: 'F-2' })
+      await flush()
+      expect(named(calls, 'classify')[0][1]).toMatchObject({
+        name: 'DOC-9',
+        values: { title: 'Recibo luz' },
+        expected_modified: V2,
+      })
     })
 
     it('«Mandar a la papelera» takes the file off at the tap, with «Deshacer» instead of a question', async () => {
