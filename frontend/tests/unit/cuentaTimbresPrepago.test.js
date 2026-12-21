@@ -48,6 +48,7 @@ vi.mock('@/components/ui', async (importOriginal) => {
           props.open
             ? h('section', { role: 'dialog', 'aria-label': props.title }, [
                 h('h2', props.title),
+                slots.header?.(),
                 slots.default?.(),
                 slots.actions?.(),
               ])

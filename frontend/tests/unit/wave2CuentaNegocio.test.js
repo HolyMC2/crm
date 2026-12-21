@@ -259,11 +259,11 @@ describe('Wave 2B — Cuenta IA, trial activation, fiscal cross-links, skeletons
     await find('[data-testid="cuenta-planes"]')
     await flush()
 
-    // Tab label renamed to Plan & add-ons
+    // Tab label renamed to Plan
     const tabLabels = [...root.querySelectorAll('[role="radio"]')].map((el) =>
       el.textContent.trim(),
     )
-    expect(tabLabels).toEqual(['Summary', 'Billing', 'Plan & add-ons'])
+    expect(tabLabels).toEqual(['Summary', 'Billing', 'Plan'])
 
     // Click «Change to this plan» on Premium (2nd plan-cambiar button)
     const buttons = root.querySelectorAll('[data-testid="plan-cambiar"]')

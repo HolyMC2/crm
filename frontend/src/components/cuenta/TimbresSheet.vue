@@ -10,16 +10,16 @@
     :dismissible="!busy"
     @update:open="(value) => !value && $emit('close')"
   >
-    <div class="space-y-4 pb-2" data-testid="timbres-cambio">
+    <template v-if="showModeToggle" #header>
       <Segmented
-        v-if="showModeToggle"
         :model-value="mode"
         :options="modeOptions"
         :label="__('Stamp purchase mode', null, 'Cuenta')"
         data-testid="timbres-modo"
         @update:model-value="switchMode"
       />
-
+    </template>
+    <div class="space-y-4 pt-1 pb-2" data-testid="timbres-cambio">
       <!-- ── Prepaid 1-year stamp packs (capability «stamp_packs») ── -->
       <template v-if="mode === 'packs'">
         <div
@@ -171,7 +171,10 @@
                 >
                   {{ packView.validity }}
                 </p>
-                <p v-if="packView.message" class="pt-1 text-sm text-ink-gray-8">
+                <p
+                  v-if="packView.message && !packView.total"
+                  class="pt-1 text-sm text-ink-gray-8"
+                >
                   {{ packView.message }}
                 </p>
               </template>

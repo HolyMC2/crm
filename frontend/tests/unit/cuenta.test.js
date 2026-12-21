@@ -1229,7 +1229,7 @@ describe('cuenta', () => {
       const tabs = [...root.querySelectorAll('[role="radio"]')].map((b) =>
         b.textContent.trim(),
       )
-      expect(tabs).toEqual(['Summary', 'Billing', 'Plan & add-ons'])
+      expect(tabs).toEqual(['Summary', 'Billing', 'Plan'])
       const due = await until('[data-testid="cuenta-por-pagar"]')
       expect(due.textContent).toContain('Octubre 2026')
       expect(root.querySelector('[data-testid="cuenta-plan"]')).toBeNull()
@@ -2991,12 +2991,7 @@ describe('cuentaContactos', () => {
   describe('Mi cuenta › Contactos', () => {
     it('no tab without the capability', async () => {
       await page('/cuenta?tab=contactos', boot(['history']))
-      expect(tabs()).toEqual([
-        'Summary',
-        'Billing',
-        'Plan & add-ons',
-        'History',
-      ])
+      expect(tabs()).toEqual(['Summary', 'Billing', 'Plan', 'History'])
       expect(root.querySelector('[data-testid="cuenta-contactos"]')).toBeNull()
       expect(state4.seam).not.toHaveBeenCalledWith('contacts_get', {})
     })
@@ -3020,7 +3015,7 @@ describe('cuentaContactos', () => {
       expect(tabs()).toEqual([
         'Summary',
         'Billing',
-        'Plan & add-ons',
+        'Plan',
         'Contacts',
         'History',
       ])

@@ -231,14 +231,15 @@
         </p>
         <!-- Three views of one account, and «Contactos» and «Historial» where
              Boat lists them. -->
-        <Segmented
-          class="mb-4"
-          fit="content"
-          :model-value="tab"
-          :options="tabs"
-          :label="__('Sections of my account', null, 'Cuenta')"
-          @update:model-value="openTab"
-        />
+        <div class="mb-4 max-w-full overflow-x-auto no-scrollbar">
+          <Segmented
+            fit="content"
+            :model-value="tab"
+            :options="tabs"
+            :label="__('Sections of my account', null, 'Cuenta')"
+            @update:model-value="openTab"
+          />
+        </div>
         <template v-if="tab === 'resumen'">
           <CuentaResumen :door="door" :actions="ACTIONS" @act="act" />
           <CuentaPortabilidadCard class="mt-6" />
@@ -358,7 +359,7 @@ const CuentaContactos = defineAsyncComponent(
 const TABS = [
   { value: 'resumen', label: __('Summary', null, 'Cuenta') },
   { value: 'facturacion', label: __('Billing', null, 'Cuenta') },
-  { value: 'tienda', label: __('Plan & add-ons', null, 'Cuenta') },
+  { value: 'tienda', label: __('Plan', null, 'Cuenta') },
 ]
 // «Contactos» only where Boat takes more recipients (capability «contacts»).
 const CONTACTS_TAB = {

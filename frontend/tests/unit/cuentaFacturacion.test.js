@@ -2210,7 +2210,7 @@ describe('cuentaDetalleHistorial', () => {
 
     it('no tab without the capability', async () => {
       await page('/cuenta?tab=historial', boot(['invoice_detail']))
-      expect(tabs()).toEqual(['Summary', 'Billing', 'Plan & add-ons'])
+      expect(tabs()).toEqual(['Summary', 'Billing', 'Plan'])
       expect(root.querySelector('[data-testid="cuenta-historial"]')).toBeNull()
     })
 
@@ -2262,12 +2262,7 @@ describe('cuentaDetalleHistorial', () => {
             }
       })
       await page('/cuenta?tab=historial', boot(['history']))
-      expect(tabs()).toEqual([
-        'Summary',
-        'Billing',
-        'Plan & add-ons',
-        'History',
-      ])
+      expect(tabs()).toEqual(['Summary', 'Billing', 'Plan', 'History'])
       const list = await find('[data-testid="historial-filas"]')
       expect(
         [...list.querySelectorAll('li')].map(

@@ -63460,8 +63460,8 @@ msgstr "Reportar problema"
 
 #: frontend/src/pages/Cuenta.vue
 msgctxt "Cuenta"
-msgid "Plan & add-ons"
-msgstr "Plan y complementos"
+msgid "Plan"
+msgstr "Plan"
 
 #: frontend/src/components/cuenta/CuentaTienda.vue
 #: frontend/src/components/cuenta/TimbresSheet.vue
