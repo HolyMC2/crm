@@ -448,6 +448,9 @@ function choose(item) {
   if (item.action === 'camera') nextTick(() => openCamera())
   // «Escanear un código»: the shell's scanner opens over this screen.
   if (item.action === 'scan') nextTick(() => openScan())
+  // Support actions from docoSupport (help, report a problem, my reports).
+  if (item.action === 'support')
+    nextTick(() => window.docoSupport?.[item.args?.method]?.())
   if (href) router.push(href.replace(/^\/crm/, ''))
   // Another page loads once the back over the palette's entry has landed, so
   // its own back returns here.

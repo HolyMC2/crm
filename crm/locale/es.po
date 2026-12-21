@@ -63439,3 +63439,21 @@ msgstr "Tus datos son 100 % tuyos: exporta cuando quieras sin cargos de salida n
 msgctxt "Cuenta"
 msgid "Refresh"
 msgstr "Actualizar"
+
+#: frontend/src/components/shell/UserMenu.vue
+#: frontend/src/utils/shellPalette.js
+msgid "Help & support"
+msgstr "Ayuda y soporte"
+
+#: frontend/src/utils/shellPalette.js
+msgid "Report a problem"
+msgstr "Reportar un problema"
+
+#: frontend/src/utils/shellPalette.js
+msgid "My support reports"
+msgstr "Mis reportes a soporte"
+
+#: frontend/src/components/ErrorPage.vue
+#: frontend/src/components/shell/RefusalPane.vue
+msgid "Report problem"
+msgstr "Reportar problema"

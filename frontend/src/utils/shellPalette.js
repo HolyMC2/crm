@@ -429,6 +429,43 @@ export function createShellProviders({ boot, modules }) {
           rank: PALETTE_RANK.specific,
         },
       )
+      if (typeof window !== 'undefined') {
+        if (typeof window.docoSupport?.openHelp === 'function')
+          items.push({
+            id: 'support.help',
+            group: 'acciones',
+            title: __('Help & support'),
+            keywords: 'ayuda soporte guia manual preguntas ticket help support',
+            icon: 'lucide-circle-help',
+            action: 'support',
+            args: { method: 'openHelp' },
+            rank: PALETTE_RANK.specific,
+          })
+        if (typeof window.docoSupport?.openReport === 'function')
+          items.push({
+            id: 'support.report',
+            group: 'acciones',
+            title: __('Report a problem'),
+            keywords:
+              'reportar problema error fallo bug soporte ayuda ticket report issue',
+            icon: 'lucide-flag',
+            action: 'support',
+            args: { method: 'openReport' },
+            rank: PALETTE_RANK.specific,
+          })
+        if (typeof window.docoSupport?.openReports === 'function')
+          items.push({
+            id: 'support.reports',
+            group: 'acciones',
+            title: __('My support reports'),
+            keywords:
+              'mis reportes soporte tickets seguimiento estado ayuda my reports',
+            icon: 'lucide-clipboard-list',
+            action: 'support',
+            args: { method: 'openReports' },
+            rank: PALETTE_RANK.specific,
+          })
+      }
       return query.kind === 'empty'
         ? [...own, ...items.slice(0, 1)]
         : [...own, ...items].filter((item) =>

@@ -39,6 +39,14 @@
       :loading="retrying"
       @click="runRetry"
     />
+    <Button
+      v-if="state === 'error' && canReport()"
+      variant="subtle"
+      class="min-h-11"
+      :label="__('Report problem')"
+      data-testid="refusal-report"
+      @click="reportProblem"
+    />
     <p v-if="detail" class="w-full text-xs text-ink-gray-6">
       {{ __('Detail') }}: {{ detail }}
     </p>
@@ -100,6 +108,17 @@ const title = computed(
       ? __('You do not have access to {0}', [name.value])
       : __('We could not open {0}', [name.value])),
 )
+
+const canReport = () =>
+  typeof window !== 'undefined' &&
+  typeof window.docoSupport?.openReport === 'function'
+
+function reportProblem() {
+  const description = [title.value, props.reason, props.detail]
+    .filter(Boolean)
+    .join(' — ')
+  window.docoSupport?.openReport?.({ description })
+}
 
 async function copyRequest() {
   const text = copy.value.request

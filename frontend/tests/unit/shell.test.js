@@ -442,6 +442,50 @@ describe('shellPalette', () => {
     })
   })
 
+  describe('support actions in the command palette', () => {
+    const actionsProvider = () =>
+      createShellProviders({ boot: ref(boot()), modules: ref(modules) }).find(
+        (p) => p.key === 'acciones',
+      )
+
+    afterEach(() => {
+      delete window.docoSupport
+    })
+
+    it('finds Help & support, Report a problem and My support reports for soporte, ayuda, reportar and ticket', async () => {
+      window.docoSupport = {
+        openHelp: vi.fn(),
+        openReport: vi.fn(),
+        openReports: vi.fn(),
+      }
+      const actions = actionsProvider()
+
+      for (const term of ['soporte', 'ayuda', 'ticket']) {
+        const ids = (await actions.search(query(term))).map((i) => i.id)
+        expect(ids, term).toContain('support.help')
+        expect(ids, term).toContain('support.report')
+        expect(ids, term).toContain('support.reports')
+      }
+
+      const reportItems = await actions.search(query('reportar'))
+      expect(reportItems.map((i) => i.id)).toContain('support.report')
+      expect(reportItems.find((i) => i.id === 'support.report')).toMatchObject({
+        action: 'support',
+        args: { method: 'openReport' },
+      })
+    })
+
+    it('omits support actions when docoSupport is not installed', async () => {
+      delete window.docoSupport
+      const ids = (await actionsProvider().search(query('soporte'))).map(
+        (i) => i.id,
+      )
+      expect(ids).not.toContain('support.help')
+      expect(ids).not.toContain('support.report')
+      expect(ids).not.toContain('support.reports')
+    })
+  })
+
   describe('Recientes remember any stable row', () => {
     it('survives the choose() round trip: pushRecent regroups the row as recientes', () => {
       const list = {

@@ -84,6 +84,29 @@ let pinia = createPinia()
 
 let app = createApp(App)
 
+app.config.errorHandler = (err, _instance, info) => {
+  console.error('[CRM]', info, err)
+  if (typeof window === 'undefined') return
+  try {
+    if (typeof window.docoSupport?.captureError === 'function') {
+      window.docoSupport.captureError(err, info)
+      return
+    }
+    if (window.docoSupport && typeof ErrorEvent === 'function') {
+      const error = err instanceof Error ? err : new Error(String(err))
+      window.dispatchEvent(
+        new ErrorEvent('error', {
+          error,
+          message: String(error),
+          filename: window.location?.href || '',
+        }),
+      )
+    }
+  } catch {
+    // Reporting cannot disrupt error handling.
+  }
+}
+
 // The landing route mounts with the dictionary's first part: a route it does
 // not cover waits for the whole set (utils/translationsReady.js) before its
 // chunk loads, so the page and any table its modules translate once are in

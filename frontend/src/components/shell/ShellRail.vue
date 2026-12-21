@@ -257,8 +257,8 @@
       </template>
     </button>
     <!-- The account and «Ayuda» share one island at the foot: the person,
-         then the bug that opens doco's help and problem reports (no floating
-         pill, MuelleShell hides it). Collapsed, the bug sits above the face. -->
+         then help that opens doco's help and problem reports (no floating
+         pill, MuelleShell hides it). Collapsed, help sits above the face. -->
     <div
       class="flex"
       :class="expanded ? 'items-center gap-1' : 'flex-col-reverse items-center'"
@@ -273,11 +273,12 @@
         class="press flex size-10 flex-none items-center justify-center rounded-full text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-8"
         :class="expanded ? 'mt-1' : ''"
         :aria-label="__('Help and report a problem')"
+        :title="expanded ? __('Help and report a problem') : undefined"
         :data-tip="__('Help and report a problem')"
         data-testid="rail-help"
         @click="openHelp"
       >
-        <span class="lucide-bug size-[18px]" aria-hidden="true" />
+        <span class="lucide-circle-help size-[18px]" aria-hidden="true" />
       </button>
     </div>
     <!-- One label for every icon, beside the rail: the name (and count) a

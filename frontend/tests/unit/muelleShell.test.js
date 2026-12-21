@@ -1145,7 +1145,7 @@ describe('one frame for every route', () => {
   })
 
   it.each([true, false])(
-    'desktop rail: «Ayuda» is the bug beside the account (support %s)',
+    'desktop rail: «Ayuda» uses circle-help beside the account (support %s)',
     async (installed) => {
       state.mobile.value = false
       const openHelp = vi.fn()
@@ -1160,7 +1160,9 @@ describe('one frame for every route', () => {
         expect(help.getAttribute('aria-label')).toBe(
           'Help and report a problem',
         )
-        // One island: the account and the bug share the rail's foot.
+        expect(help.querySelector('.lucide-circle-help')).not.toBeNull()
+        expect(help.querySelector('.lucide-bug')).toBeNull()
+        // One island: the account and help share the rail's foot.
         expect(help.parentElement).toBe(
           root.querySelector('[data-testid="rail-account"]').parentElement
             .parentElement,
@@ -5164,6 +5166,91 @@ describe('Mi cuenta and Mi perfil from the shell', () => {
     expect(routerSource).toMatch(
       /path:\s*'\/configuracion',\s*redirect:\s*'\/negocio'/,
     )
+  })
+
+  it('desktop account menu offers Help & support when docoSupport is available', async () => {
+    state.mobile.value = false
+    const openHelp = vi.fn()
+    window.docoSupport = { openHelp }
+    try {
+      serve(cashier())
+      await mount('/contactos')
+      root.querySelector('[aria-label="Account menu"]').click()
+      await settle()
+      const item = document.querySelector('[data-testid="menu-help"]')
+      expect(item).not.toBeNull()
+      expect(item.textContent).toContain('Help & support')
+      item.click()
+      expect(openHelp).toHaveBeenCalledTimes(1)
+    } finally {
+      delete window.docoSupport
+    }
+  })
+
+  it('RefusalPane (error state) and ErrorPage offer Report problem when docoSupport.openReport exists', async () => {
+    const [{ default: RefusalPane }, { default: ErrorPage }] =
+      await Promise.all([
+        import('@/components/shell/RefusalPane.vue'),
+        import('@/components/ErrorPage.vue'),
+      ])
+    const openReport = vi.fn()
+    window.docoSupport = { openReport }
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const testRouter = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: { render: () => null } }],
+    })
+    await testRouter.push('/')
+    await testRouter.isReady()
+    let subApp
+    try {
+      subApp = createApp({
+        render: () =>
+          h('div', [
+            h(RefusalPane, {
+              module: 'gastos',
+              label: 'Gastos',
+              state: 'error',
+              reason: 'El servicio no respondió.',
+            }),
+            h(RefusalPane, {
+              module: 'gastos',
+              label: 'Gastos',
+              state: 'denied',
+            }),
+            h(ErrorPage, {
+              errorTitle: 'No se pudo cargar',
+              errorMessage: 'Error inesperado',
+            }),
+          ]),
+      })
+      subApp.use(testRouter)
+      subApp.config.globalProperties.__ = (s, vals) =>
+        vals ? String(s).replace(/\{(\d+)\}/g, (_, i) => vals[i]) : s
+      subApp.mount(container)
+      await nextTick()
+
+      const refusalBtns = container.querySelectorAll(
+        '[data-testid="refusal-report"]',
+      )
+      expect(refusalBtns).toHaveLength(1)
+      refusalBtns[0].click()
+      expect(openReport).toHaveBeenCalledWith({
+        description: expect.stringContaining('El servicio no respondió.'),
+      })
+
+      const errorBtn = container.querySelector('[data-testid="error-report"]')
+      expect(errorBtn).not.toBeNull()
+      errorBtn.click()
+      expect(openReport).toHaveBeenCalledWith({
+        description: 'No se pudo cargar: Error inesperado',
+      })
+    } finally {
+      subApp?.unmount()
+      container.remove()
+      delete window.docoSupport
+    }
   })
 
   it('phone: Más opens both in one tap, without the settings fold or a wide screen', async () => {

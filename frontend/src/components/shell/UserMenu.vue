@@ -149,6 +149,19 @@
             >
           </button>
           <button
+            v-if="helpAvailable()"
+            role="menuitem"
+            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-surface-gray-2"
+            data-testid="menu-help"
+            @click="openHelp"
+          >
+            <span
+              class="lucide-circle-help size-4 text-ink-gray-6"
+              aria-hidden="true"
+            />
+            {{ __('Help & support') }}
+          </button>
+          <button
             v-if="ventas"
             role="menuitem"
             class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-surface-gray-2"
@@ -263,6 +276,13 @@ function openSettings() {
 function showShortcuts() {
   open.value = false
   openShortcutSheet(trigger.value)
+}
+const helpAvailable = () =>
+  typeof window !== 'undefined' &&
+  typeof window.docoSupport?.openHelp === 'function'
+function openHelp() {
+  open.value = false
+  window.docoSupport?.openHelp?.()
 }
 function install() {
   open.value = false
