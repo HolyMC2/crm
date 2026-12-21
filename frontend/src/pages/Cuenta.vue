@@ -43,18 +43,22 @@
         state="loading"
         :title="__('Loading your plan…', null, 'Cuenta')"
       />
-      <EmptyState
-        v-else-if="!available"
-        state="empty"
-        :title="__('My account is not available on this site', null, 'Cuenta')"
-        :message="
-          __(
-            'This site has no plan to show here. If you think that is wrong, ask support for help.',
-            null,
-            'Cuenta',
-          )
-        "
-      />
+      <template v-else-if="!available">
+        <EmptyState
+          state="empty"
+          :title="
+            __('My account is not available on this site', null, 'Cuenta')
+          "
+          :message="
+            __(
+              'This site has no plan to show here. If you think that is wrong, ask support for help.',
+              null,
+              'Cuenta',
+            )
+          "
+        />
+        <CuentaPortabilidadCard v-if="canSeePortability" class="mt-6" />
+      </template>
       <RefusalPane
         v-else-if="!allowed"
         module="cuenta"
@@ -68,84 +72,89 @@
         state="loading"
         :title="__('Loading your plan…', null, 'Cuenta')"
       />
-      <section
-        v-else-if="door.error.value && !site"
-        role="alert"
-        class="space-y-3 py-6"
-        data-testid="cuenta-sin-conexion"
-      >
-        <h2 class="text-xl font-semibold text-ink-gray-9">
-          {{ __('We could not check your plan', null, 'Cuenta') }}
-        </h2>
-        <p class="text-base text-ink-gray-7">{{ door.error.value }}</p>
-        <p
-          v-if="door.paymentBlockReason.value"
-          class="text-sm text-ink-gray-6"
-          role="status"
+      <template v-else-if="door.error.value && !site">
+        <section
+          role="alert"
+          class="space-y-3 py-6"
+          data-testid="cuenta-sin-conexion"
         >
-          {{ door.paymentBlockReason.value }}
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <Button
-            variant="solid"
-            class="min-h-11"
-            :label="__('Check status', null, 'Cuenta')"
-            @click="door.load()"
-          />
-          <Button
-            class="min-h-11"
-            :label="__('Ask support for help', null, 'Cuenta')"
-            @click="door.contactSupport()"
-          />
-        </div>
-        <p v-if="door.supportError.value" class="text-sm text-ink-red-7">
-          {{ door.supportError.value }}
-        </p>
-      </section>
-      <section
-        v-else-if="door.isProvisioning.value"
-        class="space-y-3 py-6"
-        data-testid="cuenta-preparando"
-      >
-        <h2 class="text-xl font-semibold text-ink-gray-9">
-          {{
-            door.provisioningBroken.value
-              ? __('Your site needs help', null, 'Cuenta')
-              : __('We are preparing your site', null, 'Cuenta')
-          }}
-        </h2>
-        <p class="text-base text-ink-gray-7" role="status">
-          {{ door.provisioningMessage.value }}
-        </p>
-        <p v-if="door.error.value" class="text-sm text-ink-red-7" role="alert">
-          {{ door.error.value }}
-        </p>
-        <!-- A site being prepared only needs a re-check; a broken one leads with help. -->
-        <div class="flex flex-wrap gap-2">
-          <Button
-            v-if="door.provisioningBroken.value && !door.error.value"
-            variant="solid"
-            class="min-h-11"
-            :label="__('Ask support for help', null, 'Cuenta')"
-            @click="door.contactSupport()"
-          />
-          <Button
-            class="min-h-11"
-            :loading="door.loading.value"
-            :label="__('Check status', null, 'Cuenta')"
-            @click="door.load()"
-          />
-          <Button
+          <h2 class="text-xl font-semibold text-ink-gray-9">
+            {{ __('We could not check your plan', null, 'Cuenta') }}
+          </h2>
+          <p class="text-base text-ink-gray-7">{{ door.error.value }}</p>
+          <p
+            v-if="door.paymentBlockReason.value"
+            class="text-sm text-ink-gray-6"
+            role="status"
+          >
+            {{ door.paymentBlockReason.value }}
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <Button
+              variant="solid"
+              class="min-h-11"
+              :label="__('Check status', null, 'Cuenta')"
+              @click="door.load()"
+            />
+            <Button
+              class="min-h-11"
+              :label="__('Ask support for help', null, 'Cuenta')"
+              @click="door.contactSupport()"
+            />
+          </div>
+          <p v-if="door.supportError.value" class="text-sm text-ink-red-7">
+            {{ door.supportError.value }}
+          </p>
+        </section>
+        <CuentaPortabilidadCard v-if="canSeePortability" class="mt-6" />
+      </template>
+      <template v-else-if="door.isProvisioning.value">
+        <section class="space-y-3 py-6" data-testid="cuenta-preparando">
+          <h2 class="text-xl font-semibold text-ink-gray-9">
+            {{
+              door.provisioningBroken.value
+                ? __('Your site needs help', null, 'Cuenta')
+                : __('We are preparing your site', null, 'Cuenta')
+            }}
+          </h2>
+          <p class="text-base text-ink-gray-7" role="status">
+            {{ door.provisioningMessage.value }}
+          </p>
+          <p
             v-if="door.error.value"
-            class="min-h-11"
-            :label="__('Ask support for help', null, 'Cuenta')"
-            @click="door.contactSupport()"
-          />
-        </div>
-        <p v-if="door.supportError.value" class="text-sm text-ink-red-7">
-          {{ door.supportError.value }}
-        </p>
-      </section>
+            class="text-sm text-ink-red-7"
+            role="alert"
+          >
+            {{ door.error.value }}
+          </p>
+          <!-- A site being prepared only needs a re-check; a broken one leads with help. -->
+          <div class="flex flex-wrap gap-2">
+            <Button
+              v-if="door.provisioningBroken.value && !door.error.value"
+              variant="solid"
+              class="min-h-11"
+              :label="__('Ask support for help', null, 'Cuenta')"
+              @click="door.contactSupport()"
+            />
+            <Button
+              class="min-h-11"
+              :loading="door.loading.value"
+              :label="__('Check status', null, 'Cuenta')"
+              @click="door.load()"
+            />
+            <Button
+              v-if="door.error.value"
+              class="min-h-11"
+              :label="__('Ask support for help', null, 'Cuenta')"
+              @click="door.contactSupport()"
+            />
+          </div>
+          <p v-if="door.supportError.value" class="text-sm text-ink-red-7">
+            {{ door.supportError.value }}
+          </p>
+        </section>
+        <CuentaPortabilidadCard v-if="canSeePortability" class="mt-6" />
+      </template>
       <template v-else-if="site">
         <!-- What the numbers below cannot be trusted to say: one row under a
              rule, red on the sentence only. -->
@@ -230,6 +239,18 @@
           @click="door.load()"
         />
       </template>
+      <template v-else-if="canSeePortability">
+        <p
+          role="status"
+          class="rounded-lg border border-outline-gray-1 bg-surface-gray-1 px-4 py-3 text-sm text-ink-gray-7"
+          data-testid="cuenta-sin-plan-aviso"
+        >
+          Este sitio no tiene un plan activo vinculado todavía. Tus contadores
+          externos siguen sin costo y puedes exportar tus datos en cualquier
+          momento.
+        </p>
+        <CuentaPortabilidadCard class="mt-6" />
+      </template>
     </div>
     <ActivarSheet
       v-if="mounted.activar"
@@ -283,6 +304,7 @@ import {
 } from '@/composables/muelleShell'
 import { usePullRefresh } from '@/composables/usePullRefresh'
 import { errorText } from '@/utils/errorText'
+import { canManageBusiness } from '@/utils/nativePlacesPalette'
 import { cuentaAllowed } from '@/utils/shellRoutes'
 
 // Sheets mount on their first open; Facturación and Tienda load with their tab.
@@ -375,6 +397,9 @@ const available = computed(
     shellBoot.value.account?.available !== false,
 )
 const allowed = computed(() => cuentaAllowed(shellBoot.value))
+const canSeePortability = computed(
+  () => allowed.value || canManageBusiness(shellBoot.value),
+)
 // Where a person the plan is closed to keeps working.
 const landing = computed(() => firstModuleRoute(shellBoot.value))
 const site = computed(() => door.boot.value?.site || null)

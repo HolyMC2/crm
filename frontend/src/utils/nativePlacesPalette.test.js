@@ -5,14 +5,26 @@ import {
   canManageBusiness,
   nativeHrefAllowed,
   nativePlaceAllowed,
+  nativePlaceScore,
   nativePlaces,
   searchNativePlaces,
 } from '@/utils/nativePlacesPalette'
-import { createShellProviders, resolveRecent } from '@/utils/shellPalette'
-import { parsePaletteQuery } from '@/vendor/muelle-shell/contracts'
+import {
+  createShellProviders,
+  orderPaletteSections,
+  resolveRecent,
+} from '@/utils/shellPalette'
+import {
+  federatedSearch,
+  groupPaletteItems,
+  parsePaletteQuery,
+  providersFor,
+} from '@/vendor/muelle-shell/contracts'
 
 const EXPECTED_ROUTES = [
   '/bancos/estados',
+  '/bancos/auxiliar',
+  '/bancos/flujo-13-semanas',
   '/bancos/polizas',
   '/bancos/cierre',
   '/bancos/activos',
@@ -22,7 +34,9 @@ const EXPECTED_ROUTES = [
   '/bancos/fiscal-mx',
   '/cartera',
   '/equipo/asistencia',
+  '/compras/comparar',
   '/inventario/valuacion',
+  '/inventario/calidad',
   '/ventas/suscripciones',
   '/proyectos/rentabilidad',
   '/manufactura/piso',
@@ -50,21 +64,29 @@ function makeBoot({ modules = [], user = {} } = {}) {
 
 const fullOwnerBoot = () =>
   makeBoot({
-    modules: ['hoy', 'bancos', 'equipo', 'inventario', 'ventas', 'proyectos'],
+    modules: [
+      'hoy',
+      'bancos',
+      'compras',
+      'equipo',
+      'inventario',
+      'ventas',
+      'proyectos',
+    ],
     user: { is_admin: true, nav_role: 'dueno' },
   })
 
 describe('nativePlacesPalette', () => {
-  it('indexes all 18 Wave 1-3 native routes with unique ids, ir_a group and lucide icons', () => {
+  it('indexes all 22 Wave 1-5 native routes with unique ids, ir_a group and lucide icons', () => {
     const routes = NATIVE_PALETTE_PLACES.map((entry) => entry.href)
-    expect(routes).toHaveLength(18)
+    expect(routes).toHaveLength(22)
     expect(new Set(routes)).toEqual(new Set(EXPECTED_ROUTES))
 
     const ids = NATIVE_PALETTE_PLACES.map((entry) => entry.id)
-    expect(new Set(ids).size).toBe(18)
+    expect(new Set(ids).size).toBe(22)
 
     const items = nativePlaces(fullOwnerBoot())
-    expect(items).toHaveLength(18)
+    expect(items).toHaveLength(22)
     for (const item of items) {
       expect(item.group).toBe('ir_a')
       expect(item.icon).toMatch(/^lucide-[a-z0-9-]+$/)
@@ -76,6 +98,9 @@ describe('nativePlacesPalette', () => {
   it.each([
     ['estado de resultados', '/bancos/estados'],
     ['balance', '/bancos/estados'],
+    ['auxiliar', '/bancos/auxiliar'],
+    ['libro mayor', '/bancos/auxiliar'],
+    ['flujo', '/bancos/flujo-13-semanas'],
     ['flujo', '/bancos/estados'],
     ['polizas', '/bancos/polizas'],
     ['cierre', '/bancos/cierre'],
@@ -94,8 +119,12 @@ describe('nativePlacesPalette', () => {
     ['despacho', '/cartera'],
     ['asistencia', '/equipo/asistencia'],
     ['reloj', '/equipo/asistencia'],
+    ['comparar', '/compras/comparar'],
+    ['cotizaciones', '/compras/comparar'],
     ['valuacion', '/inventario/valuacion'],
     ['costos', '/inventario/valuacion'],
+    ['calidad', '/inventario/calidad'],
+    ['lotes', '/inventario/calidad'],
     ['suscripciones', '/ventas/suscripciones'],
     ['mrr', '/ventas/suscripciones'],
     ['proyectos', '/proyectos/rentabilidad'],
@@ -166,6 +195,8 @@ describe('nativePlacesPalette', () => {
     const accountantRoutes = nativePlaces(accountantBoot).map((i) => i.href)
     expect(accountantRoutes).toEqual([
       '/bancos/estados',
+      '/bancos/auxiliar',
+      '/bancos/flujo-13-semanas',
       '/bancos/polizas',
       '/bancos/cierre',
       '/bancos/activos',
@@ -292,5 +323,68 @@ describe('nativePlacesPalette', () => {
       makeBoot({ modules: ['hoy'], user: { nav_role: 'vendedor' } }),
     )
     expect(kept).toEqual([])
+  })
+
+  it.each([
+    ['fiscal', '/bancos/fiscal-mx', 'Recarga FiscalCloud 500'],
+    ['flujo', '/bancos/flujo-13-semanas', 'Flujo de aire adaptador'],
+    ['polizas', '/bancos/polizas', 'Polizas de garantia kit'],
+    ['valuacion', '/inventario/valuacion', 'Servicio de valuacion express'],
+    ['comparar', '/compras/comparar', 'Guia comparar modelos'],
+    ['calidad', '/inventario/calidad', 'Mica calidad premium'],
+    ['auxiliar', '/bancos/auxiliar', 'Cable auxiliar 3.5mm'],
+    ['libro mayor', '/bancos/auxiliar', 'Libro mayor papeleria'],
+  ])(
+    'ranks native workspace for «%s» (%s) in the top 3 ahead of competing product records',
+    async (term, expectedHref, competingProductTitle) => {
+      const boot = fullOwnerBoot()
+      const allProviders = createShellProviders({
+        boot: ref(boot),
+        modules: ref([]),
+      })
+      const places = allProviders.find((p) => p.key === 'ir_a')
+      const mockProducts = {
+        key: 'productos',
+        label: 'Productos',
+        scopes: ['documents'],
+        async search() {
+          return Array.from({ length: 5 }, (_, idx) => ({
+            id: `item:PROD-${idx + 1}`,
+            group: 'registros',
+            title: `${competingProductTitle} #${idx + 1}`,
+            subtitle: 'Artículo · $199',
+            icon: 'lucide-package',
+            href: `/productos/PROD-${idx + 1}`,
+          }))
+        },
+      }
+      const q = parsePaletteQuery(term)
+      const states = await federatedSearch(
+        providersFor([mockProducts, places], q),
+        q,
+        {
+          signal: new AbortController().signal,
+          onUpdate() {},
+        },
+      )
+      const flat = orderPaletteSections(groupPaletteItems(states)).flatMap(
+        (section) => section.items,
+      )
+      const top3Hrefs = flat.slice(0, 3).map((item) => item.href)
+      expect(top3Hrefs).toContain(expectedHref)
+      expect(flat.findIndex((item) => item.href === expectedHref)).toBeLessThan(
+        flat.findIndex((item) => item.id === 'item:PROD-1'),
+      )
+    },
+  )
+
+  it('scores title-word prefix matches higher than keyword-only or weak matches', () => {
+    const auxiliar = nativePlaces(fullOwnerBoot()).find(
+      (i) => i.href === '/bancos/auxiliar',
+    )
+    expect(nativePlaceScore(auxiliar, 'auxiliar')).toBe(3)
+    expect(nativePlaceScore(auxiliar, 'libro mayor')).toBe(2)
+    expect(nativePlaceScore(auxiliar, 'bancos')).toBe(1)
+    expect(nativePlaceScore(auxiliar, 'zz')).toBe(0)
   })
 })

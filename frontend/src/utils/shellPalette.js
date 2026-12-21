@@ -47,7 +47,11 @@ import { createManualProvider } from '@/utils/manualPalette'
 import { createAssistantProvider } from '@/components/assistant/assistantPalette'
 // Reportes and Desk workspaces, as Desk lists them for this worker (E7).
 import { createDeskProviders } from '@/utils/deskPalette'
-import { nativeHrefAllowed, nativePlaces } from '@/utils/nativePlacesPalette'
+import {
+  nativeHrefAllowed,
+  nativePlaceScore,
+  nativePlaces,
+} from '@/utils/nativePlacesPalette'
 // The worker's products on this device: Ctrl+K ranks them on the keystroke.
 import {
   PRODUCT_ROWS,
@@ -638,9 +642,29 @@ export function createShellProviders({ boot, modules }) {
               icon,
               href: path,
             })
-      return items.filter((item) =>
-        matchTokens(query.text, item.title, item.keywords),
-      )
+      return items
+        .filter((item) => matchTokens(query.text, item.title, item.keywords))
+        .map((item, index) => {
+          const score = item.nativePlace
+            ? nativePlaceScore(item, query.text)
+            : 0
+          const boost = score >= 2 ? score : 0
+          return {
+            item:
+              boost > 0
+                ? {
+                    ...item,
+                    nativeScore: boost,
+                    nativeMatch: true,
+                    named: true,
+                  }
+                : item,
+            index,
+            boost,
+          }
+        })
+        .sort((a, b) => b.boost - a.boost || a.index - b.index)
+        .map(({ item }) => item)
     },
   }
   const contactos = {
@@ -1033,11 +1057,17 @@ const SECTION_ORDER = {
 
 const rankOf = (item) => item.rank ?? PALETTE_RANK.place
 const bestRank = (items) => Math.min(...items.map(rankOf))
+const nativeScoreOf = (item) => item.nativeScore ?? 0
 // The surest rows of a section first, each rank in its providers' order.
 const bySureness = (items) =>
   items
     .map((item, index) => ({ item, index }))
-    .sort((a, b) => rankOf(a.item) - rankOf(b.item) || a.index - b.index)
+    .sort(
+      (a, b) =>
+        rankOf(a.item) - rankOf(b.item) ||
+        nativeScoreOf(b.item) - nativeScoreOf(a.item) ||
+        a.index - b.index,
+    )
     .map(({ item }) => item)
 
 /** The palette's sections (from groupPaletteItems) in display order. */
@@ -1068,6 +1098,13 @@ export function orderPaletteSections(grouped, { empty = false } = {}) {
   const position = (section) => {
     const index = order.indexOf(section.group)
     if (index < 0) return order.length
+    if (
+      !empty &&
+      section.group === 'ir_a' &&
+      section.items.some((item) => item.nativeMatch === true)
+    ) {
+      return -1
+    }
     return !empty &&
       index < afterPlaces &&
       bestRank(section.items) === PALETTE_RANK.generic

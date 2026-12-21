@@ -929,6 +929,16 @@ const routes = [
     },
   },
   {
+    path: '/bancos/auxiliar',
+    name: 'AuxiliarContable',
+    component: () => import('@/pages/AuxiliarContable.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Auxiliar contable',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/bancos/flujo-13-semanas',
     name: 'Flujo13Semanas',
     component: () => import('@/pages/Flujo13Semanas.vue'),

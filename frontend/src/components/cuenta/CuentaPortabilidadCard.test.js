@@ -273,4 +273,48 @@ describe('CuentaPortabilidadCard', () => {
       root.querySelector('[data-testid="cuenta-portabilidad-catalogo"]'),
     ).not.toBeNull()
   })
+
+  it('keeps zero-cost accountant seats and team links visible when the endpoint fails on a degraded/mirror site', async () => {
+    mockState.call.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await mountCard()
+
+    expect(
+      root.querySelector('[data-testid="cuenta-portabilidad-error"]'),
+    ).not.toBeNull()
+    const fallback = root.querySelector(
+      '[data-testid="cuenta-portabilidad-fallback"]',
+    )
+    expect(fallback).not.toBeNull()
+    expect(fallback.textContent).toContain('0 cost / unlimited firm seats')
+    expect(
+      root
+        .querySelector('[data-testid="cuenta-portabilidad-cartera"]')
+        .getAttribute('href'),
+    ).toBe('/cartera')
+    expect(
+      root
+        .querySelector('[data-testid="cuenta-portabilidad-equipo"]')
+        .getAttribute('href'),
+    ).toBe('/equipo')
+  })
+
+  it('renders a graceful local fallback with export links when the endpoint returns an empty payload', async () => {
+    mockState.call.mockResolvedValueOnce({})
+    await mountCard()
+
+    expect(
+      root.querySelector('[data-testid="cuenta-portabilidad-fallback-aviso"]'),
+    ).not.toBeNull()
+    expect(
+      root.querySelector('[data-testid="cuenta-portabilidad-badge"]'),
+    ).not.toBeNull()
+    expect(
+      root.querySelector('[data-testid="cuenta-portabilidad-catalogo"]'),
+    ).not.toBeNull()
+    expect(
+      root
+        .querySelector('[data-testid="export-csv-customers"]')
+        .getAttribute('href'),
+    ).toContain('doctype=Customer')
+  })
 })

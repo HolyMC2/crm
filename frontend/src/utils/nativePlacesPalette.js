@@ -25,6 +25,24 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
       'estado de resultados balance general flujo de efectivo pnl p&l pyge perdidas ganancias financial statements contabilidad',
   }),
   Object.freeze({
+    id: 'bancos.auxiliar',
+    title: 'Bancos › Auxiliar contable',
+    href: '/bancos/auxiliar',
+    icon: 'lucide-book-open-text',
+    module: 'bancos',
+    keywords:
+      'auxiliar contable libro mayor general ledger movimientos cuenta cargos abonos saldos gl entry',
+  }),
+  Object.freeze({
+    id: 'bancos.flujo-13-semanas',
+    title: 'Bancos › Flujo a 13 semanas',
+    href: '/bancos/flujo-13-semanas',
+    icon: 'lucide-trending-up',
+    module: 'bancos',
+    keywords:
+      'flujo efectivo 13 semanas tesoreria liquidez pronostico cash flow runway proyeccion',
+  }),
+  Object.freeze({
     id: 'bancos.polizas',
     title: 'Bancos › Pólizas contables',
     href: '/bancos/polizas',
@@ -106,6 +124,15 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
       'asistencia reloj checador entradas salidas retardos turnos faltas attendance',
   }),
   Object.freeze({
+    id: 'compras.comparar',
+    title: 'Compras › Comparar cotizaciones',
+    href: '/compras/comparar',
+    icon: 'lucide-git-compare-arrows',
+    module: 'compras',
+    keywords:
+      'comparar cotizaciones proveedores rfq cotejo 3 vias orden compra factura recepcion',
+  }),
+  Object.freeze({
     id: 'inventario.valuacion',
     title: 'Inventario › Valuación de inventario',
     href: '/inventario/valuacion',
@@ -113,6 +140,15 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     module: 'inventario',
     keywords:
       'valuacion inventario costos costo promedio fifo peps valor existencias stock valuation',
+  }),
+  Object.freeze({
+    id: 'inventario.calidad',
+    title: 'Inventario › Calidad y trazabilidad',
+    href: '/inventario/calidad',
+    icon: 'lucide-shield-check',
+    module: 'inventario',
+    keywords:
+      'calidad inspeccion lotes series trazabilidad caducidad vencimientos quality inspection batch',
   }),
   Object.freeze({
     id: 'ventas.suscripciones',
@@ -184,6 +220,54 @@ const BY_HREF = new Map(
   NATIVE_PALETTE_PLACES.map((entry) => [entry.href, entry]),
 )
 
+function foldPaletteText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim()
+}
+
+function splitWords(value) {
+  return foldPaletteText(value)
+    .split(/[^a-z0-9]+/i)
+    .filter(Boolean)
+}
+
+/**
+ * Relevance score for a native workspace item against a typed query:
+ * - 3: every query word starts a word in the workspace's own title (after `›`)
+ * - 2: every query word starts a word in the workspace's title or keywords
+ * - 1: weaker token match (keeps default `ir_a` priority)
+ * - 0: does not match
+ */
+export function nativePlaceScore(item, query) {
+  const clean = foldPaletteText(query)
+  if (!clean || !item) return 0
+  if (!matchTokens(clean, item.title, item.keywords)) return 0
+  const tokens = splitWords(clean)
+  if (!tokens.length || clean.length < 3) return 1
+
+  const rawTitle = String(item.title || '')
+  const sep = rawTitle.indexOf('›')
+  const ownTitle = sep >= 0 ? rawTitle.slice(sep + 1) : rawTitle
+  const titleWords = splitWords(ownTitle)
+  const keywordWords = splitWords(item.keywords)
+  const allWords = [...titleWords, ...keywordWords]
+
+  const allInTitlePrefix = tokens.every((token) =>
+    titleWords.some((word) => word.startsWith(token)),
+  )
+  if (allInTitlePrefix) return 3
+
+  const allInWordPrefix = tokens.every((token) =>
+    allWords.some((word) => word.startsWith(token)),
+  )
+  if (allInWordPrefix) return 2
+
+  return 1
+}
+
 /** Whether a single native place entry is accessible under the given shell boot. */
 export function nativePlaceAllowed(entry, boot) {
   if (!entry || !boot) return false
@@ -217,14 +301,21 @@ export function nativePlaces(boot) {
       keywords: entry.keywords,
       icon: entry.icon,
       href: entry.href,
+      nativePlace: true,
     })
   }
   return items
 }
 
-/** Filter permitted native places with the shell's accent-insensitive token matcher. */
+/** Filter and rank permitted native places with the shell's accent-insensitive token matcher. */
 export function searchNativePlaces(query, boot) {
-  return nativePlaces(boot).filter((item) =>
-    matchTokens(query, item.title, item.keywords),
-  )
+  return nativePlaces(boot)
+    .map((item, index) => ({
+      item,
+      index,
+      score: nativePlaceScore(item, query),
+    }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map(({ item }) => item)
 }

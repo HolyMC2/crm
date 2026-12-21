@@ -55,20 +55,80 @@
 
     <div
       v-else-if="error"
-      role="alert"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline-gray-1 bg-surface-gray-1 p-3"
-      data-testid="cuenta-portabilidad-error"
+      class="space-y-4"
+      data-testid="cuenta-portabilidad-degradado"
     >
-      <p class="min-w-0 flex-1 text-sm text-ink-red-7">{{ error }}</p>
-      <Button
-        variant="subtle"
-        size="sm"
-        :label="__('Try again', null, 'Cuenta')"
-        @click="load"
-      />
+      <div
+        role="alert"
+        class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline-gray-1 bg-surface-gray-1 p-3"
+        data-testid="cuenta-portabilidad-error"
+      >
+        <p class="min-w-0 flex-1 text-sm text-ink-red-7">{{ error }}</p>
+        <Button
+          variant="subtle"
+          size="sm"
+          :label="__('Try again', null, 'Cuenta')"
+          @click="load"
+        />
+      </div>
+
+      <div
+        class="space-y-3 rounded-lg border border-outline-gray-1 bg-surface-gray-1 p-3.5"
+        data-testid="cuenta-portabilidad-fallback"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span
+              class="lucide-users size-4 flex-none text-ink-gray-7"
+              aria-hidden="true"
+            />
+            <h3 class="text-base font-semibold text-ink-gray-9">
+              {{ __('External accountant seats', null, 'Cuenta') }}
+            </h3>
+          </div>
+          <span
+            class="inline-flex items-center rounded-full bg-surface-green-1 px-2.5 py-0.5 text-xs font-medium text-ink-green-8"
+            data-testid="cuenta-portabilidad-badge"
+          >
+            {{ seatBadge }}
+          </span>
+        </div>
+        <p class="text-sm text-ink-gray-7">
+          Invita a tu despacho contable con {{ zeroCostLabel }} de costo en
+          asientos y exporta tu información en formatos abiertos cuando lo
+          necesites.
+        </p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <router-link
+            to="/cartera"
+            class="press inline-flex min-h-9 items-center gap-1.5 rounded-md border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm font-medium text-ink-gray-9"
+            data-testid="cuenta-portabilidad-cartera"
+          >
+            <span>{{ __('Open firm portfolio', null, 'Cuenta') }}</span>
+            <span class="lucide-arrow-right size-4" aria-hidden="true" />
+          </router-link>
+          <router-link
+            to="/equipo"
+            class="press inline-flex min-h-9 items-center gap-1.5 rounded-md border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm font-medium text-ink-gray-9"
+            data-testid="cuenta-portabilidad-equipo"
+          >
+            <span>{{ __('Manage team & roles', null, 'Cuenta') }}</span>
+            <span class="lucide-arrow-right size-4" aria-hidden="true" />
+          </router-link>
+        </div>
+      </div>
     </div>
 
     <template v-else-if="portabilidad">
+      <p
+        v-if="fallbackMode"
+        role="status"
+        class="rounded-lg border border-outline-gray-1 bg-surface-gray-1 px-3 py-2 text-sm text-ink-gray-7"
+        data-testid="cuenta-portabilidad-fallback-aviso"
+      >
+        Mostrando portabilidad en modo local: tus contadores externos siguen sin
+        costo y puedes descargar tus catálogos en formato abierto.
+      </p>
       <div
         class="space-y-3 rounded-lg border border-outline-gray-1 bg-surface-gray-1 p-3.5"
         data-testid="cuenta-portabilidad-despacho"
@@ -263,9 +323,51 @@ import {
 
 const ENDPOINT = 'crm.api.cuenta_portabilidad.get_portabilidad'
 
+const FALLBACK_DATASETS = [
+  { key: 'customers', label: 'Clientes', doctype: 'Customer' },
+  { key: 'suppliers', label: 'Proveedores', doctype: 'Supplier' },
+  { key: 'items', label: 'Productos', doctype: 'Item' },
+  { key: 'invoices', label: 'Facturas', doctype: 'Sales Invoice' },
+  {
+    key: 'journal_entries',
+    label: 'Pólizas contables',
+    doctype: 'Journal Entry',
+  },
+  {
+    key: 'bank_transactions',
+    label: 'Movimientos bancarios',
+    doctype: 'Bank Transaction',
+  },
+]
+
+function buildFallbackPayload() {
+  return {
+    accountant_seats: {
+      billable_seats: 0,
+      external_accountant_seats: 0,
+      external_accountant_seat_price: 0,
+      unlimited: true,
+      external_accountant_users: [],
+    },
+    export_manifest: {
+      estimated_records: 0,
+      entries: FALLBACK_DATASETS.map((item) => ({
+        key: item.key,
+        label: item.label,
+        doctype: item.doctype,
+        record_count: 0,
+        available: true,
+        csv_url: `/api/method/frappe.desk.reportview.export_query?doctype=${encodeURIComponent(item.doctype)}&file_format_type=CSV&title=${encodeURIComponent(item.label)}`,
+        json_url: `/api/resource/${encodeURIComponent(item.doctype)}?limit_page_length=0`,
+      })),
+    },
+  }
+}
+
 const loading = ref(false)
 const error = ref('')
 const portabilidad = ref(null)
+const fallbackMode = ref(false)
 
 const accountantSeats = computed(
   () => portabilidad.value?.accountant_seats || {},
@@ -315,6 +417,7 @@ function formatRecordCount(count) {
 async function load() {
   loading.value = true
   error.value = ''
+  fallbackMode.value = false
   try {
     const response = await call(ENDPOINT)
     if (
@@ -323,6 +426,9 @@ async function load() {
       (response.accountant_seats || response.export_manifest)
     ) {
       portabilidad.value = response
+    } else {
+      portabilidad.value = buildFallbackPayload()
+      fallbackMode.value = true
     }
   } catch (err) {
     error.value = errorText(

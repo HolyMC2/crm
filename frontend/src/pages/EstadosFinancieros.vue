@@ -20,6 +20,16 @@
       <template #actions>
         <button
           type="button"
+          class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-2 [@media(hover:hover)]:hover:bg-surface-gray-2"
+          aria-label="Abrir auxiliar contable"
+          title="Auxiliar contable"
+          data-testid="estados-open-auxiliar"
+          @click="drillAuxiliar('')"
+        >
+          <span class="lucide-book-open-text size-5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-2 [@media(hover:hover)]:hover:bg-surface-gray-2 disabled:opacity-40"
           aria-label="Descargar CSV"
           title="Descargar CSV"
@@ -615,6 +625,21 @@
                           >
                           <span>{{ row.label }}</span>
                         </button>
+                        <button
+                          v-if="row.account"
+                          type="button"
+                          class="press inline-flex min-h-7 flex-none items-center gap-1 rounded-full bg-surface-gray-1 px-2 py-0.5 text-xs font-medium text-ink-gray-7 hover:bg-surface-gray-2"
+                          :aria-label="`Ver auxiliar contable de ${row.label}`"
+                          title="Ver auxiliar contable"
+                          data-testid="estados-row-auxiliar"
+                          @click.stop="drillAuxiliar(row.account)"
+                        >
+                          <span
+                            class="lucide-book-open-text size-3.5"
+                            aria-hidden="true"
+                          />
+                          <span class="hidden sm:inline">Auxiliar</span>
+                        </button>
                         <span
                           v-else
                           class="min-w-0 flex-1 truncate text-sm"
@@ -919,6 +944,19 @@ function drillAccount(account) {
     name: 'CatalogoCuenta',
     params: { cuenta: account },
     query: { periodo: mayorPeriodo },
+  })
+}
+
+function drillAuxiliar(account) {
+  const query = {}
+  if (account) query.account = account
+  if (data.value?.from_date) query.from_date = data.value.from_date
+  if (data.value?.to_date) query.to_date = data.value.to_date
+  if (activeCompany.value) query.company = activeCompany.value
+  if (selectedCostCenter.value) query.cost_center = selectedCostCenter.value
+  router.push({
+    name: 'AuxiliarContable',
+    query,
   })
 }
 
