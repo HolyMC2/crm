@@ -928,6 +928,16 @@ const routes = [
       ownPhoneHeader: true,
     },
   },
+  {
+    path: '/bancos/flujo-13-semanas',
+    name: 'Flujo13Semanas',
+    component: () => import('@/pages/Flujo13Semanas.vue'),
+    meta: {
+      app: 'bancos',
+      title: 'Flujo a 13 semanas',
+      ownPhoneHeader: true,
+    },
+  },
   // Servidor GSM (contracts 0.20.0 module «gsm»): the GSM server's catalog;
   // dhru_connector's muelle_shell_modules hook enables it where the server runs.
   {
