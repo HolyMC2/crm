@@ -429,18 +429,16 @@ export function createShellProviders({ boot, modules }) {
           rank: PALETTE_RANK.specific,
         },
       )
+      items.push({
+        id: 'support.help',
+        group: 'acciones',
+        title: __('Help & support'),
+        keywords: 'ayuda soporte guia manual preguntas ticket help support',
+        icon: 'lucide-circle-help',
+        action: 'help',
+        rank: PALETTE_RANK.specific,
+      })
       if (typeof window !== 'undefined') {
-        if (typeof window.docoSupport?.openHelp === 'function')
-          items.push({
-            id: 'support.help',
-            group: 'acciones',
-            title: __('Help & support'),
-            keywords: 'ayuda soporte guia manual preguntas ticket help support',
-            icon: 'lucide-circle-help',
-            action: 'support',
-            args: { method: 'openHelp' },
-            rank: PALETTE_RANK.specific,
-          })
         if (typeof window.docoSupport?.openReport === 'function')
           items.push({
             id: 'support.report',

@@ -149,10 +149,11 @@
             >
           </button>
           <button
-            v-if="helpAvailable()"
             role="menuitem"
             class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-surface-gray-2"
             data-testid="menu-help"
+            @pointerenter="loadHelpSheet"
+            @focus="loadHelpSheet"
             @click="openHelp"
           >
             <span
@@ -221,6 +222,7 @@ import { installApp, installAvailable } from '@/composables/shellInstall'
 import { THEME_CHOICES, useShellTheme } from '@/composables/shellTheme'
 import { railWidth } from '@/composables/shellRail'
 import { cuentaLine, cuentaOpen } from './cuentaDoor'
+import { loadHelpSheet, openHelpSheet } from './helpDoor'
 import {
   ariaKeys,
   keyLabel,
@@ -277,12 +279,9 @@ function showShortcuts() {
   open.value = false
   openShortcutSheet(trigger.value)
 }
-const helpAvailable = () =>
-  typeof window !== 'undefined' &&
-  typeof window.docoSupport?.openHelp === 'function'
 function openHelp() {
   open.value = false
-  window.docoSupport?.openHelp?.()
+  openHelpSheet()
 }
 function install() {
   open.value = false

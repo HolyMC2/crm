@@ -430,6 +430,50 @@ function rowIcon(source, row) {
   return row.url ? 'lucide-circle' : 'lucide-lock'
 }
 
+/** Day-0 onboarding hero summary from `abordo.primeros_pasos`; null once hidden or done. */
+export function onboardingHero(continuar) {
+  if (!continuar?.available) return null
+  const source = (continuar.sources || []).find(
+    (s) => s.key === CHECKLIST_SOURCE && Number(s.count) > 0,
+  )
+  if (!source) return null
+  const openCount = Number(source.count) || 0
+  const rows = source.rows || []
+  const match = String(source.detail || '').match(/(\d+)\s+(?:de|of)\s+(\d+)/i)
+  const done = Number.isFinite(source.done)
+    ? Number(source.done)
+    : match
+      ? Number(match[1])
+      : 0
+  const rawTotal = Number.isFinite(source.total)
+    ? Number(source.total)
+    : match
+      ? Number(match[2])
+      : Math.max(openCount, rows.length)
+  const total = Math.max(rawTotal, done)
+  const nextRow = rows.find((row) => row.url) || rows[0] || null
+  const nextStep = nextRow
+    ? {
+        key: nextRow.name || '',
+        title: nextRow.title || nextRow.name || '',
+        detail: nextRow.detail || '',
+        blocked: !nextRow.url,
+        ...sourceLink(nextRow.url),
+      }
+    : null
+  return {
+    openCount,
+    done,
+    total,
+    percent:
+      total > 0
+        ? Math.min(100, Math.max(0, Math.round((done / total) * 100)))
+        : 0,
+    nextStep,
+    allHoja: hojaLink(source.url) || 'todos',
+  }
+}
+
 // Mi cuenta's trial card (doco plan_state.hoy_source), for whoever may activate.
 export const TRIAL_SOURCE = 'doco.cuenta'
 /** The trial's days and its «Activar», above the day; null outside a trial. */

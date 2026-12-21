@@ -377,10 +377,10 @@
             </div>
 
             <button
-              v-if="helpAvailable"
               type="button"
               :class="ROW"
               data-testid="more-help"
+              @pointerenter="loadHelpSheet"
               @click="openHelp"
             >
               <span
@@ -602,6 +602,7 @@ import { BottomSheet, ExpandTransition } from '@/components/ui'
 import { isWide } from '@/composables/breakpoint'
 import { loadCameraSheet, openCamera } from '@/components/captura/cameraDoor'
 import { cuentaLine, cuentaOpen } from './cuentaDoor'
+import { loadHelpSheet, openHelpSheet } from './helpDoor'
 import { countLabel, salas, salasOn } from '@/salas/live'
 
 // Pressing a sibling app (data-sibling) starts fetching its page.
@@ -749,12 +750,9 @@ function scanDocument() {
   close()
   openCamera()
 }
-// «Ayuda» comes from doco's support launcher when the site has it; on phone
-// the shell hides the floating pill and offers it here.
-const helpAvailable = typeof window.docoSupport?.openHelp === 'function'
 function openHelp() {
   close()
-  window.docoSupport.openHelp()
+  openHelpSheet()
 }
 const router = useRouter()
 function openSettings() {

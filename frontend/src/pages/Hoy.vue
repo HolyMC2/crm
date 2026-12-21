@@ -162,6 +162,14 @@
           />
         </div>
       </section>
+      <!-- Day-0 onboarding hero when setup steps remain and nothing is overdue. -->
+      <OnboardingHero
+        v-if="showOnboardingHero"
+        :hero="onboarding"
+        :primary="!trial"
+        @hoja="openHoja"
+        @all="openHoja(onboarding.allHoja)"
+      />
       <!-- Nothing overdue, due today or on the agenda: one line instead of two empty cards. -->
       <p
         v-if="allClear"
@@ -188,7 +196,7 @@
           <!-- 1 · Para ahora, and the seller's deals without a next step -->
           <div class="order-1 flex min-w-0 flex-col gap-2">
             <HoySection
-              v-if="!allClear"
+              v-if="!dayEmpty"
               id="ahora"
               :title="__('For now')"
               icon="lucide-square-check-big"
@@ -786,7 +794,7 @@
         >
           <!-- 2 · Agenda de hoy -->
           <HoySection
-            v-if="!allClear"
+            v-if="!dayEmpty"
             id="agenda"
             :class="agendaCollapsed ? 'order-2 max-lg:order-last' : 'order-2'"
             :title="__('Today’s agenda')"
@@ -1058,6 +1066,7 @@ import HoySection from '@/components/hoy/HoySection.vue'
 import HoyTask from '@/components/hoy/HoyTask.vue'
 import HoyLlego from '@/components/hoy/HoyLlego.vue'
 import HoyHechoSolo from '@/components/hoy/HoyHechoSolo.vue'
+import OnboardingHero from '@/components/primeros/OnboardingHero.vue'
 import { hoySuggestion } from '@/components/assistant/suggestions'
 // The door's answer (the boot asks shell_api.status once, assistantDoor.js)
 // decides the suggestion; the assistant itself loads when the worker taps it.
@@ -1107,6 +1116,7 @@ import {
   loadHoyHandover,
   loadHoySales,
   loadHoySummary,
+  onboardingHero,
   runSourceAction,
   runSourceLater,
   salesToday,
@@ -1305,8 +1315,19 @@ const teamCollapsed = computed(() =>
     ? __('No follow-up of your team is overdue.')
     : '',
 )
-// Para ahora and Agenda both empty and both loaded: one «Al día» line instead.
-const allClear = computed(
+const overdueCount = computed(
+  () =>
+    Number(pendientes.value?.overdue?.count?.value) ||
+    pendientes.value?.overdue?.rows?.length ||
+    0,
+)
+const onboarding = computed(() => onboardingHero(continuar.value))
+const showOnboardingHero = computed(
+  () => Boolean(onboarding.value) && overdueCount.value === 0,
+)
+// Para ahora and Agenda both empty and both loaded: one «Al día» line instead,
+// unless the Day-0 onboarding hero leads the screen.
+const dayEmpty = computed(
   () =>
     Boolean(data.value) &&
     pendientes.value?.available === true &&
@@ -1318,6 +1339,7 @@ const allClear = computed(
     !tasks.value.length &&
     !plan.value.rows.length,
 )
+const allClear = computed(() => dayEmpty.value && !showOnboardingHero.value)
 const shortcuts = computed(() => accesos(shellBoot.value))
 
 const hint = computed(() =>

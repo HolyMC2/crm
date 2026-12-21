@@ -475,12 +475,14 @@ describe('shellPalette', () => {
       })
     })
 
-    it('omits support actions when docoSupport is not installed', async () => {
+    it('keeps native Help & support and omits ticket actions when docoSupport is not installed', async () => {
       delete window.docoSupport
-      const ids = (await actionsProvider().search(query('soporte'))).map(
-        (i) => i.id,
-      )
-      expect(ids).not.toContain('support.help')
+      const items = await actionsProvider().search(query('soporte'))
+      const ids = items.map((i) => i.id)
+      expect(ids).toContain('support.help')
+      expect(items.find((i) => i.id === 'support.help')).toMatchObject({
+        action: 'help',
+      })
       expect(ids).not.toContain('support.report')
       expect(ids).not.toContain('support.reports')
     })

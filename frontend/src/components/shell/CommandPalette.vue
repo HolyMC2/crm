@@ -177,6 +177,7 @@ import { toast } from 'frappe-ui'
 import { openAssistant } from '@/components/assistant/useAssistant'
 import { openCamera } from '@/components/captura/cameraDoor'
 import { openScan } from '@/components/escaneo/scanDoor'
+import { openHelpSheet } from './helpDoor'
 import { useRouter } from 'vue-router'
 import {
   PALETTE_DEBOUNCE_MS,
@@ -448,7 +449,9 @@ function choose(item) {
   if (item.action === 'camera') nextTick(() => openCamera())
   // «Escanear un código»: the shell's scanner opens over this screen.
   if (item.action === 'scan') nextTick(() => openScan())
-  // Support actions from docoSupport (help, report a problem, my reports).
+  // In-app help & manual sheet.
+  if (item.action === 'help') nextTick(() => openHelpSheet())
+  // Support actions from docoSupport (report a problem, my reports).
   if (item.action === 'support')
     nextTick(() => window.docoSupport?.[item.args?.method]?.())
   if (href) router.push(href.replace(/^\/crm/, ''))

@@ -63661,3 +63661,60 @@ msgstr "Límites del asistente, reglas permanentes y aprobaciones"
 #: frontend/src/pages/AjustesNegocio.vue
 msgid "How mentions, tasks and alerts reach your team"
 msgstr "Cómo llegan menciones, pendientes y alertas a tu equipo"
+
+#: frontend/src/components/primeros/OnboardingHero.vue
+msgctxt "Primeros pasos"
+msgid "{0} of {1} setup steps done"
+msgstr "{0} de {1} pasos de arranque listos"
+
+#: frontend/src/components/primeros/OnboardingHero.vue
+msgctxt "Primeros pasos"
+msgid "Next recommended step"
+msgstr "Siguiente paso recomendado"
+
+#: frontend/src/components/primeros/OnboardingHero.vue
+msgctxt "Primeros pasos"
+msgid "Open step"
+msgstr "Abrir paso"
+
+#: frontend/src/components/primeros/OnboardingHero.vue
+msgctxt "Primeros pasos"
+msgid "View all steps"
+msgstr "Ver todos los pasos"
+
+#: frontend/src/components/primeros/OnboardingHero.vue
+msgctxt "Primeros pasos"
+msgid "Quick setup"
+msgstr "Configuración rápida"
+
+#: frontend/src/components/shell/MuelleHelpSheet.vue
+msgid "Manual, solutions and support"
+msgstr "Manual, soluciones y soporte"
+
+#: frontend/src/components/shell/MuelleHelpSheet.vue
+msgid "Search manual and solutions…"
+msgstr "Buscar en el manual y soluciones…"
+
+#: frontend/src/components/shell/MuelleHelpSheet.vue
+msgid "Guide for this screen"
+msgstr "Guía de esta pantalla"
+
+#: frontend/src/components/shell/MuelleHelpSheet.vue
+msgid "Open guide"
+msgstr "Ver manual"
+
+#: frontend/src/components/shell/MuelleHelpSheet.vue
+msgid "Solutions"
+msgstr "Soluciones"
+
+#: frontend/src/components/shell/MuelleHelpSheet.vue
+msgid "Could not load the manual right now. You can still report a problem or ask the assistant."
+msgstr "No se pudo cargar el manual en este momento. Aún puedes reportar un problema o preguntar al asistente."
+
+#: frontend/src/components/shell/MuelleHelpSheet.vue
+msgid "No results for «{0}». Try different words or report a problem."
+msgstr "Sin resultados para «{0}». Prueba con otras palabras o reporta un problema."
+
+#: frontend/src/components/shell/MuelleHelpSheet.vue
+msgid "Type what you need help with to search guides and solutions."
+msgstr "Escribe qué necesitas para buscar guías y soluciones."

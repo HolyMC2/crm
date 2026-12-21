@@ -348,6 +348,7 @@
       <AssistantSheet v-if="shellBoot && assistantWanted" />
       <CameraSheet v-if="camera.wanted" />
       <ScanSheet v-if="scan.wanted" />
+      <MuelleHelpSheet v-if="helpSheet.wanted" />
       <MoreSheet
         v-if="moreOpen"
         v-model="moreOpen"
@@ -431,6 +432,7 @@ import {
   openCamera,
 } from '@/components/captura/cameraDoor'
 import { loadScanSheet, openScan, scan } from '@/components/escaneo/scanDoor'
+import { helpSheet, loadHelpSheet } from './helpDoor'
 import {
   primaryDock,
   primaryDockExtended,
@@ -471,6 +473,7 @@ const CameraSheet = lazySheet(loadCameraSheet)
 // A refused module's pane, with every module's words: loaded only when one is.
 const RefusalPane = lazySheet(() => import('./RefusalPane.vue'))
 const ScanSheet = lazySheet(loadScanSheet)
+const MuelleHelpSheet = lazySheet(loadHelpSheet)
 
 const route = useRoute(),
   router = useRouter()

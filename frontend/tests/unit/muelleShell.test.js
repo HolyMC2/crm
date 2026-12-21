@@ -10,6 +10,7 @@ vi.mock('frappe-ui', async () => {
   const { h, ref } = await import('vue')
   return {
     call: (...args) => state.call(...args),
+    frappeRequest: vi.fn(async () => ({})),
     toast: {
       success: (text) => state.toasts.push(['success', text]),
       error: (text) => state.toasts.push(['error', text]),
@@ -112,6 +113,7 @@ import {
 } from '@/utils/inmobiliariaTipos'
 import { recoveryModule } from '@/utils/shellRoutes'
 import { scan, settleScan } from '@/components/escaneo/scanDoor'
+import { helpSheet, resetHelpSheetForTests } from '@/components/shell/helpDoor'
 import Inmobiliaria from '@/pages/Inmobiliaria.vue'
 import InmobiliariaCola from '@/pages/InmobiliariaCola.vue'
 import InmobiliariaDisponibilidad from '@/pages/InmobiliariaDisponibilidad.vue'
@@ -294,6 +296,7 @@ beforeEach(() => {
   })
   shellBoot.value = null
   resetRailCountsForTests()
+  resetHelpSheetForTests()
 })
 afterEach(() => {
   app?.unmount()
@@ -1129,7 +1132,7 @@ describe('one frame for every route', () => {
     mobileView.value = 'list'
   })
 
-  it('doco’s floating «Ayuda» pill never shows; the Más sheet offers it', () => {
+  it('doco’s floating «Ayuda» pill never shows; the Más sheet offers native Help', () => {
     const source = readFileSync(
       resolve(__dirname, '../../src/components/shell/MuelleShell.vue'),
       'utf8',
@@ -1141,39 +1144,27 @@ describe('one frame for every route', () => {
       resolve(__dirname, '../../src/components/shell/MoreSheet.vue'),
       'utf8',
     )
-    expect(sheet).toContain('window.docoSupport.openHelp()')
+    expect(sheet).toContain('openHelpSheet()')
   })
 
-  it.each([true, false])(
-    'desktop rail: «Ayuda» uses circle-help beside the account (support %s)',
-    async (installed) => {
-      state.mobile.value = false
-      const openHelp = vi.fn()
-      if (installed) window.docoSupport = { openHelp }
-      try {
-        await mount('/contactos')
-        const help = root.querySelector('[data-testid="rail-help"]')
-        if (!installed) {
-          expect(help).toBeNull()
-          return
-        }
-        expect(help.getAttribute('aria-label')).toBe(
-          'Help and report a problem',
-        )
-        expect(help.querySelector('.lucide-circle-help')).not.toBeNull()
-        expect(help.querySelector('.lucide-bug')).toBeNull()
-        // One island: the account and help share the rail's foot.
-        expect(help.parentElement).toBe(
-          root.querySelector('[data-testid="rail-account"]').parentElement
-            .parentElement,
-        )
-        help.click()
-        expect(openHelp).toHaveBeenCalledTimes(1)
-      } finally {
-        delete window.docoSupport
-      }
-    },
-  )
+  it('desktop rail: «Ayuda» uses circle-help beside the account and opens MuelleHelpSheet', async () => {
+    state.mobile.value = false
+    await mount('/contactos')
+    const help = root.querySelector('[data-testid="rail-help"]')
+    expect(help).not.toBeNull()
+    expect(help.getAttribute('aria-label')).toBe('Help and report a problem')
+    expect(help.querySelector('.lucide-circle-help')).not.toBeNull()
+    expect(help.querySelector('.lucide-bug')).toBeNull()
+    // One island: the account and help share the rail's foot.
+    expect(help.parentElement).toBe(
+      root.querySelector('[data-testid="rail-account"]').parentElement
+        .parentElement,
+    )
+    help.click()
+    await nextTick()
+    expect(helpSheet.open).toBe(true)
+    expect(helpSheet.wanted).toBe(true)
+  })
 
   it('Ctrl+K opens the command palette and g c goes to Contactos', async () => {
     state.mobile.value = false
@@ -5168,23 +5159,19 @@ describe('Mi cuenta and Mi perfil from the shell', () => {
     )
   })
 
-  it('desktop account menu offers Help & support when docoSupport is available', async () => {
+  it('desktop account menu offers Help & support and opens MuelleHelpSheet', async () => {
     state.mobile.value = false
-    const openHelp = vi.fn()
-    window.docoSupport = { openHelp }
-    try {
-      serve(cashier())
-      await mount('/contactos')
-      root.querySelector('[aria-label="Account menu"]').click()
-      await settle()
-      const item = document.querySelector('[data-testid="menu-help"]')
-      expect(item).not.toBeNull()
-      expect(item.textContent).toContain('Help & support')
-      item.click()
-      expect(openHelp).toHaveBeenCalledTimes(1)
-    } finally {
-      delete window.docoSupport
-    }
+    serve(cashier())
+    await mount('/contactos')
+    root.querySelector('[aria-label="Account menu"]').click()
+    await settle()
+    const item = document.querySelector('[data-testid="menu-help"]')
+    expect(item).not.toBeNull()
+    expect(item.textContent).toContain('Help & support')
+    item.click()
+    await nextTick()
+    expect(helpSheet.open).toBe(true)
+    expect(helpSheet.wanted).toBe(true)
   })
 
   it('RefusalPane (error state) and ErrorPage offer Report problem when docoSupport.openReport exists', async () => {

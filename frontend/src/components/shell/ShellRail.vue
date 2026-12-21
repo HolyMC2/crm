@@ -269,13 +269,15 @@
         :class="expanded ? 'min-w-0 flex-1' : ''"
       />
       <button
-        v-if="helpOn"
+        type="button"
         class="press flex size-10 flex-none items-center justify-center rounded-full text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-8"
         :class="expanded ? 'mt-1' : ''"
         :aria-label="__('Help and report a problem')"
         :title="expanded ? __('Help and report a problem') : undefined"
         :data-tip="__('Help and report a problem')"
         data-testid="rail-help"
+        @pointerenter="loadHelpSheet"
+        @focus="loadHelpSheet"
         @click="openHelp"
       >
         <span class="lucide-circle-help size-[18px]" aria-hidden="true" />
@@ -324,6 +326,7 @@ import {
 } from '@/composables/appStrip'
 import UserMenu from './UserMenu.vue'
 import RailMore from './RailMore.vue'
+import { loadHelpSheet, openHelpSheet } from './helpDoor'
 import { installLinkPrefetch } from '@/utils/speculate'
 
 const props = defineProps({
@@ -353,9 +356,7 @@ const assistantKeys = ariaKeys('mod+j')
 const sidebarKey = keyLabel('[')
 const route = useRoute()
 const expanded = railExpanded
-// doco's support script (injected in <head>) runs before this bundle.
-const helpOn = typeof window.docoSupport?.openHelp === 'function'
-const openHelp = () => window.docoSupport.openHelp()
+const openHelp = () => openHelpSheet()
 const toggleLabel = computed(() =>
   expanded.value ? __('Collapse sidebar') : __('Expand sidebar'),
 )
