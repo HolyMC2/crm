@@ -206,6 +206,7 @@
           :actions="ACTIONS"
           @act="act"
         />
+        <CuentaPortabilidadCard v-if="tab === 'resumen'" class="mt-6" />
         <CuentaFacturacion
           v-else-if="tab === 'facturacion'"
           :door="door"
@@ -264,6 +265,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import { EmptyState, Segmented } from '@/components/ui'
 import CuentaResumen from '@/components/cuenta/CuentaResumen.vue'
+import CuentaPortabilidadCard from '@/components/cuenta/CuentaPortabilidadCard.vue'
 import RefusalPane from '@/components/shell/RefusalPane.vue'
 import { capable } from '@/components/cuenta/autoservicio'
 import { planView } from '@/components/cuenta/cuenta'

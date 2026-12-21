@@ -63305,3 +63305,132 @@ msgstr "Elige un nivel de operación válido."
 #: crm/api/shell.py
 msgid "Choose whether Accountant View is on or off."
 msgstr "Elige si la vista de contador está activa o desactivada."
+
+#: crm/api/cuenta_portabilidad.py
+msgid "Sign in as an administrator to view account portability."
+msgstr "Inicia sesión como administrador para ver la portabilidad de la cuenta."
+
+#: crm/api/cuenta_portabilidad.py
+msgid "Only administrators can view account portability."
+msgstr "Solo los administradores pueden consultar la portabilidad de la cuenta."
+
+#: crm/api/cuenta_portabilidad.py
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "0 cost / unlimited firm seats"
+msgstr "0 costo / asientos de despacho sin límite"
+
+#: crm/api/cuenta_portabilidad.py
+msgctxt "Cuenta"
+msgid "Customers"
+msgstr "Clientes"
+
+#: crm/api/cuenta_portabilidad.py
+msgctxt "Cuenta"
+msgid "Suppliers"
+msgstr "Proveedores"
+
+#: crm/api/cuenta_portabilidad.py
+msgctxt "Cuenta"
+msgid "Products"
+msgstr "Productos"
+
+#: crm/api/cuenta_portabilidad.py
+msgctxt "Cuenta"
+msgid "Journal entries"
+msgstr "Pólizas contables"
+
+#: crm/api/cuenta_portabilidad.py
+msgctxt "Cuenta"
+msgid "Bank transactions"
+msgstr "Movimientos bancarios"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Accountants & data portability"
+msgstr "Contadores y portabilidad de tus datos"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Zero lock-in: invite your external accounting firm at no cost and export your records anytime."
+msgstr "Sin ataduras: invita a tu despacho contable externo sin costo y exporta tus registros cuando quieras."
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Loading portability details…"
+msgstr "Cargando portabilidad y asientos de despacho…"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "We could not load portability details."
+msgstr "No pudimos cargar los detalles de portabilidad."
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "External accountant seats"
+msgstr "Asientos para contadores externos"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Active firm users: {0} ({1} cost) · Billable team seats: {2}"
+msgstr "Contadores externos activos: {0} (costo {1}) · Asientos con costo del equipo: {2}"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "No external accountants added yet. Assign the «Contador Externo» or «Despacho» role to invite your firm for free."
+msgstr "Aún no tienes contadores externos activos. Asigna el rol «Contador Externo» o «Despacho» para invitar a tu despacho sin costo."
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Open firm portfolio"
+msgstr "Ir a cartera de despacho"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Manage team & roles"
+msgstr "Administrar equipo y roles"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Portable data export"
+msgstr "Exportación portátil de tus datos"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Total records: {0} · Open formats (CSV & full data)"
+msgstr "Registros totales: {0} · Formatos abiertos (CSV y respaldo completo)"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "1 record"
+msgstr "1 registro"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "0 records"
+msgstr "0 registros"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "{0} records"
+msgstr "{0} registros"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Not available on this site"
+msgstr "No disponible en este sitio"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Download CSV"
+msgstr "CSV"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Download full data"
+msgstr "Respaldo completo"
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Your data is 100% yours: export anytime with zero exit fees."
+msgstr "Tus datos son 100 % tuyos: exporta cuando quieras sin cargos de salida ni bloqueos."
