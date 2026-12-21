@@ -16,8 +16,22 @@ vi.mock('@/components/ui', async () => {
       props: ['title', 'context', 'back', 'backLabel', 'loading'],
       setup: (p) => () => h('header', [h('h1', p.title)]),
     },
+    BottomSheet: {
+      props: ['open', 'title', 'subtitle'],
+      emits: ['update:open'],
+      setup:
+        (p, { slots, attrs }) =>
+        () =>
+          p.open
+            ? h('div', { ...attrs, role: 'dialog' }, [
+                h('h2', p.title),
+                slots.default?.(),
+                slots.actions?.(),
+              ])
+            : null,
+    },
     Button: {
-      props: ['label', 'variant', 'loading', 'disabled'],
+      props: ['label', 'variant', 'size', 'loading', 'disabled'],
       emits: ['click'],
       setup:
         (p, { emit, attrs }) =>
@@ -37,6 +51,29 @@ vi.mock('@/components/ui', async () => {
       props: ['title', 'message', 'state'],
       setup: (p) => () =>
         h('div', { 'data-empty': '' }, [h('p', p.title), h('p', p.message)]),
+    },
+    FilterChips: {
+      props: ['modelValue', 'chips', 'label', 'deselectable', 'inline'],
+      emits: ['update:modelValue'],
+      setup:
+        (p, { emit, attrs }) =>
+        () =>
+          h(
+            'div',
+            { ...attrs, role: 'group' },
+            p.chips.map((chip) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  'data-chip': chip.value,
+                  'aria-pressed': String(chip.value === p.modelValue),
+                  onClick: () => emit('update:modelValue', chip.value),
+                },
+                chip.label,
+              ),
+            ),
+          ),
     },
     KpiGrid: {
       setup:
