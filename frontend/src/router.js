@@ -1949,6 +1949,16 @@ const routes = [
     },
   },
   {
+    path: '/ventas/precios',
+    name: 'VentasPrecios',
+    component: () => import('@/pages/VentasPrecios.vue'),
+    meta: {
+      app: 'ventas',
+      title: 'Precios y ciclo de venta',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/deal/:dealId',
     redirect: legacyDealRedirect,
   },

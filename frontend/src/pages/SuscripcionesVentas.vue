@@ -16,6 +16,13 @@
     >
       <template #actions>
         <Button
+          variant="subtle"
+          size="sm"
+          label="Precios"
+          data-testid="suscripciones-go-precios"
+          @click="goToPrecios"
+        />
+        <Button
           v-if="canCreate"
           variant="solid"
           size="sm"
@@ -30,7 +37,7 @@
           aria-label="Actualizar"
           title="Actualizar"
           data-testid="suscripciones-refresh"
-          @click="load"
+          @click="refreshActiveView"
         >
           <span class="lucide-refresh-cw size-5" aria-hidden="true" />
         </button>
@@ -82,175 +89,352 @@
         />
 
         <template v-else-if="summary">
-          <KpiGrid data-testid="suscripciones-kpis">
-            <KpiTile
-              label="Ingreso mensual recurrente"
-              :value="money(metrics.mrr)"
-              :hint="churnHint"
-              tone="neutral"
-            />
-            <KpiTile
-              label="Ingreso anual proyectado"
-              :value="money(metrics.arr)"
-              :hint="portfolioHint"
-              tone="neutral"
-            />
-            <KpiTile
-              label="Activas"
-              :value="String(metrics.active_count || 0)"
-              :hint="atRiskHint"
-              :tone="metrics.at_risk_count > 0 ? 'warning' : 'success'"
-            />
-            <KpiTile
-              label="Por renovar 30 días"
-              :value="money(metrics.renewal_30d_revenue)"
-              :hint="renewalHint"
-              :tone="metrics.renewal_30d_count > 0 ? 'warning' : 'neutral'"
-            />
-          </KpiGrid>
-
-          <div
-            class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
-          >
-            <div class="-mx-4 md:mx-0">
-              <FilterChips
-                :model-value="statusFilter"
-                :chips="statusChips"
-                :deselectable="false"
-                label="Estado de suscripciones"
-                @update:model-value="(val) => val && setStatusFilter(val)"
-              />
-            </div>
-
-            <div class="relative w-full md:w-72">
-              <label class="sr-only" for="suscripciones-search">
-                Buscar cliente o plan
-              </label>
-              <span
-                class="lucide-search pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-gray-6"
-                aria-hidden="true"
-              />
-              <input
-                id="suscripciones-search"
-                v-model="searchQuery"
-                type="search"
-                placeholder="Buscar cliente o plan…"
-                class="min-h-10 w-full rounded-6 border border-outline-gray-2 bg-surface-gray-1 py-2 pl-9 pr-3 text-sm text-ink-gray-9 placeholder:text-ink-gray-6 focus:border-outline-gray-4 focus:outline-none"
-                data-testid="suscripciones-search"
-              />
-            </div>
-          </div>
-
-          <EmptyState
-            v-if="!filteredSubscriptions.length"
-            title="Sin suscripciones en esta vista"
-            :message="emptyMessage"
-            :action="canCreate ? 'Nueva suscripción' : ''"
-            @action="openCreateSheet"
+          <Segmented
+            :model-value="activeTab"
+            :options="TAB_OPTIONS"
+            label="Secciones de suscripciones"
+            data-testid="suscripciones-tabs"
+            @update:model-value="setActiveTab"
           />
 
-          <ul
-            v-else
-            class="grid grid-cols-1 gap-3 md:grid-cols-2"
-            data-testid="suscripciones-list"
-          >
-            <li
-              v-for="sub in filteredSubscriptions"
-              :key="sub.name"
-              class="flex flex-col justify-between gap-3 rounded-7 bg-surface-gray-1 p-4"
-              :data-subscription="sub.name"
+          <template v-if="activeTab === 'contratos'">
+            <KpiGrid data-testid="suscripciones-kpis">
+              <KpiTile
+                label="Ingreso mensual recurrente"
+                :value="money(metrics.mrr)"
+                :hint="churnHint"
+                tone="neutral"
+              />
+              <KpiTile
+                label="Ingreso anual proyectado"
+                :value="money(metrics.arr)"
+                :hint="portfolioHint"
+                tone="neutral"
+              />
+              <KpiTile
+                label="Activas"
+                :value="String(metrics.active_count || 0)"
+                :hint="atRiskHint"
+                :tone="metrics.at_risk_count > 0 ? 'warning' : 'success'"
+              />
+              <KpiTile
+                label="Por renovar 30 días"
+                :value="money(metrics.renewal_30d_revenue)"
+                :hint="renewalHint"
+                :tone="metrics.renewal_30d_count > 0 ? 'warning' : 'neutral'"
+              />
+            </KpiGrid>
+
+            <div
+              class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
             >
-              <div class="space-y-2">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="min-w-0 flex-1">
-                    <h2
-                      class="truncate text-base font-semibold text-ink-gray-9"
-                    >
-                      {{ sub.customer_name || sub.customer }}
-                    </h2>
-                    <p class="truncate text-sm text-ink-gray-7">
-                      {{ sub.plan_label }}
-                    </p>
+              <div class="-mx-4 md:mx-0">
+                <FilterChips
+                  :model-value="statusFilter"
+                  :chips="statusChips"
+                  :deselectable="false"
+                  label="Estado de suscripciones"
+                  @update:model-value="(val) => val && setStatusFilter(val)"
+                />
+              </div>
+
+              <div class="relative w-full md:w-72">
+                <label class="sr-only" for="suscripciones-search">
+                  Buscar cliente o plan
+                </label>
+                <span
+                  class="lucide-search pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-gray-6"
+                  aria-hidden="true"
+                />
+                <input
+                  id="suscripciones-search"
+                  v-model="searchQuery"
+                  type="search"
+                  placeholder="Buscar cliente o plan…"
+                  class="min-h-10 w-full rounded-6 border border-outline-gray-2 bg-surface-gray-1 py-2 pl-9 pr-3 text-sm text-ink-gray-9 placeholder:text-ink-gray-6 focus:border-outline-gray-4 focus:outline-none"
+                  data-testid="suscripciones-search"
+                />
+              </div>
+            </div>
+
+            <EmptyState
+              v-if="!filteredSubscriptions.length"
+              title="Sin suscripciones en esta vista"
+              :message="emptyMessage"
+              :action="canCreate ? 'Nueva suscripción' : ''"
+              @action="openCreateSheet"
+            />
+
+            <ul
+              v-else
+              class="grid grid-cols-1 gap-3 md:grid-cols-2"
+              data-testid="suscripciones-list"
+            >
+              <li
+                v-for="sub in filteredSubscriptions"
+                :key="sub.name"
+                class="flex flex-col justify-between gap-3 rounded-7 bg-surface-gray-1 p-4"
+                :data-subscription="sub.name"
+              >
+                <div class="space-y-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                      <h2
+                        class="truncate text-base font-semibold text-ink-gray-9"
+                      >
+                        {{ sub.customer_name || sub.customer }}
+                      </h2>
+                      <p class="truncate text-sm text-ink-gray-7">
+                        {{ sub.plan_label }}
+                      </p>
+                    </div>
+                    <StatusChip
+                      :label="sub.status_label"
+                      :tone="statusToneFor(sub.status_key)"
+                    />
                   </div>
-                  <StatusChip
-                    :label="sub.status_label"
-                    :tone="statusToneFor(sub.status_key)"
+
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span
+                      class="rounded-full bg-surface-gray-2 px-2.5 py-0.5 text-xs font-medium text-ink-gray-8"
+                      data-testid="cycle-badge"
+                    >
+                      {{ sub.billing_cycle_label }}
+                    </span>
+                    <span
+                      class="num text-base font-semibold text-ink-gray-9"
+                      data-testid="sub-amount"
+                    >
+                      {{ money(sub.amount, sub.currency) }}
+                    </span>
+                    <span
+                      v-if="sub.billing_cycle !== 'monthly'"
+                      class="text-sm text-ink-gray-7"
+                    >
+                      ({{ money(sub.mrr_amount, sub.currency) }} / mes)
+                    </span>
+                  </div>
+
+                  <p class="text-sm text-ink-gray-7" data-testid="renewal-info">
+                    Próxima renovación:
+                    <strong class="font-medium text-ink-gray-9">
+                      {{ formatDate(sub.next_renewal_date) }}
+                    </strong>
+                    · {{ renewalDistanceLabel(sub) }}
+                  </p>
+                </div>
+
+                <div
+                  v-if="canWrite"
+                  class="flex flex-wrap items-center gap-2 border-t border-outline-gray-1 pt-3"
+                >
+                  <Button
+                    v-if="sub.can_pause"
+                    variant="subtle"
+                    size="sm"
+                    label="Pausar"
+                    :disabled="busySub === sub.name"
+                    :data-pause="sub.name"
+                    @click="runStatusAction(sub, 'pause')"
+                  />
+                  <Button
+                    v-if="sub.can_resume"
+                    variant="subtle"
+                    size="sm"
+                    label="Reanudar"
+                    :disabled="busySub === sub.name"
+                    :data-resume="sub.name"
+                    @click="runStatusAction(sub, 'resume')"
+                  />
+                  <Button
+                    v-if="sub.can_upgrade"
+                    variant="subtle"
+                    size="sm"
+                    label="Simular cambio"
+                    :disabled="busySub === sub.name"
+                    :data-simulate="sub.name"
+                    @click="openProrationSheet(sub)"
+                  />
+                  <Button
+                    v-if="sub.can_upgrade && plans.length > 1"
+                    variant="subtle"
+                    size="sm"
+                    label="Cambiar plan"
+                    :disabled="busySub === sub.name"
+                    :data-upgrade="sub.name"
+                    @click="openUpgradeSheet(sub)"
+                  />
+                  <Button
+                    v-if="sub.can_cancel"
+                    variant="ghost"
+                    size="sm"
+                    label="Cancelar"
+                    :disabled="busySub === sub.name"
+                    :data-cancel="sub.name"
+                    @click="openCancelSheet(sub)"
                   />
                 </div>
+              </li>
+            </ul>
+          </template>
 
-                <div class="flex flex-wrap items-center gap-2">
-                  <span
-                    class="rounded-full bg-surface-gray-2 px-2.5 py-0.5 text-xs font-medium text-ink-gray-8"
-                    data-testid="cycle-badge"
-                  >
-                    {{ sub.billing_cycle_label }}
-                  </span>
-                  <span
-                    class="num text-base font-semibold text-ink-gray-9"
-                    data-testid="sub-amount"
-                  >
-                    {{ money(sub.amount, sub.currency) }}
-                  </span>
-                  <span
-                    v-if="sub.billing_cycle !== 'monthly'"
-                    class="text-sm text-ink-gray-7"
-                  >
-                    ({{ money(sub.mrr_amount, sub.currency) }} / mes)
-                  </span>
-                </div>
-
-                <p class="text-sm text-ink-gray-7" data-testid="renewal-info">
-                  Próxima renovación:
-                  <strong class="font-medium text-ink-gray-9">
-                    {{ formatDate(sub.next_renewal_date) }}
-                  </strong>
-                  · {{ renewalDistanceLabel(sub) }}
-                </p>
-              </div>
-
-              <div
-                v-if="canWrite"
-                class="flex flex-wrap items-center gap-2 border-t border-outline-gray-1 pt-3"
-              >
-                <Button
-                  v-if="sub.can_pause"
-                  variant="subtle"
-                  size="sm"
-                  label="Pausar"
-                  :disabled="busySub === sub.name"
-                  :data-pause="sub.name"
-                  @click="runStatusAction(sub, 'pause')"
-                />
-                <Button
-                  v-if="sub.can_resume"
-                  variant="subtle"
-                  size="sm"
-                  label="Reanudar"
-                  :disabled="busySub === sub.name"
-                  :data-resume="sub.name"
-                  @click="runStatusAction(sub, 'resume')"
-                />
-                <Button
-                  v-if="sub.can_upgrade && plans.length > 1"
-                  variant="subtle"
-                  size="sm"
-                  label="Cambiar plan"
-                  :disabled="busySub === sub.name"
-                  :data-upgrade="sub.name"
-                  @click="openUpgradeSheet(sub)"
-                />
-                <Button
-                  v-if="sub.can_cancel"
-                  variant="ghost"
-                  size="sm"
-                  label="Cancelar"
-                  :disabled="busySub === sub.name"
-                  :data-cancel="sub.name"
-                  @click="openCancelSheet(sub)"
+          <template v-else>
+            <div
+              v-if="dunningState.loading && !dunningState.data"
+              role="status"
+              aria-label="Cargando renovaciones pendientes…"
+              class="space-y-3"
+              data-testid="dunning-loading"
+            >
+              <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
+                <div
+                  v-for="n in 4"
+                  :key="n"
+                  class="h-24 animate-pulse rounded-7 bg-surface-gray-2"
                 />
               </div>
-            </li>
-          </ul>
+              <div class="h-32 animate-pulse rounded-7 bg-surface-gray-2" />
+            </div>
+
+            <EmptyState
+              v-else-if="dunningState.error"
+              role="alert"
+              state="error"
+              title="No pudimos cargar las renovaciones pendientes"
+              :message="dunningState.error"
+              action="Reintentar"
+              @action="loadDunning"
+            />
+
+            <template v-else>
+              <KpiGrid data-testid="dunning-kpis">
+                <KpiTile
+                  label="Cobros pendientes"
+                  :value="String(dunningSummary.total_count || 0)"
+                  hint="Renovaciones vencidas o sin pago"
+                  :tone="dunningSummary.total_count > 0 ? 'warning' : 'success'"
+                />
+                <KpiTile
+                  label="Monto vencido"
+                  :value="
+                    money(dunningSummary.total_overdue_amount, dunningCurrency)
+                  "
+                  hint="Saldo pendiente de cobro"
+                  :tone="
+                    dunningSummary.total_overdue_amount > 0
+                      ? 'danger'
+                      : 'neutral'
+                  "
+                />
+                <KpiTile
+                  label="1er y 2do aviso"
+                  :value="
+                    String(
+                      (dunningSummary.primer_aviso_count || 0) +
+                        (dunningSummary.segundo_aviso_count || 0),
+                    )
+                  "
+                  hint="1 a 15 días de atraso"
+                  tone="warning"
+                />
+                <KpiTile
+                  label="Riesgo de cancelación"
+                  :value="String(dunningSummary.riesgo_cancelacion_count || 0)"
+                  hint="Más de 15 días sin pago"
+                  :tone="
+                    dunningSummary.riesgo_cancelacion_count > 0
+                      ? 'danger'
+                      : 'success'
+                  "
+                />
+              </KpiGrid>
+
+              <div class="-mx-4 md:mx-0">
+                <FilterChips
+                  :model-value="dunningStageFilter"
+                  :chips="dunningStageChips"
+                  :deselectable="false"
+                  label="Etapa de seguimiento"
+                  @update:model-value="
+                    (val) => val && (dunningStageFilter = val)
+                  "
+                />
+              </div>
+
+              <EmptyState
+                v-if="!filteredDunningItems.length"
+                title="Sin renovaciones vencidas"
+                message="Todas las renovaciones de suscripciones están al corriente."
+              />
+
+              <ul v-else class="space-y-3" data-testid="dunning-list">
+                <li
+                  v-for="item in filteredDunningItems"
+                  :key="`${item.subscription_name}-${item.invoice_name}`"
+                  class="space-y-3 rounded-7 bg-surface-gray-1 p-4"
+                  :data-dunning="item.subscription_name"
+                >
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                      <h2
+                        class="truncate text-base font-semibold text-ink-gray-9"
+                      >
+                        {{ item.customer_name || item.customer }}
+                      </h2>
+                      <p class="text-sm text-ink-gray-7">
+                        {{ item.plan_label }}
+                        <span v-if="item.invoice_name"
+                          >· {{ item.invoice_name }}</span
+                        >
+                        · Venció el {{ formatDate(item.due_date) }} ({{
+                          item.days_overdue
+                        }}
+                        días)
+                      </p>
+                    </div>
+                    <StatusChip
+                      :label="item.dunning_stage_label"
+                      :tone="item.tone || 'warning'"
+                    />
+                  </div>
+
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-3 border-t border-outline-gray-1 pt-3"
+                  >
+                    <span class="num text-base font-semibold text-ink-gray-9">
+                      {{ money(item.outstanding_amount, item.currency) }}
+                    </span>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="solid"
+                        size="sm"
+                        label="Aviso WhatsApp"
+                        :loading="
+                          reminderSheet.loading &&
+                          reminderSheet.targetSub === item.subscription_name &&
+                          reminderSheet.channel === 'whatsapp'
+                        "
+                        :data-dunning-wa="item.subscription_name"
+                        @click="prepareReminder(item, 'whatsapp')"
+                      />
+                      <Button
+                        variant="subtle"
+                        size="sm"
+                        label="Aviso correo"
+                        :loading="
+                          reminderSheet.loading &&
+                          reminderSheet.targetSub === item.subscription_name &&
+                          reminderSheet.channel === 'email'
+                        "
+                        :data-dunning-email="item.subscription_name"
+                        @click="prepareReminder(item, 'email')"
+                      />
+                    </div>
+                  </div>
+                </li>
+              </ul>
+            </template>
+          </template>
         </template>
       </div>
     </div>
@@ -531,6 +715,276 @@
     </BottomSheet>
 
     <BottomSheet
+      :open="prorationSheet.open"
+      title="Simular cambio de plan"
+      :subtitle="
+        prorationSheet.sub
+          ? `${prorationSheet.sub.customer_name} · ${prorationSheet.sub.plan_label}`
+          : ''
+      "
+      @update:open="(v) => (prorationSheet.open = v)"
+    >
+      <div v-if="prorationSheet.sub" class="space-y-4">
+        <div class="rounded-6 bg-surface-gray-1 p-3 text-sm text-ink-gray-7">
+          Tarifa actual:
+          <strong class="num font-semibold text-ink-gray-9">
+            {{ money(prorationSheet.sub.amount, prorationSheet.sub.currency) }}
+          </strong>
+          · Próxima renovación:
+          {{ formatDate(prorationSheet.sub.next_renewal_date) }}
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="space-y-1">
+            <label
+              for="sim-plan-tarifa"
+              class="block text-sm font-medium text-ink-gray-9"
+            >
+              Nueva tarifa por ciclo
+            </label>
+            <input
+              id="sim-plan-tarifa"
+              v-model="prorationSheet.newRate"
+              type="number"
+              min="0"
+              step="0.01"
+              class="min-h-11 w-full rounded-6 border border-outline-gray-2 bg-surface-gray-1 px-3 py-2 text-sm text-ink-gray-9"
+              data-testid="sim-plan-rate"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label
+              for="sim-plan-fecha"
+              class="block text-sm font-medium text-ink-gray-9"
+            >
+              Fecha efectiva
+            </label>
+            <input
+              id="sim-plan-fecha"
+              v-model="prorationSheet.effectiveDate"
+              type="date"
+              class="min-h-11 w-full rounded-6 border border-outline-gray-2 bg-surface-gray-1 px-3 py-2 text-sm text-ink-gray-9"
+              data-testid="sim-plan-date"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label
+              for="sim-plan-dias"
+              class="block text-sm font-medium text-ink-gray-9"
+            >
+              Días del ciclo
+            </label>
+            <input
+              id="sim-plan-dias"
+              v-model="prorationSheet.cycleDays"
+              type="number"
+              min="1"
+              step="1"
+              class="min-h-11 w-full rounded-6 border border-outline-gray-2 bg-surface-gray-1 px-3 py-2 text-sm text-ink-gray-9"
+              data-testid="sim-plan-days"
+            />
+          </div>
+        </div>
+
+        <p
+          v-if="prorationSheet.error"
+          role="alert"
+          class="rounded-6 bg-surface-red-1 px-3 py-2 text-sm text-ink-red-7"
+          data-testid="sim-plan-error"
+        >
+          {{ prorationSheet.error }}
+        </p>
+
+        <div
+          v-if="prorationSheet.preview"
+          class="space-y-2 rounded-6 bg-surface-gray-1 p-4"
+          data-testid="sim-plan-result"
+        >
+          <h3 class="text-base font-semibold text-ink-gray-9">
+            Desglose proporcional ({{
+              prorationSheet.preview.remaining_days
+            }}
+            de {{ prorationSheet.preview.cycle_days }} días restantes)
+          </h3>
+          <div
+            class="flex items-center justify-between text-sm text-ink-gray-7"
+          >
+            <span>Crédito por días sin usar</span>
+            <span class="num font-medium text-ink-green-8">
+              -{{
+                money(
+                  prorationSheet.preview.unused_credit,
+                  prorationSheet.preview.currency,
+                )
+              }}
+            </span>
+          </div>
+          <div
+            class="flex items-center justify-between text-sm text-ink-gray-7"
+          >
+            <span>Cargo proporcional del nuevo plan</span>
+            <span class="num font-medium text-ink-gray-9">
+              {{
+                money(
+                  prorationSheet.preview.prorated_new_charge,
+                  prorationSheet.preview.currency,
+                )
+              }}
+            </span>
+          </div>
+          <div
+            class="flex items-center justify-between border-t border-outline-gray-2 pt-2 text-base font-semibold text-ink-gray-9"
+          >
+            <span>
+              {{
+                prorationSheet.preview.net_delta > 0
+                  ? 'Diferencia a cobrar hoy'
+                  : prorationSheet.preview.net_delta < 0
+                    ? 'Saldo a favor del cliente'
+                    : 'Sin diferencia hoy'
+              }}
+            </span>
+            <span class="num" data-testid="sim-plan-net">
+              {{
+                money(
+                  Math.abs(prorationSheet.preview.net_delta || 0),
+                  prorationSheet.preview.currency,
+                )
+              }}
+            </span>
+          </div>
+          <div
+            v-if="prorationSheet.preview.next_cycle_invoice"
+            class="mt-2 rounded-6 border border-outline-gray-2 bg-surface-base p-3 text-sm text-ink-gray-7"
+            data-testid="sim-plan-next-invoice"
+          >
+            <p class="font-semibold text-ink-gray-9">
+              Próxima factura ({{
+                formatDate(
+                  prorationSheet.preview.next_cycle_invoice.billing_date,
+                )
+              }})
+            </p>
+            <p>
+              Total estimado:
+              <strong class="num font-semibold text-ink-gray-9">
+                {{
+                  money(
+                    prorationSheet.preview.next_cycle_invoice.estimated_total,
+                    prorationSheet.preview.currency,
+                  )
+                }}
+              </strong>
+              <span
+                v-if="
+                  prorationSheet.preview.next_cycle_invoice.applied_credit > 0
+                "
+              >
+                (incluye crédito aplicado de
+                {{
+                  money(
+                    prorationSheet.preview.next_cycle_invoice.applied_credit,
+                    prorationSheet.preview.currency,
+                  )
+                }})
+              </span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <template #actions>
+        <Button
+          variant="subtle"
+          label="Cerrar"
+          :disabled="prorationSheet.busy"
+          @click="prorationSheet.open = false"
+        />
+        <Button
+          variant="solid"
+          label="Calcular ajuste"
+          :loading="prorationSheet.busy"
+          :disabled="prorationSheet.busy"
+          data-testid="sim-plan-run"
+          @click="runProrationPreview"
+        />
+      </template>
+    </BottomSheet>
+
+    <BottomSheet
+      :open="reminderSheet.open"
+      title="Borrador de aviso de renovación"
+      :subtitle="
+        reminderSheet.draft
+          ? `${reminderSheet.draft.recipient_name} · ${reminderSheet.draft.channel_label}`
+          : ''
+      "
+      @update:open="(v) => (reminderSheet.open = v)"
+    >
+      <div
+        v-if="reminderSheet.draft"
+        class="space-y-3"
+        data-testid="dunning-draft-body"
+      >
+        <p
+          class="rounded-6 bg-surface-amber-1 px-3 py-2 text-sm font-medium text-ink-amber-8"
+        >
+          {{ reminderSheet.draft.notice }}
+        </p>
+
+        <div class="text-sm text-ink-gray-7">
+          <p>
+            Etapa:
+            <strong class="font-semibold text-ink-gray-9">
+              {{ reminderSheet.draft.dunning_stage_label }}
+            </strong>
+            <span v-if="reminderSheet.draft.recipient_contact">
+              · Contacto: {{ reminderSheet.draft.recipient_contact }}
+            </span>
+          </p>
+          <p v-if="reminderSheet.draft.channel === 'email'" class="mt-1">
+            Asunto:
+            <strong class="font-semibold text-ink-gray-9">
+              {{ reminderSheet.draft.subject }}
+            </strong>
+          </p>
+        </div>
+
+        <div class="space-y-1">
+          <label
+            for="dunning-draft-msg"
+            class="block text-sm font-medium text-ink-gray-9"
+          >
+            Mensaje sugerido
+          </label>
+          <textarea
+            id="dunning-draft-msg"
+            v-model="reminderSheet.messageText"
+            rows="5"
+            class="w-full rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-3 text-sm text-ink-gray-9"
+            data-testid="dunning-draft-textarea"
+          />
+        </div>
+      </div>
+
+      <template #actions>
+        <Button
+          variant="subtle"
+          label="Cerrar"
+          @click="reminderSheet.open = false"
+        />
+        <Button
+          variant="solid"
+          label="Copiar borrador"
+          data-testid="dunning-copy"
+          @click="copyReminderDraft"
+        />
+      </template>
+    </BottomSheet>
+
+    <BottomSheet
       :open="cancelSheet.open"
       title="Cancelar suscripción"
       @update:open="(v) => (cancelSheet.open = v)"
@@ -567,6 +1021,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { call } from 'frappe-ui'
 import {
   AppBar,
@@ -576,6 +1031,7 @@ import {
   FilterChips,
   KpiGrid,
   KpiTile,
+  Segmented,
   StatusChip,
 } from '@/components/ui'
 import {
@@ -587,6 +1043,12 @@ import {
 import { errorText } from '@/utils/errorText'
 
 const API = 'doco.workspaces.suscripciones_ventas.'
+const router = useRouter()
+
+const TAB_OPTIONS = [
+  { value: 'contratos', label: 'Contratos' },
+  { value: 'renovaciones', label: 'Renovaciones pendientes' },
+]
 
 const CYCLE_OPTIONS = [
   { value: 'monthly', label: 'Mensual' },
@@ -595,6 +1057,7 @@ const CYCLE_OPTIONS = [
   { value: 'annual', label: 'Anual' },
 ]
 
+const activeTab = ref('contratos')
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -603,6 +1066,33 @@ const activeCompany = ref('')
 const statusFilter = ref('all')
 const searchQuery = ref('')
 const busySub = ref('')
+const dunningStageFilter = ref('all')
+
+const dunningState = reactive({
+  loading: false,
+  error: '',
+  data: null,
+})
+
+const prorationSheet = reactive({
+  open: false,
+  busy: false,
+  error: '',
+  sub: null,
+  newRate: '',
+  effectiveDate: '',
+  cycleDays: 30,
+  preview: null,
+})
+
+const reminderSheet = reactive({
+  open: false,
+  loading: false,
+  targetSub: '',
+  channel: 'whatsapp',
+  draft: null,
+  messageText: '',
+})
 
 const createSheet = reactive({
   open: false,
@@ -664,6 +1154,38 @@ const canCreate = computed(() =>
   Boolean(summary.value?.permissions?.can_create),
 )
 const canWrite = computed(() => Boolean(summary.value?.permissions?.can_write))
+
+const dunningCurrency = computed(
+  () => dunningState.data?.currency || currency.value,
+)
+const dunningSummary = computed(() => dunningState.data?.summary || {})
+const dunningItems = computed(() => dunningState.data?.items || [])
+
+const dunningStageChips = computed(() => [
+  { value: 'all', label: 'Todas', count: dunningItems.value.length },
+  {
+    value: 'primer_aviso',
+    label: '1er aviso',
+    count: dunningSummary.value.primer_aviso_count || 0,
+  },
+  {
+    value: 'segundo_aviso',
+    label: '2do aviso',
+    count: dunningSummary.value.segundo_aviso_count || 0,
+  },
+  {
+    value: 'riesgo_cancelacion',
+    label: 'Riesgo de cancelación',
+    count: dunningSummary.value.riesgo_cancelacion_count || 0,
+  },
+])
+
+const filteredDunningItems = computed(() => {
+  if (dunningStageFilter.value === 'all') return dunningItems.value
+  return dunningItems.value.filter(
+    (item) => item.dunning_stage === dunningStageFilter.value,
+  )
+})
 
 function money(value, curr = currency.value) {
   return formatCurrency(value ?? 0, curr || currency.value)
@@ -832,6 +1354,104 @@ async function load() {
 function setCompany(company) {
   activeCompany.value = company
   load()
+  if (activeTab.value === 'renovaciones') {
+    loadDunning()
+  }
+}
+
+function goToPrecios() {
+  router?.push?.({ name: 'VentasPrecios' })
+}
+
+function refreshActiveView() {
+  load()
+  if (activeTab.value === 'renovaciones') {
+    loadDunning()
+  }
+}
+
+function setActiveTab(next) {
+  if (!next || next === activeTab.value) return
+  activeTab.value = next
+  if (next === 'renovaciones') {
+    loadDunning()
+  }
+}
+
+async function loadDunning() {
+  dunningState.loading = true
+  dunningState.error = ''
+  try {
+    const params = {}
+    if (activeCompany.value) params.company = activeCompany.value
+    dunningState.data = await call(API + 'cobros_renovacion_fallidos', params)
+  } catch (err) {
+    dunningState.error = errorMessage(err)
+  } finally {
+    dunningState.loading = false
+  }
+}
+
+function openProrationSheet(sub) {
+  prorationSheet.sub = sub
+  prorationSheet.newRate = String(Number(sub.amount || 0))
+  prorationSheet.effectiveDate = todayIso()
+  prorationSheet.cycleDays = Number(sub.cycle_days || 30)
+  prorationSheet.preview = null
+  prorationSheet.error = ''
+  prorationSheet.open = true
+}
+
+async function runProrationPreview() {
+  if (!prorationSheet.sub) return
+  prorationSheet.busy = true
+  prorationSheet.error = ''
+  try {
+    prorationSheet.preview = await call(API + 'previsualizar_cambio_plan', {
+      subscription_name: prorationSheet.sub.name,
+      new_plan_rate: Number(prorationSheet.newRate || 0),
+      effective_date: prorationSheet.effectiveDate || todayIso(),
+      billing_cycle_days: Number(prorationSheet.cycleDays || 30),
+    })
+  } catch (err) {
+    prorationSheet.preview = null
+    prorationSheet.error = errorMessage(err)
+  } finally {
+    prorationSheet.busy = false
+  }
+}
+
+async function prepareReminder(item, canal) {
+  reminderSheet.loading = true
+  reminderSheet.targetSub = item.subscription_name
+  reminderSheet.channel = canal
+  notice.value = ''
+  error.value = ''
+  try {
+    const draft = await call(API + 'preparar_aviso_renovacion', {
+      subscription_name: item.subscription_name,
+      canal,
+    })
+    reminderSheet.draft = draft
+    reminderSheet.messageText = draft?.message || ''
+    reminderSheet.open = true
+  } catch (err) {
+    error.value = errorMessage(err)
+  } finally {
+    reminderSheet.loading = false
+  }
+}
+
+async function copyReminderDraft() {
+  try {
+    if (globalThis.navigator?.clipboard?.writeText) {
+      await globalThis.navigator.clipboard.writeText(reminderSheet.messageText)
+    }
+    notice.value = 'Borrador copiado al portapapeles.'
+    reminderSheet.open = false
+  } catch {
+    notice.value = 'Selecciona y copia el mensaje antes de enviarlo.'
+  }
 }
 
 function setStatusFilter(next) {
