@@ -291,7 +291,7 @@
         </section>
 
         <section
-          v-else
+          v-else-if="activeTab === 'faltantes'"
           class="space-y-4"
           aria-label="Faltantes de material"
           data-tab-faltantes
@@ -391,6 +391,14 @@
             </table>
           </div>
         </section>
+
+        <MrpSimuladorPanel
+          v-else
+          :company="board.company"
+          :currency="boardCurrency"
+          :work-orders="workOrders"
+          data-tab-mrp
+        />
       </template>
     </div>
 
@@ -568,6 +576,7 @@ import {
   Segmented,
   StatusChip,
 } from '@/components/ui'
+import MrpSimuladorPanel from '@/components/inventario/MrpSimuladorPanel.vue'
 import { errorText } from '@/utils/errorText'
 import {
   formatCurrency,
@@ -580,6 +589,7 @@ const API_BASE = 'doco.workspaces.manufactura_piso'
 const TAB_OPTIONS = [
   { value: 'ordenes', label: 'Órdenes de producción' },
   { value: 'faltantes', label: 'Faltantes de material' },
+  { value: 'mrp', label: 'Simulador MRP y rendimiento' },
 ]
 
 const STATUS_OPTIONS = [

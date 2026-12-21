@@ -410,4 +410,149 @@ describe('ComprasComparar', () => {
       root.querySelector('[data-testid="quotes-error"]')?.textContent,
     ).toContain('No tienes permiso para consultar cotizaciones.')
   })
+
+  it('switches to Proveedores y contratos tab, sorts scorecards, filters grades, and shows blanket agreements', async () => {
+    state.call.mockImplementation(async (method) => {
+      if (method === `${API}.listar_comparativo_cotizaciones`)
+        return quotesPayload()
+      if (method === `${API}.evaluacion_proveedores`)
+        return {
+          company: 'Muelle SA',
+          currency: 'USD',
+          months: 6,
+          kpis: {
+            total_suppliers: 2,
+            grade_a_count: 1,
+            grade_b_count: 0,
+            grade_c_count: 1,
+            grade_d_count: 0,
+            avg_score: 86.5,
+            avg_on_time_pct: 80.0,
+            total_spend: 18000,
+          },
+          grade_counts: { A: 1, B: 0, C: 1, D: 0 },
+          suppliers: [
+            {
+              supplier: 'SUP-A',
+              supplier_name: 'Acero Exacto',
+              currency: 'USD',
+              order_count: 5,
+              total_spend: 6000,
+              deliveries_count: 5,
+              on_time_deliveries: 5,
+              on_time_pct: 100.0,
+              price_variance_pct: 0.0,
+              quality_pass_pct: 100.0,
+              score: 100.0,
+              grade: 'A',
+            },
+            {
+              supplier: 'SUP-C',
+              supplier_name: 'Tornillos Centro',
+              currency: 'USD',
+              order_count: 8,
+              total_spend: 12000,
+              deliveries_count: 5,
+              on_time_deliveries: 3,
+              on_time_pct: 60.0,
+              price_variance_pct: 3.5,
+              quality_pass_pct: null,
+              score: 73.0,
+              grade: 'C',
+            },
+          ],
+        }
+      if (method === `${API}.contratos_marco_proveedores`)
+        return {
+          company: 'Muelle SA',
+          currency: 'USD',
+          available: true,
+          kpis: {
+            total_contracts: 1,
+            active_contracts: 1,
+            expiring_soon_count: 1,
+            expired_count: 0,
+            avg_consumed_pct: 75.0,
+            total_contracted_amount: 5000,
+            total_ordered_amount: 3750,
+          },
+          contracts: [
+            {
+              name: 'BO-001',
+              supplier: 'SUP-A',
+              supplier_name: 'Acero Exacto',
+              from_date: '2026-01-01',
+              to_date: '2026-11-05',
+              days_remaining: 15,
+              expired: false,
+              expiring_soon: true,
+              status: 'por_vencer',
+              status_label: 'Por vencer',
+              contracted_qty: 100,
+              ordered_qty: 75,
+              remaining_qty: 25,
+              consumed_pct: 75.0,
+              contracted_amount: 5000,
+              ordered_amount: 3750,
+              items_count: 1,
+            },
+          ],
+        }
+      return {}
+    })
+
+    await mountPage()
+
+    root.querySelector('[data-segment="proveedores"]').click()
+    await flush()
+
+    expect(state.call).toHaveBeenCalledWith(`${API}.evaluacion_proveedores`, {
+      months: 6,
+    })
+    expect(state.call).toHaveBeenCalledWith(
+      `${API}.contratos_marco_proveedores`,
+      {},
+    )
+
+    const gradeChips = [
+      ...root.querySelectorAll('[data-testid="grade-filter-chips"] button'),
+    ]
+    expect(gradeChips[0].textContent).toContain('Todos')
+
+    // Default order is by score desc: SUP-A first, SUP-C second
+    let rows = [...root.querySelectorAll('tr[data-supplier-row]')]
+    expect(rows.map((r) => r.getAttribute('data-supplier-row'))).toEqual([
+      'SUP-A',
+      'SUP-C',
+    ])
+
+    // Sort by total_spend desc puts SUP-C ($12,000) first
+    root.querySelector('[data-sort-col="total_spend"]').click()
+    await flush()
+    rows = [...root.querySelectorAll('tr[data-supplier-row]')]
+    expect(rows.map((r) => r.getAttribute('data-supplier-row'))).toEqual([
+      'SUP-C',
+      'SUP-A',
+    ])
+
+    // Filter to Grade A only
+    root
+      .querySelector('[data-testid="grade-filter-chips"] [data-chip="A"]')
+      .click()
+    await flush()
+    rows = [...root.querySelectorAll('tr[data-supplier-row]')]
+    expect(rows).toHaveLength(1)
+    expect(rows[0].getAttribute('data-supplier-row')).toBe('SUP-A')
+
+    // Blanket agreement card & expiring alert
+    expect(
+      root.querySelector('[data-blanket-expiring-alert]')?.textContent,
+    ).toContain('1 por vencer')
+    const contractCard = root.querySelector('[data-blanket-order="BO-001"]')
+    expect(contractCard?.textContent).toContain('Acero Exacto')
+    expect(contractCard?.textContent).toContain('75%')
+    expect(
+      contractCard?.querySelector('[data-contract-expiring-chip]')?.textContent,
+    ).toContain('Vence en 15 días')
+  })
 })
