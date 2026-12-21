@@ -7,11 +7,11 @@
     data-polizas-cierre
   >
     <AppBar
-      :title="activeTab === 'cierre' ? 'Cierre de período' : 'Pólizas'"
+      :title="appBarTitle"
       context="Contabilidad"
       :back="{ name: 'Bancos', query: companyQuery }"
       back-label="Volver a Bancos"
-      :loading="activeTab === 'cierre' ? cierreLoading : polizasLoading"
+      :loading="appBarLoading"
     >
       <template #actions>
         <Button
@@ -30,6 +30,7 @@
       <Segmented
         :model-value="activeTab"
         :options="TABS"
+        fit="content"
         label="Sección contable"
         @update:model-value="switchTab"
       />
@@ -222,6 +223,20 @@
         </li>
       </ul>
     </div>
+
+    <ReglasBancoPanel
+      v-else-if="activeTab === 'reglas'"
+      :company="company"
+      @banner="flashBanner"
+      @loading="(v) => (reglasLoading = v)"
+    />
+
+    <PolizasRecurrentesPanel
+      v-else-if="activeTab === 'recurrentes'"
+      :company="company"
+      @banner="flashBanner"
+      @loading="(v) => (recurrentesLoading = v)"
+    />
 
     <!-- ===================== TAB 2: CIERRE DE PERÍODO ===================== -->
     <div
@@ -826,6 +841,8 @@ import {
   Switch,
 } from '@/components/ui'
 import { errorText, money } from '@/components/bancos/bancos'
+import PolizasRecurrentesPanel from '@/components/bancos/PolizasRecurrentesPanel.vue'
+import ReglasBancoPanel from '@/components/bancos/ReglasBancoPanel.vue'
 import { formatDate } from '@/utils/display'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
@@ -833,7 +850,9 @@ const SERVICE = 'doco.workspaces.polizas_cierre'
 
 const TABS = [
   { value: 'polizas', label: 'Pólizas' },
-  { value: 'cierre', label: 'Cierre de período' },
+  { value: 'reglas', label: 'Reglas bancarias' },
+  { value: 'recurrentes', label: 'Recurrentes y diferidos' },
+  { value: 'cierre', label: 'Cierre' },
 ]
 
 const ESTADO_CHIPS = [
@@ -913,11 +932,31 @@ const company = computed(() => String(route.query.empresa || ''))
 const companyQuery = computed(() =>
   company.value ? { empresa: company.value } : {},
 )
-const activeTab = computed(() =>
-  route.name === 'CierrePeriodo' || route.path.endsWith('/cierre')
-    ? 'cierre'
-    : 'polizas',
-)
+const activeTab = computed(() => {
+  if (route.name === 'CierrePeriodo' || route.path.endsWith('/cierre')) {
+    return 'cierre'
+  }
+  const section = String(route.query.seccion || '')
+  if (section === 'reglas' || section === 'recurrentes') return section
+  return 'polizas'
+})
+
+const reglasLoading = ref(false)
+const recurrentesLoading = ref(false)
+
+const appBarTitle = computed(() => {
+  if (activeTab.value === 'cierre') return 'Cierre de período'
+  if (activeTab.value === 'reglas') return 'Reglas bancarias'
+  if (activeTab.value === 'recurrentes') return 'Recurrentes y diferidos'
+  return 'Pólizas'
+})
+
+const appBarLoading = computed(() => {
+  if (activeTab.value === 'cierre') return cierreLoading.value
+  if (activeTab.value === 'reglas') return reglasLoading.value
+  if (activeTab.value === 'recurrentes') return recurrentesLoading.value
+  return polizasLoading.value
+})
 
 const banner = ref('')
 let bannerTimer = 0
@@ -930,10 +969,15 @@ function flashBanner(msg) {
 }
 
 function switchTab(tab) {
-  const name = tab === 'cierre' ? 'CierrePeriodo' : 'Polizas'
-  if (route.name !== name) {
-    router.replace({ name, query: route.query })
+  if (tab === 'cierre') {
+    router.replace({ name: 'CierrePeriodo', query: companyQuery.value })
+    return
   }
+  const nextQuery = { ...companyQuery.value }
+  if (tab === 'reglas' || tab === 'recurrentes') {
+    nextQuery.seccion = tab
+  }
+  router.replace({ name: 'Polizas', query: nextQuery })
 }
 
 // Tab 1: Pólizas
@@ -1313,7 +1357,7 @@ watch(
   () => `${activeTab.value}|${company.value}`,
   () => {
     if (activeTab.value === 'cierre') loadCierre()
-    else loadPolizas()
+    else if (activeTab.value === 'polizas') loadPolizas()
   },
   { immediate: true },
 )
