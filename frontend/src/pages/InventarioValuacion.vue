@@ -234,13 +234,39 @@
                     />
                   </div>
                   <div class="flex items-baseline justify-between text-sm">
-                    <span class="text-ink-gray-6">
+                    <span class="text-ink-gray-7">
                       {{ formatQty(item.dead_stock_qty) }}
                       {{ item.stock_uom || 'pzas' }} quietas
                     </span>
                     <span class="font-semibold tabular-nums text-ink-red-7">
                       {{ money(item.dead_stock_value, agingCurrency) }}
                     </span>
+                  </div>
+                  <div
+                    class="flex flex-wrap items-center gap-1.5 pt-1"
+                    data-dead-stock-actions
+                  >
+                    <Button
+                      label="Trasladar"
+                      variant="subtle"
+                      size="sm"
+                      :data-action-trasladar="item.item_code"
+                      @click="openDeadStockAction(item, 'trasladar')"
+                    />
+                    <Button
+                      label="Liquidar"
+                      variant="subtle"
+                      size="sm"
+                      :data-action-liquidar="item.item_code"
+                      @click="openDeadStockAction(item, 'liquidar')"
+                    />
+                    <Button
+                      label="Reorden"
+                      variant="ghost"
+                      size="sm"
+                      :data-action-reorden="item.item_code"
+                      @click="openDeadStockAction(item, 'reorden')"
+                    />
                   </div>
                 </li>
               </ul>
@@ -259,6 +285,7 @@
                       <th class="px-4 py-2.5 text-right">Piezas quietas</th>
                       <th class="px-4 py-2.5 text-right">Días sin mover</th>
                       <th class="px-4 py-2.5 text-right">Valor detenido</th>
+                      <th class="px-4 py-2.5 text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-outline-gray-1">
@@ -285,7 +312,7 @@
                         {{ formatQty(item.dead_stock_qty) }}
                         <span
                           v-if="item.stock_uom"
-                          class="text-xs text-ink-gray-6"
+                          class="text-xs text-ink-gray-7"
                         >
                           {{ item.stock_uom }}
                         </span>
@@ -301,6 +328,34 @@
                       >
                         {{ money(item.dead_stock_value, agingCurrency) }}
                       </td>
+                      <td class="px-4 py-3 text-right">
+                        <div
+                          class="flex flex-wrap justify-end gap-1"
+                          data-dead-stock-actions
+                        >
+                          <Button
+                            label="Trasladar"
+                            variant="subtle"
+                            size="sm"
+                            :data-action-trasladar="item.item_code"
+                            @click="openDeadStockAction(item, 'trasladar')"
+                          />
+                          <Button
+                            label="Liquidar"
+                            variant="subtle"
+                            size="sm"
+                            :data-action-liquidar="item.item_code"
+                            @click="openDeadStockAction(item, 'liquidar')"
+                          />
+                          <Button
+                            label="Reorden"
+                            variant="ghost"
+                            size="sm"
+                            :data-action-reorden="item.item_code"
+                            @click="openDeadStockAction(item, 'reorden')"
+                          />
+                        </div>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -311,7 +366,7 @@
       </section>
 
       <section
-        v-else
+        v-else-if="activeTab === 'gastos'"
         class="space-y-5"
         aria-label="Gastos adicionales de compra"
         data-tab-gastos
@@ -620,7 +675,26 @@
           </section>
         </template>
       </section>
+
+      <InventarioAccionesPanel
+        v-else
+        variant="queue"
+        :company="aging?.company || ''"
+        :currency="agingCurrency"
+        :initial-warehouse="selectedWarehouse"
+        data-tab-surtido
+      />
     </div>
+
+    <InventarioAccionesPanel
+      v-model:open="actionDrawerOpen"
+      variant="drawer"
+      :action-mode="actionMode"
+      :item="activeActionItem"
+      :warehouses="warehouseOptions"
+      :company="aging?.company || ''"
+      :currency="agingCurrency"
+    />
   </div>
 </template>
 
@@ -769,12 +843,14 @@ import {
   formatNumber,
   tenantCurrency,
 } from '@/utils/tenantFormat'
+import InventarioAccionesPanel from '@/components/inventario/InventarioAccionesPanel.vue'
 
 const API_BASE = 'doco.workspaces.valuacion_landed_cost'
 
 const TAB_OPTIONS = [
   { value: 'antiguedad', label: 'Antigüedad y valor' },
   { value: 'gastos', label: 'Gastos adicionales' },
+  { value: 'surtido', label: 'Surtido y traslados' },
 ]
 
 const DISTRIBUTE_OPTIONS = [
@@ -798,6 +874,16 @@ const deadStockDays = ref(90)
 const aging = ref(null)
 const agingLoading = ref(false)
 const agingError = ref('')
+
+const actionDrawerOpen = ref(false)
+const actionMode = ref('trasladar')
+const activeActionItem = ref(null)
+
+function openDeadStockAction(item, mode) {
+  activeActionItem.value = item
+  actionMode.value = mode
+  actionDrawerOpen.value = true
+}
 
 const receiptsData = ref(null)
 const receiptsLoading = ref(false)

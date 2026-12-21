@@ -440,4 +440,61 @@ describe('CalidadLotes page', () => {
       'No encontramos ningún lote o número de serie con el código LOTE-X.',
     )
   })
+
+  it('switches to Caducidad FEFO tab and loads FEFO expiry radar', async () => {
+    state.call
+      .mockResolvedValueOnce(sampleListResponse())
+      .mockResolvedValueOnce({
+        as_of_date: '2026-12-21',
+        horizon_days: 90,
+        company: 'Muelle Demo',
+        currency: '',
+        can_quarantine: true,
+        warehouses: [],
+        quarantine_warehouses: [],
+        kpis: {
+          total_batches: 1,
+          total_qty: 12,
+          total_value_at_risk: 600,
+          vencidos: 1,
+          vencidos_valor: 600,
+          en_30d: 0,
+          en_30d_valor: 0,
+          en_60d: 0,
+          en_60d_valor: 0,
+          en_90d: 0,
+          en_90d_valor: 0,
+        },
+        lotes: [
+          {
+            batch_no: 'LOTE-FEFO-1',
+            item_code: 'SALSA-500',
+            item_name: 'Salsa Artesanal 500ml',
+            warehouse: 'Bodega - M',
+            stock_uom: 'pza',
+            expiry_date: '2026-12-19',
+            days_to_expiry: -2,
+            bucket: 'vencidos',
+            bucket_label: 'Vencidos',
+            qty: 12,
+            valuation_rate: 50,
+            value_at_risk: 600,
+            is_expired: true,
+          },
+        ],
+      })
+
+    await mountPage()
+
+    root.querySelector('[data-segment="fefo"]').click()
+    await flush()
+
+    expect(state.call).toHaveBeenLastCalledWith(
+      'doco.workspaces.inventario_profundidad.radar_caducidad_fefo',
+      { warehouse: '', horizon_days: 90, company: '' },
+    )
+    expect(root.querySelector('[data-fefo-radar-panel]').textContent).toContain(
+      'LOTE-FEFO-1',
+    )
+  })
 })

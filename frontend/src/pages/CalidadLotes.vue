@@ -304,7 +304,7 @@
       </section>
 
       <section
-        v-else
+        v-else-if="activeTab === 'rastreo'"
         class="space-y-5"
         aria-label="Rastreo de lote o serie"
         data-tab-rastreo
@@ -664,6 +664,8 @@
           </div>
         </template>
       </section>
+
+      <FefoRadarPanel v-else data-tab-fefo @trace="jumpToTrace" />
     </div>
 
     <BottomSheet
@@ -818,12 +820,14 @@ import {
 } from '@/components/ui'
 import { errorText } from '@/utils/errorText'
 import { formatLocaleDate, formatNumber } from '@/utils/tenantFormat'
+import FefoRadarPanel from '@/components/inventario/FefoRadarPanel.vue'
 
 const API_BASE = 'doco.workspaces.calidad_lotes'
 
 const TAB_OPTIONS = [
   { value: 'inspecciones', label: 'Inspecciones de calidad' },
   { value: 'rastreo', label: 'Rastreo de lote o serie' },
+  { value: 'fefo', label: 'Caducidad FEFO' },
 ]
 
 const STATUS_CHIPS = [
