@@ -211,30 +211,10 @@ vi.mock('@/components/Settings/PipelineSettings.vue', () => ({
     },
   },
 }))
-vi.mock('@/components/Settings/BrandSettings.vue', () => ({
-  default: {
-    mounted() {
-      state.mounted.push('BrandSettings')
-    },
-    render() {
-      return null
-    },
-  },
-}))
 vi.mock('@/components/Settings/CalendarSettings.vue', () => ({
   default: {
     mounted() {
       state.mounted.push('CalendarSettings')
-    },
-    render() {
-      return null
-    },
-  },
-}))
-vi.mock('@/components/Settings/HomeActions.vue', () => ({
-  default: {
-    mounted() {
-      state.mounted.push('HomeActions')
     },
     render() {
       return null
@@ -481,5 +461,11 @@ describe('settings workspace', () => {
     expect(button(el, 'Retry')).toBeTruthy()
     expect(button(el, 'Sales pipelines')).toBeTruthy()
     expect(state.mounted).not.toContain('MarketingSettings')
+  })
+  it('prunes dead Home Actions and decoy Brand tabs from the sidebar', async () => {
+    const el = await mount()
+    expect(button(el, 'Brand')).toBeUndefined()
+    expect(button(el, 'Home Actions')).toBeUndefined()
+    expect(el.textContent).not.toContain('Customization')
   })
 })

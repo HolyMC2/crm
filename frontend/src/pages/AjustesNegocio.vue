@@ -51,6 +51,47 @@
           <div class="h-14 animate-pulse rounded-7 bg-surface-gray-2" />
         </div>
         <template v-else-if="state">
+          <!-- Permanent shop identity card: logo, phone, email and address (NegocioSheet). -->
+          <section
+            v-if="showIdentityCard"
+            class="mb-6"
+            aria-labelledby="negocio-identidad"
+            data-negocio-identidad
+          >
+            <button
+              type="button"
+              class="press flex min-h-14 w-full items-center gap-3 rounded-7 border border-outline-gray-2 bg-surface-gray-1 px-4 py-3 text-left"
+              data-testid="negocio-datos-abrir"
+              @click="openNegocio"
+            >
+              <span
+                class="flex size-10 shrink-0 items-center justify-center rounded-6 bg-surface-gray-2 text-ink-gray-7"
+                aria-hidden="true"
+              >
+                <span class="lucide-store size-5" />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span
+                  id="negocio-identidad"
+                  class="block text-base font-semibold text-ink-gray-9"
+                >
+                  {{ __('Business details') }}
+                </span>
+                <span class="block text-sm text-ink-gray-6">
+                  {{
+                    __(
+                      'Logo, phone, email and address for tickets, quotes and invoices',
+                    )
+                  }}
+                </span>
+              </span>
+              <span
+                class="lucide-chevron-right size-4 shrink-0 text-ink-gray-5"
+                aria-hidden="true"
+              />
+            </button>
+          </section>
+
           <!-- «Nivel de operación»: 4 tiers + per-user Vista Contador (1 tap, instant, reversible, zero data loss). -->
           <section
             v-if="showTierSection"
@@ -373,19 +414,65 @@
           </section>
 
           <section
+            v-if="shownOtherAreas.length"
+            class="mb-6"
+            aria-labelledby="negocio-otras-areas"
+            data-negocio-otras-areas
+          >
+            <h2
+              id="negocio-otras-areas"
+              class="mb-1 text-sm font-semibold text-ink-gray-7"
+            >
+              {{ __('Other configuration areas') }}
+            </h2>
+            <ul class="divide-y divide-outline-gray-1">
+              <li
+                v-for="area in shownOtherAreas"
+                :key="area.key"
+                :data-negocio-otra="area.key"
+              >
+                <RouterLink
+                  :to="area.to"
+                  class="flex min-h-14 items-center gap-3 py-2"
+                >
+                  <span
+                    class="flex size-9 shrink-0 items-center justify-center rounded-6 bg-surface-gray-2 text-ink-gray-7"
+                    aria-hidden="true"
+                  >
+                    <span :class="[area.icon, 'size-4']" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-base text-ink-gray-9">{{
+                      area.label
+                    }}</span>
+                    <span class="block text-sm text-ink-gray-6">{{
+                      area.help
+                    }}</span>
+                  </span>
+                  <span
+                    class="lucide-chevron-right size-4 shrink-0 text-ink-gray-5"
+                    aria-hidden="true"
+                  />
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+
+          <section
             v-if="advancedShown.length || !query"
+            class="rounded-7 border border-outline-gray-1 px-3 py-1"
             aria-labelledby="negocio-todos"
             data-negocio-todos
           >
             <button
               id="negocio-todos"
               type="button"
-              class="press flex min-h-12 w-full items-center gap-2 text-left text-sm font-semibold text-ink-gray-7"
+              class="press flex min-h-12 w-full items-center gap-2 text-left text-sm font-medium text-ink-gray-6"
               :aria-expanded="advancedOpen"
               @click="showAll = !showAll"
             >
               <span class="flex-1">{{
-                __('Every other switch ({0})', [advancedShown.length])
+                __('Advanced options ({0})', [advancedShown.length])
               }}</span>
               <span
                 class="lucide-chevron-down size-4 transition-transform motion-reduce:transition-none"
@@ -445,9 +532,11 @@
           <p
             v-if="
               query &&
+              !showIdentityCard &&
               !showTierSection &&
               !shownShortcuts.length &&
               !shownAreas.length &&
+              !shownOtherAreas.length &&
               !advancedShown.length
             "
             class="py-6 text-center text-base text-ink-gray-6"
@@ -463,6 +552,12 @@
       :open="hoja === HOJA_FACTURACION"
       @close="closeHoja"
       @changed="load"
+    />
+    <NegocioSheet
+      v-if="negocioMounted"
+      :open="negocioOpen"
+      @close="negocioOpen = false"
+      @saved="negocioSaved"
     />
   </div>
 </template>
@@ -486,9 +581,13 @@ import { isMobile as isPhone } from '@/composables/breakpoint'
 import { errorText } from '@/utils/errorText'
 import { scrollWithin } from '@/utils/scrollWithin'
 import { applyShellAppearance, brandPalette } from '@/utils/shellAppearance'
-import { loadShell } from '@/composables/muelleShell'
+import * as muelleShell from '@/composables/muelleShell'
+import { canManageBusiness } from '@/utils/nativePlacesPalette'
 import { OPERATION_TIER_META, OPERATION_TIERS } from '@/utils/shellLayout'
+import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
 import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
+
+const loadShell = (...args) => muelleShell.loadShell(...args)
 
 const API = 'crm.api.business_settings.'
 const route = useRoute()
@@ -497,9 +596,25 @@ const router = useRouter()
 const FacturacionSheet = defineAsyncComponent(
   () => import('@/components/ajustes/FacturacionSheet.vue'),
 )
+// «Datos de tu negocio» mounts on its first tap.
+const NegocioSheet = defineAsyncComponent(
+  () => import('@/components/primeros/NegocioSheet.vue'),
+)
 const HOJA_FACTURACION = 'facturacion'
 const hoja = ref('')
 const facturacionMounted = ref(false)
+const negocioMounted = ref(false)
+const negocioOpen = ref(false)
+function openNegocio() {
+  negocioMounted.value = true
+  negocioOpen.value = true
+}
+function negocioSaved() {
+  negocioOpen.value = false
+  toast.success(__('Business details saved'))
+  loadShell({ refresh: true })?.catch?.(() => {})
+  load()
+}
 // A link (the row above, Primeros pasos, the Desk card) opens the sheet and
 // leaves the address clean, so back and a reload do not open it again. The
 // address is cleaned first: the kit closes every open sheet on a navigation.
@@ -565,6 +680,96 @@ const BUSINESS_SHORTCUTS = Object.freeze([
     to: '/empezar',
   }),
 ])
+
+const identitySearchText = computed(() =>
+  [
+    __('Business details'),
+    __('Logo, phone, email and address for tickets, quotes and invoices'),
+    'mi negocio logo telefono correo direccion rfc',
+  ].join(' '),
+)
+const showIdentityCard = computed(() =>
+  matchTokens(query.value, identitySearchText.value),
+)
+
+const OTHER_CONFIG_AREAS = computed(() => [
+  {
+    key: 'equipo',
+    label: __('Team'),
+    help: __('People, roles and access to your shop'),
+    icon: 'lucide-users',
+    to: '/equipo',
+    visible: (boot) => moduleEnabled(boot, 'equipo'),
+  },
+  {
+    key: 'tiendas',
+    label: __('Stores'),
+    help: __('Branches, registers and managers'),
+    icon: 'lucide-store',
+    to: '/tiendas',
+    visible: (boot) => canManageBusiness(boot),
+  },
+  {
+    key: 'impresion',
+    label: __('Print formats'),
+    help: __('Tickets, quotes and PDF templates'),
+    icon: 'lucide-file-text',
+    to: '/impresion',
+    visible: (boot) => boot?.user?.is_admin === true,
+  },
+  {
+    key: 'disparadores',
+    label: __('Triggers'),
+    help: __('Automatic rules and notices on shop events'),
+    icon: 'lucide-zap',
+    to: '/disparadores',
+    visible: (boot) => canManageBusiness(boot),
+  },
+  {
+    key: 'terminales',
+    label: __('Payment terminals'),
+    help: __('Card readers linked to your registers'),
+    icon: 'lucide-credit-card',
+    to: '/negocio/terminales',
+    visible: (boot) => canManageBusiness(boot),
+  },
+  {
+    key: 'modulos',
+    label: __('Modules by industry'),
+    help: __('Turn on the modules your shop needs'),
+    icon: 'lucide-blocks',
+    to: '/negocio/modulos',
+    visible: (boot) => canManageBusiness(boot),
+  },
+  {
+    key: 'autonomia',
+    label: __('What Muelle does on its own'),
+    help: __('Assistant limits, standing rules and approvals'),
+    icon: 'lucide-sliders-horizontal',
+    to: '/negocio/autonomia',
+    visible: (boot) => canManageBusiness(boot),
+  },
+  {
+    key: 'avisos',
+    label: __('Team notices'),
+    help: __('How mentions, tasks and alerts reach your team'),
+    icon: 'lucide-bell',
+    to: '/negocio/avisos',
+    visible: (boot) => canManageBusiness(boot),
+  },
+])
+
+const shownOtherAreas = computed(() => {
+  const boot = Object.hasOwn(muelleShell, 'shellBoot')
+    ? muelleShell.shellBoot?.value || null
+    : null
+  if (!boot) return []
+  return OTHER_CONFIG_AREAS.value.filter(
+    (area) =>
+      area.visible(boot) &&
+      matchTokens(query.value, `${area.label} ${area.help}`),
+  )
+})
 
 const showTierSection = computed(
   () => Boolean(tierState.value) && matchTokens(query.value, tierSearchText),

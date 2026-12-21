@@ -126,7 +126,6 @@ import LucideNetwork from '~icons/lucide/network'
 import MonitorCogIcon from '~icons/lucide/monitor-cog'
 import LucideTextCursorInput from '~icons/lucide/text-cursor-input'
 import SlidersIcon from '@/components/Icons/SlidersIcon.vue'
-import SparkleIcon from '@/components/Icons/SparkleIcon.vue'
 import CalendarIcon from '@/components/Icons/CalendarIcon.vue'
 import WhatsAppIcon from '@/components/Icons/WhatsAppIcon.vue'
 import ERPNextIcon from '@/components/Icons/ERPNextIcon.vue'
@@ -146,9 +145,7 @@ import ERPNextSettings from '@/components/Settings/ERPNextSettings.vue'
 import LeadSyncSourcePage from '@/components/Settings/LeadSyncing/LeadSyncSourcePage.vue'
 import DefaultsSettings from '@/components/Settings/DefaultsSettings.vue'
 import PipelineSettings from '@/components/Settings/PipelineSettings.vue'
-import BrandSettings from '@/components/Settings/BrandSettings.vue'
 import CalendarSettings from '@/components/Settings/CalendarSettings.vue'
-import HomeActions from '@/components/Settings/HomeActions.vue'
 import MarketingSettings from '@/components/Settings/MarketingSettings.vue'
 import SocialSettings from '@/components/Settings/SocialSettings.vue'
 import LucideMegaphone from '~icons/lucide/megaphone'
@@ -260,11 +257,6 @@ const tabs = computed(() => {
           icon: MonitorCogIcon,
         },
         {
-          label: __('Brand'),
-          icon: SparkleIcon,
-          component: markRaw(BrandSettings),
-        },
-        {
           label: __('Calendar'),
           icon: CalendarIcon,
           component: markRaw(CalendarSettings),
@@ -362,17 +354,6 @@ const tabs = computed(() => {
           component: markRaw(SocialSettings),
           icon: 'share-2',
           condition: () => isAdmin() && addonAvailable.value,
-        },
-      ],
-      condition: () => isManager(),
-    },
-    {
-      label: __('Customization'),
-      items: [
-        {
-          label: __('Home Actions'),
-          component: markRaw(HomeActions),
-          icon: 'house',
         },
       ],
       condition: () => isManager(),
