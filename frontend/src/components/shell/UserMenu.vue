@@ -90,6 +90,20 @@
               >
             </span>
           </RouterLink>
+          <RouterLink
+            v-if="canManageBusiness"
+            role="menuitem"
+            to="/negocio"
+            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm hover:bg-surface-gray-2"
+            data-testid="menu-negocio"
+            @click="open = false"
+          >
+            <span
+              class="lucide-sliders-horizontal size-4 text-ink-gray-6"
+              aria-hidden="true"
+            />
+            {{ __('Business settings') }}
+          </RouterLink>
         </div>
         <div class="px-3.5 pb-1 pt-2 text-xs text-ink-gray-6">
           {{ __('Theme') }}
@@ -211,6 +225,9 @@ const open = ref(false)
 const trigger = ref(null)
 const menu = ref(null)
 const user = computed(() => shellBoot.value?.user || {})
+const canManageBusiness = computed(() =>
+  Boolean(user.value.is_admin || user.value.nav_role === 'dueno'),
+)
 const planLine = computed(() => cuentaLine(shellBoot.value?.account))
 const initials = computed(() => {
   const parts = String(user.value.full_name || user.value.name || '?')

@@ -5125,7 +5125,7 @@ describe('Mi cuenta and Mi perfil from the shell', () => {
     expect(cuenta.textContent).toContain('Trial: 5 days left')
   })
 
-  it('desktop: a cashier gets Mi perfil but no Mi cuenta', async () => {
+  it('desktop: a cashier gets Mi perfil but no Mi cuenta or Business settings', async () => {
     state.mobile.value = false
     serve(cashier())
     await mount('/contactos')
@@ -5133,6 +5133,37 @@ describe('Mi cuenta and Mi perfil from the shell', () => {
     await settle()
     expect(document.querySelector('[data-testid="menu-perfil"]')).not.toBeNull()
     expect(document.querySelector('[data-testid="menu-cuenta"]')).toBeNull()
+    expect(document.querySelector('[data-testid="menu-negocio"]')).toBeNull()
+  })
+
+  it('desktop: owners and admins get Business settings in the account menu beside My account', async () => {
+    state.mobile.value = false
+    serve(
+      boot({
+        user: {
+          name: 'dueno@example.test',
+          full_name: 'Ana Dueña',
+          nav_role: 'dueno',
+        },
+      }),
+    )
+    await mount('/contactos')
+    root.querySelector('[aria-label="Account menu"]').click()
+    await settle()
+    const negocio = document.querySelector('[data-testid="menu-negocio"]')
+    expect(negocio).not.toBeNull()
+    expect(negocio.getAttribute('href')).toBe('/negocio')
+    expect(negocio.textContent).toContain('Business settings')
+  })
+
+  it('router redirects /configuracion to /negocio', () => {
+    const routerSource = readFileSync(
+      resolve(__dirname, '../../src/router.js'),
+      'utf8',
+    )
+    expect(routerSource).toMatch(
+      /path:\s*'\/configuracion',\s*redirect:\s*'\/negocio'/,
+    )
   })
 
   it('phone: Más opens both in one tap, without the settings fold or a wide screen', async () => {

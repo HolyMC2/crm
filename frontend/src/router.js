@@ -1456,6 +1456,10 @@ const routes = [
     },
   },
   {
+    path: '/configuracion',
+    redirect: '/negocio',
+  },
+  {
     // Curated industry profiles: activate vertical doctypes in the shell without Desk.
     path: '/negocio/modulos',
     name: 'NegocioModulos',

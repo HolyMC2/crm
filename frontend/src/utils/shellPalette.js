@@ -631,7 +631,11 @@ export function createShellProviders({ boot, modules }) {
             external: path,
           })
       items.push(...documentosPlaces(boot.value))
-      items.push(...nativePlaces(boot.value))
+      items.push(
+        ...nativePlaces(boot.value).filter(
+          (item) => !(item.desktopOnly && isNarrow.value),
+        ),
+      )
       if (moduleEnabled(boot.value, 'ventas'))
         for (const [path, label, icon, deskOnly] of VENTAS_PLACES)
           if (!(deskOnly && isNarrow.value))

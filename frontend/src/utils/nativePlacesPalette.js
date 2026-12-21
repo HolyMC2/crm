@@ -178,6 +178,15 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
       'manufactura produccion piso ordenes trabajo fabricacion bom taller planta manufacturing',
   }),
   Object.freeze({
+    id: 'negocio.ajustes',
+    title: 'Ajustes del negocio',
+    href: '/negocio',
+    icon: 'lucide-sliders-horizontal',
+    businessAdmin: true,
+    keywords:
+      'ajustes negocio configuracion preferencias switches opciones tienda settings',
+  }),
+  Object.freeze({
     id: 'negocio.modulos',
     title: 'Negocio › Módulos por giro',
     href: '/negocio/modulos',
@@ -203,6 +212,79 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     businessAdmin: true,
     keywords:
       'terminales pago clip point mercado pago lector tarjeta cobro pinpad pos',
+  }),
+  Object.freeze({
+    id: 'negocio.avisos',
+    title: 'Negocio › Avisos del equipo',
+    href: '/negocio/avisos',
+    icon: 'lucide-bell',
+    businessAdmin: true,
+    keywords:
+      'avisos equipo notificaciones entrega canales whatsapp telegram push alertas',
+  }),
+  Object.freeze({
+    id: 'negocio.tiendas',
+    title: 'Tiendas',
+    href: '/tiendas',
+    icon: 'lucide-store',
+    businessAdmin: true,
+    keywords:
+      'tiendas sucursales locales puntos venta encargados almacenes branches stores',
+  }),
+  Object.freeze({
+    id: 'negocio.disparadores',
+    title: 'Disparadores',
+    href: '/disparadores',
+    icon: 'lucide-zap',
+    businessAdmin: true,
+    keywords:
+      'disparadores automatizaciones reglas eventos avisos triggers workflows',
+  }),
+  Object.freeze({
+    id: 'asistente.herramientas',
+    title: 'Herramientas del asistente',
+    href: '/asistente/herramientas',
+    icon: 'lucide-sliders-horizontal',
+    businessAdmin: true,
+    keywords:
+      'asistente herramientas muelle ia bot limites permisos acciones tools',
+  }),
+  Object.freeze({
+    id: 'asistente.avisos',
+    title: 'Avisos del asistente',
+    href: '/asistente/avisos',
+    icon: 'lucide-bell-ring',
+    businessAdmin: true,
+    keywords:
+      'asistente avisos ronda resumen manana notificaciones muelle alertas',
+  }),
+  Object.freeze({
+    id: 'asistente.clientes',
+    title: 'Asistente para clientes',
+    href: '/asistente/clientes',
+    icon: 'lucide-messages-square',
+    businessAdmin: true,
+    keywords:
+      'asistente clientes bot canales whatsapp respuestas atencion automatizada',
+  }),
+  Object.freeze({
+    id: 'negocio.impresion',
+    title: 'Formatos de impresión',
+    href: '/impresion',
+    icon: 'lucide-file-text',
+    adminOnly: true,
+    keywords:
+      'impresion formatos imprimir ticket factura pdf plantilla print format',
+  }),
+  Object.freeze({
+    id: 'negocio.scripts',
+    title: 'Scripts',
+    href: '/scripts',
+    icon: 'lucide-code',
+    adminOnly: true,
+    desktopOnly: true,
+    keywords:
+      'scripts codigo cliente servidor campos personalizados automatizacion',
   }),
   Object.freeze({
     id: 'empezar.negocio',
@@ -278,6 +360,7 @@ export function nativePlaceAllowed(entry, boot) {
       return false
     }
   }
+  if (entry.adminOnly && boot?.user?.is_admin !== true) return false
   if (entry.businessAdmin && !canManageBusiness(boot)) return false
   return true
 }
@@ -301,6 +384,7 @@ export function nativePlaces(boot) {
       keywords: entry.keywords,
       icon: entry.icon,
       href: entry.href,
+      ...(entry.desktopOnly ? { desktopOnly: true } : {}),
       nativePlace: true,
     })
   }

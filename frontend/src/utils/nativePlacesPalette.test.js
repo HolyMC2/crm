@@ -40,9 +40,18 @@ const EXPECTED_ROUTES = [
   '/ventas/suscripciones',
   '/proyectos/rentabilidad',
   '/manufactura/piso',
+  '/negocio',
   '/negocio/modulos',
   '/negocio/integraciones',
   '/negocio/terminales',
+  '/negocio/avisos',
+  '/tiendas',
+  '/disparadores',
+  '/asistente/herramientas',
+  '/asistente/avisos',
+  '/asistente/clientes',
+  '/impresion',
+  '/scripts',
   '/empezar',
 ]
 
@@ -77,16 +86,16 @@ const fullOwnerBoot = () =>
   })
 
 describe('nativePlacesPalette', () => {
-  it('indexes all 22 Wave 1-5 native routes with unique ids, ir_a group and lucide icons', () => {
+  it('indexes all 31 native and admin routes with unique ids, ir_a group and lucide icons', () => {
     const routes = NATIVE_PALETTE_PLACES.map((entry) => entry.href)
-    expect(routes).toHaveLength(22)
+    expect(routes).toHaveLength(31)
     expect(new Set(routes)).toEqual(new Set(EXPECTED_ROUTES))
 
     const ids = NATIVE_PALETTE_PLACES.map((entry) => entry.id)
-    expect(new Set(ids).size).toBe(22)
+    expect(new Set(ids).size).toBe(31)
 
     const items = nativePlaces(fullOwnerBoot())
-    expect(items).toHaveLength(22)
+    expect(items).toHaveLength(31)
     for (const item of items) {
       expect(item.group).toBe('ir_a')
       expect(item.icon).toMatch(/^lucide-[a-z0-9-]+$/)
@@ -139,6 +148,17 @@ describe('nativePlacesPalette', () => {
     ['mcp', '/negocio/integraciones'],
     ['modulos', '/negocio/modulos'],
     ['giro', '/negocio/modulos'],
+    ['ajustes del negocio', '/negocio'],
+    ['configuracion', '/negocio'],
+    ['impresion', '/impresion'],
+    ['disparadores', '/disparadores'],
+    ['tiendas', '/tiendas'],
+    ['sucursales', '/tiendas'],
+    ['herramientas del asistente', '/asistente/herramientas'],
+    ['avisos del asistente', '/asistente/avisos'],
+    ['avisos del equipo', '/negocio/avisos'],
+    ['asistente para clientes', '/asistente/clientes'],
+    ['scripts', '/scripts'],
     ['empezar', '/empezar'],
     ['onboarding', '/empezar'],
   ])('resolves keyword «%s» to %s', (term, expectedHref) => {
@@ -206,9 +226,18 @@ describe('nativePlacesPalette', () => {
       '/bancos/fiscal-mx',
       '/cartera',
     ])
+    expect(accountantRoutes).not.toContain('/negocio')
     expect(accountantRoutes).not.toContain('/negocio/integraciones')
     expect(accountantRoutes).not.toContain('/negocio/modulos')
     expect(accountantRoutes).not.toContain('/negocio/terminales')
+    expect(accountantRoutes).not.toContain('/negocio/avisos')
+    expect(accountantRoutes).not.toContain('/tiendas')
+    expect(accountantRoutes).not.toContain('/disparadores')
+    expect(accountantRoutes).not.toContain('/asistente/herramientas')
+    expect(accountantRoutes).not.toContain('/asistente/avisos')
+    expect(accountantRoutes).not.toContain('/asistente/clientes')
+    expect(accountantRoutes).not.toContain('/impresion')
+    expect(accountantRoutes).not.toContain('/scripts')
     expect(accountantRoutes).not.toContain('/empezar')
     expect(accountantRoutes).not.toContain('/equipo/asistencia')
     expect(accountantRoutes).not.toContain('/inventario/valuacion')
@@ -216,16 +245,23 @@ describe('nativePlacesPalette', () => {
     expect(accountantRoutes).not.toContain('/proyectos/rentabilidad')
   })
 
-  it('grants business settings and onboarding to owners (nav_role dueno) or admins', () => {
+  it('grants business settings and onboarding to owners (nav_role dueno) or admins, keeping admin-only routes gated', () => {
     const duenoBoot = makeBoot({
       modules: ['hoy'],
       user: { is_admin: false, nav_role: 'dueno' },
     })
     expect(canManageBusiness(duenoBoot)).toBe(true)
     expect(nativePlaces(duenoBoot).map((i) => i.href)).toEqual([
+      '/negocio',
       '/negocio/modulos',
       '/negocio/integraciones',
       '/negocio/terminales',
+      '/negocio/avisos',
+      '/tiendas',
+      '/disparadores',
+      '/asistente/herramientas',
+      '/asistente/avisos',
+      '/asistente/clientes',
       '/empezar',
     ])
 
@@ -234,9 +270,18 @@ describe('nativePlacesPalette', () => {
       user: { is_admin: true },
     })
     expect(nativePlaces(adminWithoutHoy).map((i) => i.href)).toEqual([
+      '/negocio',
       '/negocio/modulos',
       '/negocio/integraciones',
       '/negocio/terminales',
+      '/negocio/avisos',
+      '/tiendas',
+      '/disparadores',
+      '/asistente/herramientas',
+      '/asistente/avisos',
+      '/asistente/clientes',
+      '/impresion',
+      '/scripts',
     ])
   })
 
