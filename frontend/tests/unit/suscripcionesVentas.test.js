@@ -10,6 +10,10 @@ vi.mock('frappe-ui', () => ({
   call: (...args) => mocks.call(...args),
 }))
 
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}))
+
 vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
   return {
@@ -127,6 +131,30 @@ vi.mock('@/components/ui', async () => {
           h('strong', props.value),
           props.hint ? h('small', props.hint) : null,
         ]),
+    },
+    Segmented: {
+      props: ['modelValue', 'options', 'label'],
+      emits: ['update:modelValue'],
+      setup:
+        (props, { attrs, emit }) =>
+        () =>
+          h(
+            'div',
+            { ...attrs, role: 'radiogroup' },
+            (props.options || []).map((opt) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  role: 'radio',
+                  'aria-checked': String(opt.value === props.modelValue),
+                  'data-segment': opt.value,
+                  onClick: () => emit('update:modelValue', opt.value),
+                },
+                opt.label,
+              ),
+            ),
+          ),
     },
     StatusChip: {
       props: ['label', 'tone'],
