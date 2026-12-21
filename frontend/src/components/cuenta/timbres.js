@@ -297,3 +297,151 @@ export function stampsTerms(answer) {
       : [],
   }
 }
+
+const DEFAULT_PACK_MIN = 10
+const DEFAULT_PACK_MAX = 50000
+const DEFAULT_PACK_PRESETS = [50, 150, 400, 1000, 2500]
+const DEFAULT_VALIDITY_DAYS = 365
+
+/** Whether an answer carries Boat's prepaid stamp packs state (capability «stamp_packs»). */
+export function hasStampPacks(answer) {
+  return (
+    answer?.ok === true &&
+    (typeof answer.available_stamps === 'number' ||
+      Boolean(answer.catalog && typeof answer.catalog === 'object'))
+  )
+}
+
+/** Prepaid pack catalog bounds and quick-pick presets from Boat's answer. */
+export function packCatalog(answer) {
+  const raw = answer?.catalog || {}
+  const minQty =
+    whole(raw.min_qty) && raw.min_qty > 0 ? raw.min_qty : DEFAULT_PACK_MIN
+  const maxQty =
+    whole(raw.max_qty) && raw.max_qty >= minQty ? raw.max_qty : DEFAULT_PACK_MAX
+  const validityDays =
+    whole(raw.validity_days) && raw.validity_days > 0
+      ? raw.validity_days
+      : whole(answer?.validity_days) && answer.validity_days > 0
+        ? answer.validity_days
+        : DEFAULT_VALIDITY_DAYS
+  const presets = Array.isArray(raw.presets)
+    ? raw.presets.filter((n) => whole(n) && n >= minQty && n <= maxQty)
+    : DEFAULT_PACK_PRESETS
+  const tiers = Array.isArray(raw.tiers)
+    ? raw.tiers
+        .filter(
+          (tier) =>
+            whole(tier?.min_qty) &&
+            tier.min_qty > 0 &&
+            Number(tier?.unit_price_mxn) > 0,
+        )
+        .map((tier) => ({
+          minQty: tier.min_qty,
+          unitPrice: money(tier.unit_price_mxn),
+        }))
+    : []
+  return {
+    minQty,
+    maxQty,
+    validityDays,
+    presets: presets.length ? presets : DEFAULT_PACK_PRESETS,
+    tiers,
+  }
+}
+
+/** Active prepaid stamp lots formatted with remaining stamps and expiry date. */
+export function stampPackLots(packs, now = new Date()) {
+  if (!Array.isArray(packs)) return []
+  return packs
+    .filter((pack) => pack && Number(pack.stamps_remaining) > 0)
+    .map((pack, index) => {
+      const remaining = Number(pack.stamps_remaining) || 0
+      const purchased = Number(pack.stamps_purchased) || remaining
+      const on = longDate(pack.expires_at, now)
+      return {
+        name: pack.name || `pack-${index}`,
+        remaining,
+        purchased,
+        remainingLabel: t('{0} of {1} stamps left', [
+          stamps(remaining),
+          stamps(purchased),
+        ]),
+        expiresLabel: on ? t('Expires on {0}', [on]) : '',
+      }
+    })
+}
+
+/** The CFDI row's prepaid balance summary from bootstrap.stamp_packs. */
+export function stampPacksRow(state, now = new Date()) {
+  if (!state || typeof state.available_stamps !== 'number') return null
+  const available = Math.max(0, Math.floor(state.available_stamps))
+  const lots = stampPackLots(state.packs, now)
+  return {
+    available,
+    balance:
+      available > 0 ? t('{0} stamps available', [stamps(available)]) : '',
+    lots,
+  }
+}
+
+/** Validates a free-typed stamp quantity against Boat's catalog bounds. */
+export function validatePackQty(value, catalog) {
+  const minQty = catalog?.minQty || DEFAULT_PACK_MIN
+  const maxQty = catalog?.maxQty || DEFAULT_PACK_MAX
+  const raw = String(value ?? '').trim()
+  if (!/^\d+$/.test(raw))
+    return {
+      ok: false,
+      error: t('Enter a whole number between {0} and {1}.', [
+        stamps(minQty),
+        stamps(maxQty),
+      ]),
+    }
+  const qty = Number.parseInt(raw, 10)
+  if (!Number.isSafeInteger(qty) || qty < minQty || qty > maxQty)
+    return {
+      ok: false,
+      error: t('Enter a whole number between {0} and {1}.', [
+        stamps(minQty),
+        stamps(maxQty),
+      ]),
+    }
+  return { ok: true, qty }
+}
+
+/** Whether Boat's prepaid quote answers exactly this quantity. */
+export function packQuoteFor(quote, qty) {
+  return (
+    quote?.ok === true &&
+    whole(quote.qty) === qty &&
+    Number(quote.total_mxn) > 0
+  )
+}
+
+/** Boat's prepaid stamp pack quote formatted for TimbresSheet. */
+export function stampPackQuoteView(quote, now = new Date()) {
+  if (!quote || quote.ok !== true || !whole(quote.qty) || quote.qty <= 0)
+    return null
+  const total = Number(quote.total_mxn) || 0
+  if (total <= 0) return null
+  const unit = Number(quote.unit_price_mxn) || 0
+  const savings = Number(quote.savings_mxn) || 0
+  const until = longDate(quote.expires_at, now)
+  return {
+    qty: quote.qty,
+    total: money(total),
+    totalNote: t('IVA included'),
+    unitPrice: unit > 0 ? t('{0} per stamp', [money(unit)]) : '',
+    savings: savings > 0 ? t('You save {0}', [money(savings)]) : '',
+    validity: until
+      ? t('Valid for 1 year (until {0})', [until])
+      : t('Valid for 1 year'),
+    canPayWithWallet: quote.can_pay_with_wallet === true,
+    saldo:
+      typeof quote.saldo_mxn === 'number' && quote.saldo_mxn >= 0
+        ? money(quote.saldo_mxn)
+        : '',
+    message: typeof quote.message === 'string' ? quote.message : '',
+  }
+}

@@ -51,356 +51,375 @@
         {{ __('Open My account', null, CTX) }}
       </RouterLink>
     </div>
-    <ol v-else class="space-y-2 pb-2" data-fe-pasos>
-      <li
-        v-for="(step, index) in steps"
-        :key="step.key"
-        class="rounded-7 bg-surface-gray-1"
-        :data-fe-paso="step.key"
-        :data-fe-state="step.state"
-      >
-        <button
-          type="button"
-          class="state-layer flex min-h-14 w-full items-center gap-3 rounded-7 px-4 py-2 text-left disabled:cursor-default"
-          :class="step.open ? '' : 'opacity-70'"
-          :aria-expanded="opened === step.key"
-          :aria-controls="`fe-panel-${step.key}`"
-          :disabled="!step.open"
-          @click="toggleStep(step)"
+    <div v-else class="space-y-3 pb-2">
+      <p class="text-sm text-ink-gray-6" data-fe-ayuda-cuenta>
+        {{
+          __(
+            'These details are for invoices you issue to your customers.',
+            null,
+            CTX,
+          )
+        }}
+        <RouterLink
+          to="/cuenta?tab=facturacion"
+          class="font-medium text-ink-gray-8 underline underline-offset-2"
+          data-fe-link-cuenta
+          @click="emit('close')"
         >
-          <span
-            class="flex size-8 flex-none items-center justify-center rounded-full text-sm font-medium"
-            :class="
-              step.state === 'done'
-                ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
-                : step.state === 'current'
-                  ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
-                  : 'bg-surface-gray-3 text-ink-gray-7'
-            "
-            aria-hidden="true"
+          {{ __('Manage Muelle subscription tax details', null, CTX) }}
+        </RouterLink>
+      </p>
+      <ol class="space-y-2" data-fe-pasos>
+        <li
+          v-for="(step, index) in steps"
+          :key="step.key"
+          class="rounded-7 bg-surface-gray-1"
+          :data-fe-paso="step.key"
+          :data-fe-state="step.state"
+        >
+          <button
+            type="button"
+            class="state-layer flex min-h-14 w-full items-center gap-3 rounded-7 px-4 py-2 text-left disabled:cursor-default"
+            :class="step.open ? '' : 'opacity-70'"
+            :aria-expanded="opened === step.key"
+            :aria-controls="`fe-panel-${step.key}`"
+            :disabled="!step.open"
+            @click="toggleStep(step)"
           >
-            <span v-if="step.state === 'done'" class="lucide-check size-4" />
-            <span v-else class="num">{{ index + 1 }}</span>
-          </span>
-          <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
-            step.label
-          }}</span>
-          <StatusChip :label="chipOf(step).label" :tone="chipOf(step).tone" />
-        </button>
+            <span
+              class="flex size-8 flex-none items-center justify-center rounded-full text-sm font-medium"
+              :class="
+                step.state === 'done'
+                  ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+                  : step.state === 'current'
+                    ? 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+                    : 'bg-surface-gray-3 text-ink-gray-7'
+              "
+              aria-hidden="true"
+            >
+              <span v-if="step.state === 'done'" class="lucide-check size-4" />
+              <span v-else class="num">{{ index + 1 }}</span>
+            </span>
+            <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+              step.label
+            }}</span>
+            <StatusChip :label="chipOf(step).label" :tone="chipOf(step).tone" />
+          </button>
 
-        <ExpandTransition>
-          <div
-            v-if="opened === step.key"
-            :id="`fe-panel-${step.key}`"
-            class="space-y-3 px-4 pb-4"
-            :data-fe-panel="step.key"
-          >
-            <!-- The owner's password, once per session, before a change of
+          <ExpandTransition>
+            <div
+              v-if="opened === step.key"
+              :id="`fe-panel-${step.key}`"
+              class="space-y-3 px-4 pb-4"
+              :data-fe-panel="step.key"
+            >
+              <!-- The owner's password, once per session, before a change of
                  who the invoices are issued to. -->
-            <div v-if="askingPassword" class="space-y-2" data-fe-confirmar>
-              <Field
-                v-model="password"
-                type="password"
-                autocomplete="current-password"
-                :label="__('Your Muelle password', null, CTX)"
-                :error="passwordError"
-                data-autofocus
-                data-fe-password
-              />
-            </div>
+              <div v-if="askingPassword" class="space-y-2" data-fe-confirmar>
+                <Field
+                  v-model="password"
+                  type="password"
+                  autocomplete="current-password"
+                  :label="__('Your Muelle password', null, CTX)"
+                  :error="passwordError"
+                  data-autofocus
+                  data-fe-password
+                />
+              </div>
 
-            <!-- 1 · Tax details: from the constancia or typed. -->
-            <template v-if="step.key === 'datos'">
-              <label
-                class="press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-surface-gray-3 px-4 text-base text-ink-gray-8"
-                :class="
-                  !canChange || busy ? 'pointer-events-none opacity-60' : ''
-                "
-                data-fe-constancia
-              >
-                <span class="lucide-file-text size-4" aria-hidden="true" />
-                {{ __('Read my tax certificate', null, CTX) }}
-                <input
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  class="sr-only"
-                  :disabled="!canChange || busy"
-                  @change="readConstancia"
-                />
-              </label>
-              <Field
-                v-model="form.rfc"
-                :label="__('RFC', null, CTX)"
-                :error="shownProblems.rfc"
-                :disabled="!canChange || !prep.datos.rfc_editable"
-                autocapitalize="characters"
-                spellcheck="false"
-                maxlength="15"
-                data-fe-rfc
-                @blur="touched.rfc = true"
-              />
-              <p
-                v-if="!prep.datos.rfc_editable"
-                class="px-4 text-sm text-ink-gray-7"
-                data-fe-rfc-fijo
-              >
-                {{ __('Your RFC comes with your CSD.', null, CTX) }}
-              </p>
-              <Field
-                v-model="form.legal_name"
-                :label="__('Business name', null, CTX)"
-                :error="shownProblems.legal_name"
-                :disabled="!canChange"
-                maxlength="254"
-                data-fe-razon
-                @blur="touched.legal_name = true"
-              />
-              <Field
-                v-model="form.tax_system"
-                type="select"
-                :label="__('Tax regime', null, CTX)"
-                :placeholder="__('Choose your tax regime', null, CTX)"
-                :options="regimenes"
-                :error="shownProblems.tax_system"
-                :disabled="!canChange"
-                data-fe-regimen
-              />
-              <Field
-                v-model="form.zip"
-                :label="__('Postal code', null, CTX)"
-                :error="shownProblems.zip"
-                :disabled="!canChange"
-                inputmode="numeric"
-                autocomplete="postal-code"
-                maxlength="5"
-                data-fe-cp
-                @blur="touched.zip = true"
-              />
-              <template v-if="!prep.datos.con_direccion">
+              <!-- 1 · Tax details: from the constancia or typed. -->
+              <template v-if="step.key === 'datos'">
+                <label
+                  class="press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-surface-gray-3 px-4 text-base text-ink-gray-8"
+                  :class="
+                    !canChange || busy ? 'pointer-events-none opacity-60' : ''
+                  "
+                  data-fe-constancia
+                >
+                  <span class="lucide-file-text size-4" aria-hidden="true" />
+                  {{ __('Read my tax certificate', null, CTX) }}
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    class="sr-only"
+                    :disabled="!canChange || busy"
+                    @change="readConstancia"
+                  />
+                </label>
                 <Field
-                  v-model="form.street"
-                  :label="__('Street and number', null, CTX)"
-                  :error="shownProblems.street"
+                  v-model="form.rfc"
+                  :label="__('RFC', null, CTX)"
+                  :error="shownProblems.rfc"
+                  :disabled="!canChange || !prep.datos.rfc_editable"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  maxlength="15"
+                  data-fe-rfc
+                  @blur="touched.rfc = true"
+                />
+                <p
+                  v-if="!prep.datos.rfc_editable"
+                  class="px-4 text-sm text-ink-gray-7"
+                  data-fe-rfc-fijo
+                >
+                  {{ __('Your RFC comes with your CSD.', null, CTX) }}
+                </p>
+                <Field
+                  v-model="form.legal_name"
+                  :label="__('Business name', null, CTX)"
+                  :error="shownProblems.legal_name"
                   :disabled="!canChange"
-                  autocomplete="address-line1"
-                  data-fe-calle
-                  @blur="touched.street = true"
+                  maxlength="254"
+                  data-fe-razon
+                  @blur="touched.legal_name = true"
                 />
                 <Field
-                  v-model="form.city"
-                  :label="__('City', null, CTX)"
-                  :error="shownProblems.city"
+                  v-model="form.tax_system"
+                  type="select"
+                  :label="__('Tax regime', null, CTX)"
+                  :placeholder="__('Choose your tax regime', null, CTX)"
+                  :options="regimenes"
+                  :error="shownProblems.tax_system"
                   :disabled="!canChange"
-                  autocomplete="address-level2"
-                  data-fe-ciudad
-                  @blur="touched.city = true"
+                  data-fe-regimen
+                />
+                <Field
+                  v-model="form.zip"
+                  :label="__('Postal code', null, CTX)"
+                  :error="shownProblems.zip"
+                  :disabled="!canChange"
+                  inputmode="numeric"
+                  autocomplete="postal-code"
+                  maxlength="5"
+                  data-fe-cp
+                  @blur="touched.zip = true"
+                />
+                <template v-if="!prep.datos.con_direccion">
+                  <Field
+                    v-model="form.street"
+                    :label="__('Street and number', null, CTX)"
+                    :error="shownProblems.street"
+                    :disabled="!canChange"
+                    autocomplete="address-line1"
+                    data-fe-calle
+                    @blur="touched.street = true"
+                  />
+                  <Field
+                    v-model="form.city"
+                    :label="__('City', null, CTX)"
+                    :error="shownProblems.city"
+                    :disabled="!canChange"
+                    autocomplete="address-level2"
+                    data-fe-ciudad
+                    @blur="touched.city = true"
+                  />
+                </template>
+              </template>
+
+              <!-- 2 · CSD: the .cer, the .key and its password, straight to the stamping service. -->
+              <template v-else-if="step.key === 'csd'">
+                <StatusChip
+                  v-if="prep.estado?.csd_vence"
+                  :label="
+                    __('Expires {0}', [formatDay(prep.estado.csd_vence)], CTX)
+                  "
+                  tone="neutral"
+                />
+                <label
+                  v-for="kind in ['cer', 'key']"
+                  :key="kind"
+                  class="press flex min-h-14 cursor-pointer items-center gap-3 rounded-6 bg-[var(--muelle-surface-container-highest)] px-4"
+                  :class="
+                    !canChange || busy ? 'pointer-events-none opacity-60' : ''
+                  "
+                  :data-fe-archivo="kind"
+                >
+                  <span
+                    class="lucide-file-key size-5 text-ink-gray-7"
+                    aria-hidden="true"
+                  />
+                  <span class="min-w-0 flex-1">
+                    <span
+                      class="block text-xs text-[var(--muelle-on-surface-variant)]"
+                      >{{
+                        kind === 'cer'
+                          ? __('.cer file', null, CTX)
+                          : __('.key file', null, CTX)
+                      }}</span
+                    >
+                    <span class="block truncate text-base text-ink-gray-9">{{
+                      csd[kind]?.name || __('Choose', null, CTX)
+                    }}</span>
+                  </span>
+                  <input
+                    type="file"
+                    :accept="kind === 'cer' ? '.cer' : '.key'"
+                    class="sr-only"
+                    :disabled="!canChange || busy"
+                    @change="(event) => pickCsd(kind, event)"
+                  />
+                </label>
+                <p
+                  v-for="kind in ['cer', 'key']"
+                  v-show="csdShown[kind]"
+                  :key="`${kind}-error`"
+                  role="alert"
+                  class="px-4 text-sm text-ink-red-7"
+                >
+                  {{ csdShown[kind] }}
+                </p>
+                <Field
+                  v-model="csd.password"
+                  type="password"
+                  autocomplete="off"
+                  :label="__('CSD password', null, CTX)"
+                  :error="csdShown.password"
+                  :disabled="!canChange"
+                  data-fe-csd-password
                 />
               </template>
-            </template>
 
-            <!-- 2 · CSD: the .cer, the .key and its password, straight to the stamping service. -->
-            <template v-else-if="step.key === 'csd'">
-              <StatusChip
-                v-if="prep.estado?.csd_vence"
-                :label="
-                  __('Expires {0}', [formatDay(prep.estado.csd_vence)], CTX)
-                "
-                tone="neutral"
-              />
-              <label
-                v-for="kind in ['cer', 'key']"
-                :key="kind"
-                class="press flex min-h-14 cursor-pointer items-center gap-3 rounded-6 bg-[var(--muelle-surface-container-highest)] px-4"
-                :class="
-                  !canChange || busy ? 'pointer-events-none opacity-60' : ''
-                "
-                :data-fe-archivo="kind"
-              >
-                <span
-                  class="lucide-file-key size-5 text-ink-gray-7"
-                  aria-hidden="true"
+              <!-- 3 · Carta Manifiesto: signed here with the e.firma, in the provider's frame. -->
+              <template v-else-if="step.key === 'manifiesto'">
+                <iframe
+                  :src="prep.manifiesto_url"
+                  :title="__('Carta Manifiesto', null, CTX)"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
+                  class="h-[70vh] w-full rounded-6 bg-white"
+                  data-fe-manifiesto
                 />
-                <span class="min-w-0 flex-1">
+                <a
+                  :href="prep.manifiesto_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex min-h-11 items-center text-base text-ink-gray-8 underline"
+                >
+                  {{ __('Open it in another window', null, CTX) }}
+                </a>
+              </template>
+
+              <!-- 4 · Probar: a test invoice in test mode; a check of the account live. -->
+              <template v-else-if="step.key === 'probar'">
+                <div
+                  v-if="prueba"
+                  class="flex items-center gap-2"
+                  role="status"
+                  data-fe-prueba
+                >
+                  <StatusChip
+                    :label="prueba.text"
+                    :tone="prueba.ok ? 'success' : 'danger'"
+                  />
                   <span
-                    class="block text-xs text-[var(--muelle-on-surface-variant)]"
-                    >{{
-                      kind === 'cer'
-                        ? __('.cer file', null, CTX)
-                        : __('.key file', null, CTX)
-                    }}</span
+                    v-if="prep.prueba?.cuando"
+                    class="text-sm text-ink-gray-7"
+                    >{{ formatWhen(prep.prueba.cuando) }}</span
                   >
-                  <span class="block truncate text-base text-ink-gray-9">{{
-                    csd[kind]?.name || __('Choose', null, CTX)
-                  }}</span>
-                </span>
-                <input
-                  type="file"
-                  :accept="kind === 'cer' ? '.cer' : '.key'"
-                  class="sr-only"
-                  :disabled="!canChange || busy"
-                  @change="(event) => pickCsd(kind, event)"
-                />
-              </label>
-              <p
-                v-for="kind in ['cer', 'key']"
-                v-show="csdShown[kind]"
-                :key="`${kind}-error`"
-                role="alert"
-                class="px-4 text-sm text-ink-red-7"
-              >
-                {{ csdShown[kind] }}
-              </p>
-              <Field
-                v-model="csd.password"
-                type="password"
-                autocomplete="off"
-                :label="__('CSD password', null, CTX)"
-                :error="csdShown.password"
-                :disabled="!canChange"
-                data-fe-csd-password
-              />
-            </template>
+                </div>
+              </template>
 
-            <!-- 3 · Carta Manifiesto: signed here with the e.firma, in the provider's frame. -->
-            <template v-else-if="step.key === 'manifiesto'">
-              <iframe
-                :src="prep.manifiesto_url"
-                :title="__('Carta Manifiesto', null, CTX)"
-                loading="lazy"
-                referrerpolicy="no-referrer"
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
-                class="h-[70vh] w-full rounded-6 bg-white"
-                data-fe-manifiesto
-              />
-              <a
-                :href="prep.manifiesto_url"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex min-h-11 items-center text-base text-ink-gray-8 underline"
-              >
-                {{ __('Open it in another window', null, CTX) }}
-              </a>
-            </template>
-
-            <!-- 4 · Probar: a test invoice in test mode; a check of the account live. -->
-            <template v-else-if="step.key === 'probar'">
-              <div
-                v-if="prueba"
-                class="flex items-center gap-2"
-                role="status"
-                data-fe-prueba
-              >
-                <StatusChip
-                  :label="prueba.text"
-                  :tone="prueba.ok ? 'success' : 'danger'"
+              <!-- 5 · The stamping settings. -->
+              <template v-else-if="step.key === 'ajustes'">
+                <div class="flex min-h-14 items-center gap-3">
+                  <label
+                    for="fe-al-cobrar"
+                    class="min-w-0 flex-1 text-base text-ink-gray-9"
+                  >
+                    {{ __('Stamp when you charge', null, CTX) }}
+                  </label>
+                  <AjustesSwitch
+                    id="fe-al-cobrar"
+                    :model-value="Boolean(prep.ajustes?.timbrar_al_cobrar)"
+                    :label="__('Stamp when you charge', null, CTX)"
+                    :disabled="!canChange || busy"
+                    data-fe-al-cobrar
+                    @update:model-value="
+                      (value) => setAjuste('timbrar_al_cobrar', value)
+                    "
+                  />
+                </div>
+                <div class="flex min-h-14 items-center gap-3">
+                  <label
+                    for="fe-autofactura"
+                    class="min-w-0 flex-1 text-base text-ink-gray-9"
+                  >
+                    {{ __('Self-invoicing for your customers', null, CTX) }}
+                  </label>
+                  <AjustesSwitch
+                    id="fe-autofactura"
+                    :model-value="Boolean(prep.ajustes?.autofactura)"
+                    :label="__('Self-invoicing for your customers', null, CTX)"
+                    :disabled="!canChange || busy"
+                    data-fe-autofactura
+                    @update:model-value="
+                      (value) => setAjuste('autofactura', value)
+                    "
+                  />
+                </div>
+                <Field
+                  v-if="series.length"
+                  :model-value="prep.ajustes?.serie || ''"
+                  type="select"
+                  :label="__('Invoice series', null, CTX)"
+                  :options="series"
+                  :disabled="!canChange || busy || series.length < 2"
+                  data-fe-serie
+                  @update:model-value="(value) => setAjuste('serie', value)"
                 />
-                <span
-                  v-if="prep.prueba?.cuando"
-                  class="text-sm text-ink-gray-7"
-                  >{{ formatWhen(prep.prueba.cuando) }}</span
-                >
-              </div>
-            </template>
-
-            <!-- 5 · The stamping settings. -->
-            <template v-else-if="step.key === 'ajustes'">
-              <div class="flex min-h-14 items-center gap-3">
-                <label
-                  for="fe-al-cobrar"
-                  class="min-w-0 flex-1 text-base text-ink-gray-9"
-                >
-                  {{ __('Stamp when you charge', null, CTX) }}
-                </label>
-                <AjustesSwitch
-                  id="fe-al-cobrar"
-                  :model-value="Boolean(prep.ajustes?.timbrar_al_cobrar)"
-                  :label="__('Stamp when you charge', null, CTX)"
-                  :disabled="!canChange || busy"
-                  data-fe-al-cobrar
-                  @update:model-value="
-                    (value) => setAjuste('timbrar_al_cobrar', value)
-                  "
-                />
-              </div>
-              <div class="flex min-h-14 items-center gap-3">
-                <label
-                  for="fe-autofactura"
-                  class="min-w-0 flex-1 text-base text-ink-gray-9"
-                >
-                  {{ __('Self-invoicing for your customers', null, CTX) }}
-                </label>
-                <AjustesSwitch
-                  id="fe-autofactura"
-                  :model-value="Boolean(prep.ajustes?.autofactura)"
-                  :label="__('Self-invoicing for your customers', null, CTX)"
-                  :disabled="!canChange || busy"
-                  data-fe-autofactura
-                  @update:model-value="
-                    (value) => setAjuste('autofactura', value)
-                  "
-                />
-              </div>
-              <Field
-                v-if="series.length"
-                :model-value="prep.ajustes?.serie || ''"
-                type="select"
-                :label="__('Invoice series', null, CTX)"
-                :options="series"
-                :disabled="!canChange || busy || series.length < 2"
-                data-fe-serie
-                @update:model-value="(value) => setAjuste('serie', value)"
-              />
-              <!-- What a stamp needs from every product: its SAT key, set
+                <!-- What a stamp needs from every product: its SAT key, set
                    per group in Productos › Claves SAT. -->
-              <RouterLink
-                v-if="prep.claves"
-                :to="prep.claves.hoja"
-                class="press flex min-h-14 items-center gap-3 text-base text-ink-gray-9"
-                data-fe-claves
-                @click="emit('close')"
-              >
-                <span class="min-w-0 flex-1">{{
-                  __('SAT keys of your products', null, CTX)
-                }}</span>
-                <StatusChip
-                  :label="
-                    prep.claves.sin_clave
-                      ? __(
-                          '{0} without a key',
-                          [prep.claves.sin_clave.toLocaleString()],
-                          CTX,
-                        )
-                      : __('Complete', null, CTX)
-                  "
-                  :tone="prep.claves.sin_clave ? 'warning' : 'success'"
-                />
-                <span
-                  class="lucide-chevron-right size-5 flex-none text-ink-gray-5"
-                  aria-hidden="true"
-                />
-              </RouterLink>
-            </template>
+                <RouterLink
+                  v-if="prep.claves"
+                  :to="prep.claves.hoja"
+                  class="press flex min-h-14 items-center gap-3 text-base text-ink-gray-9"
+                  data-fe-claves
+                  @click="emit('close')"
+                >
+                  <span class="min-w-0 flex-1">{{
+                    __('SAT keys of your products', null, CTX)
+                  }}</span>
+                  <StatusChip
+                    :label="
+                      prep.claves.sin_clave
+                        ? __(
+                            '{0} without a key',
+                            [prep.claves.sin_clave.toLocaleString()],
+                            CTX,
+                          )
+                        : __('Complete', null, CTX)
+                    "
+                    :tone="prep.claves.sin_clave ? 'warning' : 'success'"
+                  />
+                  <span
+                    class="lucide-chevron-right size-5 flex-none text-ink-gray-5"
+                    aria-hidden="true"
+                  />
+                </RouterLink>
+              </template>
 
-            <p
-              v-if="message && message.step === step.key"
-              :role="message.ok ? 'status' : 'alert'"
-              class="text-sm"
-              :class="message.ok ? 'text-ink-gray-8' : 'text-ink-red-7'"
-              data-fe-mensaje
-            >
-              {{ message.text }}
-            </p>
-          </div>
-        </ExpandTransition>
-      </li>
-      <li
-        v-if="!canChange"
-        class="px-1 text-sm text-ink-gray-7"
-        data-fe-solo-dueno
-      >
-        {{ __('Only the owner changes electronic invoicing.', null, CTX) }}
-      </li>
-    </ol>
+              <p
+                v-if="message && message.step === step.key"
+                :role="message.ok ? 'status' : 'alert'"
+                class="text-sm"
+                :class="message.ok ? 'text-ink-gray-8' : 'text-ink-red-7'"
+                data-fe-mensaje
+              >
+                {{ message.text }}
+              </p>
+            </div>
+          </ExpandTransition>
+        </li>
+        <li
+          v-if="!canChange"
+          class="px-1 text-sm text-ink-gray-7"
+          data-fe-solo-dueno
+        >
+          {{ __('Only the owner changes electronic invoicing.', null, CTX) }}
+        </li>
+      </ol>
+    </div>
 
     <template v-if="prep?.disponible && canChange && action" #actions>
       <Button

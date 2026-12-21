@@ -27,13 +27,45 @@
         <span class="lucide-pencil size-5" aria-hidden="true" />
       </button>
     </div>
-    <p
-      v-if="phase === 'loading'"
-      class="py-3 text-base text-ink-gray-6"
-      role="status"
-    >
-      {{ __('Checking your tax details…', null, 'Cuenta') }}
+    <p class="pb-2 text-sm text-ink-gray-6" data-testid="fiscal-ayuda-cfdi">
+      {{
+        __(
+          'These details are for invoices Muelle sends you for your subscription.',
+          null,
+          'Cuenta',
+        )
+      }}
+      <RouterLink
+        v-if="hasRouter"
+        to="/negocio?hoja=facturacion"
+        class="font-medium text-ink-gray-8 underline underline-offset-2"
+        data-testid="fiscal-link-negocio"
+      >
+        {{ __('Set up CFDI invoicing for your customers', null, 'Cuenta') }}
+      </RouterLink>
+      <a
+        v-else
+        href="/crm/negocio?hoja=facturacion"
+        class="font-medium text-ink-gray-8 underline underline-offset-2"
+        data-testid="fiscal-link-negocio"
+      >
+        {{ __('Set up CFDI invoicing for your customers', null, 'Cuenta') }}
+      </a>
     </p>
+    <div
+      v-if="phase === 'loading'"
+      class="space-y-2.5 py-3"
+      role="status"
+      data-testid="fiscal-cargando"
+    >
+      <span class="sr-only">{{
+        __('Checking your tax details…', null, 'Cuenta')
+      }}</span>
+      <div class="h-5 w-52 animate-pulse rounded bg-surface-gray-2" />
+      <div class="h-10 w-full animate-pulse rounded bg-surface-gray-2" />
+      <div class="h-10 w-full animate-pulse rounded bg-surface-gray-2" />
+      <div class="h-10 w-4/5 animate-pulse rounded bg-surface-gray-2" />
+    </div>
     <div v-else-if="phase === 'error'" role="alert" class="space-y-2 py-3">
       <p class="text-base text-ink-gray-8">{{ failure }}</p>
       <Button
@@ -129,7 +161,15 @@
   </section>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  inject,
+  nextTick,
+  ref,
+  watch,
+} from 'vue'
+import { RouterLink, routerKey } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import { seam } from './api'
 import { failureText, refusalView, seamOff } from './autoservicio'
@@ -145,6 +185,7 @@ const props = defineProps({
   door: { type: Object, required: true },
 })
 const emit = defineEmits(['off'])
+const hasRouter = Boolean(inject(routerKey, null))
 
 const phase = ref('loading')
 const answer = ref(null)

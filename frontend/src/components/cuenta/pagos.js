@@ -543,14 +543,19 @@ export function createPagos({
     loadChoiceQuote()
   }
 
-  async function openActivation() {
+  async function openActivation({ plan = '', cycle = '' } = {}) {
     if (paymentActionsBlocked()) return false
     // A fresh quote every time: the sheet says it is working the amount out
     // instead of flashing an older figure or the plan price first.
     quote.value = null
     quoteLoading.value = true
     choiceOptions.value = []
-    activationChoice.value = null
+    const wantedPlan = typeof plan === 'string' ? plan.trim() : ''
+    const wantedCycle = CYCLES.includes(cycle) ? cycle : 'Mensual'
+    activationChoice.value =
+      choiceOn.value && wantedPlan
+        ? { plan: wantedPlan, cycle: wantedCycle }
+        : null
     pendingChoice.value = null
     choiceMessage.value = ''
     choiceRetry.value = false

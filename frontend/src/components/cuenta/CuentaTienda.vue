@@ -204,6 +204,17 @@
                 : __('Change scheduled', null, 'Cuenta')
             }}
           </p>
+          <!-- On a trial with Boat's activation_choice, picking a plan opens
+               ActivarSheet pre-selected to that plan instead of a manual ticket. -->
+          <Button
+            v-else-if="!plan.current && isTrial && caps.activationChoice"
+            variant="subtle"
+            class="mt-3 min-h-11 max-sm:w-full"
+            :label="__('Change to this plan', null, 'Cuenta')"
+            :disabled="blocked"
+            data-testid="plan-cambiar"
+            @click="$emit('act', 'activate', { plan: plan.name, cycle })"
+          />
           <!-- With Boat's plan change, Boat's quote and an instant change;
                without it, a request Muelle confirms. -->
           <Button
@@ -261,10 +272,18 @@
             <!-- CFDI sold as a package says its package instead of «Se mide
                  por timbre». -->
             <p
-              v-if="row.meter && !stampsFor(row)"
+              v-if="row.meter && !stampsFor(row) && !packsFor(row)?.balance"
               class="text-sm text-ink-gray-6"
             >
               {{ row.meter }}
+            </p>
+            <!-- CFDI prepaid 1-year stamp balance (capability «stamp_packs»). -->
+            <p
+              v-if="packsFor(row)?.balance"
+              class="num text-sm font-medium text-ink-gray-8"
+              data-testid="timbres-prepago-saldo"
+            >
+              {{ packsFor(row).balance }}
             </p>
             <!-- CFDI with Boat's stamp packages: the package, this month's
                  stamps, a smaller one scheduled, and «Cambiar paquete». -->
@@ -296,16 +315,33 @@
               <p v-if="stampsFor(row).waits" class="text-sm text-ink-gray-6">
                 {{ stampsFor(row).waits }}
               </p>
+            </template>
+            <div
+              v-if="
+                stampsFor(row)?.held ||
+                (row.key === STAMPS_ADDON && caps.stampPacks)
+              "
+              class="mt-2 flex flex-wrap gap-2"
+            >
               <Button
-                v-if="stampsFor(row).held"
+                v-if="row.key === STAMPS_ADDON && caps.stampPacks"
                 variant="subtle"
-                class="mt-2 min-h-11 max-sm:w-full"
+                class="min-h-11 max-sm:w-full"
+                :label="__('Buy stamps', null, 'Cuenta')"
+                :disabled="blocked"
+                data-testid="timbres-comprar"
+                @click="askStamps('packs')"
+              />
+              <Button
+                v-if="stampsFor(row)?.held"
+                variant="subtle"
+                class="min-h-11 max-sm:w-full"
                 :label="__('Change package', null, 'Cuenta')"
                 :disabled="blocked"
                 data-testid="timbres-cambiar"
-                @click="askStamps()"
+                @click="askStamps('monthly')"
               />
-            </template>
+            </div>
             <p
               v-if="row.reason"
               :id="`cuenta-complemento-${row.key}`"
@@ -374,6 +410,7 @@
       v-if="stampsMounted"
       :door="door"
       :open="stampsOpen && !door.loading.value && !door.paymentHold.value"
+      :initial-mode="stampsMode"
       :debounce-ms="debounceMs"
       @close="stampsOpen = false"
       @act="stampsAct"
@@ -424,7 +461,7 @@ import {
   planRows,
   requestedName,
 } from './tienda'
-import { STAMPS_ADDON, stampsRow } from './timbres'
+import { STAMPS_ADDON, stampPacksRow, stampsRow } from './timbres'
 
 // The confirm sheets mount on their first open; the self-service blocks only
 // where Boat offers them.
@@ -472,12 +509,15 @@ const caps = computed(() => {
     storage: capable(data, 'storage_blocks'),
     apps: capable(data, 'apps'),
     // Boat's plan change refuses a trial (activation comes first): a trial
-    // keeps the request it always had.
+    // keeps the request it always had unless activation_choice is enabled.
     planChange: capable(data, 'plan_change') && !isTrial.value,
+    activationChoice: capable(data, 'activation_choice'),
     // An add-on turned off keeps running through the month it paid; «Reanudar».
     keepsCycle: capable(data, 'addon_keeps_cycle'),
     // CFDI's stamp package: «Cambiar paquete» and turning it on over Boat's quote.
     stampPackages: capable(data, 'stamp_packages'),
+    // CFDI prepaid 1-year stamp packs: flexible quantity quote and purchase.
+    stampPacks: capable(data, 'stamp_packs'),
     // The online store's address, then «Enciende tu tienda».
     storefrontAddress: capable(data, 'storefront_address'),
   }
@@ -488,18 +528,31 @@ const stampsState = computed(() =>
     ? stampsRow(props.door.boot.value?.stamp_packages)
     : null,
 )
+const stampPacksState = computed(() =>
+  caps.value.stampPacks
+    ? stampPacksRow(props.door.boot.value?.stamp_packs)
+    : null,
+)
 const stampsFor = (row) => (row.key === STAMPS_ADDON ? stampsState.value : null)
+const packsFor = (row) =>
+  row.key === STAMPS_ADDON ? stampPacksState.value : null
 const stampsMounted = ref(false)
 const stampsOpen = ref(false)
-function askStamps() {
+const stampsMode = ref('')
+function askStamps(initialMode = '') {
   if (props.door.paymentActionsBlocked()) return
+  stampsMode.value = initialMode
   stampsMounted.value = true
   stampsOpen.value = true
 }
-// Turning CFDI on with Boat's packages is the package sheet; every other
-// switch is the confirm it always was.
+// Turning CFDI on with Boat's packages or prepaid packs opens the stamp sheet;
+// every other switch is the confirm it always was.
 function toggle(row) {
-  if (caps.value.stampPackages && row.key === STAMPS_ADDON && !row.active)
+  if (
+    (caps.value.stampPackages || caps.value.stampPacks) &&
+    row.key === STAMPS_ADDON &&
+    !row.active
+  )
     return askStamps()
   ask(
     addonConfirm(row.addon, {

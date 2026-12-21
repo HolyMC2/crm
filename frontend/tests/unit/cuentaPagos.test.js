@@ -1892,6 +1892,7 @@ describe('cuentaRelays', () => {
     'start_card_setup',
     'replace_payment_method',
     'remove_payment_method',
+    'stamp_pack_buy',
   ])
 
   const ADDED_READS = new Set(['activation_quote'])
@@ -1939,6 +1940,8 @@ describe('cuentaRelays', () => {
     // CFDI's «Cambiar paquete»: a read of Boat's packages and quote; the change is
     // toggle_addon, a base write.
     'stamp_package_quote',
+    // CFDI prepaid 1-year stamp packs: live quote before stamp_pack_buy.
+    'stamp_pack_quote',
     // «Dirección de tu tienda»: the address and its state, a name's check, then connecting it.
     'storefront_address_state',
     'storefront_address_check',
@@ -2005,6 +2008,7 @@ describe('cuentaRelays', () => {
           'pay_invoice',
           'remove_payment_method',
           'request_plan',
+          'stamp_pack_buy',
           'start_card_setup',
           'toggle_addon',
           'topup_checkout',

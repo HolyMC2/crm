@@ -63457,3 +63457,207 @@ msgstr "Mis reportes a soporte"
 #: frontend/src/components/shell/RefusalPane.vue
 msgid "Report problem"
 msgstr "Reportar problema"
+
+#: frontend/src/pages/Cuenta.vue
+msgctxt "Cuenta"
+msgid "Plan & add-ons"
+msgstr "Plan y complementos"
+
+#: frontend/src/components/cuenta/CuentaTienda.vue
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Buy stamps"
+msgstr "Comprar timbres"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Stamp purchase mode"
+msgstr "Modalidad de timbres"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Prepaid (1 year)"
+msgstr "Prepago (1 año)"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Monthly plan"
+msgstr "Plan mensual"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+#: frontend/src/components/cuenta/timbres.js
+msgctxt "Cuenta"
+msgid "{0} stamps available"
+msgstr "{0} timbres disponibles"
+
+#: frontend/src/components/cuenta/timbres.js
+msgctxt "Cuenta"
+msgid "{0} of {1} stamps left"
+msgstr "Quedan {0} de {1} timbres"
+
+#: frontend/src/components/cuenta/timbres.js
+msgctxt "Cuenta"
+msgid "Expires on {0}"
+msgstr "Vence el {0}"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Choose a quantity"
+msgstr "Elige una cantidad"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Quick stamp quantities"
+msgstr "Cantidades rápidas de timbres"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "How many stamps do you need?"
+msgstr "¿Cuántos timbres necesitas?"
+
+#: frontend/src/components/cuenta/timbres.js
+msgctxt "Cuenta"
+msgid "Enter a whole number between {0} and {1}."
+msgstr "Escribe un número entero entre {0} y {1}."
+
+#: frontend/src/components/cuenta/timbres.js
+msgctxt "Cuenta"
+msgid "You save {0}"
+msgstr "Ahorras {0}"
+
+#: frontend/src/components/cuenta/timbres.js
+msgctxt "Cuenta"
+msgid "Valid for 1 year (until {0})"
+msgstr "Vigencia de 1 año (hasta el {0})"
+
+#: frontend/src/components/cuenta/timbres.js
+msgctxt "Cuenta"
+msgid "Valid for 1 year"
+msgstr "Vigencia de 1 año"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Pay with balance"
+msgstr "Pagar con saldo"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Available balance: {0}"
+msgstr "Saldo disponible: {0}"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Pay with card"
+msgstr "Pagar con tarjeta"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Pay {0} with balance"
+msgstr "Pagar {0} con saldo"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "Pay {0} with card"
+msgstr "Pagar {0} con tarjeta"
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "We could not open the payment page. Try again."
+msgstr "No pudimos abrir la página de pago. Intenta de nuevo."
+
+#: frontend/src/components/cuenta/TimbresSheet.vue
+msgctxt "Cuenta"
+msgid "You bought {0} stamps"
+msgstr "Compraste {0} timbres"
+
+#: frontend/src/components/cuenta/DatosFiscales.vue
+msgctxt "Cuenta"
+msgid "These details are for invoices Muelle sends you for your subscription."
+msgstr "Estos datos son para las facturas que Muelle te envía por tu suscripción."
+
+#: frontend/src/components/cuenta/DatosFiscales.vue
+msgctxt "Cuenta"
+msgid "Set up CFDI invoicing for your customers"
+msgstr "Configurar facturación CFDI para tus clientes"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "These details are for invoices you issue to your customers."
+msgstr "Estos datos son para las facturas que emites a tus clientes."
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "Manage Muelle subscription tax details"
+msgstr "Administrar datos fiscales de tu suscripción de Muelle"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Business details"
+msgstr "Datos de tu negocio"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Logo, phone, email and address for tickets, quotes and invoices"
+msgstr "Logo, teléfono, correo y dirección para tickets, cotizaciones y facturas"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Business details saved"
+msgstr "Datos de tu negocio guardados"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Other configuration areas"
+msgstr "Otras áreas de configuración"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Advanced options ({0})"
+msgstr "Opciones avanzadas ({0})"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "People, roles and access to your shop"
+msgstr "Personas, puestos y accesos de tu tienda"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Branches, registers and managers"
+msgstr "Sucursales, cajas y encargados"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Print formats"
+msgstr "Formatos de impresión"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Tickets, quotes and PDF templates"
+msgstr "Plantillas de tickets, cotizaciones y PDF"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Triggers"
+msgstr "Disparadores"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Automatic rules and notices on shop events"
+msgstr "Reglas y avisos automáticos ante eventos de tu tienda"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Payment terminals"
+msgstr "Terminales de cobro"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Card readers linked to your registers"
+msgstr "Lectores de tarjeta vinculados a tus cajas"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Modules by industry"
+msgstr "Módulos por giro"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Turn on the modules your shop needs"
+msgstr "Activa los módulos que necesita tu negocio"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "What Muelle does on its own"
+msgstr "Lo que Muelle hace solo"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Assistant limits, standing rules and approvals"
+msgstr "Límites del asistente, reglas permanentes y aprobaciones"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "How mentions, tasks and alerts reach your team"
+msgstr "Cómo llegan menciones, pendientes y alertas a tu equipo"

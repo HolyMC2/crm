@@ -25,13 +25,25 @@
     >
       {{ notice }}
     </p>
-    <p
+    <div
       v-if="phase === 'loading'"
-      class="py-3 text-base text-ink-gray-6"
+      class="divide-y divide-outline-gray-1 py-1"
       role="status"
+      data-testid="apps-cargando"
     >
-      {{ __('Checking your apps…', null, 'Cuenta') }}
-    </p>
+      <span class="sr-only">{{
+        __('Checking your apps…', null, 'Cuenta')
+      }}</span>
+      <div class="space-y-2 py-3">
+        <div class="h-5 w-40 animate-pulse rounded bg-surface-gray-2" />
+        <div class="h-4 w-64 animate-pulse rounded bg-surface-gray-2" />
+        <div class="h-11 w-32 animate-pulse rounded bg-surface-gray-2" />
+      </div>
+      <div class="space-y-2 py-3">
+        <div class="h-5 w-36 animate-pulse rounded bg-surface-gray-2" />
+        <div class="h-4 w-56 animate-pulse rounded bg-surface-gray-2" />
+      </div>
+    </div>
     <div v-else-if="phase === 'error'" role="alert" class="space-y-2 py-3">
       <p class="text-base text-ink-gray-8">{{ failure }}</p>
       <Button

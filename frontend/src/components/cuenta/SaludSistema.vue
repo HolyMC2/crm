@@ -13,13 +13,20 @@
     <h2 id="cuenta-salud" class="pb-1 text-sm font-semibold text-ink-gray-7">
       {{ __('Your system’s health', null, 'Cuenta') }}
     </h2>
-    <p
+    <div
       v-if="!view && !failed"
-      class="py-2 text-base text-ink-gray-6"
+      class="space-y-2 py-2"
       role="status"
+      data-testid="salud-cargando"
     >
-      {{ __('Checking your system…', null, 'Cuenta') }}
-    </p>
+      <span class="sr-only">{{
+        __('Checking your system…', null, 'Cuenta')
+      }}</span>
+      <div class="h-5 w-44 animate-pulse rounded bg-surface-gray-2" />
+      <div class="h-4 w-60 animate-pulse rounded bg-surface-gray-2" />
+      <div class="h-4 w-48 animate-pulse rounded bg-surface-gray-2" />
+      <div class="mt-2 h-8 w-full animate-pulse rounded bg-surface-gray-2" />
+    </div>
     <div
       v-else-if="failed"
       class="flex flex-wrap items-center gap-x-3 gap-y-2 py-1"

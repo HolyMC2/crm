@@ -38,11 +38,26 @@
         </Button>
       </header>
 
-      <EmptyState
+      <div
         v-if="!shellBoot"
-        state="loading"
-        :title="__('Loading your plan…', null, 'Cuenta')"
-      />
+        role="status"
+        class="space-y-4 py-4"
+        data-testid="cuenta-cargando"
+      >
+        <span class="sr-only">{{
+          __('Loading your plan…', null, 'Cuenta')
+        }}</span>
+        <div class="h-10 w-64 animate-pulse rounded bg-surface-gray-2" />
+        <div class="space-y-2 border-y border-outline-gray-1 py-4">
+          <div class="h-6 w-48 animate-pulse rounded bg-surface-gray-2" />
+          <div class="h-4 w-72 animate-pulse rounded bg-surface-gray-2" />
+        </div>
+        <div class="space-y-2 py-2">
+          <div class="h-5 w-40 animate-pulse rounded bg-surface-gray-2" />
+          <div class="h-12 w-full animate-pulse rounded bg-surface-gray-2" />
+          <div class="h-12 w-full animate-pulse rounded bg-surface-gray-2" />
+        </div>
+      </div>
       <template v-else-if="!available">
         <EmptyState
           state="empty"
@@ -67,11 +82,26 @@
         :landing="landing"
         data-testid="cuenta-guardia"
       />
-      <EmptyState
+      <div
         v-else-if="door.loading.value && !door.boot.value"
-        state="loading"
-        :title="__('Loading your plan…', null, 'Cuenta')"
-      />
+        role="status"
+        class="space-y-4 py-4"
+        data-testid="cuenta-cargando"
+      >
+        <span class="sr-only">{{
+          __('Loading your plan…', null, 'Cuenta')
+        }}</span>
+        <div class="h-10 w-64 animate-pulse rounded bg-surface-gray-2" />
+        <div class="space-y-2 border-y border-outline-gray-1 py-4">
+          <div class="h-6 w-48 animate-pulse rounded bg-surface-gray-2" />
+          <div class="h-4 w-72 animate-pulse rounded bg-surface-gray-2" />
+        </div>
+        <div class="space-y-2 py-2">
+          <div class="h-5 w-40 animate-pulse rounded bg-surface-gray-2" />
+          <div class="h-12 w-full animate-pulse rounded bg-surface-gray-2" />
+          <div class="h-12 w-full animate-pulse rounded bg-surface-gray-2" />
+        </div>
+      </div>
       <template v-else-if="door.error.value && !site">
         <section
           role="alert"
@@ -328,7 +358,7 @@ const CuentaContactos = defineAsyncComponent(
 const TABS = [
   { value: 'resumen', label: __('Summary', null, 'Cuenta') },
   { value: 'facturacion', label: __('Billing', null, 'Cuenta') },
-  { value: 'tienda', label: __('Store', null, 'Cuenta') },
+  { value: 'tienda', label: __('Plan & add-ons', null, 'Cuenta') },
 ]
 // «Contactos» only where Boat takes more recipients (capability «contacts»).
 const CONTACTS_TAB = {
@@ -453,10 +483,10 @@ const { pull, refreshing } = usePullRefresh(scroller, () =>
 // Mi plan offers «Activar plan» only on a trial. A link (Hoy's card, the
 // shell's notice) can be older than the plan just read: on a plan already
 // paid it opens nothing and leaves the address clean.
-async function openActivation() {
+async function openActivation(options) {
   if (!planView(door.boot.value).isTrial) return dropQuery('activar')
   mounted.activar = true
-  await door.openActivation()
+  await door.openActivation(options)
 }
 // A sheet opened from a link (?activar=1, ?recargar=1) leaves the address clean.
 function dropQuery(key) {
@@ -530,8 +560,8 @@ function revealSection(id) {
   timer = setTimeout(stop, 8000)
 }
 onBeforeUnmount(() => stopReveal?.())
-function act(key) {
-  if (key === 'activate') return openActivation()
+function act(key, payload) {
+  if (key === 'activate') return openActivation(payload)
   if (key === 'pay') openTab('facturacion')
   else if (key === 'card') {
     openTab('facturacion')

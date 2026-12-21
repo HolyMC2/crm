@@ -13,13 +13,32 @@
     >
       {{ __('Users and registers', null, 'Cuenta') }}
     </h2>
-    <p
+    <div
       v-if="phase === 'loading'"
-      class="py-3 text-base text-ink-gray-6"
+      class="divide-y divide-outline-gray-1 py-1"
       role="status"
+      data-testid="usuarios-cargando"
     >
-      {{ __('Checking your users and registers…', null, 'Cuenta') }}
-    </p>
+      <span class="sr-only">{{
+        __('Checking your users and registers…', null, 'Cuenta')
+      }}</span>
+      <div class="flex items-center justify-between gap-3 py-3">
+        <div class="space-y-1.5">
+          <div class="h-5 w-32 animate-pulse rounded bg-surface-gray-2" />
+          <div class="h-4 w-52 animate-pulse rounded bg-surface-gray-2" />
+          <div class="h-4 w-40 animate-pulse rounded bg-surface-gray-2" />
+        </div>
+        <div class="h-11 w-28 animate-pulse rounded-full bg-surface-gray-2" />
+      </div>
+      <div class="flex items-center justify-between gap-3 py-3">
+        <div class="space-y-1.5">
+          <div class="h-5 w-28 animate-pulse rounded bg-surface-gray-2" />
+          <div class="h-4 w-48 animate-pulse rounded bg-surface-gray-2" />
+          <div class="h-4 w-36 animate-pulse rounded bg-surface-gray-2" />
+        </div>
+        <div class="h-11 w-28 animate-pulse rounded-full bg-surface-gray-2" />
+      </div>
+    </div>
     <div v-else-if="phase === 'error'" role="alert" class="space-y-2 py-3">
       <p class="text-base text-ink-gray-8">{{ failure }}</p>
       <Button

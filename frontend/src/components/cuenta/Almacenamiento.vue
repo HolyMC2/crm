@@ -14,13 +14,20 @@
     >
       {{ __('Storage', null, 'Cuenta') }}
     </h2>
-    <p
+    <div
       v-if="phase === 'loading'"
-      class="py-3 text-base text-ink-gray-6"
+      class="space-y-2.5 py-3"
       role="status"
+      data-testid="almacenamiento-cargando"
     >
-      {{ __('Checking your storage…', null, 'Cuenta') }}
-    </p>
+      <span class="sr-only">{{
+        __('Checking your storage…', null, 'Cuenta')
+      }}</span>
+      <div class="h-5 w-48 animate-pulse rounded bg-surface-gray-2" />
+      <div class="h-1.5 w-full animate-pulse rounded-full bg-surface-gray-2" />
+      <div class="h-4 w-64 animate-pulse rounded bg-surface-gray-2" />
+      <div class="h-11 w-40 animate-pulse rounded bg-surface-gray-2" />
+    </div>
     <div v-else-if="phase === 'error'" role="alert" class="space-y-2 py-3">
       <p class="text-base text-ink-gray-8">{{ failure }}</p>
       <Button
