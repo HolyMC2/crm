@@ -329,7 +329,7 @@ def _load_users() -> list[dict[str, Any]]:
 def _count_doctype(doctype: str) -> int:
 	if not _table_exists(doctype) or not _can_read(doctype):
 		return 0
-	rows = frappe.get_list(doctype, fields=["count(name) as total"])
+	rows = frappe.get_list(doctype, fields=[{"COUNT": "name", "as": "total"}])
 	if not rows:
 		return 0
 	return _non_negative_int(_field(rows[0], "total", 0))

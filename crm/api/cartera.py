@@ -370,7 +370,7 @@ def _sum_outstanding(doctype: str, company: str) -> float:
 	rows = frappe.get_list(
 		doctype,
 		filters={"company": company, "docstatus": 1, "outstanding_amount": [">", 0]},
-		fields=["sum(outstanding_amount) as total"],
+		fields=[{"SUM": "outstanding_amount", "as": "total"}],
 	)
 	if not rows:
 		return 0.0
@@ -383,7 +383,7 @@ def _count_drafts(doctype: str, company: str) -> int:
 	rows = frappe.get_list(
 		doctype,
 		filters={"company": company, "docstatus": 0},
-		fields=["count(name) as total"],
+		fields=[{"COUNT": "name", "as": "total"}],
 	)
 	if not rows:
 		return 0
@@ -400,7 +400,7 @@ def _count_unreconciled_bank(company: str) -> int:
 			"docstatus": 1,
 			"status": ["in", ["Unreconciled", "Pending"]],
 		},
-		fields=["count(name) as total"],
+		fields=[{"COUNT": "name", "as": "total"}],
 	)
 	if not rows:
 		return 0
