@@ -144,6 +144,51 @@
           </section>
 
           <section
+            v-if="shownShortcuts.length"
+            class="mb-6"
+            aria-labelledby="negocio-herramientas"
+            data-negocio-herramientas
+          >
+            <h2
+              id="negocio-herramientas"
+              class="mb-1 text-base font-semibold text-ink-gray-7"
+            >
+              Configuración del negocio
+            </h2>
+            <ul class="divide-y divide-outline-gray-1">
+              <li
+                v-for="item in shownShortcuts"
+                :key="item.key"
+                :data-negocio-acceso="item.key"
+              >
+                <RouterLink
+                  :to="item.to"
+                  class="flex min-h-14 items-center gap-3 py-2"
+                >
+                  <span
+                    class="flex size-9 shrink-0 items-center justify-center rounded-6 bg-surface-gray-2 text-ink-gray-7"
+                    aria-hidden="true"
+                  >
+                    <span :class="[item.icon, 'size-4']" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-base text-ink-gray-9">{{
+                      item.label
+                    }}</span>
+                    <span class="block text-sm text-ink-gray-6">{{
+                      item.help
+                    }}</span>
+                  </span>
+                  <span
+                    class="lucide-chevron-right size-4 shrink-0 text-ink-gray-5"
+                    aria-hidden="true"
+                  />
+                </RouterLink>
+              </li>
+            </ul>
+          </section>
+
+          <section
             v-for="area in shownAreas"
             :key="area.key"
             class="mb-6"
@@ -401,6 +446,7 @@
             v-if="
               query &&
               !showTierSection &&
+              !shownShortcuts.length &&
               !shownAreas.length &&
               !advancedShown.length
             "
@@ -489,8 +535,44 @@ const tierSearchText = [
     ...tier.surfaces,
   ]),
 ].join(' ')
+const BUSINESS_SHORTCUTS = Object.freeze([
+  Object.freeze({
+    key: 'modulos',
+    label: 'Módulos por giro',
+    help: 'Activa solo los módulos y documentos que tu giro necesita.',
+    icon: 'lucide-blocks',
+    to: '/negocio/modulos',
+  }),
+  Object.freeze({
+    key: 'integraciones',
+    label: 'Integraciones y webhooks',
+    help: 'Conecta llaves de acceso, avisos automáticos y asistentes externos.',
+    icon: 'lucide-plug',
+    to: '/negocio/integraciones',
+  }),
+  Object.freeze({
+    key: 'terminales',
+    label: 'Terminales de cobro',
+    help: 'Empareja lectores de tarjeta y prueba su conexión antes de cobrar.',
+    icon: 'lucide-credit-card',
+    to: '/negocio/terminales',
+  }),
+  Object.freeze({
+    key: 'empezar',
+    label: 'Asistente de inicio',
+    help: 'Deja listo tu país, giro y operación paso a paso.',
+    icon: 'lucide-rocket',
+    to: '/empezar',
+  }),
+])
+
 const showTierSection = computed(
   () => Boolean(tierState.value) && matchTokens(query.value, tierSearchText),
+)
+const shownShortcuts = computed(() =>
+  BUSINESS_SHORTCUTS.filter((item) =>
+    matchTokens(query.value, `${item.label} ${item.help}`),
+  ),
 )
 
 const matches = (row) =>

@@ -66,6 +66,15 @@
           >
             <Button
               v-if="caps.hr"
+              :icon-left="LucideClock"
+              label="Asistencia y reloj"
+              title="Asistencia y reloj checador"
+              class="min-h-11 sm:min-h-8"
+              data-testid="equipo-asistencia"
+              @click="router.push('/equipo/asistencia')"
+            />
+            <Button
+              v-if="caps.hr"
               :icon-left="LucideWallet"
               :label="__('Pre-payroll')"
               class="min-h-11 sm:min-h-8"
@@ -390,6 +399,7 @@ import {
   todayTheme,
 } from '@/composables/useEquipo'
 import LucideCalendar from '~icons/lucide/calendar'
+import LucideClock from '~icons/lucide/clock'
 import LucideGauge from '~icons/lucide/gauge'
 import LucideGift from '~icons/lucide/gift'
 import LucideNetwork from '~icons/lucide/network'

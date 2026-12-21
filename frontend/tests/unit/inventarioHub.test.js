@@ -190,4 +190,20 @@ describe('Inventario hub', () => {
     expect(root.querySelector('[data-testid="hub-detail"]')).toBeNull()
     expect(root.textContent).not.toContain('Tiendas y bodegas')
   })
+
+  it('links valuation and production floor doors from the Inventario hub', async () => {
+    setWidth(400)
+    await mountAt('/inventario')
+    const rows = [
+      ...root.querySelectorAll('[data-testid="documentos-hub-row"]'),
+    ]
+    const valuacion = rows.find((el) =>
+      el.textContent.includes('Valuación y costos'),
+    )
+    const piso = rows.find((el) =>
+      el.textContent.includes('Piso de producción'),
+    )
+    expect(valuacion?.getAttribute('href')).toBe('/crm/inventario/valuacion')
+    expect(piso?.getAttribute('href')).toBe('/crm/manufactura/piso')
+  })
 })

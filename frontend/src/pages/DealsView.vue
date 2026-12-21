@@ -1872,6 +1872,10 @@ const viewMenu = computed(() => [
     onClick: () => router.push('/agenda'),
   },
   {
+    label: 'Suscripciones',
+    onClick: () => router.push('/ventas/suscripciones'),
+  },
+  {
     label: __('Vista clásica (todos los filtros)'),
     onClick: () =>
       router.push({ path: '/deals/view', query: { classic: '1' } }),

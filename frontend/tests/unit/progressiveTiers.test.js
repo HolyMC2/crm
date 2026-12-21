@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -227,6 +229,11 @@ describe('progressive disclosure tiers — arrangeShell', () => {
       'cierre',
       'balanza',
       'catalogo',
+      'activos',
+      'monedas',
+      'consolidacion',
+      'presupuestos',
+      'fiscal-mx',
       'cartera',
     ]
     for (const tier of OPERATION_TIERS) {
@@ -242,6 +249,10 @@ describe('progressive disclosure tiers — arrangeShell', () => {
         expectedToolKeys,
       )
       expect(
+        arranged.accountantTools.find((t) => t.key === 'estados-financieros')
+          ?.to,
+      ).toBe('/bancos/estados')
+      expect(
         arranged.accountantTools.find((t) => t.key === 'cartera')?.to,
       ).toBe('/cartera')
       // Even on starter, accounting modules are never auto-folded when accountantLens is on.
@@ -255,6 +266,37 @@ describe('progressive disclosure tiers — arrangeShell', () => {
       ]) {
         expect(hiddenKeys).not.toContain(accKey)
       }
+    }
+  })
+
+  it('ACCOUNTANT_POWER_TOOLS points only to real routes declared in router.js with zero broken links', () => {
+    const routerSource = readFileSync(
+      resolve(__dirname, '../../src/router.js'),
+      'utf8',
+    )
+    const declaredPaths = new Set(
+      [...routerSource.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]),
+    )
+    const toolPaths = ACCOUNTANT_POWER_TOOLS.map((tool) => tool.to)
+    expect(toolPaths).not.toContain('/bancos/estados-financieros')
+    for (const expectedPath of [
+      '/bancos/estados',
+      '/bancos/polizas',
+      '/bancos/cierre',
+      '/bancos/balanza',
+      '/bancos/catalogo',
+      '/bancos/activos',
+      '/bancos/monedas',
+      '/bancos/consolidacion',
+      '/bancos/presupuestos',
+      '/bancos/fiscal-mx',
+      '/cartera',
+    ]) {
+      expect(toolPaths).toContain(expectedPath)
+      expect(declaredPaths.has(expectedPath), expectedPath).toBe(true)
+    }
+    for (const tool of ACCOUNTANT_POWER_TOOLS) {
+      expect(declaredPaths.has(tool.to), `${tool.key} -> ${tool.to}`).toBe(true)
     }
   })
 
@@ -459,5 +501,25 @@ describe('AjustesNegocio — Nivel de operación selector', () => {
     )
     expect(lensSwitch.getAttribute('aria-checked')).toBe('true')
     expect(uiState.loadShell).toHaveBeenCalledWith({ refresh: true })
+  })
+
+  it('exposes business configuration shortcuts for modules, integrations, terminals and onboarding', async () => {
+    await mountPage()
+    const links = [
+      ...host.querySelectorAll('[data-negocio-herramientas] a'),
+    ].map((el) => ({
+      href: el.getAttribute('href'),
+      text: el.textContent,
+    }))
+    expect(links.map((item) => item.href)).toEqual([
+      '/negocio/modulos',
+      '/negocio/integraciones',
+      '/negocio/terminales',
+      '/empezar',
+    ])
+    expect(links[0].text).toContain('Módulos por giro')
+    expect(links[1].text).toContain('Integraciones y webhooks')
+    expect(links[2].text).toContain('Terminales de cobro')
+    expect(links[3].text).toContain('Asistente de inicio')
   })
 })

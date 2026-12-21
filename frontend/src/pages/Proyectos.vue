@@ -40,7 +40,19 @@
         searchable
         :search-label="__('Search projects')"
         @update:scope="selectScope"
-      />
+      >
+        <template #actions>
+          <RouterLink
+            to="/proyectos/rentabilidad"
+            class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-2"
+            aria-label="Rentabilidad y horas"
+            title="Rentabilidad y horas"
+            data-proyectos-rentabilidad
+          >
+            <span class="lucide-chart-bar size-5" aria-hidden="true" />
+          </RouterLink>
+        </template>
+      </AppBar>
       <header
         v-else
         class="flex flex-wrap items-center gap-3 px-4 pb-2 pt-4 sm:px-6 sm:pt-6"
@@ -67,6 +79,14 @@
           :placeholder="__('Search projects')"
           :aria-label="__('Search projects')"
         />
+        <RouterLink
+          to="/proyectos/rentabilidad"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-5 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
+          data-proyectos-rentabilidad
+        >
+          <span class="lucide-chart-bar size-4" aria-hidden="true" />
+          Rentabilidad y horas
+        </RouterLink>
         <Button
           v-if="canCreate"
           variant="solid"
@@ -138,7 +158,7 @@
 </template>
 <script setup>
 import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Button, FormControl } from 'frappe-ui'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
 import { AppBar, EmptyState, Fab, ListRow } from '@/components/ui'

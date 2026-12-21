@@ -283,6 +283,47 @@ describe('routeHomes', async () => {
       })
       expect(wrong).toEqual([])
     })
+
+    it('every accountant power tool and hub shortcut resolves to a real route in router.js', async () => {
+      const { ACCOUNTANT_POWER_TOOLS } = await import('@/utils/shellLayout')
+      const broken = ACCOUNTANT_POWER_TOOLS.flatMap((tool) => {
+        const resolved = router.resolve(tool.to)
+        const page = resolved.matched.at(-1)
+        return !page ||
+          page.path === '/:invalidpath' ||
+          resolved.name === 'Invalid Page'
+          ? [`${tool.key}: ${tool.to} → ${page?.path}`]
+          : []
+      })
+      expect(broken).toEqual([])
+      expect(ACCOUNTANT_POWER_TOOLS.map((tool) => tool.to)).toEqual(
+        expect.arrayContaining([
+          '/bancos/estados',
+          '/bancos/activos',
+          '/bancos/monedas',
+          '/bancos/consolidacion',
+          '/bancos/presupuestos',
+          '/bancos/fiscal-mx',
+          '/cartera',
+        ]),
+      )
+      for (const path of [
+        '/negocio/modulos',
+        '/negocio/integraciones',
+        '/negocio/terminales',
+        '/empezar',
+        '/equipo/asistencia',
+        '/inventario/valuacion',
+        '/manufactura/piso',
+        '/proyectos/rentabilidad',
+        '/ventas/suscripciones',
+      ]) {
+        const resolved = router.resolve(path)
+        const page = resolved.matched.at(-1)
+        expect(page && page.path !== '/:invalidpath', path).toBe(true)
+        expect(resolved.name, path).not.toBe('Invalid Page')
+      }
+    })
   })
 
   describe('the pages of no module', () => {

@@ -271,6 +271,25 @@ const groups = computed(() => {
           subtitle: 'Quién movió qué, y cuándo',
           to: { name: 'InventarioMovimientos' },
         })
+      if (group.key === 'inventario' && readable.has('Stock Ledger Entry'))
+        items.push({
+          key: 'valuacion',
+          icon: 'lucide-calculator',
+          label: 'Valuación y costos',
+          subtitle: 'Valor de existencias, antigüedad y lotes',
+          to: '/inventario/valuacion',
+        })
+      if (
+        group.key === 'inventario' &&
+        (readable.has('Work Order') || readable.has('Stock Entry'))
+      )
+        items.push({
+          key: 'manufactura-piso',
+          icon: 'lucide-factory',
+          label: 'Piso de producción',
+          subtitle: 'Órdenes de producción y avance en piso',
+          to: '/manufactura/piso',
+        })
       // «Conteos del día», for whoever its page opens for (its own door).
       if (group.key === 'inventario' && conteos.value?.can_open)
         items.push({
