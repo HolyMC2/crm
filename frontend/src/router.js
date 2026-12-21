@@ -406,6 +406,13 @@ const routes = [
     meta: { app: 'compras', title: 'Compras', ownPhoneHeader: true },
   },
   {
+    // Compras › Comparar cotizaciones y cotejo 3 vías (doco.workspaces.compras_comparar).
+    path: '/compras/comparar',
+    name: 'ComprasComparar',
+    component: () => import('@/pages/ComprasComparar.vue'),
+    meta: { app: 'compras', title: 'Compras', ownPhoneHeader: true },
+  },
+  {
     path: '/compras/orden/:name',
     name: 'CompraOrden',
     component: () => import('@/pages/CompraOrden.vue'),
