@@ -658,6 +658,13 @@
                 </div>
               </section>
             </div>
+            <EliminacionesCCPanel
+              :companies="selectedCompanies"
+              :available-companies="availableCompanies"
+              :from-date="fromDate"
+              :to-date="toDate"
+              :currency="consolidado.target_currency || targetCurrency"
+            />
           </template>
         </template>
 
@@ -1124,6 +1131,7 @@ import {
   StatusChip,
   Switch,
 } from '@/components/ui'
+import EliminacionesCCPanel from '@/components/bancos/EliminacionesCCPanel.vue'
 import { errorText, money } from '@/components/bancos/bancos'
 import { formatNumber, tenantCurrency } from '@/utils/tenantFormat'
 

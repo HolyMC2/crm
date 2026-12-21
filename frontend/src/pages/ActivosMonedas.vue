@@ -267,6 +267,19 @@
               </li>
             </ul>
           </section>
+          <ActivosCicloPanel
+            :company="selectedCompany || activosData.company"
+            :currency="activosCurrency"
+            :assets="activosData.assets || []"
+            :as-of-date="activosData.as_of_date || ''"
+            :can-write="
+              Boolean(
+                activosData.capabilities?.depreciate ||
+                  activosData.capabilities?.create,
+              )
+            "
+            @draft-created="loadActivos"
+          />
         </template>
 
         <template v-else-if="activeTab === 'monedas' && monedasData">
@@ -926,6 +939,7 @@ import {
   Segmented,
   StatusChip,
 } from '@/components/ui'
+import ActivosCicloPanel from '@/components/bancos/ActivosCicloPanel.vue'
 import { errorText, money, signedMoney } from '@/components/bancos/bancos'
 import { formatDate } from '@/utils/display'
 import { formatNumber, tenantCurrency } from '@/utils/tenantFormat'
