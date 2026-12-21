@@ -1233,6 +1233,17 @@ const routes = [
     },
   },
   {
+    path: '/inventario/calidad',
+    name: 'CalidadLotes',
+    component: () => import('@/pages/CalidadLotes.vue'),
+    meta: {
+      app: 'inventario',
+      title: 'Calidad y trazabilidad',
+      listParent: 'Inventario',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/manufactura/piso',
     name: 'ManufacturaPiso',
     component: () => import('@/pages/ManufacturaPiso.vue'),
