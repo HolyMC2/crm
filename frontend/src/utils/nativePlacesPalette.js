@@ -1,0 +1,230 @@
+import {
+  can,
+  matchTokens,
+  moduleEnabled,
+} from '@/vendor/muelle-shell/contracts'
+
+/** Whether this user can open owner/admin business configuration screens. */
+export function canManageBusiness(boot) {
+  return Boolean(
+    boot?.user?.is_admin === true ||
+      boot?.user?.nav_role === 'dueno' ||
+      boot?.user?.arranges_team === true,
+  )
+}
+
+/** Static native ERP, Accounting, Business Settings and Onboarding places. */
+export const NATIVE_PALETTE_PLACES = Object.freeze([
+  Object.freeze({
+    id: 'bancos.estados',
+    title: 'Bancos › Estados financieros',
+    href: '/bancos/estados',
+    icon: 'lucide-file-spreadsheet',
+    module: 'bancos',
+    keywords:
+      'estado de resultados balance general flujo de efectivo pnl p&l pyge perdidas ganancias financial statements contabilidad',
+  }),
+  Object.freeze({
+    id: 'bancos.polizas',
+    title: 'Bancos › Pólizas contables',
+    href: '/bancos/polizas',
+    icon: 'lucide-book-open-check',
+    module: 'bancos',
+    keywords:
+      'polizas contables asientos diario cargo abono journal entry contabilidad',
+  }),
+  Object.freeze({
+    id: 'bancos.cierre',
+    title: 'Bancos › Cierre de período',
+    href: '/bancos/cierre',
+    icon: 'lucide-calendar-check-2',
+    module: 'bancos',
+    keywords:
+      'cierre periodo mensual anual ejercicio contable bloquear mes period close',
+  }),
+  Object.freeze({
+    id: 'bancos.activos',
+    title: 'Bancos › Activos fijos',
+    href: '/bancos/activos',
+    icon: 'lucide-landmark',
+    module: 'bancos',
+    keywords:
+      'activos fijos depreciacion amortizacion maquinaria equipo patrimonio fixed assets',
+  }),
+  Object.freeze({
+    id: 'bancos.monedas',
+    title: 'Bancos › Monedas y tipo de cambio',
+    href: '/bancos/monedas',
+    icon: 'lucide-arrow-left-right',
+    module: 'bancos',
+    keywords:
+      'monedas tipo de cambio fx divisas dolares usd eur banxico revaluacion cambiaria exchange rate',
+  }),
+  Object.freeze({
+    id: 'bancos.consolidacion',
+    title: 'Bancos › Consolidación financiera',
+    href: '/bancos/consolidacion',
+    icon: 'lucide-layers',
+    module: 'bancos',
+    keywords:
+      'consolidacion financiera multiempresa grupo empresas intercompania eliminaciones estados consolidados',
+  }),
+  Object.freeze({
+    id: 'bancos.presupuestos',
+    title: 'Bancos › Presupuestos',
+    href: '/bancos/presupuestos',
+    icon: 'lucide-target',
+    module: 'bancos',
+    keywords:
+      'presupuestos contables budget real vs presupuestado variacion centro de costos metas financieras',
+  }),
+  Object.freeze({
+    id: 'bancos.fiscal-mx',
+    title: 'Bancos › Cumplimiento fiscal MX',
+    href: '/bancos/fiscal-mx',
+    icon: 'lucide-scale',
+    module: 'bancos',
+    keywords:
+      'fiscal sat diot cfdi nomina impuestos iva isr retenciones xml contabilidad electronica mexico',
+  }),
+  Object.freeze({
+    id: 'bancos.cartera',
+    title: 'Bancos › Cartera de empresas',
+    href: '/cartera',
+    icon: 'lucide-briefcase',
+    module: 'bancos',
+    keywords:
+      'cartera despacho contable clientes empresas multiempresa contador firmas',
+  }),
+  Object.freeze({
+    id: 'equipo.asistencia',
+    title: 'Equipo › Asistencia',
+    href: '/equipo/asistencia',
+    icon: 'lucide-clock',
+    module: 'equipo',
+    keywords:
+      'asistencia reloj checador entradas salidas retardos turnos faltas attendance',
+  }),
+  Object.freeze({
+    id: 'inventario.valuacion',
+    title: 'Inventario › Valuación de inventario',
+    href: '/inventario/valuacion',
+    icon: 'lucide-calculator',
+    module: 'inventario',
+    keywords:
+      'valuacion inventario costos costo promedio fifo peps valor existencias stock valuation',
+  }),
+  Object.freeze({
+    id: 'ventas.suscripciones',
+    title: 'Ventas › Suscripciones y contratos',
+    href: '/ventas/suscripciones',
+    icon: 'lucide-repeat',
+    module: 'ventas',
+    keywords:
+      'suscripciones contratos mrr arr recurrentes renovaciones membresias planes billing',
+  }),
+  Object.freeze({
+    id: 'proyectos.rentabilidad',
+    title: 'Proyectos › Rentabilidad y horas',
+    href: '/proyectos/rentabilidad',
+    icon: 'lucide-folder-kanban',
+    module: 'proyectos',
+    keywords:
+      'proyectos rentabilidad horas timesheet margen facturable costo proyecto profitability',
+  }),
+  Object.freeze({
+    id: 'manufactura.piso',
+    title: 'Inventario › Piso de producción',
+    href: '/manufactura/piso',
+    icon: 'lucide-factory',
+    module: 'inventario',
+    keywords:
+      'manufactura produccion piso ordenes trabajo fabricacion bom taller planta manufacturing',
+  }),
+  Object.freeze({
+    id: 'negocio.modulos',
+    title: 'Negocio › Módulos por giro',
+    href: '/negocio/modulos',
+    icon: 'lucide-blocks',
+    businessAdmin: true,
+    keywords:
+      'modulos giro industria perfiles activar funciones negocio verticales',
+  }),
+  Object.freeze({
+    id: 'negocio.integraciones',
+    title: 'Negocio › Integraciones y API',
+    href: '/negocio/integraciones',
+    icon: 'lucide-webhook',
+    businessAdmin: true,
+    keywords:
+      'integraciones webhooks mcp api tokens llaves conectores automatizacion desarrolladores',
+  }),
+  Object.freeze({
+    id: 'negocio.terminales',
+    title: 'Negocio › Terminales de pago',
+    href: '/negocio/terminales',
+    icon: 'lucide-credit-card',
+    businessAdmin: true,
+    keywords:
+      'terminales pago clip point mercado pago lector tarjeta cobro pinpad pos',
+  }),
+  Object.freeze({
+    id: 'empezar.negocio',
+    title: 'Configurar tu negocio',
+    href: '/empezar',
+    icon: 'lucide-rocket',
+    module: 'hoy',
+    businessAdmin: true,
+    keywords:
+      'empezar onboarding configurar negocio inicio asistente pais moneda giro puesta en marcha',
+  }),
+])
+
+const BY_HREF = new Map(
+  NATIVE_PALETTE_PLACES.map((entry) => [entry.href, entry]),
+)
+
+/** Whether a single native place entry is accessible under the given shell boot. */
+export function nativePlaceAllowed(entry, boot) {
+  if (!entry || !boot) return false
+  if (entry.module) {
+    if (entry.capability) {
+      if (!can(boot, entry.module, entry.capability)) return false
+    } else if (!moduleEnabled(boot, entry.module)) {
+      return false
+    }
+  }
+  if (entry.businessAdmin && !canManageBusiness(boot)) return false
+  return true
+}
+
+/** Whether a stored recent href is still allowed if it points to a native place. */
+export function nativeHrefAllowed(href, boot) {
+  const clean = String(href || '').split(/[?#]/)[0]
+  const entry = BY_HREF.get(clean)
+  return entry ? nativePlaceAllowed(entry, boot) : true
+}
+
+/** Command Palette `ir_a` items for all native places this user may open. */
+export function nativePlaces(boot) {
+  const items = []
+  for (const entry of NATIVE_PALETTE_PLACES) {
+    if (!nativePlaceAllowed(entry, boot)) continue
+    items.push({
+      id: entry.id,
+      group: 'ir_a',
+      title: entry.title,
+      keywords: entry.keywords,
+      icon: entry.icon,
+      href: entry.href,
+    })
+  }
+  return items
+}
+
+/** Filter permitted native places with the shell's accent-insensitive token matcher. */
+export function searchNativePlaces(query, boot) {
+  return nativePlaces(boot).filter((item) =>
+    matchTokens(query, item.title, item.keywords),
+  )
+}

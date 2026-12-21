@@ -47,6 +47,7 @@ import { createManualProvider } from '@/utils/manualPalette'
 import { createAssistantProvider } from '@/components/assistant/assistantPalette'
 // Reportes and Desk workspaces, as Desk lists them for this worker (E7).
 import { createDeskProviders } from '@/utils/deskPalette'
+import { nativeHrefAllowed, nativePlaces } from '@/utils/nativePlacesPalette'
 // The worker's products on this device: Ctrl+K ranks them on the keystroke.
 import {
   PRODUCT_ROWS,
@@ -626,6 +627,7 @@ export function createShellProviders({ boot, modules }) {
             external: path,
           })
       items.push(...documentosPlaces(boot.value))
+      items.push(...nativePlaces(boot.value))
       if (moduleEnabled(boot.value, 'ventas'))
         for (const [path, label, icon, deskOnly] of VENTAS_PLACES)
           if (!(deskOnly && isNarrow.value))
@@ -1231,6 +1233,7 @@ const recentKeyOf = (record) =>
     : `${record.doctype}:${record.name}`
 export async function resolveRecent(refs, boot) {
   refs = refs.filter((ref) => {
+    if (ref.href && !nativeHrefAllowed(ref.href, boot)) return false
     const key = recentModule(ref)
     return !key || moduleEnabled(boot, key)
   })
