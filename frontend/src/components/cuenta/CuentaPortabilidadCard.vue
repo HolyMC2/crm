@@ -33,8 +33,8 @@
         variant="subtle"
         size="sm"
         :loading="loading"
-        :label="__('Try again', null, 'Cuenta')"
-        :aria-label="__('Accountants & data portability', null, 'Cuenta')"
+        :label="__('Refresh', null, 'Cuenta')"
+        :aria-label="__('Refresh', null, 'Cuenta')"
         data-testid="cuenta-portabilidad-recargar"
         @click="load"
       >

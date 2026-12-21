@@ -196,6 +196,13 @@ describe('CuentaPortabilidadCard', () => {
     )
     expect(carteraLink.getAttribute('href')).toBe('/cartera')
     expect(equipoLink.getAttribute('href')).toBe('/equipo')
+
+    const reloadBtn = root.querySelector(
+      '[data-testid="cuenta-portabilidad-recargar"]',
+    )
+    expect(reloadBtn).not.toBeNull()
+    expect(reloadBtn.textContent.trim()).toBe('Refresh')
+    expect(reloadBtn.textContent).not.toContain('Try again')
   })
 
   it('renders portable export manifest counts and CSV/JSON triggers for available datasets', async () => {
@@ -261,6 +268,7 @@ describe('CuentaPortabilidadCard', () => {
     expect(alert.textContent).toContain(
       'We could not load portability details.',
     )
+    expect(alert.querySelector('button').textContent.trim()).toBe('Try again')
 
     alert.querySelector('button').click()
     await flush()

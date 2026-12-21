@@ -63434,3 +63434,8 @@ msgstr "Respaldo completo"
 msgctxt "Cuenta"
 msgid "Your data is 100% yours: export anytime with zero exit fees."
 msgstr "Tus datos son 100 % tuyos: exporta cuando quieras sin cargos de salida ni bloqueos."
+
+#: frontend/src/components/cuenta/CuentaPortabilidadCard.vue
+msgctxt "Cuenta"
+msgid "Refresh"
+msgstr "Actualizar"

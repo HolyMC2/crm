@@ -571,6 +571,7 @@ import { RouterLink } from 'vue-router'
 import { Button, call, toast } from 'frappe-ui'
 import { AppBar, StatusChip } from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
+import { loadShell } from '@/composables/muelleShell'
 import { errorText } from '@/utils/errorText'
 
 const ONBOARDING = 'abordo.onboarding_spa'
@@ -614,7 +615,7 @@ const DEFAULT_QUICK_LINKS = [
   },
   {
     label: 'Abrir punto de venta',
-    route: '/pos',
+    route: '/posapp/',
     description: 'Empieza a cobrar en mostrador.',
     external: true,
   },
@@ -834,6 +835,7 @@ async function submit() {
     })
     completed.value = result
     activeRequestId = ''
+    loadShell({ refresh: true })?.catch?.(() => {})
     toast.success('Tu negocio quedó listo para operar.')
   } catch (error) {
     stepError.value = errorText(

@@ -221,7 +221,12 @@ vi.mock('frappe-ui', async (importOriginal) =>
             setup: (props) => () =>
               h(
                 'div',
-                { 'data-testid': 'menu' },
+                {
+                  'data-testid': 'menu',
+                  'data-options': (props.options || [])
+                    .map((option) => option.label)
+                    .join(','),
+                },
                 (props.options || [])
                   .filter((option) => !option.condition || option.condition())
                   .map((option) =>
@@ -1177,6 +1182,25 @@ describe('settingsUsersHiddenModules', () => {
         ['crm.api.user.show_my_modules', { user: 'ana@example.com' }],
         ['reload', 'crm.api.user.hidden_modules'],
       ])
+    })
+
+    it('filters Admin and Manager role options out for non-admin managers', async () => {
+      state.hidden = {}
+      state.admin = false
+      let el = mount()
+      await nextTick()
+      const nonAdminRoleMenu = [
+        ...row(el, 'Ana').querySelectorAll('[data-testid="menu"]'),
+      ].find((menu) => menu.dataset.options.includes('Sales User'))
+      expect(nonAdminRoleMenu.dataset.options).toBe('Sales User')
+
+      state.admin = true
+      el = mount()
+      await nextTick()
+      const adminRoleMenu = [
+        ...row(el, 'Ana').querySelectorAll('[data-testid="menu"]'),
+      ].find((menu) => menu.dataset.options.includes('Sales User'))
+      expect(adminRoleMenu.dataset.options).toBe('Admin,Manager,Sales User')
     })
   })
 })

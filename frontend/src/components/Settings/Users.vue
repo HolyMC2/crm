@@ -303,7 +303,9 @@ function getDropdownOptions(user) {
     },
   ]
 
-  return options.filter((option) => option.condition?.() || true)
+  return options.filter((option) =>
+    option.condition ? option.condition() : true,
+  )
 }
 
 function updateRole(user, newRole) {

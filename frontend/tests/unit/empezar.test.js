@@ -4,6 +4,7 @@ import Empezar from '@/pages/Empezar.vue'
 
 const server = vi.hoisted(() => ({
   call: vi.fn(),
+  loadShell: vi.fn(() => Promise.resolve()),
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
@@ -39,6 +40,10 @@ vi.mock('@/composables/breakpoint', async () => {
   const { ref } = await import('vue')
   return { isMobile: ref(false) }
 })
+
+vi.mock('@/composables/muelleShell', () => ({
+  loadShell: (...args) => server.loadShell(...args),
+}))
 
 vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
@@ -194,6 +199,8 @@ function setInputValue(input, value) {
 
 beforeEach(() => {
   server.call.mockReset()
+  server.loadShell.mockReset()
+  server.loadShell.mockResolvedValue()
   server.toast.success.mockReset()
   server.toast.error.mockReset()
 })
@@ -364,7 +371,43 @@ describe('Empezar.vue', () => {
     expect(el.querySelector('[data-quick-link="/hoy"]')).toBeTruthy()
     expect(el.querySelector('[data-quick-link="/pos"]')).toBeTruthy()
     expect(el.querySelector('[data-quick-link="/bancos"]')).toBeTruthy()
+    expect(server.loadShell).toHaveBeenCalledWith({ refresh: true })
     expect(server.toast.success).toHaveBeenCalled()
+  })
+
+  it('uses /posapp/ in fallback quick links when server returns none', async () => {
+    server.call.mockImplementation(async (method, payload) => {
+      if (method === 'abordo.onboarding_spa.obtener_catalogo_inicio') {
+        return sampleCatalog()
+      }
+      if (method === 'abordo.onboarding_spa.completar_inicio_rapido') {
+        return {
+          ok: true,
+          company: payload.company_name,
+          company_name: payload.company_name,
+          country: payload.country,
+          country_name: 'Colombia',
+          currency: payload.currency,
+          operation_tier: 'starter',
+          operation_tier_label: 'Empezar',
+          quick_links: [],
+        }
+      }
+      return null
+    })
+
+    const el = await mountPage()
+    setInputValue(el.querySelector('[data-input-company]'), 'Café Central')
+    el.querySelector('[data-btn-next-1]').click()
+    await flush()
+    el.querySelector('[data-btn-next-2]').click()
+    await flush()
+    el.querySelector('[data-empezar-activar]').click()
+    await flush()
+
+    expect(server.loadShell).toHaveBeenCalledWith({ refresh: true })
+    expect(el.querySelector('[data-quick-link="/posapp/"]')).toBeTruthy()
+    expect(el.querySelector('[data-quick-link="/pos"]')).toBeNull()
   })
 
   it('recovers cleanly from catalog load and submission errors', async () => {

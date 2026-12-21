@@ -209,13 +209,10 @@
           :label="__('Sections of my account', null, 'Cuenta')"
           @update:model-value="openTab"
         />
-        <CuentaResumen
-          v-if="tab === 'resumen'"
-          :door="door"
-          :actions="ACTIONS"
-          @act="act"
-        />
-        <CuentaPortabilidadCard v-if="tab === 'resumen'" class="mt-6" />
+        <template v-if="tab === 'resumen'">
+          <CuentaResumen :door="door" :actions="ACTIONS" @act="act" />
+          <CuentaPortabilidadCard class="mt-6" />
+        </template>
         <CuentaFacturacion
           v-else-if="tab === 'facturacion'"
           :door="door"
