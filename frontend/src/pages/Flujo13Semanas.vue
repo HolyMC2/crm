@@ -24,7 +24,7 @@
           aria-label="Actualizar"
           title="Actualizar"
           data-testid="flujo-refresh"
-          @click="load()"
+          @click="refreshAll()"
         >
           <span class="lucide-refresh-cw size-5" aria-hidden="true" />
         </button>
@@ -402,20 +402,24 @@
                       v-if="week.vencido_cobrar > 0 || week.vencido_pagar > 0"
                       class="mt-1 flex flex-wrap gap-1.5 text-xs"
                     >
-                      <span
+                      <button
                         v-if="week.vencido_cobrar > 0"
-                        class="rounded-4 bg-surface-amber-1 px-1.5 py-0.5 font-medium text-ink-amber-8"
+                        type="button"
+                        class="rounded-4 bg-surface-amber-1 px-1.5 py-0.5 font-medium text-ink-amber-8 hover:bg-surface-amber-2"
                         data-testid="flujo-vencido-cobrar"
+                        @click="focusCartera('cxc')"
                       >
                         Vencido cobrar: {{ money(week.vencido_cobrar) }}
-                      </span>
-                      <span
+                      </button>
+                      <button
                         v-if="week.vencido_pagar > 0"
-                        class="rounded-4 bg-surface-red-1 px-1.5 py-0.5 font-medium text-ink-red-8"
+                        type="button"
+                        class="rounded-4 bg-surface-red-1 px-1.5 py-0.5 font-medium text-ink-red-8 hover:bg-surface-red-2"
                         data-testid="flujo-vencido-pagar"
+                        @click="focusCartera('cxp')"
                       >
                         Vencido pagar: {{ money(week.vencido_pagar) }}
-                      </span>
+                      </button>
                     </div>
                   </div>
                   <span
@@ -468,9 +472,234 @@
               </li>
             </ul>
           </section>
+
+          <!-- Seguimiento de cobranza y vencidos (CxC / CxP + niveles de aviso) -->
+          <section
+            ref="carteraSection"
+            class="overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
+            aria-label="Seguimiento de cobranza y vencidos"
+            data-testid="cobranza-dunning-section"
+          >
+            <div
+              class="flex flex-col gap-3 border-b border-outline-gray-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <h2 class="text-base font-semibold text-ink-gray-9">
+                  Seguimiento de cobranza y vencidos
+                </h2>
+                <p class="text-sm text-ink-gray-7">
+                  {{ carteraSummaryLine }}
+                </p>
+              </div>
+
+              <!-- Selector CxC / CxP -->
+              <div
+                role="tablist"
+                aria-label="Tipo de cartera vencida"
+                class="inline-grid grid-cols-2 gap-1 rounded-6 bg-surface-gray-2 p-1"
+                data-testid="cobranza-tipo-toggle"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="String(carteraTipo === 'cxc')"
+                  class="min-h-9 rounded-5 px-3 py-1 text-xs font-semibold transition-colors"
+                  :class="
+                    carteraTipo === 'cxc'
+                      ? 'bg-surface-base text-ink-gray-9 shadow-sm'
+                      : 'text-ink-gray-7 hover:text-ink-gray-9'
+                  "
+                  data-testid="cobranza-tipo-cxc"
+                  @click="setCarteraTipo('cxc')"
+                >
+                  Por cobrar (CxC)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="String(carteraTipo === 'cxp')"
+                  class="min-h-9 rounded-5 px-3 py-1 text-xs font-semibold transition-colors"
+                  :class="
+                    carteraTipo === 'cxp'
+                      ? 'bg-surface-base text-ink-gray-9 shadow-sm'
+                      : 'text-ink-gray-7 hover:text-ink-gray-9'
+                  "
+                  data-testid="cobranza-tipo-cxp"
+                  @click="setCarteraTipo('cxp')"
+                >
+                  Por pagar (CxP)
+                </button>
+              </div>
+            </div>
+
+            <!-- Filtros por nivel de aviso: «Todos» siempre primero -->
+            <div
+              role="group"
+              aria-label="Filtrar por nivel de aviso"
+              class="flex flex-wrap items-center gap-2 border-b border-outline-gray-2 bg-surface-gray-1 px-4 py-2.5"
+              data-testid="cobranza-nivel-chips"
+            >
+              <button
+                v-for="chip in nivelChips"
+                :key="chip.value"
+                type="button"
+                :aria-pressed="String(carteraNivel === chip.value)"
+                :data-chip="chip.value"
+                class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+                :class="
+                  carteraNivel === chip.value
+                    ? 'border-outline-gray-7 bg-surface-gray-7 text-ink-base'
+                    : 'border-outline-gray-2 bg-surface-base text-ink-gray-8 hover:bg-surface-gray-2'
+                "
+                @click="setCarteraNivel(chip.value)"
+              >
+                <span>{{ chip.label }}</span>
+                <span class="tabular-nums opacity-85">{{ chip.count }}</span>
+              </button>
+            </div>
+
+            <div class="p-4">
+              <p
+                v-if="carteraError"
+                role="alert"
+                class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-8"
+                data-testid="cobranza-error"
+              >
+                {{ carteraError }}
+              </p>
+
+              <div
+                v-else-if="carteraLoading && !carteraData"
+                role="status"
+                aria-label="Cargando cartera vencida…"
+                class="space-y-2"
+                data-testid="cobranza-loading"
+              >
+                <div
+                  v-for="n in 3"
+                  :key="n"
+                  class="h-16 animate-pulse rounded-6 bg-surface-gray-2"
+                />
+              </div>
+
+              <p
+                v-else-if="tercerosList.length === 0"
+                class="py-6 text-center text-sm text-ink-gray-7"
+                data-testid="cobranza-empty"
+              >
+                No hay facturas vencidas en este nivel de aviso.
+              </p>
+
+              <ul v-else class="space-y-3" data-testid="cobranza-terceros-list">
+                <li
+                  v-for="tercero in tercerosList"
+                  :key="`${tercero.party}-${tercero.currency}`"
+                  class="overflow-hidden rounded-6 border border-outline-gray-2 bg-surface-base"
+                  data-testid="cobranza-tercero-row"
+                >
+                  <button
+                    type="button"
+                    class="flex w-full flex-wrap items-center justify-between gap-2 bg-surface-gray-1 px-3.5 py-2.5 text-left transition-colors hover:bg-surface-gray-2"
+                    :data-testid="`cobranza-open-tercero-${tercero.party}`"
+                    @click="openDrawer(tercero, null)"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span
+                          class="truncate text-sm font-semibold text-ink-gray-9"
+                        >
+                          {{ tercero.party_name }}
+                        </span>
+                        <span
+                          class="inline-flex rounded-4 px-2 py-0.5 text-xs font-medium"
+                          :class="nivelBadgeClass(tercero.nivel)"
+                        >
+                          {{ tercero.nivel_short || tercero.nivel_label }}
+                        </span>
+                      </div>
+                      <p class="mt-0.5 text-xs text-ink-gray-7">
+                        {{ tercero.invoice_count }}
+                        {{
+                          tercero.invoice_count === 1
+                            ? 'factura vencida'
+                            : 'facturas vencidas'
+                        }}
+                        · Máximo {{ tercero.max_days_overdue }}d de atraso
+                        <template v-if="tercero.last_reminder">
+                          · Último aviso:
+                          {{ formatDateShort(tercero.last_reminder.at) }}
+                        </template>
+                      </p>
+                    </div>
+                    <div class="text-right">
+                      <span
+                        class="block text-sm font-semibold tabular-nums text-ink-gray-9"
+                      >
+                        {{
+                          formatCurrency(
+                            tercero.total_overdue,
+                            tercero.currency,
+                          )
+                        }}
+                      </span>
+                      <span class="block text-xs font-medium text-ink-gray-7">
+                        Gestionar
+                      </span>
+                    </div>
+                  </button>
+
+                  <ul class="divide-y divide-outline-gray-1">
+                    <li
+                      v-for="inv in tercero.facturas"
+                      :key="inv.name"
+                      data-testid="cobranza-factura-row"
+                    >
+                      <button
+                        type="button"
+                        class="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-xs transition-colors hover:bg-surface-gray-1"
+                        :data-testid="`cobranza-open-factura-${inv.name}`"
+                        @click="openDrawer(tercero, inv)"
+                      >
+                        <div class="min-w-0">
+                          <span class="font-medium text-ink-gray-9">
+                            {{ inv.name }}
+                          </span>
+                          <span class="ml-2 text-ink-gray-7">
+                            Venció {{ formatDateShort(inv.due_date) }} ({{
+                              inv.days_overdue
+                            }}d)
+                          </span>
+                        </div>
+                        <span
+                          class="flex-none font-semibold tabular-nums text-ink-gray-9"
+                        >
+                          {{
+                            formatCurrency(inv.outstanding_amount, inv.currency)
+                          }}
+                        </span>
+                      </button>
+                    </li>
+                  </ul>
+                </li>
+              </ul>
+            </div>
+          </section>
         </template>
       </div>
     </div>
+
+    <CobranzaDunningDrawer
+      :open="drawerOpen"
+      :company="activeCompany"
+      :tipo="carteraTipo"
+      :tercero="selectedTercero"
+      :initial-invoice="selectedInvoice"
+      :modos-pago="carteraData?.modos_pago || []"
+      :can-create-payment="Boolean(carteraData?.permisos?.crear_pago ?? true)"
+      @update:open="(val) => (drawerOpen = val)"
+      @reminder-logged="loadCartera()"
+      @payment-created="onPaymentCreated"
+    />
   </div>
 </template>
 
@@ -479,6 +708,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { call } from 'frappe-ui'
 import { AppBar, EmptyState, KpiGrid, KpiTile } from '@/components/ui'
+import CobranzaDunningDrawer from '@/components/bancos/CobranzaDunningDrawer.vue'
 import {
   formatCurrency,
   formatCurrencyCompact,
@@ -488,7 +718,11 @@ import {
 import { errorText } from '@/utils/errorText'
 
 const ENDPOINT = 'doco.workspaces.flujo_13_semanas.obtener_flujo_13_semanas'
+const CARTERA_ENDPOINT =
+  'doco.workspaces.cobranza_dunning.resumen_cartera_dunning'
 const FALLBACK_ERROR = 'No pudimos cargar el pronóstico de flujo a 13 semanas.'
+const CARTERA_FALLBACK_ERROR =
+  'No pudimos cargar el seguimiento de cobranza y vencidos.'
 
 const route = useRoute()
 const router = useRouter()
@@ -497,6 +731,17 @@ const data = ref(null)
 const loading = ref(false)
 const error = ref('')
 const bufferInput = ref('0')
+
+const carteraSection = ref(null)
+const carteraData = ref(null)
+const carteraLoading = ref(false)
+const carteraError = ref('')
+const carteraTipo = ref('cxc')
+const carteraNivel = ref('todos')
+
+const drawerOpen = ref(false)
+const selectedTercero = ref(null)
+const selectedInvoice = ref(null)
 
 const activeCompany = computed(() =>
   String(route.query.empresa || data.value?.company || ''),
@@ -667,6 +912,67 @@ function rowSurfaceClass(week) {
   return 'hover:bg-surface-gray-1'
 }
 
+const tercerosList = computed(() => carteraData.value?.terceros || [])
+
+const nivelChips = computed(() => {
+  const niveles = carteraData.value?.niveles || []
+  const byKey = Object.fromEntries(niveles.map((item) => [item.key, item]))
+  const totalCount = Number(carteraData.value?.resumen?.total_facturas || 0)
+  return [
+    { value: 'todos', label: 'Todos', count: totalCount },
+    {
+      value: 'nivel_1',
+      label: byKey.nivel_1?.short_label || 'Aviso 7d',
+      count: Number(byKey.nivel_1?.count || 0),
+    },
+    {
+      value: 'nivel_2',
+      label: byKey.nivel_2?.short_label || 'Recordatorio 15d',
+      count: Number(byKey.nivel_2?.count || 0),
+    },
+    {
+      value: 'nivel_3',
+      label: byKey.nivel_3?.short_label || 'Formal 30d',
+      count: Number(byKey.nivel_3?.count || 0),
+    },
+    {
+      value: 'nivel_4',
+      label: byKey.nivel_4?.short_label || 'Crítico 60d+',
+      count: Number(byKey.nivel_4?.count || 0),
+    },
+  ]
+})
+
+const carteraSummaryLine = computed(() => {
+  const resumen = carteraData.value?.resumen
+  if (!resumen) {
+    return carteraTipo.value === 'cxp'
+      ? 'Revisa facturas de proveedores vencidas y prepara borradores de pago.'
+      : 'Revisa clientes con saldo vencido, prepara recordatorios y aplica cobros.'
+  }
+  const count = Number(resumen.total_facturas || 0)
+  if (!count) {
+    return carteraTipo.value === 'cxp'
+      ? 'Sin facturas de compra vencidas.'
+      : 'Sin facturas de venta vencidas.'
+  }
+  const byCurrency = resumen.totales_por_moneda || {}
+  const moneyParts = Object.entries(byCurrency).map(([cur, amt]) =>
+    formatCurrency(amt, cur),
+  )
+  const totalsText = moneyParts.length
+    ? moneyParts.join(' · ')
+    : money(resumen.total_vencido || 0)
+  return `${count} ${count === 1 ? 'factura vencida' : 'facturas vencidas'} · ${totalsText}`
+})
+
+function nivelBadgeClass(nivel) {
+  if (nivel === 'nivel_4') return 'bg-surface-red-2 text-ink-red-8'
+  if (nivel === 'nivel_3') return 'bg-surface-red-1 text-ink-red-8'
+  if (nivel === 'nivel_2') return 'bg-surface-amber-1 text-ink-amber-8'
+  return 'bg-surface-blue-1 text-ink-blue-7'
+}
+
 function setCompany(next) {
   const query = { ...route.query }
   if (next) query.empresa = next
@@ -676,6 +982,75 @@ function setCompany(next) {
 
 function applyBuffer() {
   load(effectiveBuffer.value)
+}
+
+function setCarteraTipo(nextTipo) {
+  if (carteraTipo.value === nextTipo) return
+  carteraTipo.value = nextTipo
+  carteraNivel.value = 'todos'
+  loadCartera()
+}
+
+function setCarteraNivel(nextNivel) {
+  if (carteraNivel.value === nextNivel) return
+  carteraNivel.value = nextNivel
+  loadCartera()
+}
+
+function focusCartera(nextTipo) {
+  if (carteraTipo.value !== nextTipo) {
+    carteraTipo.value = nextTipo
+    carteraNivel.value = 'todos'
+    loadCartera()
+  }
+  carteraSection.value?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+}
+
+function openDrawer(tercero, invoice) {
+  selectedTercero.value = tercero
+  selectedInvoice.value = invoice
+  drawerOpen.value = true
+}
+
+function refreshAll() {
+  load()
+  loadCartera()
+}
+
+function onPaymentCreated() {
+  loadCartera()
+}
+
+let carteraSeq = 0
+async function loadCartera() {
+  const mine = ++carteraSeq
+  carteraLoading.value = true
+  carteraError.value = ''
+  try {
+    const params = {
+      tipo: carteraTipo.value,
+      nivel: carteraNivel.value,
+    }
+    if (route.query.empresa) params.company = String(route.query.empresa)
+    const result = await call(CARTERA_ENDPOINT, params)
+    if (mine === carteraSeq) {
+      carteraData.value = result
+      if (drawerOpen.value && selectedTercero.value) {
+        const updated = (result?.terceros || []).find(
+          (t) =>
+            t.party === selectedTercero.value.party &&
+            t.currency === selectedTercero.value.currency,
+        )
+        if (updated) selectedTercero.value = updated
+      }
+    }
+  } catch (err) {
+    if (mine === carteraSeq) {
+      carteraError.value = errorText(err, CARTERA_FALLBACK_ERROR)
+    }
+  } finally {
+    if (mine === carteraSeq) carteraLoading.value = false
+  }
 }
 
 let sequence = 0
@@ -712,7 +1087,7 @@ async function load(bufferOverride = null) {
 watch(
   () => String(route.query.empresa || ''),
   () => {
-    load()
+    refreshAll()
   },
   { immediate: true },
 )

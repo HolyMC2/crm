@@ -41,6 +41,19 @@ vi.mock('@/components/ui', () => {
           slots.actions?.(),
         ]),
   }
+  const BottomSheet = {
+    props: ['open', 'title', 'subtitle', 'dismissible', 'layer'],
+    emits: ['update:open'],
+    setup:
+      (props, { slots }) =>
+      () =>
+        props.open
+          ? h('div', { 'data-testid': 'mock-drawer-sheet' }, [
+              h('h2', props.title),
+              slots.default?.(),
+            ])
+          : null,
+  }
   const EmptyState = {
     props: ['title', 'message', 'action', 'state'],
     emits: ['action'],
@@ -76,7 +89,7 @@ vi.mock('@/components/ui', () => {
           props.hint ? h('small', props.hint) : null,
         ]),
   }
-  return { AppBar, EmptyState, KpiGrid, KpiTile }
+  return { AppBar, BottomSheet, EmptyState, KpiGrid, KpiTile }
 })
 
 function buildPayload(overrides = {}) {
@@ -144,6 +157,82 @@ function buildPayload(overrides = {}) {
   }
 }
 
+function buildCarteraPayload(overrides = {}) {
+  return {
+    company: 'Grupo Demo',
+    company_currency: 'COP',
+    tipo: 'cxc',
+    party_type: 'Customer',
+    nivel: 'todos',
+    as_of_date: '2026-07-01',
+    niveles: [
+      { key: 'nivel_1', short_label: 'Aviso 7d', count: 1, total_vencido: 400 },
+      {
+        key: 'nivel_2',
+        short_label: 'Recordatorio 15d',
+        count: 0,
+        total_vencido: 0,
+      },
+      {
+        key: 'nivel_3',
+        short_label: 'Formal 30d',
+        count: 1,
+        total_vencido: 800,
+      },
+      {
+        key: 'nivel_4',
+        short_label: 'Crítico 60d+',
+        count: 0,
+        total_vencido: 0,
+      },
+    ],
+    resumen: {
+      total_facturas: 2,
+      total_terceros: 1,
+      total_vencido: 1200,
+      totales_por_moneda: { COP: 1200 },
+    },
+    terceros: [
+      {
+        party: 'CUST-A',
+        party_name: 'Ferretería Norte',
+        party_type: 'Customer',
+        currency: 'COP',
+        email: 'pagos@norte.example',
+        mobile: '+57 300 123 4567',
+        total_overdue: 1200,
+        invoice_count: 2,
+        max_days_overdue: 35,
+        nivel: 'nivel_3',
+        nivel_label: 'Aviso formal (30d)',
+        nivel_short: 'Formal 30d',
+        last_reminder: null,
+        facturas: [
+          {
+            name: 'SINV-001',
+            doctype: 'Sales Invoice',
+            due_date: '2026-05-27',
+            days_overdue: 35,
+            outstanding_amount: 800,
+            currency: 'COP',
+          },
+          {
+            name: 'SINV-002',
+            doctype: 'Sales Invoice',
+            due_date: '2026-06-22',
+            days_overdue: 9,
+            outstanding_amount: 400,
+            currency: 'COP',
+          },
+        ],
+      },
+    ],
+    modos_pago: [{ name: 'Transferencia', type: 'Bank' }],
+    permisos: { leer: true, crear_pago: true },
+    ...overrides,
+  }
+}
+
 async function flush() {
   for (let i = 0; i < 4; i += 1) {
     await nextTick()
@@ -176,8 +265,46 @@ describe('Flujo13Semanas.vue', () => {
     await flush()
   }
 
+  function mockBothEndpoints({
+    flujoOverrides = {},
+    carteraOverrides = {},
+  } = {}) {
+    mocks.call.mockImplementation(async (endpoint, params) => {
+      if (
+        endpoint === 'doco.workspaces.flujo_13_semanas.obtener_flujo_13_semanas'
+      ) {
+        return buildPayload({
+          min_cash_buffer: params?.min_cash_buffer ?? 0,
+          ...flujoOverrides,
+        })
+      }
+      if (
+        endpoint === 'doco.workspaces.cobranza_dunning.resumen_cartera_dunning'
+      ) {
+        return buildCarteraPayload({
+          tipo: params?.tipo || 'cxc',
+          nivel: params?.nivel || 'todos',
+          ...carteraOverrides,
+        })
+      }
+      if (
+        endpoint ===
+        'doco.workspaces.cobranza_dunning.preparar_recordatorio_cobro'
+      ) {
+        return {
+          invoice_name: params?.invoice_name || 'SINV-001',
+          canal: params?.canal || 'whatsapp',
+          nivel_label: 'Aviso formal (30d)',
+          mensaje: 'Recordatorio de prueba',
+          deep_link: 'https://wa.me/573001234567?text=Hola',
+        }
+      }
+      return {}
+    })
+  }
+
   it('loads the 13-week forecast and renders 4 KPIs, bar chart, and weekly table with overdue lines', async () => {
-    mocks.call.mockResolvedValueOnce(buildPayload())
+    mockBothEndpoints()
     await mountPage()
 
     expect(mocks.call).toHaveBeenCalledWith(
@@ -215,7 +342,7 @@ describe('Flujo13Semanas.vue', () => {
   })
 
   it('recalculates below-buffer alerts live and refreshes backend when buffer is applied', async () => {
-    mocks.call.mockResolvedValueOnce(buildPayload())
+    mockBothEndpoints()
     await mountPage()
 
     const input = host.querySelector('[data-testid="flujo-buffer-input"]')
@@ -232,7 +359,6 @@ describe('Flujo13Semanas.vue', () => {
       host.querySelector('[data-testid="flujo-buffer-line"]'),
     ).not.toBeNull()
 
-    mocks.call.mockResolvedValueOnce(buildPayload({ min_cash_buffer: 5000 }))
     host.querySelector('[data-testid="flujo-buffer-apply"]').click()
     await flush()
 
@@ -242,8 +368,47 @@ describe('Flujo13Semanas.vue', () => {
     )
   })
 
+  it('renders overdue collections with Todos first, supports CxC/CxP toggle, level filter, and opens drawer', async () => {
+    mockBothEndpoints()
+    await mountPage()
+
+    const chips = [
+      ...host.querySelectorAll('[data-testid="cobranza-nivel-chips"] button'),
+    ]
+    expect(chips.length).toBe(5)
+    expect(chips[0].getAttribute('data-chip')).toBe('todos')
+    expect(chips[0].textContent).toContain('Todos')
+
+    host.querySelector('[data-testid="cobranza-tipo-cxp"]').click()
+    await flush()
+    expect(mocks.call).toHaveBeenCalledWith(
+      'doco.workspaces.cobranza_dunning.resumen_cartera_dunning',
+      { tipo: 'cxp', nivel: 'todos' },
+    )
+
+    host.querySelector('[data-testid="cobranza-tipo-cxc"]').click()
+    await flush()
+
+    chips[3].click()
+    await flush()
+    expect(mocks.call).toHaveBeenCalledWith(
+      'doco.workspaces.cobranza_dunning.resumen_cartera_dunning',
+      { tipo: 'cxc', nivel: 'nivel_3' },
+    )
+
+    host.querySelector('[data-testid="cobranza-open-factura-SINV-001"]').click()
+    await flush()
+
+    expect(
+      host.querySelector('[data-testid="mock-drawer-sheet"]'),
+    ).not.toBeNull()
+    expect(
+      host.querySelector('[data-testid="cobranza-drawer"]').textContent,
+    ).toContain('Aviso formal (30d)')
+  })
+
   it('shows a clean fallback message via errorText when the backend call fails', async () => {
-    mocks.call.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    mocks.call.mockRejectedValue(new TypeError('Failed to fetch'))
     await mountPage()
 
     const empty = host.querySelector('[data-empty-state="error"]')
