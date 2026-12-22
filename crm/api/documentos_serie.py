@@ -28,10 +28,11 @@ def vida(name: str):
 	return {"events": events[:LIMIT], "more": len(events) > LIMIT}
 
 
-def _event(kind, at, doctype=None, name=None, **said):
-	readable = bool(doctype and name and frappe.has_permission(doctype, "read", doc=name))
-	out = {"kind": kind, "at": cstr(get_datetime(at)), "doctype": doctype, "name": name if readable else None}
-	return out | ({key: value for key, value in said.items() if value} if readable else {})
+def _event(kind, at, doctype, name, **said):
+	out = {"kind": kind, "at": cstr(get_datetime(at)), "doctype": doctype, "name": None}
+	if frappe.has_permission(doctype, "read", doc=name):
+		out |= {"name": name, **{key: value for key, value in said.items() if value}}
+	return out
 
 
 def _moves(serial):
