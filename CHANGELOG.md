@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — One telephony layer: Twilio and Exotel are providers of it (lane telefonia-proveedor; not deployed)
+
+- **Why:** who rings, the after-hours answer, the message, the call log and the settings screens were written inside the Twilio package and against `twilio_number`, so a second provider (or WhatsApp calls) meant copying them.
+- **Change:** new `crm/telephony/` (registry through the hook `crm_telephony_providers`, line, reach, answer steps, call log); `integrations/twilio` keeps its account, webhooks and TwiML, `integrations/exotel` its handler. `call_rule`, `call_team`, `call_entry`, `calls_answer` and `integrations/api` no longer name a provider. In the SPA `telephony/media.js` lists the softphones, and `CallUI` and Ajustes › Teléfono read it. The webhook URLs, the DocTypes and what a caller hears do not change, except that «Agent is unavailable…» is now spoken in the shop's language. A person's default medium that the shop switched off is ignored instead of breaking «Llamar». Unused Twilio helpers are gone (`get_the_call_attender`, `generate_twilio_client_response`, `generate_twilio_sip_response`). Guide: `docs/integrations/telephony.md`.
+- **Tests:** `test_calls` (routing, messages and TwiML as before, plus `TestAnotherProvider`: a provider another app adds gets the team, the ring, the recordings and the SPA flag), `test_integrations`, `test_phone_lookup`, `test_record_scope`, `test_permissions`, `test_crm_call_log`; `calls.test.js`.
+- **Settings and own shops:** nothing to switch on; no migration. Rollback: revert.
+
 ## 2026-12-21 — Wave 3B: Day-0 Onboarding Hero on `/crm/hoy` and native in-app `MuelleHelpSheet` (lane wave3-crm-onboarding-help; not deployed)
 
 - **Why:** On Day 0, new owners opening `/crm/hoy` saw the misleading «All clear: nothing overdue, due today or on your agenda» banner while setup steps were still open in `Continuar`, without a prominent progress overview or 1-click next step. Meanwhile, in-app manual & solutions search (`doco.docoutils.support_traps.search_help`) was missing from the `/crm` SPA because `doco`'s `ayuda_widget.js` only loads in Desk.

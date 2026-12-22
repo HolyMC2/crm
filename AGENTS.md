@@ -63,13 +63,16 @@ they run as evaluated strings in the browser.
 | `frontend/src/stores/global.js` | `$dialog`, `$socket`, `makeCall` |
 
 ### Telephony (Doco fork additions)
+Provider-neutral code is in `crm/telephony/`; how it splits and how to add a provider: [docs/integrations/telephony.md](docs/integrations/telephony.md).
+
 | File | Role |
 |---|---|
 | `frontend/src/components/Telephony/TwilioCallUI.vue` | Twilio Voice JS SDK Device wrapper. **Patched**: `initDeviceAfterGesture()` defers `new Device(token)` until first user gesture so browser autoplay policy doesn't block AudioContext |
-| `frontend/src/components/Telephony/CallUI.vue` | Multi-medium router (`twilio` / `exotel`), simultaneous-ring wiring |
+| `frontend/src/components/Telephony/CallUI.vue` | Starts the softphones of the enabled media (`frontend/src/telephony/media.js`) and routes «Llamar» to one |
 | `frontend/src/components/Modals/CallLogDetailModal.vue` | **Patched**: `<audio v-if="field.value">` guard so empty `recording_url_path` doesn't trigger browser "Cannot play media... text/html" warning |
 | `crm/integrations/twilio/api.py` | `voice()` + `sip_voice()` webhooks. `_normalize_e164()` strips MX 521 prefix + prepends +52 to bare 10-digit numbers before TwiML dial |
-| `crm/integrations/twilio/twilio_handler.py` | `IncomingCall.process()` routes to SIP, Computer, or PSTN device per agent. `generate_twilio_parallel_response()` rings multiple endpoints simultaneously. Per-account routing supports the `enable_sip_phone` flag |
+| `crm/integrations/twilio/twilio_handler.py` | The Twilio account: REST client, browser token, callback URLs |
+| `crm/integrations/twilio/twiml.py` | The common call steps as TwiML; `Ring` dials every device at once (phone, browser, SIP) |
 | `crm/fcrm/doctype/crm_telephony_agent/` | Extended with `sip_username`, `sip_password`, `call_receiving_device='SIP Phone'` option |
 | `crm/fcrm/doctype/crm_twilio_settings/` | Extended with `enable_sip_phone` toggle + `sip_domain` |
 

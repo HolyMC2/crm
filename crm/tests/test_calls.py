@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import frappe
+from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_to_date, getdate, now_datetime
 from twilio.base.exceptions import TwilioRestException
@@ -398,6 +399,11 @@ class TestAnotherProvider(unittest.TestCase):
 			patch.object(registry, "providers", return_value=[TwilioProvider(), PaperProvider()])
 		)
 		self.enterContext(patch.object(TwilioProvider, "enabled", return_value=False))
+		# An app that adds a provider also adds it to the choices of a person's default medium.
+		self.addCleanup(frappe.clear_cache, doctype="CRM Telephony Agent")
+		make_property_setter(
+			"CRM Telephony Agent", "default_medium", "options", "\nTwilio\nExotel\nPaper", "Text"
+		)
 		user(SELLER)
 		frappe.db.delete("CRM Telephony Agent")
 
