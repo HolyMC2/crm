@@ -180,6 +180,7 @@
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <AssistantCambios />
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
+      <AssistantSupplierPapers />
       <AssistantSupplierNames />
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <AssistantMemories />
@@ -191,6 +192,7 @@
 import AssistantCambios from '@/components/Settings/AssistantCambios.vue'
 import AssistantMemories from '@/components/Settings/AssistantMemories.vue'
 import AssistantSupplierNames from '@/components/Settings/AssistantSupplierNames.vue'
+import AssistantSupplierPapers from '@/components/Settings/AssistantSupplierPapers.vue'
 import {
   settingsDocumentResource,
   discardSettingsDocument,

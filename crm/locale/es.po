@@ -55476,6 +55476,38 @@ msgctxt "EnLinea"
 msgid "It repeats: make it a subscription"
 msgstr "Se repite: hazla suscripción"
 
+#: frontend/src/components/Settings/AssistantSupplierPapers.vue
+msgid "Suppliers it knows by their paper"
+msgstr "Proveedores que reconoce por su papel"
+
+#: frontend/src/components/Settings/AssistantSupplierPapers.vue
+msgid "{0} sends the same paper"
+msgstr "{0} manda el mismo papel"
+
+#: frontend/src/components/Settings/AssistantSupplierPapers.vue
+msgid "Forget"
+msgstr "Olvidar"
+
+#: frontend/src/components/Settings/AssistantSupplierPapers.vue
+msgid "Forget this paper"
+msgstr "Olvidar este papel"
+
+#: frontend/src/components/Settings/AssistantSupplierPapers.vue
+msgid "1 paper"
+msgstr "1 papel"
+
+#: frontend/src/components/Settings/AssistantSupplierPapers.vue
+msgid "{0} papers"
+msgstr "{0} papeles"
+
+#: frontend/src/components/Settings/AssistantSupplierPapers.vue
+msgid "{0}, the last on {1}"
+msgstr "{0}, el último {1}"
+
+#: frontend/src/components/Settings/AssistantSupplierPapers.vue
+msgid "Forgot the paper of {0}: the next one is asked"
+msgstr "Olvidado el papel de {0}: el siguiente se pregunta"
+
 #: frontend/src/components/Settings/AssistantSupplierNames.vue
 msgid "Supplier names it learned"
 msgstr "Nombres de proveedor aprendidos"
