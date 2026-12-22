@@ -3,7 +3,8 @@ import {
   matchTokens,
   moduleEnabled,
 } from '@/vendor/muelle-shell/contracts'
-import { FISCAL_MX_APP, hasApp } from '@/utils/crmCapabilities'
+import { hasApp } from '@/utils/crmCapabilities'
+import { FISCAL_MX_APP } from '@/utils/shellLayout'
 
 /** Whether this user can open owner/admin business configuration screens. */
 export function canManageBusiness(boot) {

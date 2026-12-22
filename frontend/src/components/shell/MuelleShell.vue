@@ -410,6 +410,7 @@ import { useDialogKeys } from '@/composables/dialogKeys'
 import { useLetterHints } from '@/composables/letterHints'
 import { usePresence } from '@/composables/presence'
 import { scanPickHref, siblingHref, toggleRail } from '@/composables/shellRail'
+import { loadCapabilities } from '@/utils/crmCapabilities'
 import { createTargetFor } from '@/utils/shellCreate'
 import { applyShellAppearance } from '@/utils/shellAppearance'
 import { moduleRefusal } from '@/utils/shellRoutes'
@@ -811,6 +812,8 @@ watch(
 // for the boot as it starts (main.js), and a boot that call already brought
 // is this page load's; a saved copy from an earlier load still refreshes.
 loadShell().catch(() => {})
+// Doors that need another app (Contador) read it on every page, not only Ventas'.
+loadCapabilities()
 onMounted(watchKeyboard)
 </script>
 <style>

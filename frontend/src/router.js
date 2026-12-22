@@ -12,11 +12,11 @@ import { SCAN_PICK_PARAM, scanPickTarget } from '@/composables/shellRail'
 import { SHELL_MODULES, moduleEnabled } from '@/vendor/muelle-shell/contracts'
 import {
   ADDON_APP,
-  FISCAL_MX_APP,
   gateRoute,
   hasApp,
   loadCapabilities,
 } from '@/utils/crmCapabilities'
+import { FISCAL_MX_APP } from '@/utils/shellLayout'
 import { legacyDealRedirect, legacyVentasRoute } from '@/utils/ventasRoutes'
 import {
   NO_MODULE,

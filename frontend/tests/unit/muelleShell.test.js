@@ -81,6 +81,21 @@ vi.mock('@/utils/prefetch', async (importOriginal) => ({
     Promise.resolve(router?.isReady?.()).then(work, work),
 }))
 
+// Known only after someone asked, as in the browser.
+const capabilities = vi.hoisted(() => ({ apps: [], asked: null }))
+vi.mock('@/utils/crmCapabilities', async (importOriginal) => {
+  const { ref } = await import('vue')
+  capabilities.asked = ref(false)
+  return {
+    ...(await importOriginal()),
+    loadCapabilities: async () => {
+      capabilities.asked.value = true
+    },
+    hasApp: (name) =>
+      capabilities.asked.value && capabilities.apps.includes(name),
+  }
+})
+
 import '@/uiHost'
 import MuelleShell from '@/components/shell/MuelleShell.vue'
 import { mobileView } from '@/composables/mobileView'
@@ -93,6 +108,7 @@ import {
   navSlots,
   resetShellForTests,
   sectionsSheet,
+  shellLayout,
   shellBoot,
 } from '@/composables/muelleShell'
 import {
@@ -5588,5 +5604,27 @@ describe('inline shell boot (window.muelle_shell_boot)', () => {
     const got = await loadShell({ refresh: true })
     expect(state.call).toHaveBeenCalledWith('crm.api.shell.boot', { fresh: 1 })
     expect(Object.keys(got.modules)).toEqual(['hoy', 'bancos'])
+  })
+})
+
+describe('doors that need another app', () => {
+  it('Contador shows from a page outside Ventas once the shell asked for the apps', async () => {
+    capabilities.asked.value = false
+    capabilities.apps = ['erpnext_mexico_compliance']
+    state.call.mockImplementation(async () =>
+      boot({
+        operation_tier: 'controller',
+        modules: {
+          ...boot().modules,
+          bancos: { key: 'bancos', enabled: true, capabilities: {} },
+        },
+      }),
+    )
+    await loadShell({ refresh: true })
+    await mount('/agenda')
+    expect(shellLayout.value.accountantTools.map((t) => t.key)).toContain(
+      'contador',
+    )
+    capabilities.apps = []
   })
 })

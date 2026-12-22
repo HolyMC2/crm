@@ -860,7 +860,7 @@ const TABS = [
   { value: 'polizas', label: 'Pólizas' },
   { value: 'reglas', label: 'Reglas bancarias' },
   { value: 'recurrentes', label: 'Recurrentes y diferidos' },
-  { value: 'cierre', label: 'Cierre contable' },
+  { value: 'cierre', label: 'Cierre' },
 ]
 
 const ESTADO_CHIPS = [

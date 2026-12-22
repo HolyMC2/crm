@@ -6,11 +6,11 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { SHELL_MODULES } from '@/vendor/muelle-shell/contracts'
 import {
   ACCOUNTANT_POWER_TOOLS,
+  FISCAL_MX_APP,
   OPERATION_TIERS,
   OPERATION_TIER_META,
   arrangeShell,
 } from '@/utils/shellLayout'
-import { FISCAL_MX_APP } from '@/utils/crmCapabilities'
 import AjustesNegocio from '@/pages/AjustesNegocio.vue'
 
 const uiState = vi.hoisted(() => ({

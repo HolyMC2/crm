@@ -1,5 +1,7 @@
 import { MOBILE_SLOTS, mobileSlots } from '@/vendor/muelle-shell/contracts'
-import { FISCAL_MX_APP } from '@/utils/crmCapabilities'
+
+/** The app that serves Contador (/contador): DIOT, 69-B, Anexo 24, IMSS, PTU. */
+export const FISCAL_MX_APP = 'erpnext_mexico_compliance'
 
 // Where each place the worker may open sits (Más › Personalizar). Frappe
 // decides what exists (DD18); a layout only arranges it:
