@@ -475,6 +475,37 @@ class ShellColourRowTests(TestCase):
 		self.assertEqual(self.paths([self.OTHER], ["frappe", "crm", "doco"], missing), [self.OTHER])
 
 
+class InvoicingRowTests(TestCase):
+	"""«Facturación electrónica» before the fiscal app is installed: who sees the way to turn it on."""
+
+	APPS = ("frappe", "erpnext", "crm", "abordo")
+
+	def rows(self, apps=APPS, country="Mexico", roles=("System Manager",)):
+		with (
+			patch.object(frappe, "get_installed_apps", return_value=list(apps)),
+			patch.object(frappe, "get_roles", return_value=list(roles)),
+			patch.object(frappe.defaults, "get_user_default", return_value="Abarrotes La Güera"),
+			patch.object(frappe.db, "get_value", return_value=country),
+		):
+			return hub.invoicing_rows()
+
+	def test_the_owner_of_a_business_in_mexico_reads_the_row(self):
+		(row,) = self.rows()
+		self.assertEqual((row["kind"], row["area"]), ("screen", "ventas"))
+		self.assertEqual(row["to"], "/negocio?hoja=facturacion")
+
+	def test_nobody_else_does(self):
+		for case in (
+			{"country": "Colombia"},
+			{"country": None},
+			{"apps": (*self.APPS, "erpnext_mexico_compliance")},
+			{"apps": self.APPS[:-1]},
+			{"roles": ("Sales Manager", "Accounts Manager")},
+		):
+			with self.subTest(**case):
+				self.assertEqual(self.rows(**case), [])
+
+
 class TestEffectiveSettings(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()

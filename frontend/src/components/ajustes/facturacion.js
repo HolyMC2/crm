@@ -214,6 +214,22 @@ export function stepsView(prep) {
     })
 }
 
+/** The whole road: «Activar» (crm's own step) and then the server's; before the business has its key the rest of them wait, so the owner sees every step from the first tap. */
+export function roadView(prep) {
+  const first = { key: 'activar', label: t('Turn on') }
+  if (prep?.disponible)
+    return [{ ...first, state: 'done', open: false }, ...stepsView(prep)]
+  return [
+    { ...first, state: 'current', open: true },
+    ...STEPS.map((key) => ({
+      key,
+      label: STEP_LABELS[key](),
+      state: 'blocked',
+      open: false,
+    })),
+  ]
+}
+
 /** The step the sheet opens on: the server's current one, else the first. */
 export function currentStep(prep) {
   return (
@@ -231,6 +247,14 @@ export function stepChip(state) {
     blocked: { label: t('Waiting'), tone: 'neutral' },
     todo: { label: t('Pending'), tone: 'warning' },
   }[state]
+}
+
+/** The CSD's date: when it expires, or that it did (then nothing is stamped); null while the server knows no date. */
+export function csdChip(estado, day) {
+  if (!estado?.csd_vence) return null
+  return estado.paso === 'csd_vencido'
+    ? { label: t('Expired on {0}', [day]), tone: 'danger' }
+    : { label: t('Expires {0}', [day]), tone: 'neutral' }
 }
 
 /** The mode chip of the header. */

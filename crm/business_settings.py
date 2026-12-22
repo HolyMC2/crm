@@ -10,6 +10,10 @@ HOOK = "muelle_business_settings"
 SHELL_COLOUR = "doco.erp_experience.appearance.business_rows"
 SKIPPED_APPS = frozenset({"frappe", "erpnext"})
 MAX_ADVANCED = 600
+# CFDI is Mexico's electronic invoice: the app that stamps it, the one that sets a business up.
+FISCAL_APP = "erpnext_mexico_compliance"
+SETUP_APP = "abordo"
+FISCAL_COUNTRY = "Mexico"
 
 # The areas, in the order the page shows them.
 AREAS = (
@@ -434,9 +438,34 @@ def crm_rows() -> list[dict]:
 				"set": "crm.business_settings.set_morning",
 			}
 		)
+	rows.extend(invoicing_rows())
 	rows.extend(whatsapp_call_rows())
 	rows.extend(salas_rows())
 	return rows
+
+
+def invoicing_rows() -> list[dict]:
+	"""«Facturación electrónica» while the fiscal app is not on the site yet: the sheet that turns it on. Once installed, that app lists its own row.
+
+	For the owner of a business in Mexico, on a site with the setup app (it reads and saves the RFC)."""
+	apps = frappe.get_installed_apps()
+	if FISCAL_APP in apps or SETUP_APP not in apps or "System Manager" not in frappe.get_roles():
+		return []
+	company = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value(
+		"Global Defaults", "default_company"
+	)
+	if not company or frappe.db.get_value("Company", company, "country") != FISCAL_COUNTRY:
+		return []
+	return [
+		{
+			"key": "crm.facturacion_electronica",
+			"area": "ventas",
+			"kind": "screen",
+			"label": _("Electronic invoicing"),
+			"help": _("Your electronic invoicing is not connected yet."),
+			"to": "/negocio?hoja=facturacion",
+		}
+	]
 
 
 def whatsapp_call_rows() -> list[dict]:

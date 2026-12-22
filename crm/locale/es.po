@@ -63925,3 +63925,181 @@ msgstr "Suscripciones que pagas"
 msgctxt "Cuenta"
 msgid "I need help to finish turning on {0}."
 msgstr "Necesito ayuda para terminar de activar {0}."
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Turn on"
+msgstr "Activar"
+
+#: frontend/src/components/ajustes/facturacion.js
+msgctxt "Facturación electrónica"
+msgid "Expired on {0}"
+msgstr "Venció el {0}"
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Turn on invoicing"
+msgstr "Activar facturación"
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Save RFC and continue"
+msgstr "Guardar RFC y continuar"
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Continue"
+msgstr "Continuar"
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Resume"
+msgstr "Reanudar"
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Check status"
+msgstr "Revisar estado"
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Ask support for help"
+msgstr "Pedir ayuda a soporte"
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "In progress"
+msgstr "En proceso"
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "To review"
+msgstr "Por revisar"
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Stopped"
+msgstr "Detenido"
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "This site has no account with Muelle to turn it on from."
+msgstr "Este sitio no tiene una cuenta con Muelle desde donde activarla."
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "We could not check where your invoicing stands."
+msgstr "No pudimos revisar cómo va tu facturación."
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Electronic invoicing is not on sale for this site."
+msgstr "La facturación electrónica no está a la venta para este sitio."
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "The RFC of your business is not valid and cannot change here."
+msgstr "El RFC de tu negocio no es válido y aquí no se puede cambiar."
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Your RFC is saved. Continue to finish turning it on."
+msgstr "Tu RFC ya está guardado. Continúa para terminar de activarla."
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "It is taking longer than usual."
+msgstr "Está tardando más de lo normal."
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Opening your electronic invoicing…"
+msgstr "Abriendo tu facturación electrónica…"
+
+#: frontend/src/components/ajustes/FacturacionSheet.vue
+msgctxt "Facturación electrónica"
+msgid "RFC of your business"
+msgstr "RFC de tu negocio"
+
+#: frontend/src/components/cuenta/cfdiStep.js
+msgctxt "Cuenta"
+msgid "I need help to turn on my electronic invoicing."
+msgstr "Necesito ayuda para activar mi facturación electrónica."
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "Turn on for {0} a month"
+msgstr "Activar por {0} al mes"
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "In line; it starts in a moment"
+msgstr "En cola; empieza en un momento"
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "Installing on your system"
+msgstr "Instalando en tu sistema"
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "Turning on"
+msgstr "Activando"
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "We are reviewing the activation"
+msgstr "Estamos revisando la activación"
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "It did not finish the first time; we are trying again"
+msgstr "No terminó a la primera; lo volvemos a intentar"
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "Ready to use"
+msgstr "Listo para usarse"
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "The RFC of your business is missing"
+msgstr "Falta el RFC de tu negocio"
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "Your business already invoices with another account; we help you connect it"
+msgstr "Tu negocio ya factura con otra cuenta; te ayudamos a conectarla"
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "On hold; we keep trying"
+msgstr "En espera; seguimos intentando"
+
+#: frontend/src/components/cuenta/tienda.js
+msgctxt "Cuenta"
+msgid "It could not be turned on; we help you finish"
+msgstr "No se pudo activar; te ayudamos a terminar"
+
+#: frontend/src/components/cuenta/timbres.js
+msgctxt "Cuenta"
+msgid "Turn on CFDI for {0} a month"
+msgstr "Activar CFDI por {0} al mes"
+
+#: frontend/src/components/cuenta/CuentaTienda.vue
+msgctxt "Cuenta"
+msgid "Open electronic invoicing"
+msgstr "Abrir facturación electrónica"
+
+#: crm/business_settings.py
+msgid "Electronic invoicing"
+msgstr "Facturación electrónica"
+
+#: crm/business_settings.py
+msgid "Your electronic invoicing is not connected yet."
+msgstr "Tu facturación electrónica todavía no está conectada."
+
+#: frontend/src/components/cuenta/cfdiStep.js
+msgctxt "Cuenta"
+msgid "It did not go through. Try again."
+msgstr "No se pudo. Intenta de nuevo."

@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   asksPassword,
   checkDigit,
+  csdChip,
   csdProblems,
   currentStep,
   datosDraft,
@@ -15,10 +16,14 @@ import {
   pruebaLine,
   regimenChoices,
   rfcProblem,
+  roadView,
   serieOptions,
   stepsView,
 } from '@/components/ajustes/facturacion'
 import FacturacionSheet from '@/components/ajustes/FacturacionSheet.vue'
+import { caminoView } from '@/components/ajustes/facturacionCamino'
+import { GIVE_UP_MS, WAITS, createCfdiStep } from '@/components/cuenta/cfdiStep'
+import { shellBoot } from '@/composables/muelleShell'
 import {
   inboundState,
   scannerHref,
@@ -26,7 +31,16 @@ import {
   warehouseRows,
 } from '@/components/gastos/billAlmacen'
 
-const state = vi.hoisted(() => ({ call: vi.fn(), toast: vi.fn() }))
+const state = vi.hoisted(() => ({
+  call: vi.fn(),
+  toast: vi.fn(),
+  fiscalApp: 'present',
+}))
+
+vi.mock('@/utils/crmCapabilities', async (importOriginal) => ({
+  ...(await importOriginal()),
+  appState: () => state.fiscalApp,
+}))
 
 vi.mock('frappe-ui', async () => {
   const { h } = await import('vue')
@@ -636,13 +650,653 @@ describe('facturacion', () => {
       expect(events).toContain('close')
     })
 
-    it('says when electronic invoicing is not connected', async () => {
-      state.call.mockImplementation(async () => ({ disponible: false }))
+    it('an expired CSD reads in red, with the server’s own action on the button', async () => {
+      state.call.mockImplementation(async () =>
+        prep({
+          modo: 'live',
+          listo: false,
+          estado: {
+            modo: 'live',
+            paso: 'csd_vencido',
+            titulo: 'Tu CSD venció: no se puede timbrar',
+            csd_vence: '2026-12-01',
+            accion: { tipo: 'csd', label: 'Subir CSD nuevo' },
+          },
+          datos: { ...prep().datos, ...DATOS },
+          pasos: pasos({
+            datos: { hecho: true },
+            csd: { requerido: true, hecho: false },
+            manifiesto: { requerido: true, hecho: true },
+            ajustes: { hecho: false, bloqueado: true },
+          }),
+        }),
+      )
       await mount()
-      expect(
-        root.querySelector('[data-fe-sin-conexion]').textContent,
-      ).toContain('Electronic invoicing is not connected yet.')
-      expect(root.querySelector('footer button')).toBeNull()
+      const chip = root.querySelector('[data-fe-csd-vence]')
+      expect(chip.textContent).toContain('Expired on')
+      expect(footer('csd').textContent).toBe('Subir CSD nuevo')
+      expect(csdChip({ paso: 'listo', csd_vence: '2027-01-01' }, 'x')).toEqual({
+        label: 'Expires x',
+        tone: 'neutral',
+      })
+      expect(csdChip({ paso: 'csd_vencido' }, 'x')).toBeNull()
+    })
+
+    it('a stuck CSD of another RFC offers to remove it; its upload refusal stays on the step', async () => {
+      const live = prep({
+        modo: 'live',
+        listo: false,
+        estado: {
+          modo: 'live',
+          paso: 'csd_ajeno',
+          titulo: 'Tu timbrado está detenido',
+          accion: { tipo: 'quitar_csd', label: 'Quitar ese CSD' },
+        },
+        datos: { ...prep().datos, ...DATOS },
+        pasos: pasos({
+          datos: { hecho: true },
+          csd: { requerido: true, hecho: false },
+          ajustes: { hecho: false, bloqueado: true },
+        }),
+      })
+      state.call.mockImplementation(async (method) =>
+        method.endsWith('quitar_csd')
+          ? { ok: false, mensaje: 'No pudimos quitar el CSD de otro RFC.' }
+          : live,
+      )
+      await mount()
+      const remove = root.querySelector(
+        'footer [data-fe-accion-2="quitar_csd"]',
+      )
+      expect(remove.textContent).toBe('Quitar ese CSD')
+      remove.click()
+      await flush()
+      expect(root.querySelector('[data-fe-mensaje]').textContent).toContain(
+        'No pudimos quitar el CSD de otro RFC.',
+      )
+    })
+
+    it('a key of no known kind, a silent service and a dead key say so, with the rest waiting', async () => {
+      for (const [paso, titulo] of [
+        ['llave_desconocida', 'La llave de timbrado no es de tu empresa'],
+        ['sin_respuesta', 'No pudimos revisar tu timbrado'],
+        ['llave_inactiva', 'Tu timbrado está detenido'],
+      ]) {
+        state.call.mockImplementation(async () =>
+          prep({
+            modo: null,
+            listo: false,
+            estado: { modo: null, paso, titulo },
+            pasos: pasos({
+              csd: { requerido: true, hecho: false, bloqueado: true },
+              manifiesto: { requerido: true, hecho: false, bloqueado: true },
+              ajustes: { hecho: false, bloqueado: true },
+            }),
+          }),
+        )
+        await mount()
+        expect(root.querySelector('[data-fe-estado]').textContent).toContain(
+          titulo,
+        )
+        expect(root.querySelector('[data-fe-paso="csd"]').dataset.feState).toBe(
+          'blocked',
+        )
+        // It already has a key: the path is past «Activar» and never sells.
+        expect(
+          root.querySelector('[data-fe-paso="activar"]').dataset.feState,
+        ).toBe('done')
+        expect(footer('buy')).toBeNull()
+        app.unmount()
+        root.remove()
+      }
+    })
+  })
+
+  // The first step, before there is a key: Boat's account and delivery decide it.
+  describe('«Activar»', () => {
+    const PRICE = {
+      service_key: 'cfdi_timbres',
+      service_name: 'Timbres CFDI',
+      unit_price_mxn: 149,
+      pricing_mode: 'flat',
+      meter_unit: 'month',
+      status: 'disponible',
+      packages: [{ qty: 50, price: 149 }],
+    }
+    const account = (addon, over = {}) => ({
+      site: { name: 'tienda.x.mx', is_trial: 0 },
+      meters: { billing: { is_trial: false, billing_cycle: 'Mensual' } },
+      invoices: [],
+      capabilities: [],
+      store: { plans: [], addons: addon ? [{ ...PRICE, ...addon }] : [] },
+      payment_state: { status: 'ready', authoritative: true, invoices: {} },
+      ...over,
+    })
+    const sold = (state, label_es, next = '', reason = '') =>
+      account({ active: true, delivery: { state, label_es, next, reason } })
+    const WITH_RFC = { rfc: RFC, rfc_aplica: true, rfc_editable: true }
+    const NO_RFC = { rfc: '', rfc_aplica: true, rfc_editable: true }
+
+    it.each([
+      ['activar', { boot: account({}) }, 'buy', 'Turn on invoicing'],
+      [
+        'activar',
+        { boot: account({}), negocio: NO_RFC },
+        'buy',
+        'Turn on invoicing',
+      ],
+      [
+        'activar',
+        { boot: account({}), negocio: { ...NO_RFC, rfc: 'ABC' } },
+        'buy',
+        'Turn on invoicing',
+      ],
+      [
+        'rfc_fijo',
+        {
+          boot: account({}),
+          negocio: { ...NO_RFC, rfc: 'ABC', rfc_editable: false },
+        },
+        'help',
+        'Ask support for help',
+      ],
+      ['no_ofrecida', { boot: account(null) }, 'help', 'Ask support for help'],
+      [
+        'no_ofrecida',
+        {
+          boot: account({
+            status: 'no_disponible',
+            unavailable_reason: 'Todavía no se vende.',
+          }),
+        },
+        'help',
+        'Ask support for help',
+      ],
+      [
+        'cuenta_detenida',
+        { boot: account({}), hold: 'We are preparing your server.' },
+        'check',
+        'Check status',
+      ],
+      [
+        'se_apaga',
+        {
+          boot: account({
+            active: false,
+            can_resume: true,
+            service_until: '2026-12-31',
+          }),
+        },
+        'resume',
+        'Resume',
+      ],
+      [
+        'preparando',
+        { boot: sold('preparing', 'En cola; empieza en un momento') },
+        null,
+      ],
+      ['preparando', { boot: sold('ready', 'Listo para usarse') }, null],
+      // An older Boat says nothing of the delivery.
+      ['preparando', { boot: account({ active: true }) }, null],
+      [
+        'en_espera',
+        { boot: sold('blocked', 'En espera; seguimos intentando') },
+        null,
+      ],
+      [
+        'tarda',
+        { boot: sold('preparing', 'Activando'), paused: true },
+        'check',
+        'Check status',
+      ],
+      [
+        'falta_rfc',
+        {
+          boot: sold('blocked', 'Falta el RFC de tu negocio', 'rfc', 'rfc'),
+          negocio: NO_RFC,
+        },
+        'save',
+        'Save RFC and continue',
+      ],
+      [
+        'rfc_listo',
+        { boot: sold('blocked', 'Falta el RFC de tu negocio', 'rfc', 'rfc') },
+        'retry',
+        'Continue',
+      ],
+      [
+        'unknown_org',
+        {
+          boot: sold(
+            'blocked',
+            'Tu negocio ya factura con otra cuenta; te ayudamos a conectarla',
+            'support',
+            'unknown_org',
+          ),
+        },
+        'help',
+        'Ask support for help',
+      ],
+      [
+        'unavailable',
+        {
+          boot: sold(
+            'failed',
+            'No se pudo activar; te ayudamos a terminar',
+            'support',
+            'unavailable',
+          ),
+        },
+        'help',
+        'Ask support for help',
+      ],
+      [
+        'en_revision',
+        {
+          boot: sold('preparing', 'Estamos revisando la activación', 'support'),
+        },
+        'help',
+        'Ask support for help',
+      ],
+      [
+        'sin_leer',
+        { boot: sold('preparing', 'Activando'), failed: true },
+        'check',
+        'Check status',
+      ],
+      ['sin_cuenta', { canBuy: false }, 'help', 'Ask support for help'],
+      ['solo_dueno', { owner: false }, null],
+      ['cargando', { boot: null }, null],
+    ])(
+      '%s: one sentence and at most one next step (%#)',
+      (name, facts, key, label) => {
+        const view = caminoView({ negocio: WITH_RFC, ...facts })
+        expect(view.state).toBe(name)
+        expect(view.action).toEqual(key ? { key, label } : null)
+        // A state without a button is one that moves by itself or is not this person's.
+        if (!key && !['solo_dueno', 'cargando'].includes(name))
+          expect(view.waiting).toBe(true)
+        expect(Boolean(view.text) || Boolean(view.price)).toBe(
+          name !== 'cargando',
+        )
+        expect(view.askRfc).toBe(
+          Boolean(rfcProblem(facts.negocio?.rfc ?? RFC)) &&
+            ['activar', 'falta_rfc'].includes(name),
+        )
+      },
+    )
+
+    it('shows the whole road from the first tap, and «Activar» done once there is a key', () => {
+      const road = roadView({ disponible: false })
+      expect(road.map((s) => [s.key, s.state])).toEqual([
+        ['activar', 'current'],
+        ['datos', 'blocked'],
+        ['csd', 'blocked'],
+        ['manifiesto', 'blocked'],
+        ['probar', 'blocked'],
+        ['ajustes', 'blocked'],
+      ])
+      expect(roadView(prep())[0]).toMatchObject({
+        key: 'activar',
+        state: 'done',
+      })
+    })
+
+    // The step over a Boat of its own: what each call answers, and a clock moved by hand.
+    function bench({ boots, negocio = WITH_RFC, arrived = async () => false }) {
+      const calls = []
+      let at = 0
+      const timers = {
+        list: [],
+        set: (fn, ms) => timers.list.push({ fn, ms }),
+        clear: (id) => id && (timers.list[id - 1] = null),
+        last: () => timers.list.filter(Boolean).at(-1),
+      }
+      const answers = [...boots]
+      const listeners = {}
+      const page = {
+        hidden: false,
+        addEventListener: (name, fn) => (listeners[name] = fn),
+        removeEventListener: (name) => delete listeners[name],
+      }
+      const step = createCfdiStep({
+        canBuy: () => true,
+        navigate: (to) => calls.push(['navigate', to]),
+        arrived,
+        io: {
+          read: async (fn) => {
+            if (fn !== 'bootstrap') return {}
+            const next = answers.length > 1 ? answers.shift() : answers[0]
+            if (next instanceof Error) throw next
+            return next
+          },
+          mutate: async (fn, params) => {
+            calls.push([fn, params])
+            return { status: 'Active' }
+          },
+          seam: async (fn, params) => {
+            calls.push([fn, params])
+            return { ok: true }
+          },
+        },
+        negocioIo: {
+          load: async () => negocio,
+          save: async (values) => {
+            calls.push(['guardar', values])
+            return { ...negocio, rfc: values.rfc }
+          },
+        },
+        timers,
+        now: () => at,
+        page,
+      })
+      return {
+        step,
+        calls,
+        timers,
+        page,
+        listeners,
+        sleep: (ms) => (at += ms),
+        async wake() {
+          const due = timers.last()
+          timers.list.splice(0)
+          at += due.ms
+          await due.fn()
+        },
+      }
+    }
+    const QUEUED = sold('preparing', 'En cola; empieza en un momento')
+    const NEEDS_RFC = sold(
+      'blocked',
+      'Falta el RFC de tu negocio',
+      'rfc',
+      'rfc',
+    )
+
+    it('«Activar facturación» buys nothing: the confirm that names the price does, once however often it is tapped', async () => {
+      const { step, calls } = bench({ boots: [account({}), QUEUED] })
+      await step.start()
+      await step.buy()
+      expect(calls).toEqual([])
+      expect(step.sheet.value).toBe('confirm')
+      expect(step.confirm.value.verb).toBe('Turn on for $149 a month')
+      await Promise.all([step.confirmed(), step.confirmed(), step.confirmed()])
+      expect(calls).toEqual([
+        ['toggle_addon', { service_key: 'cfdi_timbres', action: 'activate' }],
+      ])
+      expect(step.sheet.value).toBe('')
+      expect(step.view.value.state).toBe('preparando')
+      // Bought: there is nothing left on the step that buys.
+      await step.buy()
+      expect(step.sheet.value).toBe('')
+      expect(calls).toHaveLength(1)
+      step.dispose()
+    })
+
+    it('a confirm whose answer was lost reads the account again before anything can be bought again', async () => {
+      const { step, calls } = bench({ boots: [account({}), QUEUED] })
+      await step.start()
+      await step.buy()
+      step.door.value.toggleAddon = async () => ({ ok: false, error: 'Lost.' })
+      await step.confirmed()
+      expect(step.refused.value).toBe('Lost.')
+      expect(step.sheet.value).toBe('confirm')
+      await step.close()
+      expect(step.view.value.state).toBe('preparando')
+      expect(step.view.value.action).toBeNull()
+      expect(calls).toEqual([])
+      step.dispose()
+    })
+
+    it('saves the RFC before it opens the purchase, and opens nothing when the save is refused', async () => {
+      const { step, calls } = bench({ boots: [account({})], negocio: NO_RFC })
+      await step.start()
+      await step.buy('eku-900317 3c9')
+      expect(calls).toEqual([['guardar', { rfc: RFC }]])
+      expect(step.sheet.value).toBe('confirm')
+      step.dispose()
+
+      const refused = bench({ boots: [account({})], negocio: NO_RFC })
+      refused.step.dispose()
+      const broken = createCfdiStep({
+        canBuy: () => true,
+        navigate: () => {},
+        arrived: async () => false,
+        io: { read: async () => account({}), mutate: vi.fn(), seam: vi.fn() },
+        negocioIo: {
+          load: async () => NO_RFC,
+          save: async () => {
+            throw new Error('no')
+          },
+        },
+      })
+      await broken.start()
+      await broken.buy(RFC)
+      expect(broken.sheet.value).toBe('')
+      expect(broken.error.value).toBeTruthy()
+      broken.dispose()
+    })
+
+    it('opens Boat’s packages where they are sold, never the prepaid packs, which turn nothing on', async () => {
+      for (const [capabilities, sheet] of [
+        [['stamp_packages', 'stamp_packs'], 'stamps'],
+        [['stamp_packs'], 'confirm'],
+      ]) {
+        const { step } = bench({ boots: [account({}, { capabilities })] })
+        await step.start()
+        await step.buy()
+        expect(step.sheet.value).toBe(sheet)
+        step.dispose()
+      }
+    })
+
+    it('the retry after the RFC names no package and is sent once, only for an add-on still on and still waiting for it', async () => {
+      const { step, calls } = bench({
+        boots: [NEEDS_RFC, NEEDS_RFC, QUEUED],
+        negocio: NO_RFC,
+      })
+      await step.start()
+      expect(step.view.value.state).toBe('falta_rfc')
+      await Promise.all([step.retry(RFC), step.retry(RFC)])
+      expect(calls).toEqual([
+        ['guardar', { rfc: RFC }],
+        ['toggle_addon', { service_key: 'cfdi_timbres', action: 'activate' }],
+      ])
+      expect(step.view.value.state).toBe('preparando')
+      step.dispose()
+
+      // Turned off or already moving since the page read it: nothing is sent.
+      const off = account({
+        active: false,
+        delivery: NEEDS_RFC.store.addons[0].delivery,
+      })
+      for (const now of [off, QUEUED, new Error('down')]) {
+        const other = bench({ boots: [NEEDS_RFC, now] })
+        await other.step.start()
+        await other.step.retry()
+        expect(other.calls).toEqual([])
+        other.step.dispose()
+      }
+    })
+
+    it('asks again with longer waits, rests while the tab is hidden, and stops after ten minutes', async () => {
+      const { step, timers, wake, page, listeners, sleep } = bench({
+        boots: [QUEUED],
+      })
+      await step.start()
+      const waits = []
+      for (let i = 0; i < 7; i++) {
+        waits.push(timers.last().ms / 1000)
+        await wake()
+      }
+      expect(waits).toEqual([...WAITS, 30])
+      page.hidden = true
+      listeners.visibilitychange()
+      expect(timers.last()).toBeUndefined()
+      page.hidden = false
+      listeners.visibilitychange()
+      await vi.waitFor(() => expect(timers.last().ms).toBe(3000))
+      sleep(GIVE_UP_MS)
+      await wake()
+      expect(timers.last()).toBeUndefined()
+      expect(step.view.value.action.key).toBe('check')
+      await step.check()
+      expect(step.view.value.state).toBe('preparando')
+      step.stop()
+      expect(timers.last()).toBeUndefined()
+      expect(listeners.visibilitychange).toBeUndefined()
+    })
+
+    it('a read that fails says so instead of «Activando», and keeps asking', async () => {
+      const { step, wake, timers } = bench({
+        boots: [QUEUED, new Error('down'), QUEUED],
+      })
+      await step.start()
+      await wake()
+      expect(step.view.value.state).toBe('sin_leer')
+      expect(timers.last()).toBeDefined()
+      await wake()
+      expect(step.view.value.state).toBe('preparando')
+      step.dispose()
+    })
+
+    it('Boat’s «ready» asks the fiscal app until the key is there, then stops', async () => {
+      let there = false
+      const arrived = vi.fn(async () => there)
+      const { step, wake, timers } = bench({
+        boots: [QUEUED, sold('ready', 'Listo para usarse')],
+        arrived,
+      })
+      await step.start()
+      expect(arrived).not.toHaveBeenCalled()
+      await wake()
+      expect(arrived).toHaveBeenCalledTimes(1)
+      there = true
+      await wake()
+      expect(arrived).toHaveBeenCalledTimes(2)
+      expect(timers.last()).toBeUndefined()
+    })
+
+    describe('in the sheet', () => {
+      let boat, mutations
+      beforeEach(() => {
+        mutations = []
+        state.fiscalApp = 'missing'
+        shellBoot.value = {
+          user: { is_admin: true },
+          account: { cuenta: true, available: true },
+        }
+        state.call.mockImplementation(async (method, params) => {
+          if (method.endsWith('miplan.bootstrap')) return boat
+          if (method.endsWith('negocio.datos')) return NO_RFC
+          if (method.endsWith('negocio.guardar')) {
+            mutations.push(['guardar', params])
+            return { ...NO_RFC, rfc: params.rfc }
+          }
+          if (method.endsWith('miplan.toggle_addon')) {
+            mutations.push(['toggle_addon', params])
+            boat = QUEUED
+            return { status: 'Active' }
+          }
+          throw new Error(`not expected: ${method}`)
+        })
+      })
+      afterEach(() => {
+        state.fiscalApp = 'present'
+        shellBoot.value = null
+      })
+      const open = async () => {
+        const events = await mount()
+        await vi.waitFor(() =>
+          expect(root.querySelector('[data-fe-cargando]')).toBeNull(),
+        )
+        return events
+      }
+
+      it('a wrong RFC stops the tap in its field: nothing is saved and nothing opens', async () => {
+        boat = account({})
+        await open()
+        expect(root.querySelector('[data-fe-precio]').textContent.trim()).toBe(
+          'From $149 a month',
+        )
+        for (const wrong of ['', 'ABC', 'EKU9003173C1']) {
+          type('input[data-fe-activar-rfc]', wrong)
+          await flush()
+          footer('buy').click()
+          await flush()
+          expect(root.querySelector('[data-kit-field-error]')).not.toBeNull()
+          expect(mutations).toEqual([])
+          expect(root.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+        }
+      })
+
+      it('RFC, «Activar facturación» and the priced button: the purchase, then the wait in place', async () => {
+        boat = account({})
+        await open()
+        // One filled button at a time.
+        expect(
+          root.querySelectorAll('footer [data-variant="solid"]'),
+        ).toHaveLength(1)
+        type('input[data-fe-activar-rfc]', RFC.toLowerCase())
+        await flush()
+        footer('buy').click()
+        await vi.waitFor(() =>
+          expect(
+            root.querySelector('[data-testid="confirmar-hacer"]'),
+          ).not.toBeNull(),
+        )
+        expect(mutations).toEqual([['guardar', { rfc: RFC }]])
+        const pay = root.querySelector('[data-testid="confirmar-hacer"]')
+        expect(pay.textContent).toBe('Turn on for $149 a month')
+        pay.click()
+        await vi.waitFor(() =>
+          expect(root.querySelector('[data-fe-camino]')?.textContent).toContain(
+            'In line; it starts in a moment',
+          ),
+        )
+        expect(mutations.filter(([fn]) => fn === 'toggle_addon')).toHaveLength(
+          1,
+        )
+        expect(root.querySelector('footer button')).toBeNull()
+      })
+
+      it('waits for the shell’s boot, and takes a fiscal app it cannot find for one not installed yet', async () => {
+        boat = account({})
+        const boot = shellBoot.value
+        shellBoot.value = null
+        state.fiscalApp = 'unknown'
+        const answer = state.call.getMockImplementation()
+        state.call.mockImplementation(async (method, params) =>
+          method === 'crm.api.shell.boot' ? boot : answer(method, params),
+        )
+        await open()
+        expect(footer('buy')).not.toBeNull()
+      })
+
+      it('never asks Boat when the business has its key, nor for someone who is not the owner', async () => {
+        state.fiscalApp = 'present'
+        for (const answer of [
+          prep(),
+          { disponible: false, puede_cambiar: false, pasos: [] },
+        ]) {
+          state.call.mockReset()
+          state.call.mockImplementation(async () => answer)
+          await mount()
+          await vi.dynamicImportSettled()
+          await flush()
+          expect(state.call.mock.calls.map(([method]) => method)).toEqual([
+            FE + 'preparacion',
+          ])
+          if (!answer.disponible) {
+            expect(
+              root.querySelector('[data-fe-camino]').textContent,
+            ).toContain('Only the owner changes electronic invoicing.')
+            expect(root.querySelector('footer button')).toBeNull()
+          }
+          app.unmount()
+          root.remove()
+        }
+      })
     })
   })
 })

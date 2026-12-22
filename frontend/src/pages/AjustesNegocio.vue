@@ -572,19 +572,27 @@ function negocioSaved() {
 // A link (the row above, Primeros pasos, the Desk card) opens the sheet and
 // leaves the address clean, so back and a reload do not open it again. The
 // address is cleaned first: the kit closes every open sheet on a navigation.
+// It opens only when the page lists the sheet's row: the server decides who
+// has it and in which country.
+const listsFacturacion = () =>
+  (state.value?.curated || []).some(
+    (row) => row.to === `/negocio?hoja=${HOJA_FACTURACION}`,
+  )
 async function followHoja() {
-  if (route?.query?.hoja !== HOJA_FACTURACION) return
+  if (route?.query?.hoja !== HOJA_FACTURACION || !state.value) return
+  const listed = listsFacturacion()
   const query = { ...route.query }
   delete query.hoja
   await router.replace({ query }).catch(() => {})
+  if (!listed) return
   facturacionMounted.value = true
   hoja.value = HOJA_FACTURACION
 }
-watch(() => route?.query?.hoja, followHoja, { immediate: true })
+const state = ref(null)
+watch(() => [route?.query?.hoja, Boolean(state.value)], followHoja)
 function closeHoja() {
   hoja.value = ''
 }
-const state = ref(null)
 const problem = ref('')
 const query = ref('')
 const searchOpen = ref(false)

@@ -356,6 +356,14 @@
               />
             </div>
             <Button
+              v-if="invoicing && row.key === STAMPS_ADDON && row.active"
+              variant="subtle"
+              class="mt-2 min-h-11 max-sm:w-full"
+              :label="__('Open electronic invoicing', null, 'Cuenta')"
+              data-testid="complemento-facturacion"
+              @click="$emit('act', 'invoicing')"
+            />
+            <Button
               v-if="row.delivery?.help"
               variant="subtle"
               class="mt-2 min-h-11 max-sm:w-full"
@@ -432,6 +440,7 @@
       :door="door"
       :open="stampsOpen && !door.loading.value && !door.paymentHold.value"
       :initial-mode="stampsMode"
+      :turning-on="stampsTurningOn"
       :debounce-ms="debounceMs"
       @close="stampsOpen = false"
       @act="stampsAct"
@@ -484,6 +493,7 @@ import { planDoneText, scheduledPlanView } from './cambioPlan'
 import { planView } from './cuenta'
 import {
   addonConfirm,
+  addonPurchase,
   addonRows,
   planConfirm,
   planRows,
@@ -514,6 +524,8 @@ const props = defineProps({
   openStorage: { type: Number, default: 0 },
   /** The add-on a link names (its service_key, or «cfdi»): its row washes once and, when it can be bought, its purchase sheet opens; «addon-handled» says it was answered. */
   openAddon: { type: String, default: '' },
+  /** Whether this person finishes CFDI in «Facturación electrónica» (the business's owner): its row links there, and turning it on goes there («act» with «invoicing»). */
+  invoicing: { type: Boolean, default: false },
   /** How long the stamp package sheet waits after a choice before asking Boat. */
   debounceMs: { type: Number, default: 300 },
 })
@@ -569,27 +581,24 @@ const packsFor = (row) =>
 const stampsMounted = ref(false)
 const stampsOpen = ref(false)
 const stampsMode = ref('')
-function askStamps(initialMode = '') {
+const stampsTurningOn = ref(false)
+function askStamps(initialMode = '', { turningOn = false } = {}) {
   if (props.door.paymentActionsBlocked()) return
   stampsMode.value = initialMode
+  stampsTurningOn.value = turningOn
   stampsMounted.value = true
   stampsOpen.value = true
 }
-// Turning CFDI on with Boat's packages or prepaid packs opens the stamp sheet;
-// every other switch is the confirm it always was.
+// Turning CFDI on with Boat's packages opens the stamp sheet; every other
+// switch is one confirm (tienda.js addonPurchase).
 function toggle(row) {
-  if (
-    (caps.value.stampPackages || caps.value.stampPacks) &&
-    row.key === STAMPS_ADDON &&
-    !row.active
-  )
-    return askStamps()
-  ask(
-    addonConfirm(row.addon, {
-      isTrial: isTrial.value,
-      keepsCycle: caps.value.keepsCycle,
-    }),
-  )
+  const opens = addonPurchase(row, {
+    stampPackages: caps.value.stampPackages,
+    isTrial: isTrial.value,
+    keepsCycle: caps.value.keepsCycle,
+  })
+  if (opens.sheet === 'stamps') askStamps('monthly', { turningOn: true })
+  else ask(opens.confirm)
 }
 // The ink of each delivery tone (tienda.js addonDelivery).
 const DELIVERY_INK = {
@@ -632,6 +641,7 @@ function stampsAct(key) {
 async function stampsDone(out, said = '') {
   stampsOpen.value = false
   toast.success(said || out?.note || __('Change saved', null, 'Cuenta'))
+  if (stampsTurningOn.value && props.invoicing) return emit('act', 'invoicing')
   await props.door.load()
 }
 const cycle = computed(() => (annual.value ? 'Anual' : 'Mensual'))
@@ -761,6 +771,12 @@ async function run() {
   }
   pending.value = null
   toast.success(out.note || doneText(confirm))
+  if (
+    props.invoicing &&
+    confirm.action === 'activate' &&
+    confirm.addon?.service_key === STAMPS_ADDON
+  )
+    emit('act', 'invoicing')
 }
 // Boat's «Reanudar» (resume_addon): the add-on is on again, nothing charged
 // now; the account is read again, after a refusal too (one that already

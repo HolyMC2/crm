@@ -609,7 +609,9 @@ describe('CuentaTienda', () => {
     await flush()
     const line = () =>
       root.querySelector('[data-testid="complemento-entrega-cfdi_timbres"]')
-    expect(line().textContent.trim()).toBe('Falta el RFC de tu negocio')
+    expect(line().textContent.trim()).toBe(
+      'The RFC of your business is missing',
+    )
     expect(line().closest('li').textContent).not.toContain('Active')
     expect(
       root.querySelector('[data-testid="complemento-ayuda-cfdi_timbres"]'),
@@ -632,6 +634,39 @@ describe('CuentaTienda', () => {
     expect(state.support).toEqual([
       'I need help to finish turning on Timbres CFDI.',
     ])
+  })
+
+  it('CFDI turned on goes to «Facturación electrónica» for the owner, and its row links there', async () => {
+    const acts = []
+    state.mutate.mockResolvedValue({ status: 'Active', note: 'Solicitado.' })
+    state.read.mockResolvedValue(boot(withCfdi({ active: true })))
+    const props = { onAct: (key) => acts.push(key) }
+    mount(readyDoor(), { ...props, invoicing: true })
+    await flush()
+    const link = () =>
+      root.querySelector('[data-testid="complemento-facturacion"]')
+    expect(link()).toBeNull()
+    root.querySelector('[data-testid="complemento-cfdi_timbres"]').click()
+    await sheet()
+    document.querySelector('[data-testid="confirmar-hacer"]').click()
+    await flush()
+    expect(acts).toEqual(['invoicing'])
+    link().click()
+    expect(acts).toEqual(['invoicing', 'invoicing'])
+    app.unmount()
+    root.remove()
+
+    mount(readyDoor(boot(withCfdi({ active: true }))), props)
+    await flush()
+    expect(link()).toBeNull()
+  })
+
+  it('prepaid packs never stand in for turning CFDI on: its switch asks for the monthly price', async () => {
+    mount(readyDoor(boot(STORE, { capabilities: ['stamp_packs'] })))
+    await flush()
+    root.querySelector('[data-testid="complemento-cfdi_timbres"]').click()
+    expect(await sheet()).not.toBeNull()
+    expect(document.querySelector('[data-testid="timbres-cambio"]')).toBeNull()
   })
 
   it('a link to an add-on washes its row and opens its purchase; one on, not offered or held opens nothing', async () => {

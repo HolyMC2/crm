@@ -23,7 +23,12 @@
       </div>
     </template>
 
-    <div v-if="!prep && !problem" role="status" class="space-y-3 py-2">
+    <div
+      v-if="!problem && !ready && camino.state === 'cargando'"
+      role="status"
+      class="space-y-3 py-2"
+      data-fe-cargando
+    >
       <div class="h-14 animate-pulse rounded-7 bg-surface-gray-2" />
       <div class="h-14 animate-pulse rounded-7 bg-surface-gray-2" />
       <div class="h-14 animate-pulse rounded-7 bg-surface-gray-2" />
@@ -36,23 +41,8 @@
     >
       {{ problem }}
     </p>
-    <div
-      v-else-if="!prep.disponible"
-      class="space-y-3 py-2"
-      data-fe-sin-conexion
-    >
-      <p class="text-base text-ink-gray-9">
-        {{ __('Electronic invoicing is not connected yet.', null, CTX) }}
-      </p>
-      <RouterLink
-        to="/cuenta"
-        class="press inline-flex min-h-11 items-center rounded-full bg-surface-gray-2 px-4 text-base text-ink-gray-8"
-      >
-        {{ __('Open My account', null, CTX) }}
-      </RouterLink>
-    </div>
     <div v-else class="space-y-3 pb-2">
-      <p class="text-sm text-ink-gray-6" data-fe-ayuda-cuenta>
+      <p v-if="ready" class="text-sm text-ink-gray-6" data-fe-ayuda-cuenta>
         {{
           __(
             'These details are for invoices you issue to your customers.',
@@ -80,7 +70,7 @@
           <button
             type="button"
             class="state-layer flex min-h-14 w-full items-center gap-3 rounded-7 px-4 py-2 text-left disabled:cursor-default"
-            :class="step.open ? '' : 'opacity-70'"
+            :class="step.open || step.state === 'done' ? '' : 'opacity-70'"
             :aria-expanded="opened === step.key"
             :aria-controls="`fe-panel-${step.key}`"
             :disabled="!step.open"
@@ -127,8 +117,53 @@
                 />
               </div>
 
+              <!-- 0 · «Activar»: Boat's account and delivery (cfdiStep.js). -->
+              <template v-if="step.key === 'activar'">
+                <p
+                  v-if="camino.text"
+                  role="status"
+                  class="flex items-center gap-2 text-base"
+                  :class="CAMINO_INK[camino.tone]"
+                  data-fe-camino
+                >
+                  <span
+                    v-if="camino.waiting"
+                    class="lucide-loader-circle size-5 flex-none animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                  <span class="min-w-0">{{ camino.text }}</span>
+                </p>
+                <Field
+                  v-if="camino.askRfc"
+                  v-model="activarRfc"
+                  :label="__('RFC of your business', null, CTX)"
+                  :error="activarRfcError"
+                  :disabled="working"
+                  autocapitalize="characters"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="15"
+                  data-fe-activar-rfc
+                />
+                <p
+                  v-if="camino.price"
+                  class="num text-base text-ink-gray-9"
+                  data-fe-precio
+                >
+                  {{ camino.price }}
+                </p>
+                <p
+                  v-if="cfdi?.error.value"
+                  role="alert"
+                  class="text-sm text-ink-red-7"
+                  data-fe-camino-error
+                >
+                  {{ cfdi.error.value }}
+                </p>
+              </template>
+
               <!-- 1 · Tax details: from the constancia or typed. -->
-              <template v-if="step.key === 'datos'">
+              <template v-else-if="step.key === 'datos'">
                 <label
                   class="press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-surface-gray-3 px-4 text-base text-ink-gray-8"
                   :class="
@@ -219,11 +254,10 @@
               <!-- 2 · CSD: the .cer, the .key and its password, straight to the stamping service. -->
               <template v-else-if="step.key === 'csd'">
                 <StatusChip
-                  v-if="prep.estado?.csd_vence"
-                  :label="
-                    __('Expires {0}', [formatDay(prep.estado.csd_vence)], CTX)
-                  "
-                  tone="neutral"
+                  v-if="vence"
+                  :label="vence.label"
+                  :tone="vence.tone"
+                  data-fe-csd-vence
                 />
                 <label
                   v-for="kind in ['cer', 'key']"
@@ -412,7 +446,7 @@
           </ExpandTransition>
         </li>
         <li
-          v-if="!canChange"
+          v-if="ready && !canChange"
           class="px-1 text-sm text-ink-gray-7"
           data-fe-solo-dueno
         >
@@ -421,7 +455,7 @@
       </ol>
     </div>
 
-    <template v-if="prep?.disponible && canChange && action" #actions>
+    <template v-if="(ready ? canChange : true) && action" #actions>
       <Button
         v-if="action.secondary"
         class="min-h-11 w-full"
@@ -434,18 +468,28 @@
         variant="solid"
         class="min-h-11 w-full"
         :label="action.label"
-        :loading="busy"
-        :disabled="busy || action.disabled"
+        :loading="working"
+        :disabled="working || action.disabled"
         :data-fe-accion="action.key"
         data-dialog-submit
         @click="action.run"
       />
     </template>
   </BottomSheet>
+  <CfdiStepSheet v-if="cfdi" :step="cfdi" />
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
+import { useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import {
   BottomSheet,
@@ -454,11 +498,15 @@ import {
   StatusChip,
 } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
+import { loadShell, shellBoot } from '@/composables/muelleShell'
+import { appState } from '@/utils/crmCapabilities'
 import { errorText } from '@/utils/errorText'
+import { cuentaAllowed } from '@/utils/shellRoutes'
 import {
   CTX,
   asksPassword,
   confirmarIdentidad,
+  csdChip,
   csdProblems,
   currentStep,
   datosDraft,
@@ -473,11 +521,17 @@ import {
   pruebaLine,
   quitarCsd,
   regimenChoices,
+  rfcProblem,
+  roadView,
   serieOptions,
   stepChip,
-  stepsView,
   subirCsd,
 } from './facturacion'
+
+// The purchase sheets load with the first «Activar».
+const CfdiStepSheet = defineAsyncComponent(
+  () => import('@/components/cuenta/CfdiStepSheet.vue'),
+)
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -497,12 +551,96 @@ const csdTried = ref(false)
 const askingPassword = ref(false)
 const password = ref('')
 const passwordError = ref('')
+const FISCAL_APP = 'erpnext_mexico_compliance'
 // The action waiting for the password; it runs again once the session is confirmed.
 let retry = null
 
 const canChange = computed(() => Boolean(prep.value?.puede_cambiar))
 const mode = computed(() => modeChip(prep.value))
-const steps = computed(() => stepsView(prep.value))
+const steps = computed(() => roadView(prep.value))
+// The business has its key: the fiscal app's steps take over.
+const ready = computed(() => Boolean(prep.value?.disponible))
+const vence = computed(() =>
+  csdChip(prep.value?.estado, formatDay(prep.value?.estado?.csd_vence)),
+)
+
+// «Activar», while there is no key yet: the add-on, its delivery and the RFC.
+const router = useRouter()
+const cfdi = shallowRef(null)
+const camino = computed(() => cfdi.value?.view.value || { state: 'cargando' })
+const working = computed(() => busy.value || Boolean(cfdi.value?.busy.value))
+const activarRfc = ref('')
+const activarRfcTried = ref(false)
+const activarRfcError = computed(() =>
+  activarRfcTried.value ? rfcProblem(activarRfc.value) : '',
+)
+const CAMINO_INK = {
+  neutral: 'text-ink-gray-8',
+  warning: 'text-ink-amber-8',
+  danger: 'text-ink-red-7',
+  success: 'text-ink-green-8',
+}
+// The fiscal app may land on the site while this page is open; the boot's list
+// of apps stays as it was.
+let fiscalApp = false
+
+async function activate() {
+  const isOwner = prep.value?.puede_cambiar !== false
+  const { createCfdiStep } = await import('@/components/cuenta/cfdiStep')
+  // A page opened straight on the sheet: who this person is comes with the boot.
+  if (isOwner && !shellBoot.value) await loadShell().catch(() => {})
+  cfdi.value ??= createCfdiStep({
+    canBuy: () =>
+      cuentaAllowed(shellBoot.value) &&
+      shellBoot.value.account.available !== false,
+    navigate: (to) => {
+      emit('close')
+      router.push(to)
+    },
+    arrived,
+  })
+  if (!props.open) return
+  opened.value = 'activar'
+  await cfdi.value.start({ isOwner })
+  activarRfc.value ||= cfdi.value.negocio.value?.rfc || ''
+}
+onBeforeUnmount(() => cfdi.value?.dispose())
+
+// Boat says it is delivered: true once the fiscal app has the key.
+async function arrived() {
+  let next
+  try {
+    next = await loadPreparacion()
+  } catch {
+    return false
+  }
+  if (!next?.disponible) return false
+  fiscalApp = true
+  apply(next)
+  emit('changed')
+  return true
+}
+
+// The RFC on screen, checked before anything else happens; null stops the tap.
+function rfcToSave() {
+  if (!camino.value.askRfc) return ''
+  activarRfcTried.value = true
+  return activarRfcError.value ? null : activarRfc.value
+}
+const ACTIVAR = {
+  buy: () => {
+    const rfc = rfcToSave()
+    if (rfc !== null) cfdi.value.buy(rfc)
+  },
+  save: () => {
+    const rfc = rfcToSave()
+    if (rfc !== null) cfdi.value.retry(rfc)
+  },
+  retry: () => cfdi.value.retry(),
+  resume: () => cfdi.value.resume(),
+  check: () => cfdi.value.check(),
+  help: () => cfdi.value.help(),
+}
 const regimenes = computed(() =>
   regimenChoices(prep.value?.regimenes, form.rfc),
 )
@@ -526,6 +664,7 @@ const csdErrors = computed(() => csdProblems(csd))
 const csdShown = computed(() => (csdTried.value ? csdErrors.value : {}))
 
 function chipOf(step) {
+  if (step.key === 'activar' && !ready.value) return camino.value.chip
   return stepChip(step.state)
 }
 
@@ -560,7 +699,16 @@ function apply(next, { follow = true } = {}) {
 async function load(refresh = false) {
   problem.value = ''
   try {
-    apply(await loadPreparacion(refresh))
+    if (fiscalApp || appState(FISCAL_APP) !== 'missing') {
+      const next = await loadPreparacion(refresh).catch((error) => {
+        // The site's list of apps could not be read: the app may not be there.
+        if (fiscalApp || appState(FISCAL_APP) === 'present') throw error
+        return null
+      })
+      if (next?.disponible) return apply(next)
+      prep.value = next
+    }
+    await activate()
   } catch (error) {
     problem.value = errorText(
       error,
@@ -572,8 +720,9 @@ async function load(refresh = false) {
 watch(
   () => props.open,
   (open) => {
-    if (!open) return
+    if (!open) return cfdi.value?.stop()
     message.value = null
+    activarRfcTried.value = false
     askingPassword.value = false
     password.value = ''
     retry = null
@@ -762,6 +911,11 @@ async function setAjuste(clave, valor) {
 
 // The one action in the foot: the open step's (or «Confirmar» while the password is asked).
 const action = computed(() => {
+  if (!ready.value) {
+    const next = camino.value.action
+    if (!next || problem.value || opened.value !== 'activar') return null
+    return { ...next, run: ACTIVAR[next.key] }
+  }
   if (askingPassword.value)
     return { key: 'confirmar', label: __('Confirm', null, CTX), run: confirm }
   const accion = prep.value?.estado?.accion
@@ -776,7 +930,9 @@ const action = computed(() => {
       if (prep.value?.modo !== 'live') return null
       return {
         key: 'csd',
-        label: __('Upload CSD', null, CTX),
+        // «Subir CSD nuevo» when the server asks for the one that replaces it.
+        label:
+          accion?.tipo === 'csd' ? accion.label : __('Upload CSD', null, CTX),
         run: uploadCsd,
         secondary:
           accion?.tipo === 'quitar_csd'

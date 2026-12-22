@@ -5,6 +5,7 @@
 import { formatMoney } from '@/utils/display'
 import { shortDay } from './salud'
 import { BILLING_CURRENCY } from './billingCurrency'
+import { STAMPS_ADDON } from './timbres'
 
 const t = (text, replace) => __(text, replace, 'Cuenta')
 
@@ -174,10 +175,33 @@ const DELIVERY_TONES = {
   ready: 'success',
 }
 
+// Boat writes its sentences in Spanish; the ones it is known to send are read
+// in the screen's language, and any other shows as Boat wrote it.
+const DELIVERY_WORDS = {
+  'En cola; empieza en un momento': () => t('In line; it starts in a moment'),
+  'Instalando en tu sistema': () => t('Installing on your system'),
+  Activando: () => t('Turning on'),
+  'Estamos revisando la activación': () => t('We are reviewing the activation'),
+  'No terminó a la primera; lo volvemos a intentar': () =>
+    t('It did not finish the first time; we are trying again'),
+  'Listo para usarse': () => t('Ready to use'),
+  'Falta el RFC de tu negocio': () => t('The RFC of your business is missing'),
+  'Tu negocio ya factura con otra cuenta; te ayudamos a conectarla': () =>
+    t(
+      'Your business already invoices with another account; we help you connect it',
+    ),
+  'En espera; seguimos intentando': () => t('On hold; we keep trying'),
+  'No se pudo activar; te ayudamos a terminar': () =>
+    t('It could not be turned on; we help you finish'),
+}
+
 /** How a bought add-on's delivery stands, or null when Boat says nothing of it. */
 export function addonDelivery(addon) {
-  const { state, label_es: label, next } = addon?.delivery || {}
-  if (!addon?.active || !DELIVERY_TONES[state] || !label) return null
+  const { state, label_es: said, next } = addon?.delivery || {}
+  if (!addon?.active || !DELIVERY_TONES[state] || !said) return null
+  const label = Object.hasOwn(DELIVERY_WORDS, said)
+    ? DELIVERY_WORDS[said]()
+    : said
   return { state, label, tone: DELIVERY_TONES[state], help: next === 'support' }
 }
 
@@ -258,6 +282,7 @@ export function addonConfirm(
     }
   const pkg = addon.packages?.[0]
   const cost = pkg?.price || addon.unit_price_mxn || 0
+  const monthlyFee = Boolean(pkg?.price) || monthly(addon.meter_unit)
   const lines = []
   if (pkg?.qty && pkg?.price)
     lines.push(t('Includes {0} stamps a month.', [pkg.qty]))
@@ -280,12 +305,28 @@ export function addonConfirm(
     amount: cost ? price(cost) : '',
     per: !cost
       ? ''
-      : pkg?.price || monthly(addon.meter_unit)
+      : monthlyFee
         ? t('a month, IVA included')
         : t('per {0}, IVA included', [unitWord(addon.meter_unit)]),
     lines,
-    verb: t('Turn on'),
+    verb:
+      cost && addon.service_key === STAMPS_ADDON && monthlyFee
+        ? t('Turn on for {0} a month', [price(cost)])
+        : t('Turn on'),
     danger: false,
+  }
+}
+
+/** What changing an add-on opens, the same from its switch and from «Facturación electrónica»: Boat's stamp packages when CFDI is turned on where they are sold (`sheet: 'stamps'`), else one confirm. Prepaid packs are never the way: buying one adds stamps and leaves CFDI off. */
+export function addonPurchase(
+  row,
+  { stampPackages = false, isTrial = false, keepsCycle = false } = {},
+) {
+  if (stampPackages && row.key === STAMPS_ADDON && !row.active)
+    return { sheet: 'stamps', confirm: null }
+  return {
+    sheet: 'confirm',
+    confirm: addonConfirm(row.addon, { isTrial, keepsCycle }),
   }
 }
 

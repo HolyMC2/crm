@@ -1981,7 +1981,7 @@ describe('cuentaTimbres', () => {
         'It goes down to 50 stamps a month today.',
       )
       expect(stampsAction(ACTIVATE, NOW)).toEqual({
-        label: 'Turn on CFDI',
+        label: 'Turn on CFDI for $375.00 a month',
         done: 'CFDI turned on',
       })
       const on = stampsQuoteView(ACTIVATE, NOW)
@@ -2294,7 +2294,7 @@ describe('cuentaTimbres', () => {
       const confirm = document.querySelector(
         '[data-testid="timbres-confirmar"]',
       )
-      expect(confirm.textContent).toBe('Turn on CFDI')
+      expect(confirm.textContent).toBe('Turn on CFDI for $375.00 a month')
       confirm.click()
       await flush()
       expect(state3.mutate).toHaveBeenCalledWith(

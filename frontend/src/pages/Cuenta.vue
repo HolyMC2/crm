@@ -254,6 +254,7 @@
           :door="door"
           :open-storage="storageAsk"
           :open-addon="addonAsk"
+          :invoicing="shellBoot?.user?.is_admin === true"
           @act="act"
           @storage-handled="storageAsk = 0"
           @addon-handled="addonAsk = ''"
@@ -589,6 +590,9 @@ function act(key, payload) {
     mounted.recargar = true
     door.openTopup()
   } else if (key === 'support') door.contactSupport()
+  // «Facturación electrónica»: what is left of turning CFDI on is done there.
+  else if (key === 'invoicing')
+    router.push({ path: '/negocio', query: { hoja: 'facturacion' } })
 }
 
 // ?seccion=addons&servicio=<service_key, or cfdi>: Plan on its add-ons and the
@@ -607,6 +611,7 @@ async function openAddons() {
 // the way back from a top-up (?recarga=), and Hoy's «Activar» (?activar=1) or
 // Boat's top-up link (?recargar=1) opens its sheet when nothing holds payments.
 let started = false
+let ready = false
 watch(
   allowed,
   async (yes) => {
@@ -619,15 +624,25 @@ watch(
       if (reference) recarga.start(reference)
       else dropQuery('recarga')
     }
+    ready = true
     if (route.query.activar !== undefined) openActivation()
     else if (route.query.recargar !== undefined) act('topup')
-    else if (route.query.seccion === 'direccion') {
-      // Diseño del sitio's «Elegir mi dirección»: the block, then a clean address.
-      act('direccion')
-      dropQuery('seccion')
-    } else if (route.query.seccion === 'addons') openAddons()
+    else followSection()
   },
   { immediate: true },
+)
+// ?seccion= names a block of Plan, in the address the page starts with or one
+// that arrives while it is open.
+function followSection() {
+  if (route.query.seccion === 'direccion') {
+    // Diseño del sitio's «Elegir mi dirección»: the block, then a clean address.
+    act('direccion')
+    dropQuery('seccion')
+  } else if (route.query.seccion === 'addons') openAddons()
+}
+watch(
+  () => route.query.seccion,
+  (section) => section && ready && followSection(),
 )
 
 // The guard's «Reintentar»: true once a fresh boot lets this person in.

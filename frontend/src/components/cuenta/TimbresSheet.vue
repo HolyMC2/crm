@@ -601,6 +601,8 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   /** The monthly package to open on (stamps a month), else the one held. */
   wanted: { type: Number, default: null },
+  /** CFDI is being turned on: only a monthly package does it, so the prepaid packs are not offered. */
+  turningOn: { type: Boolean, default: false },
   /** Optional starting mode ('packs' | 'monthly') when both capabilities are active. */
   initialMode: { type: String, default: '' },
   debounceMs: { type: Number, default: 300 },
@@ -609,8 +611,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'done', 'act', 'off'])
 
-const hasPacksCap = computed(() =>
-  capable(props.door.boot.value, 'stamp_packs'),
+const hasPacksCap = computed(
+  () => !props.turningOn && capable(props.door.boot.value, 'stamp_packs'),
 )
 const hasMonthlyCap = computed(() =>
   capable(props.door.boot.value, 'stamp_packages'),

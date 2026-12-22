@@ -1323,6 +1323,21 @@ describe('cuenta', () => {
       expect(state.mutate).not.toHaveBeenCalled()
     })
 
+    it('a link that arrives while the page is open is followed too', async () => {
+      answers(trialBoot())
+      const router = await page('/cuenta?tab=resumen', {
+        cuenta: true,
+        plan: null,
+      })
+      const ids = vi.spyOn(document, 'getElementById')
+      await router.push('/cuenta?seccion=addons&servicio=cfdi')
+      await flush()
+      expect(router.currentRoute.value.query).toEqual({ tab: 'tienda' })
+      expect(ids).toHaveBeenCalledWith('cuenta-complementos')
+      ids.mockRestore()
+      expect(state.mutate).not.toHaveBeenCalled()
+    })
+
     it('a plan the platform cannot answer offers «Revisar estado» and help', async () => {
       state.read.mockRejectedValue(new Error('down'))
       await page('/cuenta', { cuenta: true, plan: null })

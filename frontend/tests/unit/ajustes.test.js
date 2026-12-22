@@ -625,6 +625,21 @@ describe('ajustesNegocio', () => {
     ],
   }
 
+  const WITH_INVOICING = {
+    ...PAGE,
+    curated: [
+      ...PAGE.curated,
+      {
+        key: 'crm.facturacion_electronica',
+        area: 'ventas',
+        kind: 'screen',
+        label: 'Facturación electrónica',
+        help: '',
+        to: '/negocio?hoja=facturacion',
+      },
+    ],
+  }
+
   let app
 
   let host
@@ -675,7 +690,7 @@ describe('ajustesNegocio', () => {
 
   describe('Ajustes del negocio', () => {
     it('opens «Facturación electrónica» from ?hoja=facturacion and leaves the address clean', async () => {
-      await mount({ hoja: 'facturacion', ajuste: 'x' })
+      await mount({ hoja: 'facturacion', ajuste: 'x' }, WITH_INVOICING)
       await vi.dynamicImportSettled()
       await flush()
       const sheet = $('[data-sheet-facturacion]')
@@ -692,6 +707,26 @@ describe('ajustesNegocio', () => {
     it('mounts no sheet without the link', async () => {
       await mount()
       expect($('[data-sheet-facturacion]')).toBeNull()
+    })
+
+    it('opens nothing from the link when the page does not list the sheet’s row (another country, not the owner)', async () => {
+      await mount({ hoja: 'facturacion' })
+      await vi.dynamicImportSettled()
+      await flush()
+      expect($('[data-sheet-facturacion]')).toBeNull()
+      const route = app.config.globalProperties.$router.currentRoute.value
+      expect(route.query).toEqual({})
+    })
+
+    it('opens it from its own row while the page is open', async () => {
+      await mount(null, WITH_INVOICING)
+      $('[data-negocio="crm.facturacion_electronica"] a').click()
+      await flush()
+      await vi.dynamicImportSettled()
+      await flush()
+      expect($('[data-sheet-facturacion]').dataset.sheetFacturacion).toBe(
+        'true',
+      )
     })
 
     it('shows the apps’ rows by area, with what each one does now', async () => {

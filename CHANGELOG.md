@@ -2,6 +2,18 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — «Facturación electrónica» takes a business that does not invoice yet to its first stamp, in one sheet (lane facturacion-un-camino-2, with emc and boat; not deployed)
+
+- **Why:** an owner went through three screens and a blind wait of up to a day (16 taps) before the sheet even existed: the RFC on Hoy, the add-on in Mi cuenta, and then a row that appeared when the key arrived.
+- **Change:**
+  - The sheet starts with «Activar»: the RFC when the business has none, the price, Mi cuenta's own purchase sheet over it, and Boat's delivery read again until the key arrives. Each block says its reason and offers one next step. The fiscal app's steps follow in the same sheet. 11 taps.
+  - Ajustes del negocio lists the row before the fiscal app is installed, for the owner of a business in Mexico with the setup app; a link to the sheet opens nothing where the page does not list it.
+  - The button that turns CFDI on says its monthly price. Turning it on never opens the prepaid packs: they add stamps and leave CFDI off.
+  - Mi cuenta: turning CFDI on goes on to the sheet, its row links there, a link to an add-on is followed while the page is open, and the delivery reads in the screen's language.
+  - An expired CSD reads «Venció el…» in red and its button is «Subir CSD nuevo».
+- **Tests:** `facturacion.test.js` (one case per state, the purchase and retry guards), `ajustes.test.js`, `cuenta.test.js`, `cuentaTienda.test.js`; `crm.tests.test_settings`.
+- **Settings and own shops:** nothing to switch on; no migration. Ship it with or after Boat's controller that carries `facturacion-un-camino-1` and `-2`. Rollback: revert.
+
 ## 2026-12-22 — Mi cuenta says how the CFDI service is coming along, and has an address for it (lane facturacion-un-camino-1, with boat; not deployed)
 
 - **Why:** the CFDI add-on read «Activo» from the moment it was bought, while it could take a day or wait on the RFC without a word; and no link could reach it.

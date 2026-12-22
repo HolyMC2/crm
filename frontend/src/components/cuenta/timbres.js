@@ -126,8 +126,15 @@ const resumes = (quote) =>
 export function stampsAction(quote, now = new Date()) {
   if (!quote || quote.ok !== true || !quote.changed) return null
   const n = stamps(quote.package_target)
-  if (quote.direction === 'activate')
-    return { label: t('Turn on CFDI'), done: t('CFDI turned on') }
+  if (quote.direction === 'activate') {
+    const monthly = Number(quote.monthly_target_mxn) || 0
+    return {
+      label: monthly
+        ? t('Turn on CFDI for {0} a month', [money(monthly)])
+        : t('Turn on CFDI'),
+      done: t('CFDI turned on'),
+    }
+  }
   if (quote.direction === 'resume')
     return { label: t('Resume CFDI'), done: t('Add-on resumed') }
   if (resumes(quote))
