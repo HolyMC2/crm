@@ -65,10 +65,9 @@ class TestSerieVida(IntegrationTestCase):
 			self.skipTest("ERPNext is not installed")
 		self.addCleanup(frappe.db.rollback)
 		self.addCleanup(frappe.set_user, "Administrator")
-		# A group the site already sells from: an app may guard its own (Taller's recovered parts).
-		group = frappe.db.get_value("Item", {"is_stock_item": 1, "disabled": 0}, "item_group")
-		if not group:
-			self.skipTest("the site has no stock item")
+		# ERPNext ships with serial numbers off.
+		frappe.db.set_single_value("Stock Settings", "enable_serial_and_batch_no_for_item", 1)
+		group = frappe.db.get_value("Item Group", {"is_group": 0}, "name")
 		item = frappe.get_doc(
 			{
 				"doctype": "Item",
