@@ -1695,8 +1695,11 @@ describe('comprasRegistros', () => {
       await pullNow()
       await vi.waitFor(() => expect(bring()).toBeNull())
       // the list closes before the answer: a toast says it
+      await vi.waitFor(() => expect(refuse).toBeTypeOf('function'))
       await router.push('/Compras')
       await flush()
+      // on a busy machine the list leaves a few turns later
+      await vi.waitFor(() => expect(line()).toBeNull())
       refuse()
       await vi.waitFor(() =>
         expect(toast.error).toHaveBeenCalledWith(
