@@ -32,6 +32,18 @@ const CURATED = {
   Employee: () => import('./employee.js'),
   'Journal Entry': () => import('./journal_entry.js'),
   'Serial No': () => import('./serial_no.js'),
+  // What happened and which document did it.
+  'Stock Ledger Entry': () => import('./stock_ledger_entry.js'),
+  'GL Entry': () => import('./gl_entry.js'),
+  'Bank Transaction': () => import('./bank_transaction.js'),
+  'POS Cash Movement': () => import('./pos_cash_movement.js'),
+  // A day in someone's week.
+  Attendance: () => import('./_dia.js'),
+  'Employee Checkin': () => import('./_dia.js'),
+  'Shift Assignment': () => import('./_dia.js'),
+  'Leave Application': () => import('./_dia.js'),
+  Warehouse: () => import('./warehouse.js'),
+  User: () => import('./user.js'),
 }
 // Curated records whose lists stay on the generic floor (its columns and facets).
 const RECORD_ONLY = new Set([
@@ -40,6 +52,16 @@ const RECORD_ONLY = new Set([
   'Employee',
   'Journal Entry',
   'Serial No',
+  'Stock Ledger Entry',
+  'GL Entry',
+  'Bank Transaction',
+  'POS Cash Movement',
+  'Attendance',
+  'Employee Checkin',
+  'Shift Assignment',
+  'Leave Application',
+  'Warehouse',
+  'User',
 ])
 
 /** The merged profile for a registry entry (or a bare doctype on the floor). */

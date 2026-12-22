@@ -2,6 +2,18 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — Every record in Documentos says what it is about: its tables, what moved, whose day it was, what a warehouse holds (lane fichas-resto; not deployed)
+
+- **Why:** after people, pólizas and serial numbers, the other types still opened as a list of fields. Marco 2026-12-22: «continúa con el resto de docs que necesitan polishing». None of them showed the rows of its own tables, ledger rows hid what they did among twenty fields, and a warehouse did not say what it holds.
+- **Change (any type without a page of its own):** the tables it carries, under the header: a set of names as chips, the rest as rows with the linked record, the money or the day, and «Ver N más». Text a program wrote for itself (`[[1.0, 80.0]]`, `{"fecha": …}`) and random names stay out.
+- **Change (movements):** Stock Ledger Entry, GL Entry, Bank Transaction and POS Cash Movement lead with a sentence («Salió 1 de Centro», «Salieron $120.00», «Falta explicar $120.00») and the documents behind it.
+- **Change (a day of work):** Attendance, Employee Checkin, Shift Assignment and Leave Application open that person's week on that day, with the door to their page, and read «Asistió», «Faltó», «Con permiso».
+- **Change (Almacén):** pieces, products, value at cost, what is below zero, the products with the most pieces, the places inside a group, and «Ver movimientos».
+- **Change (own pages):** Expense Claim opens in Gastos and Quality Feedback in Encuestas. Usuario leaves out its screen preferences.
+- **Fix (costs):** the record of a stock document sent its cost to someone the owner keeps costs from (`muelle_cost_hidden`): `crm/api/costs.py` takes those figures out of the answer, rows included.
+- **Tests:** `documentosPiezas`, `test_documentos_tablas`; pictures at 412 and 1440 px, before and after (qc-proof).
+- **Settings and own shops:** nothing to switch on; no migration. Rollback: revert.
+
 ## 2026-12-22 — A person has a page of their own, led by their week, and every record opens on the page that owns it (lane fichas-propias, with doco; not deployed)
 
 - **Why:** Marco: an employee is too important for a generic page. Documentos opened an Employee, a customer, a supplier or a project as a plain list of fields, although each has its own page; and Equipo's person page led with «No tiene días de vacaciones» and seven equal rows.

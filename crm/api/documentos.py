@@ -1255,6 +1255,13 @@ _MACHINE_ID = re.compile(r"^(?=.*\d)[A-Za-z0-9]+[-_.][A-Za-z0-9_.-]{10,}$")
 _DATOS_WORDS = {"Gender", "Employment Type", "Salutation"}
 
 
+def _is_json(text) -> bool:
+	try:
+		return isinstance(json.loads(text), dict | list)
+	except ValueError:
+		return False
+
+
 def _data_fields(doc, skip=()):
 	"""Datos: fields with a value, labelled in the worker's language, by meta order."""
 	out = []
@@ -1287,6 +1294,9 @@ def _data_fields(doc, skip=()):
 		if df.fieldtype == "Link" and df.options in _DATOS_LINK_SKIP:
 			continue
 		if df.fieldtype == "Data" and isinstance(value, str) and _MACHINE_ID.match(value) and not df.options:
+			continue
+		# What a program wrote for itself («[[1.0, 80.0]]», «{"fecha": …}»).
+		if isinstance(value, str) and value[:1] in ("[", "{") and _is_json(value):
 			continue
 		row = {
 			"fieldname": df.fieldname,
@@ -1335,6 +1345,8 @@ def _header_fields(display):
 
 
 def _items(doc):
+	if doc.doctype == "Serial and Batch Bundle":
+		return None  # one product; its rows are the serials (documentos_tablas)
 	table = None
 	for df in doc.meta.get_table_fields():
 		if df.fieldname == "items" or frappe.get_meta(df.options).has_field("item_code"):
@@ -1378,8 +1390,14 @@ def _taxes(doc):
 	]
 
 
+# ERPNext names these by a hash whatever their naming rule says.
+_HASHED = frozenset({"GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"})
+
+
 def _random_name(meta) -> bool:
 	"""True when the doctype names its records at random (ToDo's «t68pjubv9e»)."""
+	if meta.name in _HASHED:
+		return True
 	rule = (meta.autoname or "").strip().lower()
 	return rule in ("hash", "uuid") or meta.get("naming_rule") == "Random"
 
@@ -2076,15 +2094,22 @@ def record(doctype: str, name: str):
 
 
 def _bundle(doc):
+	from crm.api import costs, documentos_tablas
+
 	meta = doc.meta
 	doc.apply_fieldlevel_read_permissions()
+	costs.strip(doc)
 	totals = {f: doc.get(f) for f in _TOTAL_FIELDS if meta.has_field(f) and doc.get(f) not in (None, "")}
 	return {
 		"doctype": doc.doctype,
 		"name": doc.name,
 		"label": _(doc.doctype),
 		"submittable": bool(meta.is_submittable),
-		"items": _items(doc),
+		"items": (items := _items(doc)),
+		# A curated page draws its own; any other type shows every table it has.
+		"tables": []
+		if DISPLAY.get(doc.doctype)
+		else documentos_tablas.tables(doc, skip={items["fieldname"]} if items else ()),
 		"taxes": _taxes(doc),
 		"totals": totals,
 		# Shell D12: the record shows its approval steps only when a Workflow is active.

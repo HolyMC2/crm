@@ -217,6 +217,11 @@
               :docstatus="record.header.docstatus"
               :owed-label="profile.owedLabel"
             />
+            <TablasPanel
+              v-else-if="key === 'tablas'"
+              :tables="record.tables || []"
+              :currency="currency"
+            />
             <DatosList
               v-else-if="key === 'datos'"
               :fields="record.fields"
@@ -468,6 +473,10 @@ const AssignSheet = defineAsyncComponent(
 const PrintSheet = defineAsyncComponent(
   () => import('@/components/documentos/PrintSheet.vue'),
 )
+// Only a type without a page of its own has tables to draw.
+const TablasPanel = defineAsyncComponent(
+  () => import('@/components/documentos/tablas/TablasPanel.vue'),
+)
 const EditSheet = defineAsyncComponent(
   () => import('@/components/documentos/EditSheet.vue'),
 )
@@ -554,7 +563,9 @@ const currency = computed(
 )
 const sections = computed(() => profile.value?.sections || [])
 const mainSections = computed(() =>
-  sections.value.filter((key) => ['items', 'totals', 'datos'].includes(key)),
+  sections.value.filter((key) =>
+    ['items', 'totals', 'tablas', 'datos'].includes(key),
+  ),
 )
 const overdue = computed(() => {
   const h = record.value?.header

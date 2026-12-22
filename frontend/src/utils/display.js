@@ -502,6 +502,28 @@ const STATUS_IN = {
     'in progress': ['En seguimiento', 'info'],
     closed: ['Cerrada', 'neutral'],
   },
+  // A day of work (Attendance, Shift Assignment, Leave Application).
+  dia: {
+    present: ['Asistió', 'success'],
+    absent: ['Faltó', 'danger'],
+    'on leave': ['Con permiso', 'info'],
+    'half day': ['Medio día', 'warning'],
+    'work from home': ['Trabajó desde casa', 'success'],
+    active: ['Vigente', 'success'],
+    inactive: ['Terminado', 'neutral'],
+    open: ['Por decidir', 'warning'],
+    approved: ['Aprobado', 'success'],
+    rejected: ['Rechazado', 'danger'],
+    cancelled: ['Cancelado', 'neutral'],
+  },
+  // A Bank Transaction: whether a document explains it.
+  banco: {
+    unreconciled: ['Sin explicar', 'warning'],
+    reconciled: ['Explicado', 'success'],
+    settled: ['Explicado', 'success'],
+    pending: ['En camino', 'neutral'],
+    cancelled: ['Cancelado', 'neutral'],
+  },
   // A Serial No: one unit and where it is.
   serie: {
     active: ['En existencia', 'success'],

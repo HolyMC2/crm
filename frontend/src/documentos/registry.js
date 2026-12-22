@@ -218,6 +218,8 @@ const HANDOFF = {
   Project: { module: 'proyectos', to: at('/proyectos') },
   'Warranty Claim': { module: 'garantias', to: at('/garantias') },
   'CRM Deal': { module: 'ventas', to: at('/deals') },
+  'Expense Claim': { module: 'gastos', to: at('/gastos/gasto') },
+  'Quality Feedback': { module: 'encuestas', to: at('/encuestas') },
   // Everyone the shop deals with: customer, supplier, contact, company, lead.
   ...Object.fromEntries(
     Object.entries(sourceSlugs).map(([doctype, source]) => [

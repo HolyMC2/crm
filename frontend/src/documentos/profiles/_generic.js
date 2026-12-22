@@ -101,7 +101,15 @@ export const genericProfile = {
     { value: 'modified desc', label: 'Modificados recientemente' },
   ],
   // Record sections in order; profiles may drop or reorder them.
-  sections: ['items', 'totals', 'datos', 'conexiones', 'actividad', 'archivos'],
+  sections: [
+    'items',
+    'totals',
+    'tablas',
+    'datos',
+    'conexiones',
+    'actividad',
+    'archivos',
+  ],
 
   /** One list row: title (never the ID), one useful line, trailing amount or date, status. */
   row(row, { doctype, submittable = true } = {}) {

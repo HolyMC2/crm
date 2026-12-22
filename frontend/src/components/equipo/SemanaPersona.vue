@@ -169,6 +169,8 @@ import {
 const props = defineProps({
   // get_week's answer, its `minute` moved on by the page's clock
   week: { type: Object, required: true },
+  // the day it opens on (a record's own); today otherwise
+  day: { type: String, default: '' },
   canAssign: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
 })
@@ -177,7 +179,12 @@ const emit = defineEmits(['move', 'assign'])
 const picked = ref('')
 watch(
   () => props.week.period.start,
-  () => (picked.value = openingDay(props.week.days, props.week.today)),
+  () => {
+    const own = props.week.days.some((row) => row.date === props.day)
+    picked.value = own
+      ? props.day
+      : openingDay(props.week.days, props.week.today)
+  },
   { immediate: true },
 )
 
