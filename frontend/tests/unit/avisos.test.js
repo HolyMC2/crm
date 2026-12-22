@@ -53,7 +53,8 @@ vi.mock('frappe-ui', async (importOriginal) =>
       avisos: async () => {
         const { h } = await import('vue')
         return {
-          call: vi.fn(),
+          // answers by itself: a write's follow-up read can run after its case ended
+          call: vi.fn(() => Promise.resolve(null)),
           Dropdown: {
             setup:
               (props, { slots }) =>
