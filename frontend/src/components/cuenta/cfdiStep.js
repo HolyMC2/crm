@@ -3,8 +3,8 @@
 // It buys the CFDI add-on with Mi cuenta's own sheets and payment door, saves
 // the RFC through the setup app, and reads Boat's delivery again until the
 // business has its key. Only the owner's tap on the sheet's button buys; the
-// retry after a missing RFC names no package and is sent only for an add-on
-// Boat has just answered as on, which Boat takes as the same purchase.
+// retry after a missing RFC goes as a retry, which Boat refuses when the add-on
+// is no longer on.
 import { computed, ref, shallowRef } from 'vue'
 import {
   caminoView,
@@ -244,7 +244,7 @@ export function createCfdiStep({
     sheet.value = 'confirm'
   }
 
-  /** The purchase waited for the RFC: save it when asked, read the account, and send the same purchase again when it is still on and still waiting. */
+  /** The purchase waited for the RFC: save it when asked, read the account, and ask for the delivery again when it is still on and still waiting. Turned off meanwhile, Boat changes nothing and the step offers the purchase again, with its price. */
   async function retry(rfc = '') {
     await alone(async () => {
       if (rfc && !(await saveRfc(rfc))) return
@@ -256,9 +256,17 @@ export function createCfdiStep({
         again.addon.delivery?.next !== 'rfc'
       )
         return
-      const out = await door.value.toggleAddon(again.addon, 'activate')
+      const out = await door.value.toggleAddon(again.addon, 'retry')
       take()
-      if (!out.ok) error.value = out.error || ''
+      if (!out.ok)
+        error.value =
+          out.reason === 'changed'
+            ? __(
+                'Electronic invoicing was turned off; turn it on again to continue.',
+                null,
+                'Cuenta',
+              )
+            : out.error || door.value.paymentActionReason.value
       restart()
     })
     await settle()

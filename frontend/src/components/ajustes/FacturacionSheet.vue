@@ -147,7 +147,7 @@
                 />
                 <p
                   v-if="camino.price"
-                  class="num text-base text-ink-gray-9"
+                  class="text-base text-ink-gray-9"
                   data-fe-precio
                 >
                   {{ camino.price }}

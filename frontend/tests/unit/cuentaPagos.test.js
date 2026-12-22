@@ -796,6 +796,31 @@ describe('cuentaPagos', () => {
       })
     })
 
+    it('several taps on one add-on change send one request', async () => {
+      const ui = door({ toggle_addon: { status: 'Active' } })
+      const tap = () =>
+        ui.toggleAddon({ service_key: 'cfdi_timbres' }, 'activate')
+      const answers = await Promise.all([tap(), tap(), tap()])
+      expect(answers.map((out) => out.ok)).toEqual([true, false, false])
+      expect(ui.calls).toHaveLength(1)
+    })
+
+    it('an add-on change Boat refuses is not a success, and the account is read again', async () => {
+      const ui = door({
+        toggle_addon: { ok: false, reason: 'changed', message: 'Ya no está.' },
+      })
+      expect(
+        await ui.toggleAddon({ service_key: 'cfdi_timbres' }, 'retry'),
+      ).toEqual({ ok: false, reason: 'changed', error: 'Ya no está.' })
+      expect(ui.calls).toEqual([
+        {
+          method: 'toggle_addon',
+          params: { service_key: 'cfdi_timbres', action: 'retry' },
+        },
+      ])
+      expect(ui.reads.at(-1).method).toBe('bootstrap')
+    })
+
     it('a plan change is a request; a reply with a checkout leaves for it', async () => {
       const ui = door({
         request_plan: {

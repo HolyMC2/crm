@@ -36,6 +36,7 @@ export function cfdiRow(boot) {
 export function inProgress(row) {
   if (!row?.active) return false
   const { state, next } = row.addon.delivery || {}
+  if (!state) return false
   return next !== 'rfc' && next !== 'support' && state !== 'failed'
 }
 
@@ -117,7 +118,12 @@ const lockedRfc = () =>
   })
 
 function bought(row, negocio, paused) {
-  const delivery = row.addon.delivery || {}
+  const { delivery } = row.addon
+  // Boat keeps no account of it: it starts with the daily run, and asking again shows nothing new.
+  if (!delivery?.state)
+    return screen('en_marcha', 'neutral', {
+      text: t('Your invoicing is being turned on; look again here tomorrow.'),
+    })
   if (delivery.next === 'rfc') {
     if (!rfcProblem(negocio.rfc))
       return screen('rfc_listo', 'next', {

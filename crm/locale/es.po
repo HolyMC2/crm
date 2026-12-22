@@ -64103,3 +64103,13 @@ msgstr "Tu facturación electrónica todavía no está conectada."
 msgctxt "Cuenta"
 msgid "It did not go through. Try again."
 msgstr "No se pudo. Intenta de nuevo."
+
+#: frontend/src/components/cuenta/cfdiStep.js
+msgctxt "Cuenta"
+msgid "Electronic invoicing was turned off; turn it on again to continue."
+msgstr "La facturación electrónica se apagó; actívala de nuevo para continuar."
+
+#: frontend/src/components/ajustes/facturacionCamino.js
+msgctxt "Facturación electrónica"
+msgid "Your invoicing is being turned on; look again here tomorrow."
+msgstr "Tu facturación se está activando; vuelve a revisar aquí mañana."

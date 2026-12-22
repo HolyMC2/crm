@@ -836,8 +836,9 @@ describe('facturacion', () => {
         null,
       ],
       ['preparando', { boot: sold('ready', 'Listo para usarse') }, null],
-      // An older Boat says nothing of the delivery.
-      ['preparando', { boot: account({ active: true }) }, null],
+      // Boat says nothing of the delivery (an older one): no spinner, no button.
+      ['en_marcha', { boot: account({ active: true }) }, null],
+      ['en_marcha', { boot: account({ active: true, delivery: {} }) }, null],
       [
         'en_espera',
         { boot: sold('blocked', 'En espera; seguimos intentando') },
@@ -914,8 +915,7 @@ describe('facturacion', () => {
         expect(view.state).toBe(name)
         expect(view.action).toEqual(key ? { key, label } : null)
         // A state without a button is one that moves by itself or is not this person's.
-        if (!key && !['solo_dueno', 'cargando'].includes(name))
-          expect(view.waiting).toBe(true)
+        expect(view.waiting).toBe(['preparando', 'en_espera'].includes(name))
         expect(Boolean(view.text) || Boolean(view.price)).toBe(
           name !== 'cargando',
         )
@@ -943,7 +943,13 @@ describe('facturacion', () => {
     })
 
     // The step over a Boat of its own: what each call answers, and a clock moved by hand.
-    function bench({ boots, negocio = WITH_RFC, arrived = async () => false }) {
+    function bench({
+      boots,
+      negocio = WITH_RFC,
+      arrived = async () => false,
+      answer = { status: 'Active' },
+      save = async (values) => ({ ...negocio, rfc: values.rfc }),
+    }) {
       const calls = []
       let at = 0
       const timers = {
@@ -972,7 +978,7 @@ describe('facturacion', () => {
           },
           mutate: async (fn, params) => {
             calls.push([fn, params])
-            return { status: 'Active' }
+            return answer
           },
           seam: async (fn, params) => {
             calls.push([fn, params])
@@ -983,7 +989,7 @@ describe('facturacion', () => {
           load: async () => negocio,
           save: async (values) => {
             calls.push(['guardar', values])
-            return { ...negocio, rfc: values.rfc }
+            return save(values)
           },
         },
         timers,
@@ -1030,6 +1036,17 @@ describe('facturacion', () => {
       await step.buy()
       expect(step.sheet.value).toBe('')
       expect(calls).toHaveLength(1)
+      step.dispose()
+    })
+
+    it('the step itself sends one purchase for several taps, whatever the payment door does', async () => {
+      const { step } = bench({ boots: [account({}), QUEUED] })
+      await step.start()
+      await step.buy()
+      const toggleAddon = vi.fn(async () => ({ ok: true }))
+      step.door.value.toggleAddon = toggleAddon
+      await Promise.all([step.confirmed(), step.confirmed(), step.confirmed()])
+      expect(toggleAddon).toHaveBeenCalledTimes(1)
       step.dispose()
     })
 
@@ -1090,6 +1107,104 @@ describe('facturacion', () => {
       }
     })
 
+    it('a delivery Boat says nothing of reads as under way until tomorrow, and is not asked for again', async () => {
+      const arrived = vi.fn(async () => false)
+      const { step, calls, timers, page, listeners } = bench({
+        boots: [account({}), account({ active: true })],
+        arrived,
+      })
+      await step.start()
+      await step.buy()
+      await step.confirmed()
+      expect(step.view.value).toMatchObject({
+        state: 'en_marcha',
+        text: 'Your invoicing is being turned on; look again here tomorrow.',
+        waiting: false,
+        action: null,
+      })
+      expect(timers.last()).toBeUndefined()
+      page.hidden = false
+      listeners.visibilitychange()
+      await step.retry()
+      expect(calls).toHaveLength(1)
+      // The key may be here already: asked once a read, never in a loop.
+      expect(arrived).toHaveBeenCalledTimes(2)
+      step.dispose()
+    })
+
+    it('a retry Boat refuses says so in one sentence, with the priced purchase again', async () => {
+      const { step, calls } = bench({
+        boots: [NEEDS_RFC, NEEDS_RFC, account({})],
+        answer: { ok: false, reason: 'changed', message: 'Ya no está activo.' },
+      })
+      await step.start()
+      await step.retry()
+      expect(calls).toEqual([
+        ['toggle_addon', { service_key: 'cfdi_timbres', action: 'retry' }],
+      ])
+      expect(step.error.value).toBe(
+        'Electronic invoicing was turned off; turn it on again to continue.',
+      )
+      expect(step.view.value).toMatchObject({
+        state: 'activar',
+        price: 'From $149 a month',
+        action: { key: 'buy' },
+      })
+      expect(step.sheet.value).toBe('')
+      await step.buy()
+      expect(step.confirm.value.verb).toBe('Turn on for $149 a month')
+      expect(calls).toHaveLength(1)
+      step.dispose()
+    })
+
+    it('a retry while the account is on hold says why', async () => {
+      const { step, calls } = bench({
+        boots: [
+          {
+            ...NEEDS_RFC,
+            payment_state: {
+              status: 'provisioning',
+              authoritative: true,
+              invoices: {},
+            },
+          },
+        ],
+      })
+      await step.start()
+      await step.retry()
+      expect(calls).toEqual([])
+      expect(step.error.value).toBeTruthy()
+      expect(step.error.value).toBe(step.door.value.paymentActionReason.value)
+      step.dispose()
+    })
+
+    it('a refused RFC sends no retry, even when the business already had a valid one', async () => {
+      const { step, calls } = bench({
+        boots: [NEEDS_RFC],
+        save: async () => {
+          throw new Error('no')
+        },
+      })
+      await step.start()
+      await step.retry(RFC)
+      await step.buy(RFC)
+      expect(calls.map(([fn]) => fn)).toEqual(['guardar', 'guardar'])
+      expect(step.error.value).toBeTruthy()
+      step.dispose()
+
+      const first = bench({
+        boots: [account({})],
+        save: async () => {
+          throw new Error('no')
+        },
+      })
+      await first.step.start()
+      await first.step.buy(RFC)
+      expect(first.step.sheet.value).toBe('')
+      expect(first.step.error.value).toBeTruthy()
+      first.step.dispose()
+    })
+
     it('the retry after the RFC names no package and is sent once, only for an add-on still on and still waiting for it', async () => {
       const { step, calls } = bench({
         boots: [NEEDS_RFC, NEEDS_RFC, QUEUED],
@@ -1100,7 +1215,7 @@ describe('facturacion', () => {
       await Promise.all([step.retry(RFC), step.retry(RFC)])
       expect(calls).toEqual([
         ['guardar', { rfc: RFC }],
-        ['toggle_addon', { service_key: 'cfdi_timbres', action: 'activate' }],
+        ['toggle_addon', { service_key: 'cfdi_timbres', action: 'retry' }],
       ])
       expect(step.view.value.state).toBe('preparando')
       step.dispose()

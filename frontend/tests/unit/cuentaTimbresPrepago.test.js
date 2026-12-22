@@ -319,6 +319,34 @@ describe('TimbresSheet & CuentaTienda prepaid 1-year CFDI stamps UI', () => {
     expect(document.querySelector('[data-testid="timbres-modo"]')).toBeNull()
   })
 
+  it('offers no prepaid packs while CFDI is being turned on, only the monthly packages', async () => {
+    state.seam.mockImplementation(async (method) =>
+      method === 'stamp_package_quote' ? MONTHLY_HELD : packQuote(),
+    )
+    for (const turningOn of [false, true]) {
+      const boot = makeBoot(['stamp_packs', 'stamp_packages'])
+      mountComponent(TimbresSheet, {
+        door: readyDoor(boot),
+        open: true,
+        debounceMs: 0,
+        turningOn,
+        initialMode: 'packs',
+      })
+      await flush()
+      expect(
+        Boolean(document.querySelector('[data-testid="timbres-modo"]')),
+      ).toBe(!turningOn)
+      const asked = state.seam.mock.calls.map(([method]) => method)
+      expect(asked).toContain(
+        turningOn ? 'stamp_package_quote' : 'stamp_pack_quote',
+      )
+      if (turningOn) expect(asked).not.toContain('stamp_pack_quote')
+      app.unmount()
+      root.remove()
+      state.seam.mockClear()
+    }
+  })
+
   it('supports presets, free custom quantity live quote, wallet purchase and idempotent retry', async () => {
     state.seam.mockImplementation(async (method, payload) => {
       if (method === 'stamp_pack_quote') return packQuote(payload?.qty || 50)

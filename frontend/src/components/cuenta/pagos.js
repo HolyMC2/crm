@@ -877,11 +877,13 @@ export function createPagos({
 
   /**
    * Mi plan's toggleAddon: Boat records the change; the account is read again.
-   * @returns {Promise<{ok: boolean, note?: string, error?: string}>}
+   * A «retry» runs again the delivery of an add-on that is on; Boat refuses it
+   * for one that is not, so it never buys.
+   * @returns {Promise<{ok: boolean, note?: string, reason?: string, error?: string}>}
    */
   async function toggleAddon(addon, action) {
     if (paymentActionsBlocked() || !addon?.service_key) return { ok: false }
-    if (!['activate', 'cancel'].includes(action)) return { ok: false }
+    if (!['activate', 'cancel', 'retry'].includes(action)) return { ok: false }
     busy.value = 'addon:' + addon.service_key
     try {
       const out = await mutate('toggle_addon', {
@@ -891,6 +893,15 @@ export function createPagos({
       if (followCheckout(out)) return { ok: true }
       busy.value = ''
       await load()
+      if (out?.ok === false)
+        return {
+          ok: false,
+          reason: out.reason || '',
+          error: errorText(
+            { messages: [out.message] },
+            t('We could not change the add-on. Try again.'),
+          ),
+        }
       return { ok: true, note: typeof out?.note === 'string' ? out.note : '' }
     } catch (e) {
       return {
