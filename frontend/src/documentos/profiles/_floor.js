@@ -169,16 +169,18 @@ export function floorProfile(meta, { statusKind = '', people = false } = {}) {
     /** The row: the name, its state and the cells Desk lists; the moment or amount at the end. */
     row(row, { doctype, now = new Date() } = {}) {
       const status = docStatus(row, { submittable })
-      const cells = columns
-        .map((col) => cellText(col, row, { now }))
-        .filter(Boolean)
+      const name = titleOf(row, doctype)
+      // A list field that says the title again (a serial's product) says nothing.
+      const cells = [
+        ...new Set(columns.map((col) => cellText(col, row, { now }))),
+      ]
+        .filter((cell) => cell && cell !== name)
         .slice(0, MAX_CELLS)
       const when = dateText(meta?.date, row.date, { now })
       const amount =
         row.amount != null
           ? formatMoney(row.amount, row.currency || tenantCurrency())
           : ''
-      const name = titleOf(row, doctype)
       // The ID only when the row has nothing else to say under the name.
       const number =
         !people && !cells.length && looksLikeId(row.name) && name !== row.name

@@ -7,6 +7,7 @@ import {
   whereNow,
 } from '@/components/documentos/serie/serie'
 import { loadProfile } from '@/documentos/profiles'
+import { floorProfile } from '@/documentos/profiles/_floor'
 
 vi.mock('vue-router', async (importOriginal) => {
   const { h } = await import('vue')
@@ -156,6 +157,48 @@ describe('un número de serie', () => {
     expect(rows.map((r) => r.tagName)).toEqual(['A', 'A', 'A', 'DIV'])
     expect(rows[0].getAttribute('href')).toBe('/taller/orders/RO-1')
     expect(rows[1].dataset.to).toBe('/documentos/facturas/ACC-SINV-1')
+  })
+})
+
+describe('when its life cannot be read', () => {
+  it('says so in plain words and offers to try again', async () => {
+    server.call.mockRejectedValue(new Error("No module named 'crm.api.x'"))
+    const Panel = (await import('@/components/documentos/serie/SeriePanel.vue'))
+      .default
+    const root = await mount(Panel, { name: '3531', record: { doc: {} } })
+    const alert = root.querySelector('[role="alert"]')
+    expect(alert.textContent).toMatch(/^\s*No se pudo leer su historia/)
+    expect(alert.textContent).not.toContain('module')
+    server.call.mockResolvedValue({ events: VIDA })
+    alert.querySelector('button').click()
+    for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r))
+    expect(root.querySelector('[data-testid="serie-vida"]')).not.toBeNull()
+  })
+})
+
+describe('their lists', () => {
+  it('never say the title twice', () => {
+    const field = (fieldname) => ({ fieldname, label: '', fieldtype: 'Data' })
+    const row = floorProfile(
+      {
+        title: ['item_name'],
+        columns: ['serial_no', 'item_code', 'item_name'].map(field),
+      },
+      { statusKind: 'serie' },
+    ).row({
+      name: '3531',
+      title: 'Samsung A17',
+      status: 'Delivered',
+      fields: {
+        serial_no: 'SN 3531',
+        item_code: 'Samsung A17',
+        item_name: 'Samsung A17',
+      },
+    })
+    expect(row).toMatchObject({
+      title: 'Samsung A17',
+      subtitle: 'Vendida · SN 3531',
+    })
   })
 })
 

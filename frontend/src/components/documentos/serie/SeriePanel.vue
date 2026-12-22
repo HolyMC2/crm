@@ -56,7 +56,6 @@ import { computed, ref, watch } from 'vue'
 import { call } from 'frappe-ui'
 import { KpiGrid, KpiTile, ListRow } from '@/components/ui'
 import { shellBoot } from '@/composables/muelleShell'
-import { errorText } from '@/documentos/api'
 import { documentRoute } from '@/documentos/registry'
 import { formatDate } from '@/utils/display'
 import { daysToSell, eventView, whereNow } from './serie'
@@ -77,8 +76,8 @@ async function load() {
       name: props.name,
     })
     if (ticket === asked) events.value = answer?.events || []
-  } catch (e) {
-    if (ticket === asked) error.value = errorText(e)
+  } catch {
+    if (ticket === asked) error.value = 'No se pudo leer su historia.'
   }
 }
 watch(
