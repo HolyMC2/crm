@@ -362,7 +362,15 @@
             {{ money(plan.total, plan.currency) }}
           </p>
           <p class="truncate text-sm text-ink-gray-6">
-            {{ __('{0} pieces', [piecesShown], 'Surtido') }}
+            {{
+              plan.total_on_top
+                ? __(
+                    '{0} pieces, {1} with tax and shipping',
+                    [piecesShown, money(plan.total_on_top, plan.currency)],
+                    'Surtido',
+                  )
+                : __('{0} pieces', [piecesShown], 'Surtido')
+            }}
           </p>
         </div>
         <button

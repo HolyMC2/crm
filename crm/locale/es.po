@@ -45285,6 +45285,10 @@ msgctxt "Surtido"
 msgid "{0} models"
 msgstr "{0} modelos"
 
+msgctxt "Surtido"
+msgid "{0} pieces, {1} with tax and shipping"
+msgstr "{0} piezas, {1} con impuesto y envío"
+
 #: frontend/src/pages/CompraPlan.vue
 msgctxt "Surtido"
 msgid "the supplier quotes it"
