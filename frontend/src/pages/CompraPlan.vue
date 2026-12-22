@@ -893,7 +893,7 @@ onBeforeUnmount(() => {
     display: grid;
     /* model | year | on hand | used | order | after | price | total */
     grid-template-columns: minmax(12rem, 1fr) 3.5rem 3.5rem 4rem 7.5rem 4rem 6.5rem 6.5rem;
-    align-items: center;
+    align-items: start;
     padding-left: 0.75rem;
     padding-right: 0.75rem;
   }
