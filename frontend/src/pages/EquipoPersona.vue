@@ -1,51 +1,62 @@
 <template>
-  <!-- A person on the team (Shell look, record-header): the bar names them
-       with their state and puesto; the island reaches them, the bolt holds
-       the next steps and «⋯» every tool. The hero is the vacation request
-       this page was opened for with its one decision, or else their days
-       left and access. Then their week, their requests and Actividad. -->
+  <!-- A person on the team. The bar names them (photo, state, job); the island
+       reaches them, the bolt holds the next steps and «⋯» every tool. The hero
+       is their week: where they are now and seven days of plan against clock.
+       Then what they are owed, their hours, goals and vacation as doors, how
+       they are doing, their data, and in the side column what the shop decided
+       for them. A vacation request the page was opened for leads, with its
+       one decision. -->
   <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
     <AppBar
       island
       :back="true"
       :back-label="__('Back to Equipo')"
-      :title="person ? shownName : ''"
+      :title="shown ? shownName : ''"
       :bell="isPhone"
+      :loading="!!shown && !person"
       @back="onBack"
     >
-      <template v-if="person" #title>
-        <!-- Name, then the state chip with the job title, then the company on
-             its own line: each wraps, none is cut to «Grupo …». -->
-        <div class="flex min-h-12 min-w-0 flex-col justify-center px-3 py-1.5">
-          <span
-            class="title-face line-clamp-2 break-words text-xl font-semibold leading-tight [text-wrap:balance]"
-            data-appbar-title
-            >{{ shownName }}</span
-          >
-          <span
-            v-if="chip || kindLines.length"
-            class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5"
-          >
-            <StatusChip
-              v-if="chip"
-              :label="chip.label"
-              :tone="chip.tone"
-              data-testid="equipo-status"
-            />
+      <template v-if="shown" #title>
+        <div class="flex min-h-12 min-w-0 items-center gap-3 px-3 py-1.5">
+          <img
+            v-if="shown.image"
+            :src="shown.image"
+            alt=""
+            class="size-11 flex-none rounded-full object-cover"
+          />
+          <!-- Name, then the state chip with the job title, then the company
+               on its own line: each wraps, none is cut to «Grupo …». -->
+          <div class="flex min-w-0 flex-col justify-center">
             <span
-              v-if="kindLines[0]"
+              class="title-face line-clamp-2 break-words text-xl font-semibold leading-tight [text-wrap:balance]"
+              data-appbar-title
+              >{{ shownName }}</span
+            >
+            <span
+              v-if="chip || kindLines.length"
+              class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5"
+            >
+              <StatusChip
+                v-if="chip"
+                :label="chip.label"
+                :tone="chip.tone"
+                data-testid="equipo-status"
+              />
+              <span
+                v-if="kindLines[0]"
+                class="min-w-0 break-words text-sm leading-tight text-ink-gray-6"
+                data-testid="equipo-kind"
+                >{{ kindLines[0] }}</span
+              >
+            </span>
+            <span
+              v-for="line in kindLines.slice(1)"
+              :key="line"
               class="min-w-0 break-words text-sm leading-tight text-ink-gray-6"
               data-testid="equipo-kind"
-              >{{ kindLines[0] }}</span
+              >{{ line }}</span
             >
-          </span>
-          <span
-            v-for="line in kindLines.slice(1)"
-            :key="line"
-            class="min-w-0 break-words text-sm leading-tight text-ink-gray-6"
-            data-testid="equipo-kind"
-            >{{ line }}</span
-          >
+          </div>
         </div>
       </template>
       <template #actions>
@@ -157,9 +168,10 @@
             </div>
           </div>
 
-          <!-- The hero: the request it was opened for and its one decision;
-               else the days they have left. -->
+          <!-- What waits for an answer: the request it was opened for, or a
+               site without the staff module. -->
           <section
+            v-if="!person.hr || current"
             class="flex flex-col gap-2 px-4"
             :aria-label="__('Next step', null, 'Compras')"
             data-testid="equipo-hero"
@@ -195,68 +207,18 @@
                 {{ vacationLine }}
               </p>
             </template>
-            <template v-else>
-              <p
-                class="title-face text-2xl font-semibold leading-tight text-ink-gray-9"
-              >
-                {{
-                  vacationLine || __('No vacation days assigned for this year.')
-                }}
-              </p>
-              <!-- Their time here, then the next anniversary on its own line
-                   (never «A · B» wrapping mid-phrase). -->
-              <p
-                v-if="vacation?.year !== undefined"
-                class="text-base text-ink-gray-7"
-                data-testid="equipo-service"
-              >
-                {{ serviceLine }}
-              </p>
-              <p
-                v-if="vacation?.next_anniversary"
-                class="text-base text-ink-gray-7"
-                data-testid="equipo-anniversary"
-              >
-                {{
-                  __('Next anniversary {0}: {1} days', [
-                    dayLabel(vacation.next_anniversary),
-                    vacation.next_days,
-                  ])
-                }}
-              </p>
-            </template>
-            <div
+            <PasosPersona
               v-if="nextSteps.length"
-              class="flex flex-wrap gap-2 pt-2"
-              data-testid="equipo-next"
-            >
-              <button
-                v-for="step in nextSteps"
-                :key="step.key"
-                type="button"
-                :class="['press', step.filled ? BTN.filled : BTN.tonal]"
-                :disabled="!!deciding"
-                :data-step="step.key"
-                @click="step.run()"
-              >
-                <span
-                  :class="[
-                    deciding === step.key
-                      ? 'lucide-loader-circle animate-spin'
-                      : step.icon,
-                    'size-5',
-                  ]"
-                  aria-hidden="true"
-                />
-                {{ step.label }}
-              </button>
-            </div>
+              class="pt-2"
+              :steps="nextSteps"
+              :busy="deciding"
+            />
             <div
               v-if="rejecting && current"
               class="space-y-2 rounded-6 bg-surface-gray-1 p-3"
               data-testid="equipo-reject"
             >
-              <FormControl
+              <Field
                 v-model="note"
                 type="textarea"
                 :label="__('Why it is not approved (they will see it)')"
@@ -290,86 +252,96 @@
             </div>
           </section>
 
-          <template v-if="person.hr">
-            <!-- Vacations: what carries over, the law's row, what is missing. -->
-            <section class="px-4" aria-labelledby="equipo-vacaciones">
-              <h2
-                id="equipo-vacaciones"
-                class="pb-1 text-base font-semibold text-ink-gray-9"
-              >
-                {{ __('Vacations', null, 'Equipo') }}
-              </h2>
-              <ul class="divide-y divide-outline-gray-1">
-                <li
-                  v-for="row in vacationRows"
-                  :key="row.key"
-                  class="flex min-h-14 items-center gap-3 py-2"
-                >
-                  <span
-                    class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-7"
-                    aria-hidden="true"
-                  >
-                    <span :class="[row.icon, 'size-5']" />
-                  </span>
-                  <span class="flex min-w-0 flex-1 flex-col">
-                    <span class="break-words text-base text-ink-gray-9">{{
-                      row.text
-                    }}</span>
-                  </span>
-                  <StatusChip
-                    v-if="row.chip"
-                    :label="row.chip.label"
-                    :tone="row.chip.tone"
-                  />
-                </li>
-              </ul>
-            </section>
+          <!-- Someone who left: how long they were here, and the access that
+               may still be open. -->
+          <p
+            v-if="stayLine"
+            class="title-face px-4 text-2xl font-semibold leading-tight text-ink-gray-9"
+            data-testid="equipo-estancia"
+          >
+            {{ stayLine }}
+          </p>
+          <SemanaPersona
+            v-else-if="week"
+            :week="week"
+            :can-assign="canAssign"
+            :busy="weekBusy"
+            data-testid="equipo-semana"
+            @move="moveWeek"
+            @assign="openShift"
+          />
+          <!-- Its place is held while it reads: nothing under it jumps. -->
+          <div
+            v-else-if="weekBusy"
+            class="mx-4 h-64 rounded-7 bg-surface-gray-1"
+            aria-hidden="true"
+          />
 
-            <!-- The week: each day's shift, and «Asignar turno» where none is set. -->
-            <section class="px-4" aria-labelledby="equipo-semana">
-              <h2
-                id="equipo-semana"
-                class="pb-1 text-base font-semibold text-ink-gray-9"
+          <KpiGrid v-if="tiles.length" class="px-4" data-testid="equipo-cifras">
+            <KpiTile
+              v-for="tile in tiles"
+              :key="tile.key"
+              :label="tile.label"
+              :value="tile.value"
+              :hint="tile.hint"
+              :to="tile.to"
+              :data-cifra="tile.key"
+            />
+          </KpiGrid>
+
+          <PersonaTrabajo
+            v-if="work"
+            :work="work"
+            :start="week?.period?.start || ''"
+          />
+
+          <!-- What their vacation still lacks: the leave type, days carried,
+               the law's row. The balance is a figure above. -->
+          <ListGroup
+            v-if="person.hr && vacationRows.length"
+            class="mx-4"
+            data-testid="equipo-vacaciones"
+          >
+            <div
+              v-for="row in vacationRows"
+              :key="row.key"
+              class="flex min-h-14 items-center gap-3 px-4 py-2"
+            >
+              <span
+                :class="[row.icon, 'size-5 flex-none text-ink-gray-7']"
+                aria-hidden="true"
+              />
+              <span
+                class="min-w-0 flex-1 break-words text-base text-ink-gray-9"
+                >{{ row.text }}</span
               >
-                {{ __('This week', null, 'Equipo') }}
-              </h2>
-              <ul class="divide-y divide-outline-gray-1">
-                <li
-                  v-for="day in person.week || []"
-                  :key="day.date"
-                  class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2"
-                >
-                  <span class="min-w-0 flex-1">
-                    <span class="block text-base text-ink-gray-9">{{
-                      day.label
-                    }}</span>
-                    <span
-                      v-if="dayLine(day)"
-                      class="block break-words text-sm text-ink-gray-6"
-                      >{{ dayLine(day) }}</span
-                    >
-                  </span>
-                  <StatusChip
-                    :label="weekLabel(day.status)"
-                    :tone="TONE[weekTheme(day.status)]"
-                  />
-                  <button
-                    v-if="day.status === 'sin_confirmar' && canAssign"
-                    type="button"
-                    class="press flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-8 [@media(hover:hover)]:hover:bg-surface-gray-3"
-                    :aria-label="`${__('Assign shift')} · ${day.label}`"
-                    :title="__('Assign shift')"
-                    @click="openShift(day.date)"
-                  >
-                    <span
-                      class="lucide-calendar-plus size-5"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </li>
-              </ul>
-            </section>
-          </template>
+              <StatusChip
+                v-if="row.chip"
+                :label="row.chip.label"
+                :tone="row.chip.tone"
+              />
+            </div>
+          </ListGroup>
+
+          <DatosList
+            v-if="kit.record.value"
+            :fields="kit.record.value.fields || []"
+            :hide="HIDDEN_DATA"
+            :boot="shellBoot"
+          >
+            <template v-if="canEdit" #action>
+              <button
+                type="button"
+                class="press flex size-11 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-8"
+                :aria-label="__('Edit their data', null, 'Equipo')"
+                :title="__('Edit their data', null, 'Equipo')"
+                data-testid="equipo-editar"
+                @click="openEdit"
+              >
+                <span class="lucide-pencil size-5" aria-hidden="true" />
+              </button>
+            </template>
+          </DatosList>
 
           <!-- «Errores»: for the owner or the encargado. -->
           <ErroresSection
@@ -377,540 +349,64 @@
             :errores="person.errores"
             :user="person.user"
             :name="shownName"
-            @update="(e) => (person.errores = e)"
+            @update="(e) => patch({ errores: e })"
           />
         </div>
 
         <aside class="flex min-w-0 flex-col gap-5 pt-5 lg:pt-4">
-          <!-- «Sueldo»: how much they earn, where their company's pay setup
-               has Muelle calculate or the aguinaldo on, for who may see pay. -->
-          <section
-            v-if="sueldoState !== 'off'"
-            class="px-4"
-            aria-labelledby="equipo-sueldo"
-            data-testid="equipo-sueldo"
+          <div class="flex flex-col gap-3 px-4">
+            <PersonaAjustes
+              :person="person"
+              :employee="props.employee"
+              :who="shownName"
+              @patch="patch"
+              @changed="load"
+            />
+            <PasosPersona
+              v-if="person.hr && !current && nextSteps.length"
+              :steps="nextSteps"
+              :busy="deciding"
+            />
+          </div>
+          <ListGroup
+            v-if="person.hr && person.requests?.length"
+            tag="ul"
+            class="mx-4"
+            :aria-label="__('Vacation requests')"
+            data-testid="equipo-solicitudes"
           >
-            <h2
-              id="equipo-sueldo"
-              class="pb-1 text-base font-semibold text-ink-gray-9"
-            >
-              {{ __('Pay', null, 'Equipo') }}
-            </h2>
-            <div class="flex min-h-14 items-center gap-3 py-2">
-              <span
-                class="min-w-0 flex-1 break-words text-base"
-                :class="
-                  sueldoState === 'error' ? 'text-ink-red-7' : 'text-ink-gray-9'
-                "
-                data-testid="equipo-sueldo-actual"
-                >{{
-                  sueldoState === 'error'
-                    ? __('Could not read their pay.', null, 'Equipo')
-                    : sueldoLine(sueldo)
-                }}</span
-              >
-              <button
-                type="button"
-                class="press flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-8 [@media(hover:hover)]:hover:bg-surface-gray-3"
-                :aria-label="sueldoAction"
-                :title="sueldoAction"
-                data-testid="equipo-sueldo-cambiar"
-                @click="sueldoState === 'error' ? loadSueldo() : openSueldo()"
-              >
-                <span
-                  :class="[
-                    sueldoState === 'error'
-                      ? 'lucide-refresh-cw'
-                      : sinSueldo(sueldo)
-                        ? 'lucide-plus'
-                        : 'lucide-pencil',
-                    'size-5',
-                  ]"
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
-            <p
-              aria-live="polite"
-              class="text-sm text-ink-green-8"
-              data-testid="equipo-sueldo-dicho"
-            >
-              {{ sueldoSaid }}
-            </p>
-          </section>
-          <!-- «Puede ver facturación»: the owner's switch for the «Mi Plan» role. -->
-          <section
-            v-if="person.billing"
-            class="px-4"
-            aria-labelledby="equipo-facturacion"
-            data-testid="equipo-facturacion"
-          >
-            <h2
-              id="equipo-facturacion"
-              class="pb-1 text-base font-semibold text-ink-gray-9"
-            >
-              {{ __('Billing', null, 'Equipo') }}
-            </h2>
-            <div class="flex min-h-14 items-center gap-3 py-2">
-              <label
-                for="equipo-facturacion-switch"
-                class="flex min-w-0 flex-1 flex-col"
-              >
-                <span class="text-base text-ink-gray-9">{{
-                  __('Can see billing')
-                }}</span>
-                <span class="text-sm text-ink-gray-6">{{
-                  __(
-                    'Sees the plan and the invoices, and pays; changes nothing else.',
-                  )
-                }}</span>
-              </label>
-              <AjustesSwitch
-                id="equipo-facturacion-switch"
-                :model-value="person.billing.on"
-                :label="__('Can see billing')"
-                :disabled="!person.billing.can_change || billingBusy"
-                :aria-describedby="
-                  person.billing.reason
-                    ? 'equipo-facturacion-motivo'
-                    : undefined
-                "
-                @update:model-value="setBilling"
+            <li v-for="r in person.requests" :key="r.name">
+              <ListRow
+                icon="lucide-calendar-days"
+                :title="r.label"
+                :subtitle="requestLine(r)"
+                :selected="current?.name === r.name"
+                @click="selectRequest(r.name)"
               />
-            </div>
-            <p
-              v-if="person.billing.reason"
-              id="equipo-facturacion-motivo"
-              class="text-sm text-ink-gray-6"
-            >
-              {{ person.billing.reason }}
-            </p>
-            <!-- The switch's answer stays beside it: on the phone the page's
-                 own notice is a screen away. -->
-            <p
-              v-if="billingSaid?.error"
-              role="alert"
-              class="text-sm text-ink-red-7"
-              data-testid="equipo-facturacion-dicho"
-            >
-              {{ billingSaid.text }}
-            </p>
-            <p
-              v-else
-              aria-live="polite"
-              class="text-sm text-ink-green-8"
-              data-testid="equipo-facturacion-dicho"
-            >
-              {{ billingSaid?.text }}
-            </p>
-          </section>
-          <!-- «Ve el dinero del negocio»: the owner's switch; off closes
-               Bancos, Resultados, Hoy's sales and every cost for this person. -->
-          <section
-            v-if="person.dinero"
-            class="px-4"
-            aria-labelledby="equipo-dinero"
-            data-testid="equipo-dinero"
-          >
-            <h2
-              id="equipo-dinero"
-              class="pb-1 text-base font-semibold text-ink-gray-9"
-            >
-              {{ __('Money', null, 'Equipo') }}
-            </h2>
-            <div class="flex min-h-14 items-center gap-3 py-2">
-              <label
-                for="equipo-dinero-switch"
-                class="flex min-w-0 flex-1 flex-col"
-              >
-                <span class="text-base text-ink-gray-9">{{
-                  __('Sees the money of the business')
-                }}</span>
-                <span class="text-sm text-ink-gray-6">{{
-                  __(
-                    'Bancos, Resultados, the sales of the day and costs. Off, they keep selling, buying and changing prices.',
-                  )
-                }}</span>
-              </label>
-              <AjustesSwitch
-                id="equipo-dinero-switch"
-                :model-value="person.dinero.on"
-                :label="__('Sees the money of the business')"
-                :disabled="!person.dinero.can_change || moneyBusy"
-                :aria-describedby="
-                  person.dinero.reason ? 'equipo-dinero-motivo' : undefined
-                "
-                @update:model-value="setMoney"
-              />
-            </div>
-            <p
-              v-if="person.dinero.reason"
-              id="equipo-dinero-motivo"
-              class="text-sm text-ink-gray-6"
-            >
-              {{ person.dinero.reason }}
-            </p>
-            <p
-              v-if="moneySaid?.error"
-              role="alert"
-              class="text-sm text-ink-red-7"
-              data-testid="equipo-dinero-dicho"
-            >
-              {{ moneySaid.text }}
-            </p>
-            <p
-              v-else
-              aria-live="polite"
-              class="text-sm text-ink-green-8"
-              data-testid="equipo-dinero-dicho"
-            >
-              {{ moneySaid?.text }}
-            </p>
-          </section>
-          <!-- «Tienda»: the shops this person works in and at what level
-               (doco get_person `tiendas`, owner only, on a tenant with
-               shops). Without a shop they read no stock and no prices. -->
-          <section
-            v-if="person.tiendas"
-            class="px-4"
-            aria-labelledby="equipo-tienda"
-            data-testid="equipo-tienda"
-          >
-            <h2
-              id="equipo-tienda"
-              class="pb-1 text-base font-semibold text-ink-gray-9"
-            >
-              {{ __('Shop', null, 'Equipo') }}
-            </h2>
-            <div class="flex min-h-14 items-center gap-3 py-2">
-              <ul
-                v-if="tiendaGrants.length"
-                class="flex min-w-0 flex-1 flex-col gap-2"
-                data-testid="equipo-tienda-actual"
-              >
-                <li
-                  v-for="g in tiendaGrants"
-                  :key="g.shop"
-                  class="flex min-w-0 flex-col"
-                  :data-tienda="g.shop"
-                >
-                  <span
-                    class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5"
-                  >
-                    <span
-                      class="break-words text-base text-ink-gray-9"
-                      data-tienda-nombre
-                      >{{ g.shop_label || g.shop }}</span
-                    >
-                    <StatusChip
-                      v-if="g.is_default"
-                      :label="__('Main', null, 'Equipo')"
-                      tone="neutral"
-                      data-testid="equipo-tienda-principal"
-                    />
-                  </span>
-                  <span class="text-sm text-ink-gray-6" data-tienda-nivel>{{
-                    shopLevelLabel(g.level)
-                  }}</span>
-                </li>
-              </ul>
-              <span
-                v-else-if="tiendaRegions.length"
-                class="min-w-0 flex-1 break-words text-base text-ink-gray-9"
-                data-testid="equipo-tienda-actual"
-                >{{
-                  __('Runs the region {0}', [
-                    tiendaRegions.map((r) => r.label).join(', '),
-                  ])
-                }}</span
-              >
-              <span
-                v-else-if="person.tiendas.can_change || !person.tiendas.reason"
-                class="min-w-0 flex-1 break-words text-base text-ink-gray-9"
-                data-testid="equipo-tienda-actual"
-                >{{ __('No shop: does not see stock or prices') }}</span
-              >
-              <button
-                v-if="person.tiendas.can_change"
-                type="button"
-                class="press flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-8 [@media(hover:hover)]:hover:bg-surface-gray-3"
-                :aria-label="tiendaAction"
-                :title="tiendaAction"
-                :aria-describedby="
-                  person.tiendas.reason ? 'equipo-tienda-motivo' : undefined
-                "
-                data-testid="equipo-tienda-cambiar"
-                @click="openTienda"
-              >
-                <span
-                  :class="[
-                    tiendaGrants.length ? 'lucide-pencil' : 'lucide-plus',
-                    'size-5',
-                  ]"
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
-            <p
-              v-if="person.tiendas.reason"
-              id="equipo-tienda-motivo"
-              class="text-sm text-ink-gray-6"
-            >
-              {{ person.tiendas.reason }}
-            </p>
-            <!-- The sheet's answer stays beside the row it changed. -->
-            <p
-              aria-live="polite"
-              class="text-sm text-ink-green-8"
-              data-testid="equipo-tienda-dicho"
-            >
-              {{ tiendaSaid }}
-            </p>
-          </section>
-          <!-- «Toma fotos de productos»: the owner's switch; on lets this
-               person add and change product photos without editing products. -->
-          <section
-            v-if="person.fotos"
-            class="px-4"
-            aria-labelledby="equipo-fotos"
-            data-testid="equipo-fotos"
-          >
-            <h2
-              id="equipo-fotos"
-              class="pb-1 text-base font-semibold text-ink-gray-9"
-            >
-              {{ __('Products', null, 'Equipo') }}
-            </h2>
-            <div class="flex min-h-14 items-center gap-3 py-2">
-              <label
-                for="equipo-fotos-switch"
-                class="flex min-w-0 flex-1 flex-col"
-              >
-                <span class="text-base text-ink-gray-9">{{
-                  __('Takes product photos')
-                }}</span>
-                <span class="text-sm text-ink-gray-6">{{
-                  __(
-                    'Adds and changes the photos of products, without editing the products or their prices.',
-                  )
-                }}</span>
-              </label>
-              <AjustesSwitch
-                id="equipo-fotos-switch"
-                :model-value="person.fotos.on"
-                :label="__('Takes product photos')"
-                :disabled="!person.fotos.can_change || photosBusy"
-                :aria-describedby="
-                  person.fotos.reason ? 'equipo-fotos-motivo' : undefined
-                "
-                @update:model-value="setPhotos"
-              />
-            </div>
-            <p
-              v-if="person.fotos.reason"
-              id="equipo-fotos-motivo"
-              class="text-sm text-ink-gray-6"
-            >
-              {{ person.fotos.reason }}
-            </p>
-            <p
-              v-if="photosSaid?.error"
-              role="alert"
-              class="text-sm text-ink-red-7"
-              data-testid="equipo-fotos-dicho"
-            >
-              {{ photosSaid.text }}
-            </p>
-            <p
-              v-else
-              aria-live="polite"
-              class="text-sm text-ink-green-8"
-              data-testid="equipo-fotos-dicho"
-            >
-              {{ photosSaid?.text }}
-            </p>
-          </section>
-          <!-- «Supervisa la caja»: the owner's switch; on gives the register's
-               supervisor role on top of the person's puesto. -->
-          <section
-            v-if="person.caja"
-            class="px-4"
-            aria-labelledby="equipo-caja"
-            data-testid="equipo-caja"
-          >
-            <h2
-              id="equipo-caja"
-              class="pb-1 text-base font-semibold text-ink-gray-9"
-            >
-              {{ __('Register', null, 'Equipo') }}
-            </h2>
-            <div class="flex min-h-14 items-center gap-3 py-2">
-              <label
-                for="equipo-caja-switch"
-                class="flex min-w-0 flex-1 flex-col"
-              >
-                <span class="text-base text-ink-gray-9">{{
-                  __('Supervises the register')
-                }}</span>
-                <span class="text-sm text-ink-gray-6">{{
-                  __(
-                    "Sees every cashier's sales, continues their tickets, closes their shift and authorizes what the register asks a supervisor for.",
-                  )
-                }}</span>
-              </label>
-              <AjustesSwitch
-                id="equipo-caja-switch"
-                :model-value="person.caja.on"
-                :label="__('Supervises the register')"
-                :disabled="!person.caja.can_change || registerBusy"
-                :aria-describedby="
-                  person.caja.reason ? 'equipo-caja-motivo' : undefined
-                "
-                @update:model-value="setRegister"
-              />
-            </div>
-            <p
-              v-if="person.caja.reason"
-              id="equipo-caja-motivo"
-              class="text-sm text-ink-gray-6"
-            >
-              {{ person.caja.reason }}
-            </p>
-            <p
-              v-if="registerSaid?.error"
-              role="alert"
-              class="text-sm text-ink-red-7"
-              data-testid="equipo-caja-dicho"
-            >
-              {{ registerSaid.text }}
-            </p>
-            <p
-              v-else
-              aria-live="polite"
-              class="text-sm text-ink-green-8"
-              data-testid="equipo-caja-dicho"
-            >
-              {{ registerSaid?.text }}
-            </p>
-          </section>
-          <!-- «Límites»: how far this person goes on their own (the discount at
-               the register…), from the apps that enforce them; owner only. -->
-          <section
-            v-if="person.limites?.rows?.length"
-            class="px-4"
-            aria-labelledby="equipo-limites"
-            data-testid="equipo-limites"
-          >
-            <h2
-              id="equipo-limites"
-              class="pb-1 text-base font-semibold text-ink-gray-9"
-            >
-              {{ __('Limits', null, 'Equipo') }}
-            </h2>
-            <div
-              v-for="row in person.limites.rows"
-              :key="row.provider + row.key"
-              class="py-2"
-              :data-limite="row.key"
-            >
-              <ChipGroup
-                :model-value="row.value"
-                :label="row.label"
-                :options="row.choices"
-                :clear-value="row.value"
-                :testid="`equipo-limite-${row.key}`"
-                @update:model-value="(value) => setLimit(row, value)"
-              />
-              <p class="mt-1 text-sm text-ink-gray-6">{{ row.said }}</p>
-            </div>
-            <p
-              v-if="limitSaid?.error"
-              role="alert"
-              class="text-sm text-ink-red-7"
-              data-testid="equipo-limites-dicho"
-            >
-              {{ limitSaid.text }}
-            </p>
-            <p
-              v-else
-              aria-live="polite"
-              class="text-sm text-ink-green-8"
-              data-testid="equipo-limites-dicho"
-            >
-              {{ limitSaid?.text }}
-            </p>
-          </section>
-          <section
-            v-if="person.hr"
-            class="px-4"
-            aria-labelledby="equipo-solicitudes"
-          >
-            <h2
-              id="equipo-solicitudes"
-              class="pb-1 text-base font-semibold text-ink-gray-9"
-            >
-              {{ __('Vacation requests') }}
-            </h2>
-            <p
-              v-if="!(person.requests || []).length"
-              class="flex min-h-11 items-center text-base text-ink-gray-6"
-            >
-              {{ __('No vacation requests yet. They ask from Asistencia.') }}
-            </p>
-            <ul v-else class="divide-y divide-outline-gray-1">
-              <li v-for="r in person.requests" :key="r.name">
-                <button
-                  type="button"
-                  class="press flex min-h-14 w-full items-center gap-3 rounded-6 py-2 text-left [@media(hover:hover)]:hover:bg-surface-gray-1"
-                  :aria-current="current?.name === r.name ? 'true' : undefined"
-                  @click="selectRequest(r.name)"
-                >
-                  <span
-                    class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-7"
-                    aria-hidden="true"
-                  >
-                    <span class="lucide-calendar-days size-5" />
-                  </span>
-                  <span class="flex min-w-0 flex-1 flex-col">
-                    <span class="break-words text-base text-ink-gray-9">{{
-                      r.label
-                    }}</span>
-                    <span class="text-sm text-ink-gray-6">{{
-                      [__('{0} days', [r.days]), r.state_label]
-                        .filter(Boolean)
-                        .join(' · ')
-                    }}</span>
-                  </span>
-                  <span
-                    class="lucide-chevron-right size-4 flex-none text-ink-gray-5"
-                    aria-hidden="true"
-                  />
-                </button>
-              </li>
-            </ul>
-          </section>
+            </li>
+          </ListGroup>
           <!-- Shell SPEC §6 DD2: Actividad of their Employee record and the «⋯» sheets. -->
-          <RecordKit :kit="kit" :title="shownName" :cadena="false" />
+          <RecordPendientes
+            class="px-4"
+            reference-type="Employee"
+            :reference-name="props.employee"
+            :reference-label="shownName"
+            :return-label="shownName"
+          />
+          <RecordKit :kit="kit" :title="shownName" :cadena="false" files />
         </aside>
       </div>
     </div>
     <SeatStepSheet v-if="seatStep" :step="seatStep" />
-    <TiendaSheet
-      v-if="tiendaOpened && person?.tiendas"
-      v-model:open="tiendaOpen"
-      :user="person.user"
-      :who="shownName"
-      :tiendas="person.tiendas"
-      @saved="onTiendaSaved"
-    />
-    <SueldoSheet
-      v-if="sueldoOpened && sueldoState === 'ready'"
-      v-model:open="sueldoOpen"
-      :employee="props.employee"
-      :who="shownName"
-      :ajustes="sueldoAjustes"
-      :pago="sueldo"
-      @saved="onSueldoSaved"
+    <EditSheet
+      v-if="editOpened && canEdit"
+      v-model:open="editOpen"
+      :title="__('Data of {0}', [shownName], 'Equipo')"
+      :record="kit.record.value"
+      :edit-fields="employeeProfile.editFields"
+      :more-fields="employeeProfile.moreFields"
+      :field-labels="employeeProfile.fieldLabels"
+      @saved="onEdited"
     />
   </div>
 </template>
@@ -924,23 +420,38 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { FormControl } from 'frappe-ui'
-import { AppBar, ChipGroup, EmptyState, StatusChip } from '@/components/ui'
-import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
+import {
+  AppBar,
+  EmptyState,
+  Field,
+  KpiGrid,
+  KpiTile,
+  ListGroup,
+  ListRow,
+  StatusChip,
+} from '@/components/ui'
+import DatosList from '@/components/documentos/DatosList.vue'
+import PasosPersona from '@/components/equipo/PasosPersona.vue'
+import PersonaAjustes from '@/components/equipo/PersonaAjustes.vue'
+import SemanaPersona from '@/components/equipo/SemanaPersona.vue'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
+import RecordPendientes from '@/components/pendientes/RecordPendientes.vue'
 import RecordKit from '@/components/documentos/compras/RecordKit.vue'
 import { useRecordKit } from '@/components/documentos/compras/recordKit'
 import { recordActionsFor } from '@/documentos/acciones'
+import employeeProfile from '@/documentos/profiles/employee'
 import { BTN } from '@/documentos/tools'
+import { hoursWords, WEEK, WORK } from '@/components/equipo/semana'
 import {
-  AJUSTES_GET,
   AUSENCIAS,
+  PAGO_FIELDS,
   PERSON,
   balanceLine,
   dayLabel,
   decisions,
   equipoApi,
   equipoBoot,
+  knownPerson,
   lazySeatStep,
   lftLabel,
   lftTheme,
@@ -948,22 +459,16 @@ import {
   loadEquipoBoot,
   loadSheet,
   nextRequest,
+  openAccessAfterLeaving,
+  periodQuery,
   personRoute,
   problemOf,
+  rememberPerson,
   requestId,
-  shopGrants,
-  shopRegions,
-  shopLevelLabel,
-  sinSueldo,
-  sueldoLine,
-  sueldoOf,
-  sueldoShown,
-  sueldosLeer,
-  weekLabel,
-  weekTheme,
 } from '@/composables/useEquipo'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { shellBoot } from '@/composables/muelleShell'
+import { formatMoney } from '@/utils/display'
 import { cuentaAllowed } from '@/utils/shellRoutes'
 
 // Mi cuenta's quote sheet, on the first alta the plan's cap refuses.
@@ -974,16 +479,15 @@ const SeatStepSheet = defineAsyncComponent(
 const ErroresSection = defineAsyncComponent(
   () => import('@/components/equipo/ErroresSection.vue'),
 )
-// «Tienda»'s sheet mounts on its first open.
-const TiendaSheet = defineAsyncComponent(
-  () => import('@/components/equipo/TiendaSheet.vue'),
+// The goals and the week's work arrive after the page (get_work).
+const PersonaTrabajo = defineAsyncComponent(
+  () => import('@/components/equipo/PersonaTrabajo.vue'),
 )
-// «¿Cuánto gana?»'s sheet mounts on its first open.
-const SueldoSheet = defineAsyncComponent(
-  () => import('@/components/equipo/SueldoSheet.vue'),
+const EditSheet = defineAsyncComponent(
+  () => import('@/components/documentos/EditSheet.vue'),
 )
 
-// The week's and the law row's Badge themes, as StatusChip tones.
+// The law row's Badge themes, as StatusChip tones.
 const TONE = {
   green: 'success',
   blue: 'info',
@@ -998,6 +502,14 @@ const route = useRoute()
 const router = useRouter()
 const caps = computed(() => equipoBoot.value?.capabilities || {})
 const person = ref(null)
+// The list row they were opened from: the bar names them at the tap.
+const seed = ref(null)
+const shown = computed(() => person.value || seed.value)
+const week = ref(null)
+const weekBusy = ref(false)
+const work = ref(null)
+const editOpened = ref(false)
+const editOpen = ref(false)
 const failure = ref(null)
 const problem = ref(null)
 const notice = ref('')
@@ -1009,32 +521,6 @@ const rejecting = ref(false)
 const note = ref('')
 const confirmingLift = ref(false)
 const lifting = ref(false)
-const billingBusy = ref(false)
-// The billing switch's last answer, said beside it: {text, error}.
-const billingSaid = ref(null)
-const moneyBusy = ref(false)
-// The money switch's last answer, said beside it: {text, error}.
-const moneySaid = ref(null)
-const photosBusy = ref(false)
-// The photos switch's last answer, said beside it: {text, error}.
-const photosSaid = ref(null)
-const registerBusy = ref(false)
-// The register switch's last answer, said beside it: {text, error}.
-const registerSaid = ref(null)
-const limitBusy = ref(false)
-// The limits' last answer, said under them: {text, error}.
-const limitSaid = ref(null)
-const tiendaOpened = ref(false)
-const tiendaOpen = ref(false)
-// The shop sheet's last answer, said under the «Tienda» row.
-const tiendaSaid = ref('')
-// «Sueldo»: off (no section), ready (their pay read) or error (the read failed).
-const sueldoState = ref('off')
-const sueldoAjustes = ref(null)
-const sueldo = ref(null)
-const sueldoOpened = ref(false)
-const sueldoOpen = ref(false)
-const sueldoSaid = ref('')
 // A full plan in «Completar alta»: the owner adds one user in place.
 const {
   step: seatStep,
@@ -1051,31 +537,10 @@ let decisionKey = null
 const employee = computed(() => props.employee)
 const vacation = computed(() => person.value?.vacation || null)
 const vacationLine = computed(() => balanceLine(vacation.value))
-// «Menos de un año de antigüedad», «1 año…», «3 años…»: never «0 años».
-const serviceLine = computed(() => {
-  const years = Number(vacation.value?.year) || 0
-  if (years < 1) return __('Less than a year of service')
-  if (years === 1) return __('1 year of service')
-  return __('{0} years of service', [years])
-})
 const canAssign = computed(() => person.value?.asistencia?.can_assign !== false)
-// «Tienda»: the shops they are in, the default first.
-const tiendaGrants = computed(() => shopGrants(person.value?.tiendas))
-const tiendaRegions = computed(() => shopRegions(person.value?.tiendas))
-const tiendaAction = computed(() =>
-  tiendaGrants.value.length
-    ? __('Change shop', null, 'Equipo')
-    : __('Add to a shop', null, 'Equipo'),
-)
-const sueldoAction = computed(() => {
-  if (sueldoState.value === 'error') return __('Try again', null, 'Equipo')
-  return sinSueldo(sueldo.value)
-    ? __('How much do they earn?', null, 'Equipo')
-    : __('Change pay', null, 'Equipo')
-})
 // An account nobody named yet reads «Sin nombre», never its login.
 const shownName = computed(
-  () => person.value?.full_name || __('No name', null, 'Equipo'),
+  () => shown.value?.full_name || __('No name', null, 'Equipo'),
 )
 // The engine's «⋯» tools, Conexiones and Actividad of their Employee record.
 const kit = useRecordKit('Employee', {
@@ -1091,7 +556,12 @@ function employmentLabel(status) {
   return __('Inactive', null, 'Equipo')
 }
 const chip = computed(() => {
-  const p = person.value || {}
+  const p = shown.value || {}
+  if (openAccessAfterLeaving(p))
+    return {
+      label: __('Left, and can still sign in', null, 'Equipo'),
+      tone: 'danger',
+    }
   if (p.user && !p.enabled)
     return { label: __('No access', null, 'Equipo'), tone: 'warning' }
   if (p.employment && p.employment !== 'Active')
@@ -1100,11 +570,111 @@ const chip = computed(() => {
 })
 // The job title and the company, each on its own line (never «A · B» cut short).
 const kindLines = computed(() => {
-  const p = person.value || {}
+  const p = shown.value || {}
   return [p.designation, p.company].filter(Boolean)
 })
 
-// ── the hero's steps: the decision (filled), then access and the law's days
+// ── the figures: each is a door to the page that explains it
+const tiles = computed(() => {
+  const out = []
+  const { pay, hours, period } = week.value || {}
+  const list = route.fullPath
+  if (pay) {
+    const money = (value) => formatMoney(value, pay.currency)
+    const owed = Number(pay.le_falta) || 0
+    const paid = Number(pay.pagado) || 0
+    const row = owed > 0 || !paid
+    const known = pay.le_falta !== null || paid > 0
+    if (known)
+      out.push({
+        key: 'pago',
+        label: row
+          ? __('Left to pay', null, 'Equipo')
+          : __('Paid', null, 'Equipo'),
+        value: money(row ? Math.max(owed, 0) : paid),
+        hint:
+          row && paid
+            ? __('{0} already given', [money(paid)], 'Equipo')
+            : pay.bonus
+              ? __('{0} of it bonus', [money(pay.bonus)], 'Equipo')
+              : '',
+        to: {
+          name: 'EquipoPrenomina',
+          query: { ...periodQuery(pay.period.kind, pay.period.start), list },
+        },
+      })
+  }
+  // Who does not use the clock has a schedule, never «0 h» of it.
+  if (hours && !hours.worked && !hours.clocks && hours.planned)
+    out.push({
+      key: 'horas',
+      label: __('Scheduled hours', null, 'Equipo'),
+      value: hoursWords(hours.planned),
+    })
+  else if (hours && (hours.worked || hours.planned))
+    out.push({
+      key: 'horas',
+      label: __('Hours', null, 'Equipo'),
+      value: hoursWords(hours.worked),
+      hint: hours.late
+        ? hours.late === 1
+          ? __('1 late day', null, 'Equipo')
+          : __('{0} late days', [hours.late], 'Equipo')
+        : hours.planned
+          ? __('of {0}', [hoursWords(hours.planned)], 'Equipo')
+          : '',
+    })
+  if (work.value?.score !== null && work.value?.score !== undefined)
+    out.push({
+      key: 'metas',
+      label: __('Goals', null, 'Equipo'),
+      value: `${work.value.score} %`,
+      to: {
+        name: 'EquipoMetas',
+        query: { ...periodQuery('week', period?.start), list },
+      },
+    })
+  if (person.value?.hr && vacation.value)
+    out.push({
+      key: 'vacaciones',
+      label: __('Vacation days', null, 'Equipo'),
+      value: String(Number(vacation.value.balance?.days) || 0),
+      hint: vacation.value.balance
+        ? __('until {0}', [dayLabel(vacation.value.balance.to_date)], 'Equipo')
+        : vacation.value.next_anniversary
+          ? __(
+              '{0} more on {1}',
+              [
+                vacation.value.next_days,
+                dayLabel(vacation.value.next_anniversary),
+              ],
+              'Equipo',
+            )
+          : '',
+      to: caps.value.configure
+        ? {
+            name: 'EquipoVacaciones',
+            query: { employee: employee.value, list },
+          }
+        : null,
+    })
+  return out
+})
+const stayLine = computed(() => {
+  const p = person.value
+  if (p?.employment !== 'Left') return ''
+  if (p.joined && p.relieved)
+    return __(
+      'Worked here from {0} to {1}',
+      [dayLabel(p.joined), dayLabel(p.relieved)],
+      'Equipo',
+    )
+  return p.relieved
+    ? __('Worked here until {0}', [dayLabel(p.relieved)], 'Equipo')
+    : __('No longer works here', null, 'Equipo')
+})
+
+// ── the steps: the decision (filled), then access and the law's days
 const nextSteps = computed(() => {
   const p = person.value
   if (!p) return []
@@ -1182,19 +752,48 @@ const vacationRows = computed(() => {
         dayLabel(v.balance.carried_until),
       ]),
     },
-    v.row?.message && {
-      key: 'law',
-      icon: 'lucide-file-text',
-      text: v.row.message,
-      chip: {
-        label: lftLabel(v.row.status),
-        tone: TONE[lftTheme(v.row.status)],
+    // «First year» is the figure's own line.
+    v.row?.message &&
+      v.row.status !== 'first_year' && {
+        key: 'law',
+        icon: 'lucide-file-text',
+        text: v.row.message,
+        chip: {
+          label: lftLabel(v.row.status),
+          tone: TONE[lftTheme(v.row.status)],
+        },
       },
-    },
   ].filter(Boolean)
 })
-function dayLine(day) {
-  return [day.shift_type, day.hours, day.holiday].filter(Boolean).join(' · ')
+function requestLine(r) {
+  return [__('{0} days', [r.days]), r.state_label].filter(Boolean).join(' · ')
+}
+
+// ── «Datos»: what the generic record showed, edited here
+const HIDDEN_DATA = [
+  'status',
+  'company',
+  'designation',
+  'employee_name',
+  'first_name',
+  'middle_name',
+  'last_name',
+  'user_id',
+  'image',
+  ...PAGO_FIELDS,
+]
+const canEdit = computed(() => !!kit.record.value?.actions?.edit?.allowed)
+function openEdit() {
+  editOpened.value = true
+  editOpen.value = true
+}
+async function onEdited() {
+  await Promise.all([kit.load(), load()])
+}
+/** Part of the person as the server sent it back. */
+function patch(part) {
+  person.value = { ...person.value, ...part }
+  rememberPerson(props.employee, person.value)
 }
 
 const boltGroups = computed(() =>
@@ -1207,58 +806,76 @@ function onBolt({ key }) {
 
 const listPath = computed(() => {
   const list = typeof route.query.list === 'string' ? route.query.list : ''
-  return list.startsWith('/equipo') ? list : '/equipo'
+  // From Equipo, or from Documentos › Empleados with its filters.
+  return /^\/(equipo|documentos)(\/|\?|$)/.test(list) ? list : '/equipo'
 })
 
+let asking = 0
 async function load() {
+  const ticket = ++asking
+  const { employee } = props
   failure.value = null
   try {
-    person.value = await equipoApi(PERSON, { employee: props.employee })
-    loadSueldo()
+    const found = await equipoApi(PERSON, { employee })
+    if (ticket !== asking) return
+    person.value = found
+    rememberPerson(employee, found)
     await loadRequest()
   } catch (error) {
-    failure.value = problemOf(error)
+    if (ticket === asking) failure.value = problemOf(error)
   }
 }
 
-/** «Sueldo»: their company's pay setup decides whether it shows, then their pay is read. */
-let sueldoAsked = 0
-async function loadSueldo() {
-  const ticket = ++sueldoAsked
-  const employee = props.employee
-  let ajustes
+/** The week first (it leads the page), then how they are doing in it. */
+let weekAsked = 0
+async function loadWeek(start = '') {
+  const ticket = ++weekAsked
+  const { employee } = props
+  if (caps.value.hr === false) return
+  weekBusy.value = true
+  let answer = null
   try {
-    ajustes = await equipoApi(AJUSTES_GET, {
-      company: person.value?.company || undefined,
-    })
+    answer = await equipoApi(WEEK, { employee, ...(start && { start }) })
   } catch {
-    ajustes = null
+    // Someone who may not read the record's week, or an older server: the
+    // page goes on without it.
   }
-  if (ticket !== sueldoAsked) return
-  sueldoAjustes.value = ajustes
-  if (!sueldoShown(ajustes)) {
-    sueldoState.value = 'off'
-    return
-  }
+  if (ticket !== weekAsked) return
+  weekBusy.value = false
+  if (answer?.days?.length) week.value = { ...answer, readAt: Date.now() }
+  loadWork(ticket, answer?.period?.start || start)
+}
+async function loadWork(ticket, start) {
+  if (!start) return
   try {
-    const found = (await sueldosLeer([employee], equipoApi))[employee] || null
-    if (ticket !== sueldoAsked) return
-    sueldo.value = found
-    sueldoState.value = found ? 'ready' : 'off'
+    const answer = await equipoApi(WORK, { employee: props.employee, start })
+    if (ticket === weekAsked && Array.isArray(answer?.areas))
+      work.value = answer
   } catch {
-    if (ticket === sueldoAsked) sueldoState.value = 'error'
+    // Without goals or workload on this site the block stays out.
   }
 }
-function openSueldo() {
-  if (sueldoState.value !== 'ready') return
-  sueldoSaid.value = ''
-  sueldoOpened.value = true
-  sueldoOpen.value = true
+function moveWeek(start) {
+  loadWeek(start)
 }
-function onSueldoSaved(answer) {
-  const pago = sueldoOf(answer?.pago)
-  if (pago) sueldo.value = pago
-  sueldoSaid.value = __('Pay saved.', null, 'Equipo')
+
+// The open week keeps time: the line of now moves, and coming back to the tab
+// after a while reads who came in or left.
+const TICK_MS = 30 * 1000
+const STALE_MS = 2 * 60 * 1000
+let ticking = null
+function tick() {
+  if (document.visibilityState === 'hidden' || !week.value) return
+  const now = new Date()
+  const { today, period, readAt } = week.value
+  if (today < period.start || today > period.end) return
+  if (Date.now() - readAt > STALE_MS) loadWeek(period.start)
+  else {
+    const minute = now.getHours() * 60 + now.getMinutes()
+    const drift = Math.abs(minute - week.value.minute)
+    // The shop's clock rules: a device in another zone never moves the line.
+    if (drift && drift < 5) week.value = { ...week.value, minute }
+  }
 }
 
 async function loadRequest() {
@@ -1267,6 +884,8 @@ async function loadRequest() {
     typeof route.query.request === 'string' ? route.query.request : ''
   if (!name || !person.value?.hr) return
   const answer = await equipoApi(`${AUSENCIAS}.get_request`, { name })
+  // The URL is the truth: a later pick or person already left this one.
+  if (route.query.request !== name) return
   if (answer?.ok) {
     current.value = answer.request
     revision.value = answer.revision
@@ -1378,136 +997,6 @@ async function openShift(date) {
     problem.value = { message: problemOf(error).detail }
   }
 }
-// The switch moves on the tap; a refusal puts it back and says why.
-async function setBilling(allow) {
-  const billing = person.value?.billing
-  if (!billing?.can_change || billingBusy.value) return
-  const before = billing.on
-  billing.on = allow
-  billingBusy.value = true
-  billingSaid.value = null
-  try {
-    const answer = await equipoApi(
-      'doco.erp_experience.equipo.set_billing_access',
-      {
-        user: person.value.user,
-        allow: allow ? 1 : 0,
-      },
-    )
-    if (answer?.billing) person.value.billing = answer.billing
-    billingSaid.value = { text: answer?.message || '', error: false }
-  } catch (error) {
-    billing.on = before
-    billingSaid.value = { text: problemOf(error).detail, error: true }
-  } finally {
-    billingBusy.value = false
-  }
-}
-async function setMoney(allow) {
-  const dinero = person.value?.dinero
-  if (!dinero?.can_change || moneyBusy.value) return
-  const before = dinero.on
-  dinero.on = allow
-  moneyBusy.value = true
-  moneySaid.value = null
-  try {
-    const answer = await equipoApi(
-      'doco.erp_experience.equipo.set_money_access',
-      {
-        user: person.value.user,
-        allow: allow ? 1 : 0,
-      },
-    )
-    if (answer?.dinero) person.value.dinero = answer.dinero
-    moneySaid.value = { text: answer?.message || '', error: false }
-  } catch (error) {
-    dinero.on = before
-    moneySaid.value = { text: problemOf(error).detail, error: true }
-  } finally {
-    moneyBusy.value = false
-  }
-}
-async function setPhotos(allow) {
-  const fotos = person.value?.fotos
-  if (!fotos?.can_change || photosBusy.value) return
-  const before = fotos.on
-  fotos.on = allow
-  photosBusy.value = true
-  photosSaid.value = null
-  try {
-    const answer = await equipoApi(
-      'doco.erp_experience.equipo.set_photo_access',
-      {
-        user: person.value.user,
-        allow: allow ? 1 : 0,
-      },
-    )
-    if (answer?.fotos) person.value.fotos = answer.fotos
-    photosSaid.value = { text: answer?.message || '', error: false }
-  } catch (error) {
-    fotos.on = before
-    photosSaid.value = { text: problemOf(error).detail, error: true }
-  } finally {
-    photosBusy.value = false
-  }
-}
-async function setRegister(allow) {
-  const caja = person.value?.caja
-  if (!caja?.can_change || registerBusy.value) return
-  const before = caja.on
-  caja.on = allow
-  registerBusy.value = true
-  registerSaid.value = null
-  try {
-    const answer = await equipoApi(
-      'doco.erp_experience.equipo.set_register_supervisor',
-      {
-        user: person.value.user,
-        allow: allow ? 1 : 0,
-      },
-    )
-    if (answer?.caja) person.value.caja = answer.caja
-    registerSaid.value = { text: answer?.message || '', error: false }
-  } catch (error) {
-    caja.on = before
-    registerSaid.value = { text: problemOf(error).detail, error: true }
-  } finally {
-    registerBusy.value = false
-  }
-}
-async function setLimit(row, value) {
-  if (limitBusy.value || value === row.value) return
-  const before = row.value
-  row.value = value
-  limitBusy.value = true
-  limitSaid.value = null
-  try {
-    const answer = await equipoApi('doco.erp_experience.equipo.set_limit', {
-      user: person.value.user,
-      provider: row.provider,
-      key: row.key,
-      value,
-    })
-    if (answer?.limites) person.value.limites = answer.limites
-    limitSaid.value = { text: answer?.message || '', error: false }
-  } catch (error) {
-    row.value = before
-    limitSaid.value = { text: problemOf(error).detail, error: true }
-  } finally {
-    limitBusy.value = false
-  }
-}
-function openTienda() {
-  if (!person.value?.tiendas?.can_change) return
-  tiendaSaid.value = ''
-  tiendaOpened.value = true
-  tiendaOpen.value = true
-}
-// The server's view replaces the row; its message is said beside it.
-function onTiendaSaved(answer) {
-  if (answer?.tiendas !== undefined) person.value.tiendas = answer.tiendas
-  tiendaSaid.value = answer?.message || ''
-}
 async function askHr() {
   try {
     asked.value = (await equipoApi('ask_hr_module')).message
@@ -1526,12 +1015,30 @@ function goBack() {
   router.push(listPath.value)
 }
 
+/** What the tab knows of them paints at once; the reads follow together. */
+function open() {
+  const known = knownPerson(props.employee)
+  // A whole page seen before, or the list row's name.
+  person.value = known && 'hr' in known ? known : null
+  seed.value = known
+  week.value = null
+  work.value = null
+  load()
+  loadWeek()
+}
 watch(
   () => [props.employee, route.query.request],
-  ([emp], [before]) => (emp !== before ? load() : loadRequest()),
+  ([emp], [before]) => (emp !== before ? open() : loadRequest()),
 )
 onMounted(async () => {
+  seed.value = knownPerson(props.employee)
   await loadEquipoBoot()
-  load()
+  open()
+  ticking = setInterval(tick, TICK_MS)
+  document.addEventListener('visibilitychange', tick)
+})
+onBeforeUnmount(() => {
+  clearInterval(ticking)
+  document.removeEventListener('visibilitychange', tick)
 })
 </script>

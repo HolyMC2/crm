@@ -3,6 +3,7 @@
 // links through `documentRoute` without loading any profile (budgets, DD12). The
 // profile code itself loads lazily from ./profiles (see README.md).
 import { TIPOS as INMOBILIARIA, fichaPath } from '@/utils/inmobiliariaTipos'
+import { sourceSlugs } from '@/utils/shellRoutes'
 
 /** One entry per list. `slug` is the Spanish URL segment; `base` the module path that owns it (the bar lights that module); `match` picks the entry when one doctype has several lists (Payment Entry: cobros and pagos). */
 export const PROFILES = Object.freeze([
@@ -203,41 +204,57 @@ export function floorRoute(doctype, name) {
   return { path: name ? `${path}/${encodeURIComponent(name)}` : path }
 }
 
-// Records that already have a richer shell page of their own.
+const at = (path) => (name) => ({ path: `${path}/${encodeURIComponent(name)}` })
+// Records with a page of their own: they never open on the generic floor. One
+// list per owner, so a new page is one line here. `module` is the shell module
+// the page belongs to: a worker without it keeps the floor, which their own
+// permissions still open. `create` is that page's own «nuevo».
 const HANDOFF = {
-  Item: (name) => ({ path: `/productos/${encodeURIComponent(name)}` }),
+  Item: { to: at('/productos'), create: '/productos/nuevo' },
+  // Pendientes (Shell D8) owns tasks.
+  ToDo: { to: at('/pendientes/todo') },
+  'CRM Task': { to: at('/pendientes/crm-task') },
+  Employee: { module: 'equipo', to: at('/equipo/persona') },
+  Project: { module: 'proyectos', to: at('/proyectos') },
+  'Warranty Claim': { module: 'garantias', to: at('/garantias') },
+  'CRM Deal': { module: 'ventas', to: at('/deals') },
+  // Everyone the shop deals with: customer, supplier, contact, company, lead.
+  ...Object.fromEntries(
+    Object.entries(sourceSlugs).map(([doctype, source]) => [
+      doctype,
+      { module: 'contactos', to: at(`/contactos/${source}`) },
+    ]),
+  ),
   // INMO-SH: every record the real-estate app serves opens its own shell
   // screen (the same list the router's ficha route spells).
   ...Object.fromEntries(
     Object.entries(INMOBILIARIA).map(([tipo, { doctype }]) => [
       doctype,
-      (name) => ({ path: fichaPath(tipo, name) }),
+      { to: (name) => ({ path: fichaPath(tipo, name) }) },
     ]),
   ),
 }
-// Pendientes (Shell D8) owns tasks: a ToDo never opens on the generic floor.
-const TASKS = {
-  ToDo: (name) => ({ path: `/pendientes/todo/${encodeURIComponent(name)}` }),
-  'CRM Task': (name) => ({
-    path: `/pendientes/crm-task/${encodeURIComponent(name)}`,
-  }),
-}
-const ownerOf = (doctype) => HANDOFF[doctype] || TASKS[doctype]
 
-/** The richer shell page that owns a doctype's records (Producto, Pendientes, Inmobiliaria), or null. */
-export function handoffRoute(doctype, name) {
-  if (!doctype || !name || name === 'nuevo') return null
-  return ownerOf(doctype)?.(name) || null
+/** The page that owns a doctype's records (Producto, Equipo, Contactos, Pendientes, Inmobiliaria…), or null; `boot` leaves out the modules this worker does not have. */
+export function handoffRoute(doctype, name, boot = null) {
+  const owner = HANDOFF[doctype]
+  if (!owner || !name || name === 'nuevo') return null
+  const closed =
+    owner.module && boot?.modules && !boot.modules[owner.module]?.enabled
+  return closed ? null : owner.to(name)
 }
 
-/** Where a document opens in the shell: its profile's record (or the richer page the profile hands it to), Producto for an Item, else the generic floor. */
+/** Where a document opens in the shell: its profile's record (or the richer page the profile hands it to), the page that owns it (HANDOFF), else the generic floor. */
 export function documentRoute(
   doctype,
   name,
   { boot = null, hint = null } = {},
 ) {
   if (!doctype || !name) return null
-  if (ownerOf(doctype)) return ownerOf(doctype)(name)
+  if (name === 'nuevo' && HANDOFF[doctype]?.create)
+    return { path: HANDOFF[doctype].create }
+  const owned = handoffRoute(doctype, name, boot)
+  if (owned) return owned
   const readable = readableDoctypes(boot)
   const entry = profileFor(doctype, hint)
   if (entry) {

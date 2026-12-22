@@ -603,12 +603,25 @@ function showChip(view) {
 
 function recordTo(row) {
   const to =
-    documentRoute(doctype.value, row.name, { hint: row.fields }) ||
-    floorRoute(doctype.value, row.name)
+    documentRoute(doctype.value, row.name, {
+      boot: shellBoot.value,
+      hint: row.fields,
+    }) || floorRoute(doctype.value, row.name)
   // A richer page (Compra orden, Gasto factura) goes back to this very list,
   // filters and all, through its `list` query (D3).
+  // A page of another module (Contactos, Proyectos) reads `return_to`.
   if (!/^\/(documentos|inventario)\//.test(to.path))
-    return { ...to, query: { ...(to.query || {}), list: route.fullPath } }
+    return {
+      ...to,
+      query: {
+        ...(to.query || {}),
+        list: route.fullPath,
+        ...(!entry.value && {
+          return_to: `/crm${route.fullPath}`,
+          return_label: kindLabel(doctype.value) || 'Documentos',
+        }),
+      },
+    }
   // In the split the list lives in the URL's query: keep it on every record.
   return props.pane && !to.query ? { ...to, query: route.query } : to
 }
@@ -734,7 +747,10 @@ async function loadFloor() {
     if (!FLOOR.has(asked))
       FLOOR.set(asked, await docApi('floor', { doctype: asked }))
     if (asked !== doctype.value) return
-    profile.value = { ...profile.value, ...floorProfile(FLOOR.get(asked)) }
+    profile.value = {
+      ...profile.value,
+      ...floorProfile(FLOOR.get(asked), profile.value),
+    }
   } catch {
     // The generic profile still lists; `rows` says why when it cannot.
     FLOOR.delete(asked)

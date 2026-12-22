@@ -13,6 +13,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parsePo } from './helpers/spanishCopy.js'
 import {
+  forgetPeople,
   pagarMonto,
   PAGO_FIELDS,
   SET_SUELDO,
@@ -320,10 +321,13 @@ const state2 = vi.hoisted(() => ({
 }))
 
 // «Supervisa la caja» on a person in Equipo: the owner's switch that gives the
-// register's supervisor role on top of the person's puesto, with its one-line
-// explanation. It moves on the tap and the server follows, its answer said beside it; a
+// register's supervisor role on top of the person's puesto, as one row
+// of what the shop decided for them. It moves on the tap and the server follows, its answer said beside it; a
 // refusal puts it back and says why. A role the person's profile gives is on and locked
 // with its sentence; nobody but the owner sees it.
+// What the tab remembers of a person never crosses from one test to the next.
+beforeEach(() => forgetPeople())
+
 describe('equipoCaja', () => {
   beforeAll(() => useStubs('equipoCaja'))
 
@@ -384,9 +388,6 @@ describe('equipoCaja', () => {
       const root = await mount()
       const section = root.querySelector('[data-testid="equipo-caja"]')
       expect(section.textContent).toContain('Supervises the register')
-      expect(section.textContent).toContain(
-        "Sees every cashier's sales, continues their tickets, closes their shift and authorizes what the register asks a supervisor for.",
-      )
       expect(toggle(root).getAttribute('aria-checked')).toBe('false')
       toggle(root).click()
       await nextTick()
@@ -446,8 +447,8 @@ describe('equipoCaja', () => {
 })
 
 // «Ve el dinero del negocio» on a person in Equipo: the owner's switch that keeps
-// Bancos, Resultados, today's sales and costs from that person, with its one-line
-// explanation. It moves on the tap and the server follows, its answer said beside
+// Bancos, Resultados, today's sales and costs from that person, as one row
+// of what the shop decided for them. It moves on the tap and the server follows, its answer said beside
 // it; a refusal puts it back and says why. A switch the owner cannot use is on with
 // its sentence beside it; nobody else sees it.
 describe('equipoDinero', () => {
@@ -509,9 +510,6 @@ describe('equipoDinero', () => {
       const root = await mount()
       const section = root.querySelector('[data-testid="equipo-dinero"]')
       expect(section.textContent).toContain('Sees the money of the business')
-      expect(section.textContent).toContain(
-        'Bancos, Resultados, the sales of the day and costs. Off, they keep selling, buying and changing prices.',
-      )
       expect(toggle(root).getAttribute('aria-checked')).toBe('true')
       toggle(root).click()
       await nextTick()
@@ -640,9 +638,6 @@ describe('equipoFacturacion', () => {
       const root = await mount()
       const section = root.querySelector('[data-testid="equipo-facturacion"]')
       expect(section.textContent).toContain('Can see billing')
-      expect(section.textContent).toContain(
-        'Sees the plan and the invoices, and pays; changes nothing else.',
-      )
       expect(toggle(root).getAttribute('aria-checked')).toBe('false')
       toggle(root).click()
       await nextTick()
@@ -782,9 +777,6 @@ describe('equipoFotos', () => {
       const root = await mount()
       const section = root.querySelector('[data-testid="equipo-fotos"]')
       expect(section.textContent).toContain('Takes product photos')
-      expect(section.textContent).toContain(
-        'Adds and changes the photos of products, without editing the products or their prices.',
-      )
       expect(toggle(root).getAttribute('aria-checked')).toBe('false')
       toggle(root).click()
       await nextTick()
@@ -909,7 +901,6 @@ describe('equipoLimites', () => {
       const root = await mount()
       const section = root.querySelector('[data-testid="equipo-limites"]')
       expect(section.textContent).toContain('Descuento que da sin pedir')
-      expect(section.textContent).toContain('Sigue el límite de la caja.')
       expect(chip(root, 0).getAttribute('aria-pressed')).toBe('true')
     })
 
@@ -1456,7 +1447,7 @@ describe('equipoSueldo', () => {
         filters: { name: ['in', [EMPLOYEE]] },
         fields: ['name', 'company', ...PAGO_FIELDS],
       })
-      expect(words(section().querySelector('h2'))).toBe('Pay')
+      expect(words(section())).toMatch(/^Pay/)
       expect(current()).toMatch(/2,100.* per week/)
       expect(
         section()
@@ -1800,7 +1791,7 @@ describe('equipoTienda', () => {
 
     it('without a shop it says they see no stock or prices', async () => {
       const root = await mount()
-      expect(words(row(root).querySelector('h2'))).toBe('Shop')
+      expect(words(row(root))).toMatch(/^Shop/)
       expect(
         words(root.querySelector('[data-testid="equipo-tienda-actual"]')),
       ).toBe('No shop: does not see stock or prices')

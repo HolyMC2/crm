@@ -71,11 +71,19 @@ router.push(
 documentRoute('Payment Entry', name, { hint: { payment_type: 'Receive' } }) // → /documentos/cobros/…
 documentRoute('Purchase Order', name) // → /compras/orden/… (its recordRoute)
 documentRoute('Item', code) // → /productos/…
+documentRoute('Employee', name) // → /equipo/persona/… (HANDOFF)
+documentRoute('Customer', name) // → /contactos/customer/…
 documentRoute('Journal Entry', name) // → /documentos/tipo/Journal%20Entry/… (the floor)
 ```
 
 It returns `null` when the boot says the worker cannot read the doctype here. Never link to `/app/…`
 from the shell (§1.5); the only Desk door is «Abrir en escritorio» in the tools sheet at ≥1024px.
+
+A doctype whose records have a page of their own is one line in `HANDOFF` (`registry.js`): the shell
+`module` the page belongs to and its path. Links, lists and typed floor addresses then open there; a
+worker without that module keeps the floor (pass `boot`). `DocumentosList` adds `list` and `return_to`,
+so the page goes back to the filtered list. The page must hold everything the floor shows (Datos with its
+pencil, files, pendientes, Conexiones, Actividad): Equipo › persona is the reference.
 
 ## Adding a curated document: three places
 

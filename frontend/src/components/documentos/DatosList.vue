@@ -2,9 +2,12 @@
   <!-- Datos: only the fields that hold data (MOBILE_REFERENCES pattern 5), label
        above value at 305px, side by side when there is room; linked records open. -->
   <section v-if="rows.length" aria-labelledby="doc-datos" class="px-4">
-    <h2 id="doc-datos" class="pb-1 text-base font-semibold text-ink-gray-9">
-      Datos
-    </h2>
+    <div class="flex items-center justify-between gap-3 pb-1">
+      <h2 id="doc-datos" class="text-base font-semibold text-ink-gray-9">
+        Datos
+      </h2>
+      <slot name="action" />
+    </div>
     <dl class="divide-y divide-outline-gray-1">
       <div
         v-for="row in visible"

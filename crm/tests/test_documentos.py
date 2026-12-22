@@ -1656,6 +1656,16 @@ class TestVentasWithoutERPNext(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			ventas.cadena("Note", "x")
 
+	def test_datos_reads_a_word_list_as_words_not_as_a_record(self):
+		from crm.api import documentos
+
+		field = frappe._dict(fieldname="gender", fieldtype="Link", label="Gender", options="Gender", hidden=0)
+		doc = _employee([field])
+		doc.gender, doc._rows["gender"] = "Male", "Male"
+		with patch.object(documentos, "_", side_effect=lambda text, *args, **kwargs: f"es:{text}"):
+			row = documentos._data_fields(doc)[0]
+		self.assertEqual((row["title"], row["options"]), ("es:Male", None))
+
 	def test_datos_skips_a_field_desk_shows_only_under_an_off_switch(self):
 		from crm.api import documentos
 

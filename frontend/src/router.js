@@ -84,14 +84,16 @@ function documentosRoutes(path, kind, app) {
       component: split,
       meta: { ...meta, splitKey: documentosSplitKey },
       // An old or typed floor link to a record another page owns (a ToDo →
-      // Pendientes) goes to that page.
+      // Pendientes, an Employee → Equipo) goes to that page.
       ...(kind === 'Tipo' && {
         // The registry loads with the floor (not in the entry chunk).
-        beforeEnter: async (to) =>
-          (await import('@/documentos/registry')).handoffRoute(
-            to.params.doctype,
-            to.params.name,
-          ) || true,
+        beforeEnter: async (to) => {
+          const { handoffRoute } = await import('@/documentos/registry')
+          const boot = shellBoot.value || (await loadShell().catch(() => null))
+          const { doctype, name } = to.params
+          const owned = handoffRoute(doctype, name, boot)
+          return owned ? { ...owned, query: to.query, replace: true } : true
+        },
       }),
     },
   ]

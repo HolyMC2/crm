@@ -48,8 +48,10 @@ function slug(value) {
 }
 
 /** A stored status in the worker's words: the shell's map first, then the server's translation. */
-export function statusWord(value, label = '') {
-  return statusEntry(value) ? statusLabel(value) : label || String(value || '')
+export function statusWord(value, label = '', kind = '') {
+  return statusEntry(value, kind)
+    ? statusLabel(value, kind)
+    : label || String(value || '')
 }
 
 /** A number as the worker reads it («1,250», «12.5»). */
@@ -107,13 +109,13 @@ export function cellText(col, row, { now = new Date() } = {}) {
 }
 
 /** The chips: by status when the doctype has one, by confirmation when it is confirmed, else none. */
-export function floorChips(meta) {
+export function floorChips(meta, kind = '') {
   if (meta?.status?.length) {
     return [
       { value: '', label: 'Todos', filters: null },
       ...meta.status.slice(0, MAX_STATUS_CHIPS).map((option) => ({
         value: slug(option.value),
-        label: statusWord(option.value, option.label),
+        label: statusWord(option.value, option.label, kind),
         filters: [['status', '=', option.value]],
       })),
     ]
@@ -141,11 +143,11 @@ export function floorFilterFields(meta, facets) {
   return out
 }
 
-/** The profile keys a floor doctype gets from its meta; merged over the generic one. */
-export function floorProfile(meta) {
+/** The profile keys a floor doctype gets from its meta; merged over the generic one. `statusKind`: whose words its status takes (display STATUS_IN); `people`: its records are persons, so a row leads with their initials. */
+export function floorProfile(meta, { statusKind = '', people = false } = {}) {
   const submittable = !!meta?.submittable
   const columns = meta?.columns || []
-  const chips = floorChips(meta)
+  const chips = floorChips(meta, statusKind)
   // The status chips already count by status: no second slice of the same field.
   const facets = (meta?.facets || []).filter(
     (facet) => !(chips.length && facet.fieldname === 'status'),
@@ -183,7 +185,7 @@ export function floorProfile(meta) {
           ? row.name
           : ''
       const line = [
-        status ? statusLabel(status) : '',
+        status ? statusLabel(status, statusKind) : '',
         amount ? when : '',
         ...cells,
         number,
@@ -195,8 +197,9 @@ export function floorProfile(meta) {
         meta: amount || when,
         metaTone: '',
         status,
-        tone: statusTone(status),
-        icon: 'lucide-file-text',
+        ...(statusKind && { statusLabel: statusLabel(status, statusKind) }),
+        tone: statusTone(status, statusKind),
+        ...(people ? { avatar: name } : { icon: 'lucide-file-text' }),
       }
     },
   }

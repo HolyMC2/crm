@@ -1241,6 +1241,10 @@ _DEPENDS_ON_FIELD = re.compile(r"^eval:\s*doc\.([a-z_][a-z0-9_]*)\s*$")
 _MACHINE_ID = re.compile(r"^(?=.*\d)[A-Za-z0-9]+[-_.][A-Za-z0-9_.-]{10,}$")
 
 
+# Lists of words ERPNext keeps as doctypes: read translated, never as a link.
+_DATOS_WORDS = {"Gender", "Employment Type", "Salutation"}
+
+
 def _data_fields(doc, skip=()):
 	"""Datos: fields with a value, labelled in the worker's language, by meta order."""
 	out = []
@@ -1283,6 +1287,9 @@ def _data_fields(doc, skip=()):
 		}
 		if df.fieldtype == "Link" and df.options == "DocType":
 			row["title"] = _(value)
+		elif df.fieldtype == "Link" and df.options in _DATOS_WORDS:
+			# A word from a short list («Male», «Full-time»), not a record to open.
+			row |= {"title": _(value), "options": None}
 		elif df.fieldtype == "Link":
 			row["title"] = _link_title(df.options, value)
 		elif df.fieldtype == "Dynamic Link":

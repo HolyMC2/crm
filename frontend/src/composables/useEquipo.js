@@ -35,6 +35,7 @@ function tr(message, replace, context = null) {
 
 export const TEAM = 'doco.erp_experience.equipo_team'
 export const PERSON = 'doco.erp_experience.equipo.get_person'
+export const PUESTO = 'doco.erp_experience.puesto'
 export const AUSENCIAS = 'doco.docoutils.hr.ausencias'
 export const LFT = 'doco.docoutils.hr.vacaciones_lft'
 // Translation context: short generic words stay Equipo-only in the catalog.
@@ -138,6 +139,28 @@ export function readyEmployees(rows) {
 
 export function personRoute(employee, query = {}) {
   return { name: 'EquipoPersona', params: { employee }, query }
+}
+
+// What this tab last knew of each person: a list row's name and puesto, or the
+// whole page. The person page paints it at the tap and the read replaces it.
+const SEEN_KEPT = 60
+const seen = new Map()
+export function rememberPerson(employee, known) {
+  if (!employee || !known) return
+  const before = seen.get(employee)
+  seen.delete(employee)
+  seen.set(employee, { ...before, ...known })
+  if (seen.size > SEEN_KEPT) seen.delete(seen.keys().next().value)
+}
+export function knownPerson(employee) {
+  return seen.get(employee) || null
+}
+export function forgetPeople() {
+  seen.clear()
+}
+/** A person who left and can still sign in: the one thing left to close. */
+export function openAccessAfterLeaving(person) {
+  return !!(person?.employment === 'Left' && person.user && person.enabled)
 }
 
 /** Short es-MX date from an ISO day, without a time zone shift. */

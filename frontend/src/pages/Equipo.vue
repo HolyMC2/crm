@@ -270,7 +270,11 @@
                     : { role: 'button', tabindex: 0 }
                 "
                 class="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
-                @click="row.employee ? null : openPerson(row)"
+                @click="
+                  row.employee
+                    ? rememberPerson(row.employee, seenRow(row))
+                    : openPerson(row)
+                "
                 @keydown.enter="row.employee ? null : openPerson(row)"
               >
                 <!-- Nobody named it: a person icon, not the «S» of «Sin nombre». -->
@@ -392,6 +396,7 @@ import {
   loadSheet,
   normalizeSegment,
   personRoute,
+  rememberPerson,
   problemOf,
   segmentLabel,
   segmentsFor,
@@ -536,6 +541,11 @@ function rowDetail(row) {
   if (row.label)
     return [row.label, __('{0} days', [row.days])].filter(Boolean).join(' · ')
   return [row.designation, row.company].filter(Boolean).join(' · ')
+}
+/** What the row says of them, for the page to name them at the tap. */
+function seenRow(row) {
+  const { full_name, image, designation, company, puesto } = row
+  return { full_name, image, designation, company, puesto }
 }
 function rowQuery(row) {
   const query = { list: route.fullPath }

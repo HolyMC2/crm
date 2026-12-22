@@ -2,6 +2,21 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — A person has a page of their own, led by their week, and every record opens on the page that owns it (lane fichas-propias, with doco; not deployed)
+
+- **Why:** Marco: an employee is too important for a generic page. Documentos opened an Employee, a customer, a supplier or a project as a plain list of fields, although each has its own page; and Equipo's person page led with «No tiene días de vacaciones» and seven equal rows.
+- **Change (every record):** `documentos/registry.js` `HANDOFF` lists the pages that own a doctype: Employee, Customer, Supplier, Contact, CRM Organization, Lead, CRM Lead, Address, Project, Warranty Claim and CRM Deal join Item, tasks and real estate. Links, lists and old addresses open there, and the way back returns to the same filtered list. A worker without that module keeps the generic record.
+- **Change (Equipo › persona):**
+  - The week leads: where they are now, and seven columns on one time axis with the planned shift and the hours clocked over it; a delay and a day with no shift are seen at once. A tap says the day in words and assigns the shift it lacks. Arrows move by the shop's pay week.
+  - Figures with their doors: what is left to pay (Pre-nómina), hours, goals and vacation days. Then their goals and their work next to the team.
+  - Puesto, pay, shop, access and limits are one group without headings or explanations; the position changes in place, with what they gain and lose read first (it was only in the Desk). Two limits tapped in a row both stay.
+  - Their data (with a pencil), files and pendientes are here too, so nothing of the generic page is lost. Someone who left and can still sign in says so in red.
+  - The name shows at the tap from the row, and a person seen before paints whole while it reads again.
+  - «Anotar error» and «No fue error» close on swipe, back and Esc.
+- **Change (Documentos › Empleados):** people with their initials, and «Trabaja aquí», «Ya no trabaja aquí» instead of «Activa» and «Left». Gender and contract type read in Spanish.
+- **Tests:** `equipoPersonaPagina`, `equipoSemana`, `equipoPersona`, `documentos`, `test_documentos`; pictures at 305, 412, 768 and 1440 px, light and dark, Gris and Morado (qc-proof).
+- **Settings and own shops:** nothing to switch on; each part follows what the shop already uses (clock, pay setup, goals, shops). No migration. With an older doco the page shows without the week. Rollback: revert.
+
 ## 2026-12-22 — Mi cuenta says how the CFDI service is coming along, and has an address for it (lane facturacion-un-camino-1, with boat; not deployed)
 
 - **Why:** the CFDI add-on read «Activo» from the moment it was bought, while it could take a day or wait on the RFC without a word; and no link could reach it.

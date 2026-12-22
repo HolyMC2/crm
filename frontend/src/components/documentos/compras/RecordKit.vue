@@ -1,8 +1,8 @@
 <template>
   <!-- The engine's shared record sections for the richer purchase pages:
        «Creado desde», Conexiones, Actividad y comentarios, and the sheets
-       behind «⋯». Files stay in the page's own Archivos panel, so Actividad
-       lists events only. -->
+       behind «⋯». A page with its own Archivos panel keeps its files there
+       (`files` off), so Actividad lists events only. -->
   <div class="flex flex-col gap-6 py-2" data-testid="compras-record-kit">
     <Cadena
       v-if="cadena && kit.recordName.value"
@@ -25,7 +25,9 @@
         :currency="kit.record.value.header?.currency || tenantCurrency()"
         :title="title || kit.scopeTitle.value"
         :curate="kit.printFormats.value"
-        :files="false"
+        :files="files"
+        :can-attach="files && !!kit.record.value.actions?.attach?.allowed"
+        @attach="kit.onTool('attach')"
         @changed="kit.setActivity"
       />
     </template>
@@ -131,6 +133,8 @@ const props = defineProps({
   title: { type: String, default: '' },
   // «Creado desde»: off where the page already draws the chain.
   cadena: { type: Boolean, default: true },
+  // «Archivos», for a page without a files panel of its own.
+  files: { type: Boolean, default: false },
   // A bill's order / receipt / bill match, shown under its chain.
   match: { type: Object, default: null },
 })

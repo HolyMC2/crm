@@ -489,6 +489,13 @@ const STATUS_IN = {
     completed: ['Hecha', 'success'],
     open: ['Pendiente', 'neutral'],
   },
+  // An Employee: whether they work here, said of a person of any gender.
+  person: {
+    active: ['Trabaja aquí', 'success'],
+    inactive: ['Fuera por ahora', 'neutral'],
+    suspended: ['Suspensión', 'warning'],
+    left: ['Ya no trabaja aquí', 'neutral'],
+  },
   // An inquiry is «una consulta»: the same words as Consultas (utils/inquiries).
   inquiry: {
     new: ['Nueva', 'info'],

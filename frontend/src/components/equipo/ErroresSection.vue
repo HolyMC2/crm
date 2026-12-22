@@ -87,7 +87,7 @@
     <BottomSheet
       :open="sheet.open"
       :title="__('Note a mistake of {0}', [name], 'Errores')"
-      @close="sheet.open = false"
+      @update:open="(value) => (sheet.open = value)"
     >
       <div class="space-y-3 px-4 pb-2">
         <label class="block">
@@ -169,7 +169,7 @@
       :open="drop.open"
       :title="__('It was not a mistake', null, 'Errores')"
       :subtitle="drop.row?.que_paso || ''"
-      @close="drop.open = false"
+      @update:open="(value) => (drop.open = value)"
     >
       <div class="space-y-3 px-4 pb-2">
         <label class="block">

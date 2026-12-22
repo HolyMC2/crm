@@ -28,9 +28,15 @@ const CURATED = {
   // Efectivo: a register turn, either half (its record only; RECORD_ONLY).
   'POS Opening Shift': () => import('./pos_shift.js'),
   'POS Closing Shift': () => import('./pos_shift.js'),
+  // Equipo owns the person's page; its «Datos» edit with these fields.
+  Employee: () => import('./employee.js'),
 }
 // Curated records whose lists stay on the generic floor (its columns and facets).
-const RECORD_ONLY = new Set(['POS Opening Shift', 'POS Closing Shift'])
+const RECORD_ONLY = new Set([
+  'POS Opening Shift',
+  'POS Closing Shift',
+  'Employee',
+])
 
 /** The merged profile for a registry entry (or a bare doctype on the floor). */
 export async function loadProfile({ doctype, entry = null }) {

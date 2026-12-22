@@ -646,6 +646,38 @@ describe('documentos', () => {
       expect(handoffRoute('Sales Invoice', 'ACC-SINV-1')).toBeNull()
     })
 
+    it('a person, a customer or a project opens on the page that owns it', () => {
+      const path = (doctype, name) => documentRoute(doctype, name).path
+      expect(path('Employee', 'HR-EMP-00009')).toBe(
+        '/equipo/persona/HR-EMP-00009',
+      )
+      expect(path('Customer', 'Ana López')).toBe(
+        '/contactos/customer/Ana%20L%C3%B3pez',
+      )
+      expect(path('Supplier', 'Refacciones MX')).toBe(
+        '/contactos/supplier/Refacciones%20MX',
+      )
+      expect(path('Project', 'PROJ-1')).toBe('/proyectos/PROJ-1')
+      expect(path('Warranty Claim', 'WC-1')).toBe('/garantias/WC-1')
+      expect(path('CRM Deal', 'CRM-DEAL-1')).toBe('/deals/CRM-DEAL-1')
+      expect(path('Item', 'nuevo')).toBe('/productos/nuevo')
+      expect(path('Employee', 'nuevo')).toBe('/documentos/tipo/Employee/nuevo')
+    })
+
+    it('a worker without the module that owns the page keeps the floor', () => {
+      const boot = {
+        modules: { documentos: { enabled: true }, equipo: { enabled: false } },
+      }
+      expect(handoffRoute('Employee', 'HR-EMP-1', boot)).toBeNull()
+      expect(documentRoute('Employee', 'HR-EMP-1', { boot })).toEqual({
+        path: '/documentos/tipo/Employee/HR-EMP-1',
+      })
+      boot.modules.equipo.enabled = true
+      expect(documentRoute('Employee', 'HR-EMP-1', { boot }).path).toBe(
+        '/equipo/persona/HR-EMP-1',
+      )
+    })
+
     it('the generic header leaves a random name out of the app bar', () => {
       const base = { doctype: 'Note', label: 'Nota', name: 'ab12cd34ef' }
       const random = genericProfile.header({
@@ -1543,6 +1575,33 @@ describe('documentosFloor', () => {
       })
       expect(row.subtitle).toBe('EMP-CKIN-11-2026-000017')
       expect(row.meta).toBe('')
+    })
+
+    it('a list of people reads as people', async () => {
+      const own = await loadProfile({ doctype: 'Employee' })
+      const profile = floorProfile(
+        {
+          title: ['employee_name'],
+          status: [{ value: 'Active' }, { value: 'Left' }],
+          columns: [],
+          facets: [],
+        },
+        own,
+      )
+      expect(profile.chips.map((c) => c.label)).toEqual([
+        'Todos',
+        'Trabaja aquí',
+        'Ya no trabaja aquí',
+      ])
+      const row = profile.row(
+        { name: 'HR-EMP-1', title: 'Ana Ríos', status: 'Left', docstatus: 0 },
+        { doctype: 'Employee' },
+      )
+      expect(row).toMatchObject({
+        avatar: 'Ana Ríos',
+        statusLabel: 'Ya no trabaja aquí',
+      })
+      expect(row.icon).toBeUndefined()
     })
 
     it('leads with the status and puts the amount at the end, the date on the line', () => {

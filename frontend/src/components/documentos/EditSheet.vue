@@ -6,7 +6,7 @@
        a refusal opens it again as typed with Frappe's message (`restore`). -->
   <BottomSheet
     :open="open"
-    title="Editar borrador"
+    :title="title"
     :subtitle="subtitle"
     :dismissible="!saving"
     @update:open="close"
@@ -60,6 +60,7 @@ const props = defineProps({
   // profile.moreFields / fieldLabels: «Más datos» and the worker's words
   moreFields: { type: Array, default: null },
   fieldLabels: { type: Object, default: null },
+  title: { type: String, default: 'Editar borrador' },
   subtitle: { type: String, default: '' },
   // The page saves (`save` with what was typed) and shows it at the tap;
   // without it the sheet saves and waits (`saved`).

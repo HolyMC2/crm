@@ -63925,3 +63925,233 @@ msgstr "Suscripciones que pagas"
 msgctxt "Cuenta"
 msgid "I need help to finish turning on {0}."
 msgstr "Necesito ayuda para terminar de activar {0}."
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "No position yet"
+msgstr "Sin puesto"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Change position"
+msgstr "Cambiar puesto"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "How they are doing"
+msgstr "Cómo va"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Position of {0}"
+msgstr "Puesto de {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Reading what changes…"
+msgstr "Viendo qué cambia…"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Will be able to"
+msgstr "Podrá"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Will no longer be able to"
+msgstr "Ya no podrá"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Keeps"
+msgstr "Conserva"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Opens Muelle on"
+msgstr "Al entrar abre"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Note"
+msgstr "Ojo"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Position"
+msgstr "Puesto"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Their week"
+msgstr "Su semana"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Previous week"
+msgstr "Semana anterior"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Next week"
+msgstr "Semana siguiente"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Edit their data"
+msgstr "Editar sus datos"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Data of {0}"
+msgstr "Datos de {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Left, and can still sign in"
+msgstr "Ya no trabaja aquí y todavía puede entrar"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Left to pay"
+msgstr "Le falta"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Paid"
+msgstr "Pagado"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "{0} already given"
+msgstr "ya se le dio {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "{0} of it bonus"
+msgstr "{0} de bonos"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Hours"
+msgstr "Horas"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "1 late day"
+msgstr "1 día con retardo"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "{0} late days"
+msgstr "{0} días con retardo"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Vacation days"
+msgstr "Días de vacaciones"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "until {0}"
+msgstr "hasta el {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "{0} more on {1}"
+msgstr "{0} días desde el {1}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "of {0}"
+msgstr "de {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Worked here from {0} to {1}"
+msgstr "Trabajó aquí del {0} al {1}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Worked here until {0}"
+msgstr "Trabajó aquí hasta el {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "{0} worked"
+msgstr "{0} trabajadas"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "{0} min"
+msgstr "{0} min"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "{0} h"
+msgstr "{0} h"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "In since {0}, until {1}"
+msgstr "En turno desde las {0}, hasta las {1}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "In since {0}"
+msgstr "En turno desde las {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Left at {0}"
+msgstr "Salió a las {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Comes in at {0}"
+msgstr "Entra a las {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Not in yet, expected at {0}"
+msgstr "Todavía no llega, entraba a las {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Off today"
+msgstr "Hoy descansa"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Away with leave today"
+msgstr "Hoy está ausente con permiso"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Shift {0} to {1}"
+msgstr "turno de {0} a {1}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "In at {0}"
+msgstr "entró a las {0}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "Worked {0} to {1}"
+msgstr "trabajó de {0} a {1}"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "{0} min late"
+msgstr "{0} min tarde"
+
+#: frontend/src/components/equipo
+msgctxt "Equipo"
+msgid "A mark is missing"
+msgstr "falta una checada"
+
+#: frontend/src/pages/EquipoPersona.vue
+msgctxt "Equipo"
+msgid "Scheduled hours"
+msgstr "Horas en su horario"
