@@ -155,7 +155,7 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
   }),
   Object.freeze({
     id: 'ventas.suscripciones',
-    title: 'Ventas › Suscripciones y contratos',
+    title: 'Ventas › Suscripciones de clientes',
     href: '/ventas/suscripciones',
     icon: 'lucide-repeat',
     module: 'ventas',

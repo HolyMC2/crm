@@ -63915,3 +63915,8 @@ msgstr "Configurar tu negocio"
 #: frontend/src/pages/AjustesNegocio.vue
 msgid "Country, industry and operation, step by step"
 msgstr "País, giro y operación, paso a paso"
+
+#: frontend/src/pages/Gastos.vue frontend/src/pages/Suscripciones.vue
+msgctxt "Suscripciones"
+msgid "Subscriptions you pay"
+msgstr "Suscripciones que pagas"

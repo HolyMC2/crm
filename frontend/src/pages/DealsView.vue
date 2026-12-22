@@ -1872,7 +1872,7 @@ const viewMenu = computed(() => [
     onClick: () => router.push('/agenda'),
   },
   {
-    label: 'Suscripciones',
+    label: 'Suscripciones de clientes',
     onClick: () => router.push('/ventas/suscripciones'),
   },
   {

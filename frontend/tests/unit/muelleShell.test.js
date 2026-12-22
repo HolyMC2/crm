@@ -1391,6 +1391,28 @@ describe('Gastos in the shell', () => {
       title: 'Gastos › Presupuesto',
       href: '/gastos/presupuesto',
     })
+    // Both subscriptions answer the word, each saying whose it is.
+    const both = createShellProviders({
+      boot: ref(
+        boot({
+          modules: {
+            gastos: GASTOS_ON,
+            ventas: { key: 'ventas', enabled: true, capabilities: {} },
+          },
+        }),
+      ),
+      modules: ref(hostedModules),
+    }).find((p) => p.key === 'ir_a')
+    const subs = { ...query, raw: 'suscripciones', text: 'suscripciones' }
+    expect(
+      (await both.search(subs))
+        .filter((i) => i.href.endsWith('/suscripciones'))
+        .map((i) => [i.title, i.href])
+        .sort(),
+    ).toEqual([
+      ['Gastos › Suscripciones que pagas', '/gastos/suscripciones'],
+      ['Ventas › Suscripciones de clientes', '/ventas/suscripciones'],
+    ])
     const off = createShellProviders({
       boot: ref(
         boot({ modules: { gastos: { ...GASTOS_ON, enabled: false } } }),

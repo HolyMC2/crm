@@ -1952,7 +1952,7 @@ const routes = [
     component: () => import('@/pages/SuscripcionesVentas.vue'),
     meta: {
       app: 'ventas',
-      title: 'Suscripciones y contratos',
+      title: 'Suscripciones de clientes',
       ownPhoneHeader: true,
     },
   },

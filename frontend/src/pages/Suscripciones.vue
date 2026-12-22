@@ -10,7 +10,7 @@
       :back="true"
       :back-label="__('Gastos', null, 'Gastos')"
       :context="__('Gastos', null, 'Gastos')"
-      :title="__('Subscriptions', null, 'Suscripciones')"
+      :title="__('Subscriptions you pay', null, 'Suscripciones')"
       @back="onBack"
     />
 

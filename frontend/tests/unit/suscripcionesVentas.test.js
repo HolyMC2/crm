@@ -568,7 +568,7 @@ describe('SuscripcionesVentas.vue', () => {
     )
     expect(routerSrc).toContain("path: '/ventas/suscripciones'")
     expect(routerSrc).toContain("name: 'VentasSuscripciones'")
-    expect(routerSrc).toContain("title: 'Suscripciones y contratos'")
+    expect(routerSrc).toContain("title: 'Suscripciones de clientes'")
     expect(routerSrc).toContain('ownPhoneHeader: true')
   })
 })

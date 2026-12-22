@@ -170,6 +170,7 @@ const GASTOS_PLACES = [
   ['segment=por-registrar', 'Por registrar', 'read'],
   ['segment=empleados', 'De empleados', 'claims'],
   ['presupuesto', 'Presupuesto', 'presupuesto'],
+  ['suscripciones', 'Suscripciones que pagas', 'read'],
 ]
 const PRODUCTOS_PLACES = [
   ['todos', 'Todos'],
@@ -540,10 +541,10 @@ export function createShellProviders({ boot, modules }) {
               group: 'ir_a',
               title: `Gastos › ${label}`,
               icon: 'lucide-receipt',
-              href:
-                query === 'presupuesto'
-                  ? '/gastos/presupuesto'
-                  : `/gastos?${query}`,
+              // A list of the queue, or a page of its own.
+              href: query.includes('=')
+                ? `/gastos?${query}`
+                : `/gastos/${query}`,
             })
       if (moduleEnabled(boot.value, 'productos'))
         for (const [view, label] of PRODUCTOS_PLACES)

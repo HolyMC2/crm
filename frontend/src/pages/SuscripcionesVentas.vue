@@ -4,7 +4,7 @@
     data-testid="suscripciones-ventas"
   >
     <AppBar
-      title="Suscripciones y contratos"
+      title="Suscripciones de clientes"
       context="Ventas"
       :back="{ name: 'Ventas' }"
       back-label="Volver a Ventas"

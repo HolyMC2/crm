@@ -217,7 +217,7 @@
             aria-hidden="true"
           />
           <span class="min-w-0 flex-1 truncate text-ink-gray-9">{{
-            __('Subscriptions', null, 'Suscripciones')
+            __('Subscriptions you pay', null, 'Suscripciones')
           }}</span>
           <span
             v-if="subsDoor.candidatas"
