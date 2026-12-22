@@ -117,6 +117,16 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
       'asistencia reloj checador entradas salidas retardos turnos faltas attendance',
   }),
   Object.freeze({
+    id: 'equipo.prenomina',
+    title: 'Equipo › Pre-nómina',
+    href: '/equipo/prenomina',
+    icon: 'lucide-wallet',
+    module: 'equipo',
+    capability: 'hr',
+    keywords:
+      'prenomina nomina pagar sueldos salarios horas extra vacaciones aguinaldo payroll',
+  }),
+  Object.freeze({
     id: 'compras.comparar',
     title: 'Compras › Comparar cotizaciones',
     href: '/compras/comparar',

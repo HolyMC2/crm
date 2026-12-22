@@ -43,6 +43,7 @@ const EXPECTED_ROUTES = [
   '/bancos/presupuestos',
   '/bancos/fiscal-mx',
   '/equipo/asistencia',
+  '/equipo/prenomina',
   '/compras/comparar',
   '/inventario/valuacion',
   '/inventario/calidad',
@@ -80,8 +81,8 @@ function makeBoot({ modules = [], user = {} } = {}) {
   }
 }
 
-const fullOwnerBoot = () =>
-  makeBoot({
+const fullOwnerBoot = ({ hr = true } = {}) => {
+  const boot = makeBoot({
     modules: [
       'hoy',
       'bancos',
@@ -93,18 +94,21 @@ const fullOwnerBoot = () =>
     ],
     user: { is_admin: true, nav_role: 'dueno' },
   })
+  boot.modules.equipo.capabilities.hr = hr
+  return boot
+}
 
 describe('nativePlacesPalette', () => {
-  it('indexes all 30 native and admin routes with unique ids, ir_a group and lucide icons', () => {
+  it('indexes all 31 native and admin routes with unique ids, ir_a group and lucide icons', () => {
     const routes = NATIVE_PALETTE_PLACES.map((entry) => entry.href)
-    expect(routes).toHaveLength(30)
+    expect(routes).toHaveLength(31)
     expect(new Set(routes)).toEqual(new Set(EXPECTED_ROUTES))
 
     const ids = NATIVE_PALETTE_PLACES.map((entry) => entry.id)
-    expect(new Set(ids).size).toBe(30)
+    expect(new Set(ids).size).toBe(31)
 
     const items = nativePlaces(fullOwnerBoot())
-    expect(items).toHaveLength(30)
+    expect(items).toHaveLength(31)
     for (const item of items) {
       expect(item.group).toBe('ir_a')
       expect(item.icon).toMatch(/^lucide-[a-z0-9-]+$/)
@@ -137,6 +141,9 @@ describe('nativePlacesPalette', () => {
     ['imss', '/bancos/fiscal-mx'],
     ['asistencia', '/equipo/asistencia'],
     ['reloj', '/equipo/asistencia'],
+    ['nomina', '/equipo/prenomina'],
+    ['prenómina', '/equipo/prenomina'],
+    ['sueldos', '/equipo/prenomina'],
     ['comparar', '/compras/comparar'],
     ['cotizaciones', '/compras/comparar'],
     ['valuacion', '/inventario/valuacion'],
@@ -451,6 +458,13 @@ describe('nativePlacesPalette', () => {
     apps.list = []
     expect(found()).toEqual([])
     expect(nativeHrefAllowed('/bancos/fiscal-mx', fullOwnerBoot())).toBe(false)
+  })
+
+  it('offers Pre-nómina only to who holds hr', () => {
+    const hrefs = (hr) =>
+      searchNativePlaces('prenómina', fullOwnerBoot({ hr })).map((i) => i.href)
+    expect(hrefs(true)).toEqual(['/equipo/prenomina'])
+    expect(hrefs(false)).toEqual([])
   })
 
   it('scores title-word prefix matches higher than keyword-only or weak matches', () => {
