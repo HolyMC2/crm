@@ -50,7 +50,8 @@ const VIEWS = {
         {
           icon: 'lucide-package',
           title: named(record, 'item_code'),
-          detail: doc.item_code,
+          detail:
+            named(record, 'item_code') === doc.item_code ? '' : doc.item_code,
           link: { doctype: 'Item', name: doc.item_code },
         },
         voucher(record),

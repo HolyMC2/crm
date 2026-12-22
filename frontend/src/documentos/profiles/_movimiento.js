@@ -34,6 +34,10 @@ const SAID = [
   'movement_type',
   'client_request_id',
   'fiscal_year',
+  'debit_in_reporting_currency',
+  'credit_in_reporting_currency',
+  'is_opening',
+  'is_advance',
 ]
 
 /** A ledger doctype's profile: `title(record)` names it, `statusKind` words its state. */

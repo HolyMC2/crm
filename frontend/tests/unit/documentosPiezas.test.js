@@ -263,6 +263,25 @@ describe('a day of someone’s work', () => {
     ).not.toBeNull()
   })
 
+  it('an account opens the page of its person, and nothing without one', async () => {
+    const Panel = (
+      await import('@/components/documentos/persona/UsuarioPanel.vue')
+    ).default
+    const props = {
+      name: 'ana@example.test',
+      record: { doc: { full_name: 'Ana Ríos' } },
+    }
+    server.call.mockResolvedValue({ name: 'HR-EMP-1' })
+    let root = await mount(Panel, props)
+    expect(
+      root.querySelector('[data-to="/equipo/persona/HR-EMP-1"]').textContent,
+    ).toContain('Ana Ríos')
+    app.unmount()
+    server.call.mockResolvedValue({})
+    root = await mount(Panel, props)
+    expect(root.querySelector('a')).toBeNull()
+  })
+
   it('reads in a person’s words, and an expense opens on its own page', async () => {
     const own = await loadProfile({ doctype: 'Attendance' })
     const header = own.header({
