@@ -417,6 +417,48 @@ describe('VentasPrecios.vue', () => {
       root.querySelector('[data-testid="chain-gaps"]')?.textContent,
     ).toContain('Pedido pendiente de entrega')
   })
+
+  it('leaves out the cost and the margin the server keeps from this person', async () => {
+    const cost = [
+      'valuation_rate',
+      'margin_amount',
+      'margin_pct',
+      'below_cost',
+      'low_margin',
+      'below_cost_items',
+    ]
+    const hidden = JSON.parse(
+      JSON.stringify(samplePricingResponse(), (key, value) =>
+        cost.includes(key) ? undefined : value,
+      ),
+    )
+    state.call.mockImplementation(async (method) =>
+      method.endsWith('.simular_precio_cliente')
+        ? {
+            item_code: 'CAFE-1KG',
+            base_unit_price: 240,
+            final_unit_price: 150,
+            qty: 12,
+            total: 1800,
+            discount_pct: 37.5,
+            currency: CURRENCY,
+          }
+        : hidden,
+    )
+    app = createApp({ render: () => h(VentasPrecios) })
+    app.mount(root)
+    await flush()
+    root.querySelector('[data-testid="sim-run"]').click()
+    await flush()
+
+    const price = root.querySelector('[data-item-price="CAFE-1KG"]').textContent
+    expect(price).toContain('Lista')
+    expect(price).not.toMatch(/Costo|Margen/)
+    const result = root.querySelector('[data-testid="sim-result"]').textContent
+    expect(result).toContain('Precio final unitario')
+    expect(result).not.toMatch(/Costo|Margen/)
+    expect(root.textContent).not.toContain('Bajo costo')
+  })
 })
 
 describe('SuscripcionesVentas.vue depth', () => {

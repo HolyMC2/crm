@@ -105,6 +105,7 @@
                 tone="neutral"
               />
               <KpiTile
+                v-if="pricingKpis.below_cost_items != null"
                 label="Bajo costo"
                 :value="String(pricingKpis.below_cost_items || 0)"
                 :hint="
@@ -316,7 +317,7 @@
                       }}
                     </p>
                   </div>
-                  <div>
+                  <div v-if="simState.result.gross_margin_pct != null">
                     <p class="text-sm text-ink-gray-7">Margen bruto</p>
                     <p
                       class="num text-base font-semibold"
@@ -341,13 +342,15 @@
                     · Regla: {{ simState.result.applied_rule.title }}
                   </span>
                   <span v-else>· Sin regla de descuento aplicable</span>
-                  · Costo unitario:
-                  {{
-                    money(
-                      simState.result.valuation_rate,
-                      simState.result.currency,
-                    )
-                  }}
+                  <template v-if="simState.result.valuation_rate != null">
+                    · Costo unitario:
+                    {{
+                      money(
+                        simState.result.valuation_rate,
+                        simState.result.currency,
+                      )
+                    }}
+                  </template>
                 </p>
               </div>
             </section>
@@ -518,13 +521,13 @@
                         {{ money(ip.price_list_rate, ip.currency) }}
                       </p>
                     </div>
-                    <div>
+                    <div v-if="ip.valuation_rate != null">
                       <p class="text-ink-gray-7">Costo</p>
                       <p class="num font-medium text-ink-gray-8">
                         {{ money(ip.valuation_rate, ip.currency) }}
                       </p>
                     </div>
-                    <div>
+                    <div v-if="ip.margin_pct != null">
                       <p class="text-ink-gray-7">Margen</p>
                       <p
                         class="num font-semibold"
