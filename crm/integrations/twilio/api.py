@@ -75,7 +75,8 @@ def generate_access_token():
 	return {"token": frappe.safe_decode(token)}
 
 
-@frappe.whitelist(allow_guest=True)
+# Twilio calls it as Guest; validate_twilio_request checks Twilio's signature first.
+@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def voice(**kwargs):
 	"""This is a webhook called by twilio to get instructions when the voice call request comes to twilio server."""
 
@@ -227,17 +228,17 @@ def _lock_call_log(call_sid):
 
 
 def _save_call_details(call_sid, call_details, status=None, keep_final_status=False):
-	call_log = frappe.get_doc("CRM Call Log", call_sid)
+	log = frappe.get_doc("CRM Call Log", call_sid)
 	new_status = TwilioCallDetails.get_call_status(status or call_details.status)
-	call_log.status = call_logs.next_status(call_log, new_status, keep_final=keep_final_status)
-	call_log.duration = call_details.duration
-	call_log.start_time = get_datetime_from_timestamp(call_details.start_time)
-	call_log.end_time = get_datetime_from_timestamp(call_details.end_time)
-	call_log.save(ignore_permissions=True)
+	log.status = call_logs.next_status(log, new_status, keep_final=keep_final_status)
+	log.duration = call_details.duration
+	log.start_time = get_datetime_from_timestamp(call_details.start_time)
+	log.end_time = get_datetime_from_timestamp(call_details.end_time)
+	log.save(ignore_permissions=True)
 	# Twilio's webhook: the log is committed before the browser push that may fail
 	# after it, and a retry starts from a rollback of this request only.
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
-	return call_log
+	return log
 
 
 def _is_write_conflict(exc) -> bool:

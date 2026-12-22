@@ -65,7 +65,9 @@
               {{ __('{0} number', [medium.medium]) }}
             </div>
             <div class="text-p-sm text-ink-gray-5">
-              {{ __('The {0} number your calls go out from.', [medium.medium]) }}
+              {{
+                __('The {0} number your calls go out from.', [medium.medium])
+              }}
             </div>
           </div>
           <div>
