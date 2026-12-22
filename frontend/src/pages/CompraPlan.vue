@@ -359,14 +359,14 @@
       <div class="mx-auto flex w-full max-w-5xl items-center gap-3">
         <div class="min-w-0 flex-1">
           <p class="num truncate text-base font-semibold text-ink-gray-9">
-            {{ money(plan.total, plan.currency) }}
+            {{ money(plan.total_on_top || plan.total, plan.currency) }}
           </p>
-          <p class="truncate text-sm text-ink-gray-6">
+          <p class="text-sm text-ink-gray-6">
             {{
               plan.total_on_top
                 ? __(
-                    '{0} pieces, {1} with tax and shipping',
-                    [piecesShown, money(plan.total_on_top, plan.currency)],
+                    '{0} pieces, with tax and shipping',
+                    [piecesShown],
                     'Surtido',
                   )
                 : __('{0} pieces', [piecesShown], 'Surtido')
