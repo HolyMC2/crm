@@ -10,6 +10,7 @@ import {
   OPERATION_TIER_META,
   arrangeShell,
 } from '@/utils/shellLayout'
+import { FISCAL_MX_APP } from '@/utils/crmCapabilities'
 import AjustesNegocio from '@/pages/AjustesNegocio.vue'
 
 const uiState = vi.hoisted(() => ({
@@ -233,7 +234,6 @@ describe('progressive disclosure tiers — arrangeShell', () => {
       'monedas',
       'consolidacion',
       'presupuestos',
-      'fiscal-mx',
     ]
     for (const tier of OPERATION_TIERS) {
       const arranged = arrangeShell({
@@ -264,6 +264,43 @@ describe('progressive disclosure tiers — arrangeShell', () => {
       }
     }
   })
+
+  it.each(
+    OPERATION_TIERS.flatMap((tier) =>
+      [true, false].flatMap((lens) =>
+        [true, false].map((emc) => ({ tier, lens, emc })),
+      ),
+    ),
+  )(
+    'tier $tier, lens $lens, Contador installed $emc: exactly its accounting doors',
+    ({ tier, lens, emc }) => {
+      const { accountantTools } = arrangeShell({
+        role: 'dueno',
+        modules: FULL_SHOP_MODULES,
+        apps: [POS],
+        operationTier: tier,
+        accountantLens: lens,
+        hasApp: (app) => emc && app === FISCAL_MX_APP,
+      })
+      const books = [
+        'estados-financieros',
+        'polizas',
+        'cierre',
+        'balanza',
+        'catalogo',
+        'activos',
+        'monedas',
+        'consolidacion',
+        'presupuestos',
+      ]
+      const shows = lens || tier === 'controller'
+      expect(keysOf(accountantTools)).toEqual(
+        shows ? [...books, ...(emc ? ['contador'] : [])] : [],
+      )
+      const labels = accountantTools.map((tool) => tool.label)
+      expect(new Set(labels).size).toBe(labels.length)
+    },
+  )
 
   it('ACCOUNTANT_POWER_TOOLS points only to real routes declared in router.js with zero broken links', () => {
     const routerSource = readFileSync(
@@ -302,6 +339,7 @@ describe('progressive disclosure tiers — arrangeShell', () => {
       apps: [POS],
       operationTier: 'controller',
       accountantLens: false,
+      hasApp: () => true,
     })
     expect(arranged.accountantLens).toBe(true)
     expect(keysOf(arranged.bar)).toEqual([

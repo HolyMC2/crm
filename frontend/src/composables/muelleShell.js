@@ -10,6 +10,7 @@ import {
 } from '@/vendor/muelle-shell/contracts'
 import { installedSiblings, sortSiblings } from '@/composables/siblingApps'
 import { arrangeShell } from '@/utils/shellLayout'
+import { hasApp } from '@/utils/crmCapabilities'
 import { ACCOUNT_PAGES, NO_MODULE } from '@/utils/shellRoutes'
 import { sessionBack, sessionEnded, sessionLost } from '@/utils/sessionGuard'
 
@@ -302,6 +303,7 @@ export const shellLayout = computed(() =>
       shellBoot.value?.user?.is_admin ||
         shellBoot.value?.user?.nav_role === 'dueno',
     ),
+    hasApp,
   }),
 )
 

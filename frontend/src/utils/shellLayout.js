@@ -1,4 +1,5 @@
 import { MOBILE_SLOTS, mobileSlots } from '@/vendor/muelle-shell/contracts'
+import { FISCAL_MX_APP } from '@/utils/crmCapabilities'
 
 // Where each place the worker may open sits (Más › Personalizar). Frappe
 // decides what exists (DD18); a layout only arranges it:
@@ -155,11 +156,12 @@ export const ACCOUNTANT_POWER_TOOLS = Object.freeze([
     module: 'bancos',
   }),
   Object.freeze({
-    key: 'fiscal-mx',
-    label: 'Fiscal MX',
+    key: 'contador',
+    label: 'Contador',
     icon: 'lucide-landmark',
     to: '/bancos/fiscal-mx',
     module: 'bancos',
+    app: FISCAL_MX_APP,
   }),
 ])
 
@@ -328,9 +330,11 @@ function tierOrderFor(tier, effectiveAccountantLens) {
   return [...new Set([...ACCOUNTING_KEYS, ...base])]
 }
 
-function resolvedAccountantTools(byKey, effectiveAccountantLens) {
+function resolvedAccountantTools(byKey, effectiveAccountantLens, hasApp) {
   if (!effectiveAccountantLens) return []
-  return ACCOUNTANT_POWER_TOOLS.filter((tool) => byKey.has(tool.module))
+  return ACCOUNTANT_POWER_TOOLS.filter(
+    (tool) => byKey.has(tool.module) && (!tool.app || hasApp(tool.app)),
+  )
 }
 
 /** Split the worker's places into bar, more, hidden and accountant power tools. */
@@ -343,6 +347,7 @@ export function arrangeShell({
   accountantLens = false,
   activeVertical = null,
   canManageBranches = undefined,
+  hasApp = () => false,
 }) {
   const tier = normalizeTier(operationTier)
   const effectiveAccountantLens = Boolean(
@@ -419,7 +424,11 @@ export function arrangeShell({
     more: rest.filter((place) => !hiddenKeys.has(place.key)),
     hidden: rest.filter((place) => hiddenKeys.has(place.key)),
     rest,
-    accountantTools: resolvedAccountantTools(byKey, effectiveAccountantLens),
+    accountantTools: resolvedAccountantTools(
+      byKey,
+      effectiveAccountantLens,
+      hasApp,
+    ),
     operationTier: tier,
     accountantLens: effectiveAccountantLens,
   }

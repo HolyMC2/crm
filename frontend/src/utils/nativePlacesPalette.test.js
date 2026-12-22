@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   NATIVE_PALETTE_PLACES,
   canManageBusiness,
@@ -21,6 +21,15 @@ import {
   parsePaletteQuery,
   providersFor,
 } from '@/vendor/muelle-shell/contracts'
+
+const apps = vi.hoisted(() => ({ list: [] }))
+vi.mock('@/utils/crmCapabilities', async (original) => ({
+  ...(await original()),
+  hasApp: (app) => apps.list.includes(app),
+}))
+beforeEach(() => {
+  apps.list = ['erpnext_mexico_compliance']
+})
 
 const EXPECTED_ROUTES = [
   '/bancos/estados',
@@ -124,6 +133,8 @@ describe('nativePlacesPalette', () => {
     ['diot', '/bancos/fiscal-mx'],
     ['cfdi', '/bancos/fiscal-mx'],
     ['nomina', '/bancos/fiscal-mx'],
+    ['69-b', '/bancos/fiscal-mx'],
+    ['imss', '/bancos/fiscal-mx'],
     ['asistencia', '/equipo/asistencia'],
     ['reloj', '/equipo/asistencia'],
     ['comparar', '/compras/comparar'],
@@ -431,6 +442,15 @@ describe('nativePlacesPalette', () => {
       expect(title).toBe(`Bancos › ${tool.label}`)
       expect(icon, tool.key).toBe(tool.icon)
     }
+  })
+
+  it('offers Contador only where its app is installed', () => {
+    const found = () =>
+      searchNativePlaces('diot', fullOwnerBoot()).map((item) => item.title)
+    expect(found()).toEqual(['Bancos › Contador'])
+    apps.list = []
+    expect(found()).toEqual([])
+    expect(nativeHrefAllowed('/bancos/fiscal-mx', fullOwnerBoot())).toBe(false)
   })
 
   it('scores title-word prefix matches higher than keyword-only or weak matches', () => {

@@ -20,6 +20,8 @@ import { call } from 'frappe-ui'
 
 export const CAPABILITIES_URL = 'crm.api.capabilities.get_capabilities'
 export const ADDON_APP = 'doco_marketing'
+/** The app that serves Contador (/contador): DIOT, 69-B, Anexo 24, IMSS, PTU. */
+export const FISCAL_MX_APP = 'erpnext_mexico_compliance'
 export const CAPABILITIES_TIMEOUT_MS = 2000
 
 const state = ref('pending') // 'pending' | 'resolved' | 'unknown'

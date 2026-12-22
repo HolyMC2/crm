@@ -663,6 +663,42 @@ describe('routerAutomations', async () => {
     })
   })
 
+  // In its own router: the capabilities answer once per page load.
+  describe('/bancos/fiscal-mx', () => {
+    const apps = window.installed_apps
+    async function freshRouter(installed) {
+      vi.resetModules()
+      window.installed_apps = installed
+      const own = (await import('@/router')).default
+      vi.stubGlobal('location', { ...window.location, ...leaves })
+      return own
+    }
+    afterEach(() => {
+      window.installed_apps = apps
+      vi.resetModules()
+    })
+    const HREF = '/contador/contabilidad?tab=anexo24'
+
+    it('opens Contador, and leaves no entry behind on a first load', async () => {
+      const own = await freshRouter([...apps, 'erpnext_mexico_compliance'])
+      own.push('/bancos/fiscal-mx').catch(() => {})
+      await vi.waitFor(() => expect(leaves.replace).toHaveBeenCalledWith(HREF))
+      expect(leaves.assign).not.toHaveBeenCalled()
+      await own.push('/hoy')
+      await own.push('/bancos/fiscal-mx')
+      expect(leaves.assign).toHaveBeenCalledWith(HREF)
+      expect(own.currentRoute.value.name).toBe('Hoy')
+    })
+
+    it('lands on Bancos where Contador is not installed', async () => {
+      const own = await freshRouter(apps)
+      await own.push('/bancos/fiscal-mx')
+      expect(own.currentRoute.value.name).toBe('Bancos')
+      expect(leaves.assign).not.toHaveBeenCalled()
+      expect(leaves.replace).not.toHaveBeenCalled()
+    })
+  })
+
   describe('the retired persona wizard', () => {
     it('/onboarding lands on Hoy', async () => {
       await router.push('/inbox')

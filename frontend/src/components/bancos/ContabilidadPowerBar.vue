@@ -10,7 +10,7 @@
     </span>
     <div class="flex flex-none items-center gap-2">
       <RouterLink
-        v-for="item in POWER_BAR_LINKS"
+        v-for="item in links"
         :key="item.key"
         :to="linkTarget(item)"
         :data-power-link="item.key"
@@ -44,8 +44,13 @@ import {
   operationTier,
   shellBoot,
 } from '@/composables/muelleShell'
+import { hasApp } from '@/utils/crmCapabilities'
 
 const route = useRoute()
+
+const links = computed(() =>
+  POWER_BAR_LINKS.filter((item) => !item.app || hasApp(item.app)),
+)
 
 const visible = computed(() => {
   if (accountantLens.value) return true

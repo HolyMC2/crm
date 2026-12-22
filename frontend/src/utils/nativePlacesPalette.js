@@ -3,6 +3,7 @@ import {
   matchTokens,
   moduleEnabled,
 } from '@/vendor/muelle-shell/contracts'
+import { FISCAL_MX_APP, hasApp } from '@/utils/crmCapabilities'
 
 /** Whether this user can open owner/admin business configuration screens. */
 export function canManageBusiness(boot) {
@@ -97,13 +98,14 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
       'presupuestos contables budget real vs presupuestado variacion centro de costos metas financieras',
   }),
   Object.freeze({
-    id: 'bancos.fiscal-mx',
-    title: 'Bancos › Fiscal MX',
+    id: 'contador',
+    title: 'Bancos › Contador',
     href: '/bancos/fiscal-mx',
     icon: 'lucide-landmark',
     module: 'bancos',
     keywords:
-      'fiscal sat diot cfdi nomina impuestos iva isr retenciones xml contabilidad electronica mexico',
+      'fiscal sat diot 69-b efos cfdi nomina imss ptu impuestos iva isr retenciones xml anexo 24 contabilidad electronica mexico',
+    app: FISCAL_MX_APP,
   }),
   Object.freeze({
     id: 'equipo.asistencia',
@@ -351,6 +353,7 @@ export function nativePlaceAllowed(entry, boot) {
       return false
     }
   }
+  if (entry.app && !hasApp(entry.app)) return false
   if (entry.adminOnly && boot?.user?.is_admin !== true) return false
   if (entry.businessAdmin && !canManageBusiness(boot)) return false
   return true

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ContabilidadPowerBar, {
@@ -6,6 +6,12 @@ import ContabilidadPowerBar, {
 } from './ContabilidadPowerBar.vue'
 import { resetShellForTests, shellBoot } from '@/composables/muelleShell'
 import appRouter from '@/router'
+
+const apps = vi.hoisted(() => ({ list: [] }))
+vi.mock('@/utils/crmCapabilities', async (original) => ({
+  ...(await original()),
+  hasApp: (app) => apps.list.includes(app),
+}))
 
 const EXPECTED_ROUTES = [
   { key: 'estados-financieros', path: '/bancos/estados' },
@@ -15,7 +21,7 @@ const EXPECTED_ROUTES = [
   { key: 'monedas', path: '/bancos/monedas' },
   { key: 'consolidacion', path: '/bancos/consolidacion' },
   { key: 'presupuestos', path: '/bancos/presupuestos' },
-  { key: 'fiscal-mx', path: '/bancos/fiscal-mx' },
+  { key: 'contador', path: '/bancos/fiscal-mx' },
 ]
 
 describe('ContabilidadPowerBar', () => {
@@ -41,6 +47,10 @@ describe('ContabilidadPowerBar', () => {
     await nextTick()
     return { router }
   }
+
+  beforeEach(() => {
+    apps.list = ['erpnext_mexico_compliance']
+  })
 
   afterEach(() => {
     app?.unmount()
@@ -115,6 +125,21 @@ describe('ContabilidadPowerBar', () => {
     expect(bar).not.toBeNull()
     expect(bar.querySelectorAll('a[data-power-link]')).toHaveLength(
       EXPECTED_ROUTES.length,
+    )
+  })
+
+  it('leaves Contador out where its app is not installed', async () => {
+    apps.list = []
+    shellBoot.value = {
+      operation_tier: 'controller',
+      user: { nav_role: 'dueno' },
+    }
+    await mountBar()
+    const keys = [...host.querySelectorAll('[data-power-link]')].map(
+      (el) => el.dataset.powerLink,
+    )
+    expect(keys).toEqual(
+      EXPECTED_ROUTES.map((item) => item.key).filter((k) => k !== 'contador'),
     )
   })
 

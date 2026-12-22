@@ -12,6 +12,7 @@ import { SCAN_PICK_PARAM, scanPickTarget } from '@/composables/shellRail'
 import { SHELL_MODULES, moduleEnabled } from '@/vendor/muelle-shell/contracts'
 import {
   ADDON_APP,
+  FISCAL_MX_APP,
   gateRoute,
   hasApp,
   loadCapabilities,
@@ -857,12 +858,15 @@ const routes = [
   {
     path: '/bancos/fiscal-mx',
     name: 'BancosFiscalMx',
-    component: () => import('@/pages/FiscalMx.vue'),
-    meta: {
-      app: 'bancos',
-      title: 'Cumplimiento fiscal MX',
-      ownPhoneHeader: true,
+    // The Mexican tax work is Contador's; without that app there is none.
+    beforeEnter: async (to, from) => {
+      await loadCapabilities()
+      return hasApp(FISCAL_MX_APP)
+        ? toDesk('/contador/contabilidad?tab=anexo24', !from.matched.length)
+        : { name: 'Bancos', replace: true }
     },
+    component: { render: () => null },
+    meta: { app: 'bancos', title: 'Contador' },
   },
   {
     path: '/cartera',
