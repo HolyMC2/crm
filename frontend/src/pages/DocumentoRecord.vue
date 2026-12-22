@@ -226,6 +226,7 @@
               v-else-if="key === 'datos'"
               :fields="record.fields"
               :hide="profile.hideData || []"
+              :title="view?.title || ''"
               :currency="currency"
               :boot="shellBoot"
             />

@@ -44,7 +44,6 @@ const SAID = [
 export function movementProfile({ title, statusKind = '' }) {
   return {
     ...(statusKind && { statusKind }),
-    creatable: false,
     hideData: SAID,
     header(record) {
       const view = genericProfile.header(record)

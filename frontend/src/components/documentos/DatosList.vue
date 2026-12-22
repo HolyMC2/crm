@@ -58,6 +58,8 @@ const props = defineProps({
   // Fields the header and sections already show (never repeat them).
   hide: { type: Array, default: () => [] },
   boot: { type: Object, default: null },
+  // The record's title: a field that only says it again stays out.
+  title: { type: String, default: '' },
 })
 const all = ref(false)
 
@@ -104,7 +106,10 @@ const rows = computed(() =>
         // Only records the shell can open become links; others stay text.
         to,
       }
-    }),
+    })
+    .filter(
+      (row) => row.to || row.fieldtype !== 'Data' || row.text !== props.title,
+    ),
 )
 const visible = computed(() =>
   all.value ? rows.value : rows.value.slice(0, LIMIT),

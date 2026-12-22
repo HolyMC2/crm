@@ -28,34 +28,74 @@ function voucher(record) {
   }
 }
 
+/** «Salió 1 de Centro», «Entraron 3 a Bodega». */
+function moved(qty, store) {
+  const one = Math.abs(qty) === 1
+  const verb =
+    qty < 0 ? (one ? 'Salió' : 'Salieron') : one ? 'Entró' : 'Entraron'
+  return `${verb} ${count(qty)} ${qty < 0 ? 'de' : 'a'} ${store}`
+}
+function product(record) {
+  const code = record.doc.item_code
+  const title = named(record, 'item_code')
+  return {
+    icon: 'lucide-package',
+    title,
+    detail: title === code ? '' : code,
+    link: { doctype: 'Item', name: code },
+  }
+}
+const door = (title, icon, to, module) => ({
+  title,
+  icon,
+  to,
+  module,
+  detail: '',
+})
+
 const VIEWS = {
+  'Serial and Batch Bundle'(record) {
+    const doc = record.doc
+    const qty = Math.abs(Number(doc.total_qty) || 0)
+    const out = doc.type_of_transaction === 'Outward'
+    return {
+      headline: qty ? moved(out ? -qty : qty, place(doc.warehouse)) : '',
+      note: '',
+      rows: [product(record), voucher(record)],
+    }
+  },
+  'Item Group': (record) => ({
+    headline: '',
+    note: '',
+    rows: [
+      door(
+        'Ver sus productos',
+        'lucide-package',
+        `/productos?grupo=${encodeURIComponent(record.name)}`,
+        'productos',
+      ),
+    ],
+  }),
+  Account: (record) => ({
+    headline: '',
+    note: '',
+    rows: [
+      door(
+        'Ver su saldo y movimientos',
+        'lucide-landmark',
+        `/bancos/catalogo/${encodeURIComponent(record.name)}`,
+        'bancos',
+      ),
+    ],
+  }),
   'Stock Ledger Entry'(record) {
     const doc = record.doc
     const qty = Number(doc.actual_qty) || 0
     const store = place(doc.warehouse)
-    const verb =
-      qty < 0
-        ? Math.abs(qty) === 1
-          ? 'Salió'
-          : 'Salieron'
-        : qty === 1
-          ? 'Entró'
-          : 'Entraron'
     return {
-      headline: qty
-        ? `${verb} ${count(qty)} ${qty < 0 ? 'de' : 'a'} ${store}`
-        : `Cambió su valor en ${store}`,
+      headline: qty ? moved(qty, store) : `Cambió su valor en ${store}`,
       note: `${qty < 0 ? 'Quedaron' : 'Hay'} ${count(doc.qty_after_transaction)}`,
-      rows: [
-        {
-          icon: 'lucide-package',
-          title: named(record, 'item_code'),
-          detail:
-            named(record, 'item_code') === doc.item_code ? '' : doc.item_code,
-          link: { doctype: 'Item', name: doc.item_code },
-        },
-        voucher(record),
-      ],
+      rows: [product(record), voucher(record)],
     }
   },
   'GL Entry'(record, currency) {

@@ -10,7 +10,15 @@ import {
 } from '@/utils/display'
 import { tenantLocale } from '@/utils/tenantFormat'
 
-const NAMES = ['Link', 'Dynamic Link', 'Data', 'Small Text', 'Text', 'Select']
+const NAMES = [
+  'Link',
+  'Dynamic Link',
+  'Data',
+  'Small Text',
+  'Text',
+  'Text Editor',
+  'Select',
+]
 const NUMBERS = ['Int', 'Float', 'Percent']
 
 function number(value) {

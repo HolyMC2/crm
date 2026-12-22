@@ -3,6 +3,7 @@ import { createApp, h, nextTick } from 'vue'
 import { movementView } from '@/components/documentos/movimiento/movimiento'
 import { isWordList, tableRows } from '@/components/documentos/tablas/tablas'
 import { loadProfile } from '@/documentos/profiles'
+import { genericProfile } from '@/documentos/profiles/_generic'
 import { documentRoute } from '@/documentos/registry'
 
 const server = vi.hoisted(() => ({ call: vi.fn(), week: vi.fn() }))
@@ -164,6 +165,20 @@ describe('a ledger row', () => {
     ])
   })
 
+  it('a bundle says the pieces it moved, and an account opens its statement', () => {
+    const doc = {
+      total_qty: -2,
+      type_of_transaction: 'Outward',
+      warehouse: 'Centro - GD',
+      item_code: 'MOD1',
+    }
+    expect(says('Serial and Batch Bundle', doc).headline).toBe(
+      'Salieron 2 de Centro',
+    )
+    const account = movementView({ doctype: 'Account', name: 'Caja - GD', doc })
+    expect(account.rows[0].to).toBe('/bancos/catalogo/Caja%20-%20GD')
+  })
+
   it('a charge or a credit, and a bank movement nobody explained', () => {
     expect(
       says('GL Entry', { debit: 0, credit: 50, account: 'Caja - GD' }).headline,
@@ -177,6 +192,17 @@ describe('a ledger row', () => {
     expect(bank.headline).toBe('Salieron $120.00')
     expect(bank.warning).toBe('Falta explicar $120.00')
     expect(movementView({ doctype: 'Note', doc: {} })).toBeNull()
+  })
+})
+
+describe('the header', () => {
+  it('never says a record’s name twice', () => {
+    const header = (title, name) =>
+      genericProfile.header({ doctype: 'Warehouse', name, header: { title } })
+        .number
+    expect(header('Centro', 'Centro - GD')).toBe('')
+    expect(header('Tablets', 'Tablets')).toBe('')
+    expect(header('Perfeccel', 'ACC-JV-1')).toBe('ACC-JV-1')
   })
 })
 
@@ -280,6 +306,11 @@ describe('a day of someone’s work', () => {
     server.call.mockResolvedValue({})
     root = await mount(Panel, props)
     expect(root.querySelector('a')).toBeNull()
+  })
+
+  it('what a worker may create stays creatable', async () => {
+    for (const doctype of ['Account', 'Bank Transaction', 'Item Group'])
+      expect((await loadProfile({ doctype })).creatable).not.toBe(false)
   })
 
   it('reads in a person’s words, and an expense opens on its own page', async () => {

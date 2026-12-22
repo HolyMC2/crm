@@ -35,6 +35,9 @@ const CURATED = {
   // What happened and which document did it.
   'Stock Ledger Entry': () => import('./stock_ledger_entry.js'),
   'GL Entry': () => import('./gl_entry.js'),
+  'Serial and Batch Bundle': () => import('./serial_and_batch_bundle.js'),
+  Account: () => import('./account.js'),
+  'Item Group': () => import('./item_group.js'),
   'Bank Transaction': () => import('./bank_transaction.js'),
   'POS Cash Movement': () => import('./pos_cash_movement.js'),
   // A day in someone's week.
@@ -54,6 +57,9 @@ const RECORD_ONLY = new Set([
   'Serial No',
   'Stock Ledger Entry',
   'GL Entry',
+  'Serial and Batch Bundle',
+  'Account',
+  'Item Group',
   'Bank Transaction',
   'POS Cash Movement',
   'Attendance',

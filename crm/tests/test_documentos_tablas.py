@@ -34,6 +34,7 @@ class TestTablas(IntegrationTestCase):
 				"holidays": [
 					{"holiday_date": "2026-05-01", "description": "Día del trabajo"},
 					{"holiday_date": "2026-12-25", "description": "Navidad"},
+					{"holiday_date": "2026-12-27", "description": "Sunday", "weekly_off": 1},
 				],
 			}
 		).insert(ignore_permissions=True)

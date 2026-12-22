@@ -5,7 +5,7 @@
     class="flex flex-col gap-3 px-4"
     data-testid="movimiento-panel"
   >
-    <div>
+    <div v-if="view.headline">
       <p
         class="title-face break-words text-2xl font-semibold leading-tight text-ink-gray-9"
         data-testid="movimiento-que"

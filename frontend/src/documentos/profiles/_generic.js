@@ -81,6 +81,15 @@ export function draftStep(record) {
   return null
 }
 
+/** Whether the title is the record's own name, the company's abbreviation aside. */
+export function saysName(title, name) {
+  return (
+    !!title &&
+    String(name || '').replace(/ - [^-]+$/, '') ===
+      title.replace(/ - [^-]+$/, '')
+  )
+}
+
 export const genericProfile = {
   // Extra list columns this profile reads (`row.fields`).
   fields: [],
@@ -142,11 +151,13 @@ export const genericProfile = {
       { ...h, docstatus: h.docstatus },
       { submittable: record.submittable !== false },
     )
+    const title = titleOf({ title: h.title, name: record.name }, record.doctype)
     return {
-      title: titleOf({ title: h.title, name: record.name }, record.doctype),
+      title,
       kind: kindLabel(record.doctype) || record.label,
       // A random name («t68pjubv9e») is no number a person reads or says.
-      number: h.random_name ? '' : record.name,
+      // Nor is a name the title already says («Tablets», «Centro - GD»).
+      number: h.random_name || saysName(title, record.name) ? '' : record.name,
       status,
       tone: statusTone(status),
       amount:

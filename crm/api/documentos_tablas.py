@@ -10,6 +10,9 @@ MAX_COLUMNS = 5
 # Rows of the machinery, not of the document.
 SKIP = frozenset({"Block Module", "DefaultValue", "Has Role", "User Email", "User Social Login"})
 
+# Rows a program filled in that bury the ones somebody chose: {child doctype: the check that marks them}.
+GENERATED = {"Holiday": "weekly_off"}
+
 
 def tables(doc, skip=()):
 	"""[{fieldname, label, count, columns, rows}] for each table with rows the worker may read. `skip`: tables the record draws some other way (its items)."""
@@ -18,7 +21,8 @@ def tables(doc, skip=()):
 	levels = doc.meta.get_permlevel_access("read")
 	out = []
 	for df in doc.meta.get_table_fields():
-		rows = doc.get(df.fieldname) or []
+		mark = GENERATED.get(df.options)
+		rows = [row for row in doc.get(df.fieldname) or [] if not (mark and row.get(mark))]
 		if not rows or df.hidden or df.fieldname in skip or df.options in SKIP or df.permlevel not in levels:
 			continue
 		gate = documentos._DEPENDS_ON_FIELD.match(df.depends_on or "")
