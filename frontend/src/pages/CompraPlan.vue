@@ -240,12 +240,22 @@
               <p class="plan-angosto num text-sm text-ink-gray-7">
                 {{ priceText(line) }}
               </p>
-              <p v-if="line.reasons.length" class="text-xs text-ink-gray-6">
+              <p
+                v-if="line.reasons.length && !line.models?.length"
+                class="text-xs text-ink-gray-6"
+              >
                 {{ line.reasons.join('; ') }}
               </p>
               <p v-if="line.history.length" class="num text-xs text-ink-gray-5">
                 {{ historyText(line) }}
               </p>
+              <PlanModelos
+                v-if="line.models?.length"
+                :line="line"
+                :owner="plan.owner"
+                :pieces="(row) => modelQty(line, row)"
+                @step="(row, delta) => stepModel(line, row, delta)"
+              />
             </div>
             <span class="plan-ancho num text-right text-sm text-ink-gray-7">{{
               line.year || '—'
@@ -264,7 +274,7 @@
               "
             >
               <button
-                v-if="plan.owner"
+                v-if="plan.owner && !line.models?.length"
                 type="button"
                 class="press flex size-11 items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-8 hover:bg-surface-gray-3 disabled:opacity-40"
                 :aria-label="__('One less', null, 'Surtido')"
@@ -280,7 +290,7 @@
                 >{{ qtyOf(line) }}</span
               >
               <button
-                v-if="plan.owner"
+                v-if="plan.owner && !line.models?.length"
                 type="button"
                 class="press flex size-11 items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-8 hover:bg-surface-gray-3"
                 :aria-label="__('One more', null, 'Surtido')"
@@ -470,6 +480,7 @@ import {
   loadAssistant,
 } from '@/components/assistant/assistantDoor'
 import { comprasApi, money, problemOf } from '@/composables/useCompras'
+import PlanModelos from '@/components/compras/plan/PlanModelos.vue'
 import { BTN } from '@/documentos/tools'
 import { formatDate } from '@/utils/display'
 import { saveSoon } from '@/utils/saveSoon'
@@ -479,7 +490,9 @@ import {
   changesOf,
   filterCounts,
   followsEvent,
+  modelKey,
   movedText,
+  piecesOf,
   planScope,
   priceSourceText,
   removals,
@@ -545,7 +558,8 @@ const scope = computed(() =>
     ? planScope(plan.value, (d) => formatDate(d, { relative: false }))
     : '',
 )
-const qtyOf = (line) => edits.value[line.line] ?? line.qty
+const qtyOf = (line) => piecesOf(line, edits.value)
+const modelQty = (line, row) => edits.value[modelKey(line, row)] ?? row.qty
 const afterOf = (line) => Number(line.stock || 0) + Number(qtyOf(line) || 0)
 const piecesShown = computed(() =>
   lines.value.reduce((sum, line) => sum + Number(qtyOf(line) || 0), 0),
@@ -630,6 +644,14 @@ function step(line, delta) {
   edits.value = {
     ...edits.value,
     [line.line]: Math.max(0, Number(qtyOf(line)) + delta),
+  }
+  saves.later('plan', save)
+}
+
+function stepModel(line, row, delta) {
+  edits.value = {
+    ...edits.value,
+    [modelKey(line, row)]: Math.max(0, Number(modelQty(line, row)) + delta),
   }
   saves.later('plan', save)
 }

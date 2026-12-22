@@ -37,12 +37,40 @@ export function yearChips(now = new Date()) {
   return [0, year - 6, year - 4, year - 2]
 }
 
-/** The corrections the page sends (at most `limit` each call): the pieces of the lines changed, a line at 0 removed. */
+const MODEL_MARK = '::'
+
+/** The key a model of a line that lists many is edited under. */
+export function modelKey(line, model) {
+  return `${line.line}${MODEL_MARK}${model.model}`
+}
+
+/** A line's pieces on screen: its models' when it lists them, else its own. */
+export function piecesOf(line, edits = {}) {
+  if (edits[line.line] !== undefined) return edits[line.line]
+  if (!line.models?.length) return line.qty
+  return line.models.reduce(
+    (sum, row) => sum + Number(edits[modelKey(line, row)] ?? row.qty),
+    0,
+  )
+}
+
+/** «#1 negro 3, #2 rojo 2»: the colours of a model by the numbers the list prints. */
+export function coloursText(colours = []) {
+  return colours
+    .map((row) => [`#${row.n}`, row.name, row.qty].filter(Boolean).join(' '))
+    .join(', ')
+}
+
+/** The corrections the page sends (at most `limit` each call): the pieces of the lines and models changed, one at 0 removed. */
 export function changesOf(edits = {}, limit = 40) {
   const out = []
-  for (const [line, qty] of Object.entries(edits)) {
+  for (const [key, qty] of Object.entries(edits)) {
     const pieces = Math.max(0, Math.round(Number(qty) || 0))
-    out.push(pieces ? { op: 'qty', line, qty: pieces } : { op: 'remove', line })
+    const [line, match] = key.split(MODEL_MARK)
+    const what = match ? { line, match } : { line }
+    out.push(
+      pieces ? { op: 'qty', ...what, qty: pieces } : { op: 'remove', ...what },
+    )
   }
   const batches = []
   for (let i = 0; i < out.length; i += limit)

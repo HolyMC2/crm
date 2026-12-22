@@ -4,9 +4,12 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   changedLines,
   changesOf,
+  coloursText,
   filterCounts,
   followsEvent,
+  modelKey,
   movedText,
+  piecesOf,
   planScope,
   priceSourceText,
   removals,
@@ -55,6 +58,48 @@ vi.mock('@/composables/useCompras', async (importOriginal) => {
       return state.plan
     }),
   }
+})
+
+// A line of a supplier's sheet lists many models, each with the colours the sheet numbers.
+describe('a line with models', () => {
+  const line = {
+    line: 'l1',
+    qty: 7,
+    models: [
+      {
+        model: 'Samsung A07',
+        qty: 5,
+        colours: [
+          { n: 1, name: 'negro', qty: 3 },
+          { n: 2, name: '', qty: 2 },
+        ],
+      },
+      { model: 'Samsung A17 / A26', qty: 2, colours: [] },
+    ],
+  }
+
+  it('adds up what the person set on each model', () => {
+    const key = modelKey(line, line.models[1])
+    expect(piecesOf(line)).toBe(7)
+    expect(piecesOf(line, { [key]: 4 })).toBe(9)
+    expect(piecesOf({ line: 'x', qty: 3 }, { x: 1 })).toBe(1)
+  })
+
+  it('sends one model of the line, and a model at 0 is removed', () => {
+    const [first, second] = line.models.map((row) => modelKey(line, row))
+    expect(changesOf({ [first]: 6, [second]: 0, l2: 3 })).toEqual([
+      [
+        { op: 'qty', line: 'l1', match: 'Samsung A07', qty: 6 },
+        { op: 'remove', line: 'l1', match: 'Samsung A17 / A26' },
+        { op: 'qty', line: 'l2', qty: 3 },
+      ],
+    ])
+  })
+
+  it('reads the colours by their number, with their name when it is known', () => {
+    expect(coloursText(line.models[0].colours)).toBe('#1 negro 3, #2 2')
+    expect(coloursText()).toBe('')
+  })
 })
 
 // The assistant's buy plan on its page (CompraPlan): which lines a filter

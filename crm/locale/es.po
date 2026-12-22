@@ -45280,6 +45280,11 @@ msgctxt "Surtido"
 msgid "One more"
 msgstr "Una más"
 
+#: frontend/src/components/compras/plan/PlanModelos.vue
+msgctxt "Surtido"
+msgid "{0} models"
+msgstr "{0} modelos"
+
 #: frontend/src/pages/CompraPlan.vue
 msgctxt "Surtido"
 msgid "the supplier quotes it"
