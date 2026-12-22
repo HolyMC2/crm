@@ -70,10 +70,9 @@ export const OPERATION_TIER_META = Object.freeze({
       'Bancos',
       'Estados financieros',
       'Pólizas',
-      'Cierre',
+      'Cierre contable',
       'Balanza',
       'Catálogo',
-      'Cartera',
     ]),
   }),
 })
