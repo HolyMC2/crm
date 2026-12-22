@@ -181,7 +181,7 @@ export function floorProfile(meta, { statusKind = '', people = false } = {}) {
       const name = titleOf(row, doctype)
       // The ID only when the row has nothing else to say under the name.
       const number =
-        !cells.length && looksLikeId(row.name) && name !== row.name
+        !people && !cells.length && looksLikeId(row.name) && name !== row.name
           ? row.name
           : ''
       const line = [

@@ -133,6 +133,18 @@ async function pick(puesto) {
   }
 }
 
+// Roles without plain words arrive as «rol «Nombre»»: counted, never named.
+function abilities(list) {
+  const words = (list || []).filter((text) => !/«.*»$/.test(text))
+  const rest = (list || []).length - words.length
+  if (rest)
+    words.push(
+      rest === 1
+        ? __('1 more permission', null, 'Equipo')
+        : __('{0} more permissions', [rest], 'Equipo'),
+    )
+  return words.join(', ')
+}
 const changes = computed(() => {
   const p = plan.value
   if (!p) return []
@@ -142,19 +154,19 @@ const changes = computed(() => {
       key: 'gains',
       icon: 'lucide-plus',
       label: __('Will be able to', null, 'Equipo'),
-      text: p.gains.join(', '),
+      text: abilities(p.gains),
     },
     p.losses?.length && {
       key: 'losses',
       icon: 'lucide-x',
       label: __('Will no longer be able to', null, 'Equipo'),
-      text: p.losses.join(', '),
+      text: abilities(p.losses),
     },
     p.keeps?.length && {
       key: 'keeps',
       icon: 'lucide-check',
       label: __('Keeps', null, 'Equipo'),
-      text: p.keeps.join(', '),
+      text: abilities(p.keeps),
     },
     before?.landing !== after?.landing && {
       key: 'landing',

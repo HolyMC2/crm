@@ -50,12 +50,19 @@
               >
             </span>
             <span
-              v-for="line in kindLines.slice(1)"
-              :key="line"
-              class="min-w-0 break-words text-sm leading-tight text-ink-gray-6"
-              data-testid="equipo-kind"
-              >{{ line }}</span
+              v-if="kindLines[1] || serviceLine"
+              class="flex min-w-0 flex-wrap gap-x-3 text-sm leading-tight text-ink-gray-6"
             >
+              <span
+                v-if="kindLines[1]"
+                class="min-w-0 break-words"
+                data-testid="equipo-kind"
+                >{{ kindLines[1] }}</span
+              >
+              <span v-if="serviceLine" data-testid="equipo-service">{{
+                serviceLine
+              }}</span>
+            </span>
           </div>
         </div>
       </template>
@@ -537,6 +544,15 @@ let decisionKey = null
 const employee = computed(() => props.employee)
 const vacation = computed(() => person.value?.vacation || null)
 const vacationLine = computed(() => balanceLine(vacation.value))
+// «Menos de un año de antigüedad», «1 año…», «3 años…»: never «0 años».
+const serviceLine = computed(() => {
+  if (vacation.value?.year === undefined || person.value?.employment === 'Left')
+    return ''
+  const years = Number(vacation.value.year) || 0
+  if (years < 1) return __('Less than a year of service')
+  if (years === 1) return __('1 year of service')
+  return __('{0} years of service', [years])
+})
 const canAssign = computed(() => person.value?.asistencia?.can_assign !== false)
 // An account nobody named yet reads «Sin nombre», never its login.
 const shownName = computed(

@@ -237,6 +237,11 @@
             </ExpandTransition>
           </section>
         </div>
+        <ProyectoFicha
+          :name="name"
+          :title="project.project_name"
+          @changed="load()"
+        />
       </template>
       <EmptyState v-else state="loading" />
     </div>
@@ -317,6 +322,9 @@ const PendientesBoard = defineAsyncComponent(
 )
 const Cronograma = defineAsyncComponent(
   () => import('@/components/proyectos/Cronograma.vue'),
+)
+const ProyectoFicha = defineAsyncComponent(
+  () => import('@/components/proyectos/ProyectoFicha.vue'),
 )
 const CreateDialog = defineAsyncComponent(
   () => import('@/components/pendientes/CreateDialog.vue'),

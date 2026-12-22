@@ -1600,6 +1600,7 @@ describe('documentosFloor', () => {
       expect(row).toMatchObject({
         avatar: 'Ana Ríos',
         statusLabel: 'Ya no trabaja aquí',
+        subtitle: 'Ya no trabaja aquí', // never the employee ID
       })
       expect(row.icon).toBeUndefined()
     })

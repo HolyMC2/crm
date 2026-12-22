@@ -207,23 +207,13 @@ describe('Equipo persona on a phone (F12-1, F12-2)', () => {
     const root = await mount((await page()).default, {
       employee: 'HR-EMP-00007',
     })
-    const grid = root.querySelector('section h2').closest('.grid')
+    const grid = root
+      .querySelector('[data-testid="equipo-next"]')
+      .closest('.grid')
     // No column template below lg: one implicit track the width of the
     // screen; the desk's main track is minmax(0, 1fr), never a line's width.
     expect([...grid.classList].filter((c) => /^grid-cols/.test(c))).toEqual([])
     expect(grid.className).toContain('lg:grid-cols-[minmax(0,1fr)_22rem]')
-  })
-
-  it('wraps a week row instead of cutting the shift hours', async () => {
-    const root = await mount((await page()).default, {
-      employee: 'HR-EMP-00007',
-    })
-    const hours = [...root.querySelectorAll('li span')].find(
-      (s) => s.textContent.includes('9:00–18:00') && !s.querySelector('span'),
-    )
-    expect(hours.textContent.trim()).toBe('Mañana · 9:00–18:00')
-    expect(hours.className).not.toMatch(/\btruncate\b|whitespace-nowrap/)
-    expect(hours.closest('li').classList).toContain('flex-wrap')
   })
 
   it('shows the whole name on up to two lines, never «Br…»', async () => {
@@ -258,7 +248,7 @@ describe('Equipo persona on a phone (F12-1, F12-2)', () => {
     [1, '1 year of service'],
     [4, '4 years of service'],
   ])(
-    'says %i years of service on its own line and the next anniversary on the next',
+    'says %i years of service beside the company and the next anniversary with the vacation days',
     async (year, service) => {
       state.person = {
         ...state.person,
@@ -269,8 +259,9 @@ describe('Equipo persona on a phone (F12-1, F12-2)', () => {
       })
       const said = root.querySelector('[data-testid="equipo-service"]')
       expect(said.textContent.trim()).toBe(service)
-      const next = root.querySelector('[data-testid="equipo-anniversary"]')
-      expect(next.textContent.trim()).toMatch(/^Next anniversary .+: 12 days$/)
+      // What the next year gives is the vacation figure's own line.
+      const next = root.querySelector('[data-cifra="vacaciones"]')
+      expect(next.textContent).toMatch(/12 more on .+/)
       expect(said.textContent + next.textContent).not.toContain(' · ')
     },
   )

@@ -64155,3 +64155,18 @@ msgstr "falta una checada"
 msgctxt "Equipo"
 msgid "Scheduled hours"
 msgstr "Horas en su horario"
+
+#: frontend/src/components/equipo/PuestoSheet.vue
+msgctxt "Equipo"
+msgid "1 more permission"
+msgstr "1 permiso más"
+
+#: frontend/src/components/equipo/PuestoSheet.vue
+msgctxt "Equipo"
+msgid "{0} more permissions"
+msgstr "{0} permisos más"
+
+#: frontend/src/components/proyectos/ProyectoFicha.vue
+msgctxt "Proyectos"
+msgid "More actions"
+msgstr "Más acciones"

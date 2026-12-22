@@ -139,6 +139,12 @@ describe('SemanaPersona', () => {
     expect(column('2026-12-24').querySelector('[data-sin-turno]')).toBeNull()
   })
 
+  it('the day in words wraps, never cut short', () => {
+    const line = byTestId('semana-dia').querySelector('.break-words')
+    expect(line.textContent).toMatch(/^Shift .*, In at .*, 20 min late$/)
+    expect(line.className).not.toMatch(/\btruncate\b|whitespace-nowrap/)
+  })
+
   it('a tap on a day without a shift offers to assign it', async () => {
     expect(byTestId('semana-turno')).toBeNull()
     column('2026-12-23').click()

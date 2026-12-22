@@ -251,21 +251,22 @@ describe('Equipo › persona', () => {
       before: { landing: 'Hoy' },
       after: { landing: 'Taller' },
       gains: ['Reparar equipos'],
-      losses: ['Cobrar'],
+      losses: ['Cobrar', 'rol «Employee Self Service»'],
       keeps: [],
       warnings: [],
     }
     state.replies.set_puesto = { user: PERSON.user }
     await mount()
     byTestId('equipo-puesto-cambiar').click()
-    await settle()
+    // the sheet is its own chunk
+    await vi.waitFor(() => expect(byTestId('puesto-Técnico')).not.toBeNull())
     // an encargado never names an owner
     expect(byTestId('puesto-Dueño')).toBeNull()
     expect(byTestId('puesto-guardar').disabled).toBe(true)
     byTestId('puesto-Técnico').click()
     await settle()
     expect(words(byTestId('puesto-cambios'))).toMatch(
-      /Reparar equipos.*Cobrar.*Taller/,
+      /Reparar equipos.*Cobrar, 1 more permission.*Taller/,
     )
     byTestId('puesto-guardar').click()
     await settle()
