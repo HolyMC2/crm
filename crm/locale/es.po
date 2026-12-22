@@ -63892,3 +63892,26 @@ msgstr "{0} en espera"
 
 msgid "Turn on WhatsApp calls, or connect the shop's phone number in Ajustes › Teléfono."
 msgstr "Activa las llamadas por WhatsApp o conecta el número de la tienda en Ajustes › Teléfono."
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgctxt "Ajustes del negocio"
+msgid "Payment terminals"
+msgstr "Terminales de pago"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgctxt "Ajustes del negocio"
+msgid "Integrations"
+msgstr "Integraciones"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Outside assistants and webhooks to other systems"
+msgstr "Asistentes externos y webhooks a otros sistemas"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgctxt "Ajustes del negocio"
+msgid "Set up your business"
+msgstr "Configurar tu negocio"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgid "Country, industry and operation, step by step"
+msgstr "País, giro y operación, paso a paso"

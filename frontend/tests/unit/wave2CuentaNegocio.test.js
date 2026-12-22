@@ -426,7 +426,7 @@ describe('Wave 2B — Cuenta IA, trial activation, fiscal cross-links, skeletons
     ).toBe('false')
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Business details saved')
 
-    // Other configuration areas: all 8 links visible for admin owner with equipo enabled
+    // Other configuration areas: all 10 links visible for admin owner with equipo enabled
     const otherLinks = [
       ...root.querySelectorAll('[data-negocio-otras-areas] a'),
     ].map((a) => a.getAttribute('href'))
@@ -439,6 +439,8 @@ describe('Wave 2B — Cuenta IA, trial activation, fiscal cross-links, skeletons
       '/negocio/modulos',
       '/negocio/autonomia',
       '/negocio/avisos',
+      '/negocio/integraciones',
+      '/empezar',
     ])
 
     // Non-admin manager: /impresion hidden, businessAdmin routes kept

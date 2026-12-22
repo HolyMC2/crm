@@ -200,12 +200,12 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
   }),
   Object.freeze({
     id: 'negocio.integraciones',
-    title: 'Negocio › Integraciones y API',
+    title: 'Negocio › Integraciones',
     href: '/negocio/integraciones',
-    icon: 'lucide-webhook',
+    icon: 'lucide-plug',
     businessAdmin: true,
     keywords:
-      'integraciones webhooks mcp api tokens llaves conectores automatizacion desarrolladores',
+      'integraciones mcp api tokens llaves conectores automatizacion desarrolladores',
   }),
   Object.freeze({
     id: 'negocio.terminales',
@@ -242,6 +242,15 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     businessAdmin: true,
     keywords:
       'disparadores automatizaciones reglas eventos avisos triggers workflows',
+  }),
+  Object.freeze({
+    id: 'automatizaciones.webhooks',
+    title: 'Disparadores › Webhooks',
+    href: '/automatizaciones/webhooks',
+    icon: 'lucide-webhook',
+    businessAdmin: true,
+    keywords:
+      'webhooks avisar otro sistema enviar eventos url firma automatizacion desarrolladores',
   }),
   Object.freeze({
     id: 'asistente.herramientas',

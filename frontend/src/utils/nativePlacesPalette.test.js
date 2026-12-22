@@ -57,6 +57,7 @@ const EXPECTED_ROUTES = [
   '/negocio/avisos',
   '/tiendas',
   '/disparadores',
+  '/automatizaciones/webhooks',
   '/asistente/herramientas',
   '/asistente/avisos',
   '/asistente/clientes',
@@ -99,16 +100,16 @@ const fullOwnerBoot = ({ hr = true } = {}) => {
 }
 
 describe('nativePlacesPalette', () => {
-  it('indexes all 31 native and admin routes with unique ids, ir_a group and lucide icons', () => {
+  it('indexes all 32 native and admin routes with unique ids, ir_a group and lucide icons', () => {
     const routes = NATIVE_PALETTE_PLACES.map((entry) => entry.href)
-    expect(routes).toHaveLength(31)
+    expect(routes).toHaveLength(32)
     expect(new Set(routes)).toEqual(new Set(EXPECTED_ROUTES))
 
     const ids = NATIVE_PALETTE_PLACES.map((entry) => entry.id)
-    expect(new Set(ids).size).toBe(31)
+    expect(new Set(ids).size).toBe(32)
 
     const items = nativePlaces(fullOwnerBoot())
-    expect(items).toHaveLength(31)
+    expect(items).toHaveLength(32)
     for (const item of items) {
       expect(item.group).toBe('ir_a')
       expect(item.icon).toMatch(/^lucide-[a-z0-9-]+$/)
@@ -160,7 +161,7 @@ describe('nativePlacesPalette', () => {
     ['clip', '/negocio/terminales'],
     ['point', '/negocio/terminales'],
     ['integraciones', '/negocio/integraciones'],
-    ['webhooks', '/negocio/integraciones'],
+    ['webhooks', '/automatizaciones/webhooks'],
     ['mcp', '/negocio/integraciones'],
     ['modulos', '/negocio/modulos'],
     ['giro', '/negocio/modulos'],
@@ -274,6 +275,7 @@ describe('nativePlacesPalette', () => {
       '/negocio/avisos',
       '/tiendas',
       '/disparadores',
+      '/automatizaciones/webhooks',
       '/asistente/herramientas',
       '/asistente/avisos',
       '/asistente/clientes',
@@ -292,6 +294,7 @@ describe('nativePlacesPalette', () => {
       '/negocio/avisos',
       '/tiendas',
       '/disparadores',
+      '/automatizaciones/webhooks',
       '/asistente/herramientas',
       '/asistente/avisos',
       '/asistente/clientes',
@@ -376,7 +379,7 @@ describe('nativePlacesPalette', () => {
         {
           id: 'negocio.integraciones',
           group: 'ir_a',
-          title: 'Negocio › Integraciones y API',
+          title: 'Negocio › Integraciones',
           href: '/negocio/integraciones',
         },
       ],

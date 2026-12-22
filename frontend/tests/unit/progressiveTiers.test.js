@@ -45,9 +45,14 @@ vi.mock('@/components/ui', async () => {
   return { AppBar: { render: () => null }, chipClass }
 })
 
-vi.mock('@/composables/muelleShell', () => ({
-  loadShell: (...args) => uiState.loadShell(...args),
-}))
+vi.mock('@/composables/muelleShell', async () => {
+  const { ref } = await import('vue')
+  uiState.shellBoot = ref(null)
+  return {
+    loadShell: (...args) => uiState.loadShell(...args),
+    shellBoot: uiState.shellBoot,
+  }
+})
 
 vi.mock('@/components/ajustes/FacturacionSheet.vue', () => ({
   default: { render: () => null },
@@ -536,23 +541,30 @@ describe('AjustesNegocio — Nivel de operación selector', () => {
     expect(uiState.loadShell).toHaveBeenCalledWith({ refresh: true })
   })
 
-  it('exposes business configuration shortcuts for modules, integrations, terminals and onboarding', async () => {
+  it('lists every configuration door once, and only to who manages the business', async () => {
+    const doors = () =>
+      [...host.querySelectorAll('[data-negocio-otras-areas] a')].map((el) =>
+        el.getAttribute('href'),
+      )
+    uiState.shellBoot.value = { user: { nav_role: 'dueno' }, modules: {} }
     await mountPage()
-    const links = [
-      ...host.querySelectorAll('[data-negocio-herramientas] a'),
-    ].map((el) => ({
-      href: el.getAttribute('href'),
-      text: el.textContent,
-    }))
-    expect(links.map((item) => item.href)).toEqual([
-      '/negocio/modulos',
-      '/negocio/integraciones',
+    expect(doors()).toEqual([
+      '/tiendas',
+      '/disparadores',
       '/negocio/terminales',
+      '/negocio/modulos',
+      '/negocio/autonomia',
+      '/negocio/avisos',
+      '/negocio/integraciones',
       '/empezar',
     ])
-    expect(links[0].text).toContain('Módulos por giro')
-    expect(links[1].text).toContain('Integraciones y webhooks')
-    expect(links[2].text).toContain('Terminales de cobro')
-    expect(links[3].text).toContain('Asistente de inicio')
+    expect(host.querySelector('[data-negocio-herramientas]')).toBeNull()
+    app.unmount()
+    host.remove()
+
+    uiState.shellBoot.value = { user: { nav_role: 'vendedor' }, modules: {} }
+    await mountPage()
+    expect(doors()).toEqual([])
+    uiState.shellBoot.value = null
   })
 })
