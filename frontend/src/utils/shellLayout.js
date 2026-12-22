@@ -65,7 +65,7 @@ export const OPERATION_TIER_META = Object.freeze({
     short:
       'Superficie completa de Contabilidad y Bancos para cierre y control.',
     detail:
-      'Pone al frente Bancos, Estados financieros, Pólizas, Cierre, Balanza, Catálogo y Cartera.',
+      'Pone al frente Bancos, Estados financieros, Pólizas, Cierre contable, Balanza y Catálogo.',
     surfaces: Object.freeze([
       'Bancos',
       'Estados financieros',
