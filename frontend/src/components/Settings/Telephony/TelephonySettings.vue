@@ -46,11 +46,7 @@
             v-model="telephonyAgent.doc.default_medium"
             type="select"
             class="w-44 p-1"
-            :options="[
-              { label: __(''), value: '' },
-              { label: __('Twilio'), value: 'Twilio' },
-              { label: __('Exotel'), value: 'Exotel' },
-            ]"
+            :options="mediumOptions"
             :placeholder="__('Select Medium')"
           />
           <Button
@@ -61,56 +57,27 @@
           />
         </div>
       </div>
-      <div
-        v-if="isEnabled('twilio')"
-        class="h-px border-t mx-2 border-outline-elevation-2"
-      />
-      <div
-        v-if="isEnabled('twilio')"
-        class="flex items-center justify-between gap-8 py-3 pl-2 pr-1"
-      >
-        <div class="flex flex-col">
-          <div class="text-p-base-medium text-ink-gray-7 truncate">
-            {{ __('Twilio Number') }}
+      <template v-for="medium in enabledMedia" :key="medium.key">
+        <div class="h-px border-t mx-2 border-outline-elevation-2" />
+        <div class="flex items-center justify-between gap-8 py-3 pl-2 pr-1">
+          <div class="flex flex-col">
+            <div class="text-p-base-medium text-ink-gray-7 truncate">
+              {{ __('{0} number', [medium.medium]) }}
+            </div>
+            <div class="text-p-sm text-ink-gray-5">
+              {{ __('The {0} number your calls go out from.', [medium.medium]) }}
+            </div>
           </div>
-          <div class="text-p-sm text-ink-gray-5">
-            {{ __('Set the Twilio number to be used for outgoing calls.') }}
-          </div>
-        </div>
-        <div>
-          <FormControl
-            v-model="telephonyAgent.doc.twilio_number"
-            class="flex-1 truncate w-44 p-1"
-            :placeholder="__('Enter Twilio Number')"
-            placement="bottom-end"
-          />
-        </div>
-      </div>
-      <div
-        v-if="isEnabled('exotel')"
-        class="h-px border-t mx-2 border-outline-elevation-2"
-      />
-      <div
-        v-if="isEnabled('exotel')"
-        class="flex items-center justify-between gap-8 py-3 pl-2 pr-1"
-      >
-        <div class="flex flex-col">
-          <div class="text-p-base-medium text-ink-gray-7 truncate">
-            {{ __('Exotel Number') }}
-          </div>
-          <div class="text-p-sm text-ink-gray-5">
-            {{ __('Set the Exotel number to be used for outgoing calls.') }}
+          <div>
+            <FormControl
+              v-model="telephonyAgent.doc[medium.numberField]"
+              class="flex-1 truncate w-44 p-1"
+              :aria-label="__('{0} number', [medium.medium])"
+              :placeholder="__('Enter the {0} number', [medium.medium])"
+            />
           </div>
         </div>
-        <div>
-          <FormControl
-            v-model="telephonyAgent.doc.exotel_number"
-            class="flex-1 truncate w-44 p-1"
-            :placeholder="__('Enter Exotel Number')"
-            placement="bottom-end"
-          />
-        </div>
-      </div>
+      </template>
       <div
         v-if="isEnabled('exotel')"
         class="flex items-center justify-between gap-8 py-3 pl-2 pr-1"
@@ -144,54 +111,32 @@
         {{ __('Integrations') }}
       </div>
 
-      <div
-        v-if="isManager()"
-        class="flex items-center justify-between py-3 px-2"
-      >
-        <div class="flex flex-col gap-1">
-          <span class="text-base-medium text-ink-gray-8">
-            {{ __('Twilio') }}
-          </span>
-          <span class="text-p-sm text-ink-gray-6">
-            {{
-              __('Configure your Twilio telephony integration settings here')
-            }}
-          </span>
-        </div>
-        <Button
-          :label="
-            isEnabled('twilio') ? __('Update Configuration') : __('Configure')
-          "
-          @click="emit('updateStep', 'twilio-settings')"
-        />
-      </div>
-
-      <div
-        v-if="isManager()"
-        class="h-px border-t mx-2 border-outline-elevation-2"
-      />
-
-      <div
-        v-if="isManager()"
-        class="flex items-center justify-between py-3 px-2"
-      >
-        <div class="flex flex-col gap-1">
-          <span class="text-base-medium text-ink-gray-8">
-            {{ __('Exotel') }}
-          </span>
-          <span class="text-p-sm text-ink-gray-6">
-            {{
-              __('Configure your Exotel telephony integration settings here')
-            }}
-          </span>
-        </div>
-        <Button
-          :label="
-            isEnabled('exotel') ? __('Update Configuration') : __('Configure')
-          "
-          @click="emit('updateStep', 'exotel-settings')"
-        />
-      </div>
+      <template v-if="isManager()">
+        <template v-for="(medium, index) in callingMedia" :key="medium.key">
+          <div
+            v-if="index"
+            class="h-px border-t mx-2 border-outline-elevation-2"
+          />
+          <div class="flex items-center justify-between py-3 px-2">
+            <div class="flex flex-col gap-1">
+              <span class="text-base-medium text-ink-gray-8">
+                {{ medium.medium }}
+              </span>
+              <span class="text-p-sm text-ink-gray-6">
+                {{ __("The shop's calls through {0}", [medium.medium]) }}
+              </span>
+            </div>
+            <Button
+              :label="
+                isEnabled(medium.key)
+                  ? __('Update Configuration')
+                  : __('Configure')
+              "
+              @click="emit('updateStep', medium.settingsStep)"
+            />
+          </div>
+        </template>
+      </template>
     </div>
     <ErrorMessage
       :message="isNewDoc ? insertResource.error : telephonyAgent.save?.error"
@@ -211,11 +156,19 @@ import {
   toast,
 } from 'frappe-ui'
 import { useTelephony } from '@/composables/telephony'
+import { callingMedia } from '@/telephony/media'
 import { useDocument } from '@/data/document'
 import { usersStore } from '@/stores/users'
 import { ref, computed } from 'vue'
 
 const { isEnabled } = useTelephony()
+const enabledMedia = computed(() =>
+  callingMedia.filter(({ key }) => isEnabled(key)),
+)
+const mediumOptions = [
+  { label: '', value: '' },
+  ...callingMedia.map(({ medium }) => ({ label: medium, value: medium })),
+]
 
 const emit = defineEmits(['updateStep'])
 

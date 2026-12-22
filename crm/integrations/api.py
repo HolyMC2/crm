@@ -10,6 +10,7 @@ from frappe.model import get_permitted_fields
 from pypika.functions import Replace
 from werkzeug.wrappers import Response
 
+from crm.telephony import registry
 from crm.tenant_locale import country_code
 from crm.utils import are_same_phone_number, parse_phone_number
 
@@ -23,28 +24,19 @@ def _get_recording_credentials(telephony_medium: str) -> tuple | None:
 	than raising — so the proxy attempts the fetch and lets the provider decide,
 	instead of 500-ing before the request is even made.
 	"""
-	if telephony_medium == "Twilio":
-		s = frappe.get_single("CRM Twilio Settings")
-		secret = s.get_password("api_secret", raise_exception=False)
-		return (s.api_key, secret) if s.api_key and secret else None
-	elif telephony_medium == "Exotel":
-		s = frappe.get_single("CRM Exotel Settings")
-		token = s.get_password("api_token", raise_exception=False)
-		return (s.api_key, token) if s.api_key and token else None
-	# manual or unrecognized medium: no provider auth to apply
-	return None
+	provider = registry.by_medium(telephony_medium)
+	return provider.recording_auth() if provider else None
 
 
 @frappe.whitelist()
 def is_call_integration_enabled():
-	twilio = bool(frappe.db.get_single_value("CRM Twilio Settings", "enabled"))
+	providers = registry.providers()
+	enabled = {provider.key: provider.enabled() for provider in providers}
+	rings = any(provider.rings_team and enabled[provider.key] for provider in providers)
 	return {
-		"integrations": {
-			"twilio": twilio,
-			"exotel": bool(frappe.db.get_single_value("CRM Exotel Settings", "enabled")),
-		},
+		"integrations": enabled,
 		"default_calling_medium": get_user_default_calling_medium(),
-		"receives_calls": twilio and receives_calls(frappe.session.user),
+		"receives_calls": rings and receives_calls(frappe.session.user),
 	}
 
 
@@ -52,7 +44,7 @@ def receives_calls(user: str) -> bool:
 	"""The shop's line may ring this person: they are on a number, or the line rings whoever sells at work (crm.call_rule)."""
 	if not user or user == "Guest":
 		return False
-	if frappe.db.get_value("CRM Telephony Agent", user, "twilio_number"):
+	if any(provider.rings_team and provider.number_of(user) for provider in registry.providers()):
 		return True
 	from crm import call_rule
 

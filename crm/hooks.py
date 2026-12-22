@@ -222,6 +222,12 @@ whatsapp_template_context = {
 	"CRM Lead": ["crm.api.whatsapp_template_context.CRM_LEAD"],
 }
 
+# Who carries the shop's calls (crm.telephony.provider.Provider): an app adds its own provider here.
+crm_telephony_providers = [
+	"crm.integrations.twilio.provider.TwilioProvider",
+	"crm.integrations.exotel.provider.ExotelProvider",
+]
+
 # CRM's own API inbox channel (a CRM Integration bridging another channel through n8n).
 crm_channel_adapters = {"API": "crm.integrations.channel"}
 

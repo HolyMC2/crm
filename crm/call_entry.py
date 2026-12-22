@@ -8,10 +8,10 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, cstr, now_datetime
 
+from crm.telephony import registry
 from crm.utils import buscar
 
 DOCTYPE = "CRM Call Log"
-AGENT = "CRM Telephony Agent"
 TYPES = ("Incoming", "Outgoing")
 OUTCOMES = ("Completed", "No Answer", "Busy")
 PEOPLE = ("Contact", "CRM Deal", "CRM Lead")
@@ -151,14 +151,9 @@ def _leads(text: str) -> list[dict]:
 
 def shop_line() -> str:
 	"""The number the shop's calls go through: the worker's own line, else the one given to anyone; blank without telephony."""
-	mine = frappe.db.get_value(AGENT, frappe.session.user, ["twilio_number", "exotel_number"], as_dict=True)
-	if mine and (mine.twilio_number or mine.exotel_number):
-		return mine.twilio_number or mine.exotel_number
-	for field in ("twilio_number", "exotel_number"):
-		numbers = frappe.get_all(AGENT, filters={field: ["is", "set"]}, pluck=field, limit=1)
-		if numbers:
-			return numbers[0]
-	return ""
+	providers = registry.providers()
+	mine = next((number for p in providers if (number := p.number_of(frappe.session.user))), "")
+	return mine or next((numbers[0] for p in providers if (numbers := p.assigned_numbers())), "")
 
 
 def log(
@@ -180,7 +175,7 @@ def log(
 		return _again(request_id)
 	if direction not in TYPES or outcome not in OUTCOMES:
 		frappe.throw(_("Choose whether the call came in or went out, and how it went."))
-	# what the worker typed, kept as the numbers Twilio writes: digits and a leading «+»
+	# what the worker typed, kept as providers write numbers: digits and a leading «+»
 	number = re.sub(r"(?!^\+)[^\d]", "", cstr(number).strip())[:20]
 	if len(_digits(number)) < 7:
 		frappe.throw(_("Write the number of the person you talked to."))

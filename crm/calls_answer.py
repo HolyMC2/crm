@@ -4,26 +4,13 @@ from __future__ import annotations
 
 import frappe
 from frappe.utils import cint
-from twilio.twiml.voice_response import VoiceResponse
 
+from crm.telephony.answer import HangUp, Say, Step, TakeMessage
 from crm.tenant_locale import country_code
 
 DEFAULT_RING_SECONDS = 25
 MIN_RING_SECONDS, MAX_RING_SECONDS = 5, 60
 MESSAGE_SECONDS = 120
-
-# Twilio's neural voice per language; a language not listed gets Twilio's default voice.
-VOICES = {
-	"es-MX": "Polly.Mia-Neural",
-	"es-US": "Polly.Lupe-Neural",
-	"es-ES": "Polly.Lucia-Neural",
-	"en-US": "Polly.Joanna-Neural",
-	"en-GB": "Polly.Amy-Neural",
-	"pt-BR": "Polly.Camila-Neural",
-	"fr-FR": "Polly.Lea-Neural",
-	"de-DE": "Polly.Vicki-Neural",
-	"it-IT": "Polly.Bianca-Neural",
-}
 
 
 def policy(settings) -> dict:
@@ -56,39 +43,14 @@ def site_language() -> str:
 	return speech_language(lang, country_code())
 
 
-def _say(resp, text, language):
-	if not text:
-		return
-	kwargs = {}
-	if language:
-		kwargs["language"] = language
-		if language in VOICES:
-			kwargs["voice"] = VOICES[language]
-	resp.say(text, **kwargs)
-
-
-def unanswered(rules: dict, *, closed: bool, language: str, recording_callback: str, done_url: str):
+def unanswered(rules: dict, *, closed: bool, language: str) -> list[Step]:
 	"""What the caller hears when the shop is closed (`closed`) or nobody answered: the after-hours message when closed, then the message prompt and a recording when the owner allows messages."""
-	resp = VoiceResponse()
+	steps = []
 	if closed and rules["after_hours"]:
-		_say(resp, rules["after_hours_message"], language)
+		steps.append(Say(rules["after_hours_message"], language))
 	if rules["voicemail"]:
-		_say(resp, rules["voicemail_prompt"], language)
-		resp.record(
-			max_length=MESSAGE_SECONDS,
-			play_beep=True,
-			timeout=5,
-			finish_on_key="#",
-			action=done_url,
-			method="POST",
-			recording_status_callback=recording_callback,
-			recording_status_callback_event="completed",
-		)
-	resp.hangup()
-	return resp
-
-
-def hang_up():
-	resp = VoiceResponse()
-	resp.hangup()
-	return resp
+		if rules["voicemail_prompt"]:
+			steps.append(Say(rules["voicemail_prompt"], language))
+		steps.append(TakeMessage(MESSAGE_SECONDS))
+	steps.append(HangUp())
+	return steps

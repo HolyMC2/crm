@@ -6,10 +6,15 @@ from frappe import _
 from werkzeug.wrappers import Response
 
 from crm.integrations.api import _get_contact_for_verified_provider
+from crm.telephony import call_log as call_logs
+from crm.telephony import line
+from crm.telephony.answer import HangUp
 from crm.tenant_locale import country_code
 from crm.tenant_locale_pure import to_e164
 
-from .twilio_handler import IncomingCall, Twilio, TwilioCallDetails
+from . import twiml
+from .provider import TwilioProvider
+from .twilio_handler import Twilio, TwilioCallDetails, agent_for_leg
 from .utils import get_public_url
 from .verification import request_is_authentic
 
@@ -85,7 +90,7 @@ def voice(**kwargs):
 	# Generate TwiML instructions to make a call
 	from_number = _get_caller_number(args.Caller)
 	to_number = _normalize_e164(args.To)
-	resp = twilio.generate_twilio_dial_response(from_number, to_number)
+	resp = twiml.dial_out(twilio, caller=from_number, to=to_number)
 
 	call_details = TwilioCallDetails(args, call_from=from_number, call_to=to_number)
 	create_call_log(call_details)
@@ -121,7 +126,7 @@ def sip_voice(**kwargs):
 
 	from_number = _get_caller_number_from_sip(args.From or args.Caller)
 	to_number = _normalize_e164(args.To)
-	resp = twilio.generate_twilio_dial_response(from_number, to_number)
+	resp = twiml.dial_out(twilio, caller=from_number, to=to_number)
 
 	call_details = TwilioCallDetails(args, call_from=from_number, call_to=to_number)
 	create_call_log(call_details)
@@ -149,19 +154,21 @@ def _normalize_e164(number: str) -> str:
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def twilio_incoming_call_handler(**kwargs):
 	args = frappe._dict(kwargs)
-	validate_twilio_request(args)
+	twilio = validate_twilio_request(args)
 
 	call_details = TwilioCallDetails(args)
 	create_call_log(call_details)
 
-	resp = IncomingCall(args.From, args.To, call_sid=args.CallSid).process()
-	return Response(resp.to_xml(), mimetype="text/xml")
+	steps = line.incoming(TwilioProvider(), caller=args.From, number=args.To, call_id=args.CallSid)
+	return Response(twiml.render(twilio, steps).to_xml(), mimetype="text/xml")
 
 
 def create_call_log(call_details: TwilioCallDetails):
 	details = call_details.to_dict()
 
-	call_log = frappe.get_doc({**details, "doctype": "CRM Call Log", "telephony_medium": "Twilio"})
+	call_log = frappe.get_doc(
+		{**details, "doctype": "CRM Call Log", "telephony_medium": TwilioProvider.medium}
+	)
 
 	# link call log with lead/deal
 	contact_number = details.get("from") if details.get("type") == "Incoming" else details.get("to")
@@ -173,17 +180,7 @@ def create_call_log(call_details: TwilioCallDetails):
 
 
 def link(contact_number, call_log):
-	contact = _get_contact_for_verified_provider(contact_number)
-	if contact.get("name"):
-		doctype = "Contact"
-		docname = contact.get("name")
-		if contact.get("lead"):
-			doctype = "CRM Lead"
-			docname = contact.get("lead")
-		elif contact.get("deal"):
-			doctype = "CRM Deal"
-			docname = contact.get("deal")
-		call_log.link_with_reference_doc(doctype, docname)
+	call_logs.link_customer(call_log, _get_contact_for_verified_provider(contact_number))
 
 
 def update_call_log(call_sid, status=None):
@@ -229,21 +226,10 @@ def _lock_call_log(call_sid):
 	frappe.db.sql("SELECT name FROM `tabCRM Call Log` WHERE name = %s FOR UPDATE", call_sid)
 
 
-# CRM Call Log statuses after which a call does not change any more.
-_FINAL_CALL_STATUSES = frozenset({"Completed", "Failed", "Busy", "No Answer", "Canceled"})
-
-
 def _save_call_details(call_sid, call_details, status=None, keep_final_status=False):
 	call_log = frappe.get_doc("CRM Call Log", call_sid)
 	new_status = TwilioCallDetails.get_call_status(status or call_details.status)
-	if _unanswered(call_log):
-		pass  # nobody took it: the caller's leg ending «completed» after a message is not an answer
-	elif not (
-		keep_final_status
-		and call_log.status in _FINAL_CALL_STATUSES
-		and new_status not in _FINAL_CALL_STATUSES
-	):
-		call_log.status = new_status
+	call_log.status = call_logs.next_status(call_log, new_status, keep_final=keep_final_status)
 	call_log.duration = call_details.duration
 	call_log.start_time = get_datetime_from_timestamp(call_details.start_time)
 	call_log.end_time = get_datetime_from_timestamp(call_details.end_time)
@@ -254,21 +240,12 @@ def _save_call_details(call_sid, call_details, status=None, keep_final_status=Fa
 	return call_log
 
 
-def _unanswered(call_log) -> bool:
-	outcome = call_log.get("dial_outcome") or ""
-	return call_log.get("type") == "Incoming" and bool(outcome) and outcome != "completed"
-
-
 def _is_write_conflict(exc) -> bool:
 	"""The log moved under this request: 1020 «Record has changed since last read» (Frappe raises QueryDeadlockError), a 1213 deadlock, or Frappe's own «modified after you opened it» check."""
 	if isinstance(exc, frappe.QueryDeadlockError | frappe.TimestampMismatchError):
 		return True
 	args = getattr(exc, "args", None) or ()
 	return bool(args) and args[0] in (1020, 1213)
-
-
-def get_twilio_settings():
-	return frappe.get_single("CRM Twilio Settings")
 
 
 # Twilio calls it as Guest; validate_twilio_request checks Twilio's signature first.
@@ -285,7 +262,7 @@ def update_recording_info(**kwargs):
 
 	try:
 		values = {"recording_url": recording_url}
-		if _unanswered(call_log) and call_log.meta.has_field("left_message"):
+		if call_logs.unanswered(call_log) and call_log.meta.has_field("left_message"):
 			values["left_message"] = 1
 		frappe.db.set_value("CRM Call Log", call_sid, values)
 		frappe.db.commit()
@@ -380,13 +357,13 @@ def update_call_status_info(**kwargs):
 	validate_twilio_request(args)
 
 	parent_call_sid = args.ParentCallSid
-	if _losing_leg(parent_call_sid, args):
+	if call_logs.lost_the_race(parent_call_sid, args.CallSid, args.CallStatus or ""):
 		return  # another person's phone took this call; this one only stopped ringing
 	call_log = update_call_log(parent_call_sid, status=args.CallStatus)
 	if not call_log:
 		frappe.throw(_("Call log not found"), frappe.DoesNotExistError)
 	if args.CallStatus == "in-progress":
-		_note_answer(call_log, args)
+		call_logs.note_answer(call_log.get("name"), args.CallSid, agent_for_leg(args.To))
 
 	call_info = {
 		"ParentCallSid": args.ParentCallSid,
@@ -413,71 +390,24 @@ def update_call_status_info(**kwargs):
 			_report_status_push_failure(exc, parent_call_sid)
 
 
-# A leg that ended without being answered while the team was rung at once.
-_LOSING_LEG_STATUSES = frozenset({"canceled", "no-answer", "busy", "failed"})
-
-
-def _losing_leg(parent_call_sid, args) -> bool:
-	"""True for a ringing leg that stopped because another leg answered: it must not move the call's status (Twilio cancels the other legs right after the answer)."""
-	if (args.CallStatus or "") not in _LOSING_LEG_STATUSES or not parent_call_sid:
-		return False
-	if not frappe.get_meta("CRM Call Log").has_field("answered_leg"):
-		return False
-	answered = frappe.db.get_value("CRM Call Log", parent_call_sid, "answered_leg")
-	return bool(answered) and answered != args.CallSid
-
-
-def _note_answer(call_log, args):
-	"""The leg that answered: who took the call becomes its receiver."""
-	from .twilio_handler import agent_for_leg
-
-	name = call_log.get("name") if call_log else None
-	if not name or not frappe.get_meta("CRM Call Log").has_field("answered_leg"):
-		return
-	current = frappe.db.get_value("CRM Call Log", name, ["answered_leg", "type"], as_dict=True)
-	if not current or current.answered_leg:
-		return
-	values = {"answered_leg": args.CallSid}
-	user = agent_for_leg(args.To)
-	if user and current.type == "Incoming":
-		values["receiver"] = user
-	frappe.db.set_value("CRM Call Log", name, values, update_modified=False)
-	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- Twilio webhook
-
-
 # Twilio calls it as Guest when the team's phones stop ringing; validate_twilio_request
 # checks Twilio's signature first.
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def twilio_dial_outcome(**kwargs):
 	"""After the team was rung: nothing more when somebody answered, otherwise the message prompt and a recording when the owner allows messages."""
-	from crm import calls_answer
-
-	from .twilio_handler import inbox_settings, mark_unanswered
-
 	args = frappe._dict(kwargs)
 	twilio = validate_twilio_request(args)
 	outcome = (args.DialCallStatus or "").strip()
-	if outcome in ("completed", "answered", ""):
-		return Response(calls_answer.hang_up().to_xml(), mimetype="text/xml")
-	mark_unanswered(args.CallSid, outcome)
-	rules = calls_answer.policy(inbox_settings())
-	resp = calls_answer.unanswered(
-		rules,
-		closed=False,
-		language=calls_answer.site_language(),
-		recording_callback=twilio.get_recording_status_callback_url(),
-		done_url=twilio.get_message_done_url(),
-	)
-	return Response(resp.to_xml(), mimetype="text/xml")
+	answered = outcome in ("completed", "answered", "")
+	steps = [HangUp()] if answered else line.not_answered(args.CallSid, outcome)
+	return Response(twiml.render(twilio, steps).to_xml(), mimetype="text/xml")
 
 
 # Twilio calls it as Guest after the caller leaves a message; signature checked first.
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def twilio_message_done(**kwargs):
-	from crm import calls_answer
-
-	validate_twilio_request(frappe._dict(kwargs))
-	return Response(calls_answer.hang_up().to_xml(), mimetype="text/xml")
+	twilio = validate_twilio_request(frappe._dict(kwargs))
+	return Response(twiml.render(twilio, [HangUp()]).to_xml(), mimetype="text/xml")
 
 
 def get_datetime_from_timestamp(timestamp):

@@ -196,15 +196,21 @@ def settings_values(settings) -> dict:
 	}
 
 
-def plan(number, *, settings=None, now=None, owners=None, rule=None, fallback=None, skip=None) -> dict:
-	"""Who a call to `number` rings now, with each person's device (`owners`)."""
-	from crm.integrations.twilio.twilio_handler import get_twilio_number_owners
+def _owners(provider, number) -> dict:
+	from crm.telephony import reach, registry
 
+	return reach.owners(provider or registry.line(), number)
+
+
+def plan(
+	number, *, settings=None, now=None, owners=None, rule=None, fallback=None, skip=None, provider=None
+) -> dict:
+	"""Who a call to `number` rings now, with each person's device (`owners`); `provider` carries the call (the shop's line when not given)."""
 	values = settings_values(settings)
 	rule = rule if rule in RULES else values["rule"]
 	fallback = fallback_of(fallback) if fallback is not None else values["fallback"]
 	skip = areas_of(skip) if skip is not None else values["skip"]
-	owners = dict(owners if owners is not None else get_twilio_number_owners(number))
+	owners = dict(owners if owners is not None else _owners(provider, number))
 	listed = list(owners)
 	always = {u for u, d in owners.items() if cint(d.get("ring_always"))}
 	info = staff(now=now, listed=listed) if rule != LIST else None

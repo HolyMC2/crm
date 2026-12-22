@@ -16,7 +16,7 @@
         data-no-line
       >
         {{
-          __("Connect the shop's Twilio number first, in Ajustes › Teléfono.")
+          __("Connect the shop's phone number first, in Ajustes › Teléfono.")
         }}
       </p>
       <template v-else-if="team">

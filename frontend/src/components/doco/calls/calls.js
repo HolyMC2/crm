@@ -87,7 +87,7 @@ export function analysisAction(call = {}) {
     return {
       label: 'Transcribir y analizar',
       allowed: false,
-      hint: 'Esta llamada no tiene grabación. Solo las llamadas por Twilio con grabación se pueden transcribir.',
+      hint: 'Esta llamada no tiene grabación. Solo las llamadas grabadas se pueden transcribir.',
     }
   const done = !!call.transcript
   return {

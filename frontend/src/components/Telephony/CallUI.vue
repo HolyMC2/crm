@@ -1,6 +1,12 @@
 <template>
-  <TwilioCallUI v-if="mediaReady && isEnabled('twilio')" ref="twilio" />
-  <ExotelCallUI v-if="mediaReady && isEnabled('exotel')" ref="exotel" />
+  <template v-if="mediaReady">
+    <component
+      :is="softphones[medium.key]"
+      v-for="medium in enabledMedia"
+      :key="medium.key"
+      :ref="(instance) => (running[medium.key] = instance)"
+    />
+  </template>
   <Dialog
     v-model:open="show"
     :title="__('Make Call')"
@@ -23,7 +29,7 @@
           v-model="callMedium"
           type="select"
           :label="__('Calling Medium')"
-          :options="['Twilio', 'Exotel']"
+          :options="enabledMedia.map((m) => m.medium)"
         />
         <div class="flex flex-col gap-1">
           <FormControl
@@ -49,39 +55,47 @@ import {
   useTelephony,
 } from '@/composables/telephony'
 import { globalStore } from '@/stores/global'
+import { callingMedia } from '@/telephony/media'
 import { FormControl, call, toast } from 'frappe-ui'
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  ref,
+  shallowReactive,
+  watch,
+} from 'vue'
 import { useRouter } from 'vue-router'
 import { afterFirstRoute, constrainedLine } from '@/utils/prefetch'
 
 // Each calling medium (the Twilio SDK, Exotel's panel with its text editor)
 // loads only when it is enabled, not with every Ventas page (bundle budget).
-const TwilioCallUI = defineAsyncComponent(
-  () => import('@/components/Telephony/TwilioCallUI.vue'),
+const softphones = Object.fromEntries(
+  callingMedia.map(({ key, ui }) => [key, defineAsyncComponent(ui)]),
 )
-const ExotelCallUI = defineAsyncComponent(
-  () => import('@/components/Telephony/ExotelCallUI.vue'),
-)
-
-// The ref of a lazily loaded component is set once its chunk has loaded.
-function loaded(target) {
-  if (target.value) return Promise.resolve(target.value)
+// The mounted softphones by medium key, each set once its chunk has loaded.
+const running = shallowReactive({})
+function loaded(key) {
+  if (running[key]) return Promise.resolve(running[key])
   return new Promise((resolve) => {
-    const stop = watch(target, (value) => {
-      if (!value) return
-      stop()
-      resolve(value)
-    })
+    const stop = watch(
+      () => running[key],
+      (softphone) => {
+        if (!softphone) return
+        stop()
+        resolve(softphone)
+      },
+    )
   })
 }
 
 const { setMakeCall } = globalStore()
 const { isEnabled, isAnyEnabled } = useTelephony()
 
-const twilio = ref(null)
-const exotel = ref(null)
-
-const callMedium = ref('Twilio')
+const enabledMedia = computed(() =>
+  callingMedia.filter(({ key }) => isEnabled(key)),
+)
+const callMedium = ref('')
 const isDefaultMedium = ref(false)
 
 const show = ref(false)
@@ -105,26 +119,18 @@ scheduleMedia()
 watch(receivesCalls, scheduleMedia)
 const mobileNumber = ref('')
 
-const enabledIntegrations = computed(() =>
-  [
-    { key: 'twilio', label: 'Twilio', ref: twilio },
-    { key: 'exotel', label: 'Exotel', ref: exotel },
-  ].filter(({ key }) => isEnabled(key)),
-)
-
 function makeCall(number) {
-  if (enabledIntegrations.value.length > 1 && !defaultCallingMedium.value) {
-    mobileNumber.value = number
+  mobileNumber.value = number
+  // A default the shop has since switched off does not count.
+  const preferred = enabledMedia.value.find(
+    ({ medium }) => medium === defaultCallingMedium.value,
+  )
+  if (enabledMedia.value.length > 1 && !preferred) {
     show.value = true
     return
   }
 
-  callMedium.value = enabledIntegrations.value[0]?.label ?? 'Twilio'
-  if (defaultCallingMedium.value) {
-    callMedium.value = defaultCallingMedium.value
-  }
-
-  mobileNumber.value = number
+  callMedium.value = (preferred || enabledMedia.value[0])?.medium || ''
   makeCallUsing()
 }
 
@@ -133,13 +139,8 @@ function makeCallUsing() {
     setDefaultCallingMedium()
   }
 
-  if (callMedium.value === 'Twilio') {
-    twilio.value.makeOutgoingCall(mobileNumber.value)
-  }
-
-  if (callMedium.value === 'Exotel') {
-    exotel.value.makeOutgoingCall(mobileNumber.value)
-  }
+  const medium = enabledMedia.value.find((m) => m.medium === callMedium.value)
+  if (medium) running[medium.key].makeOutgoingCall(mobileNumber.value)
   show.value = false
 }
 
@@ -157,18 +158,18 @@ async function setDefaultCallingMedium() {
 // Twilio's setup fetches the token and creates the device the call needs;
 // each medium sets up once, whichever path asks first.
 const started = new Map()
-function startMedium({ key, ref: integrationRef }) {
+function startMedium({ key }) {
   if (!started.has(key))
     started.set(
       key,
-      loaded(integrationRef).then((medium) => medium.setup()),
+      loaded(key).then((softphone) => softphone.setup()),
     )
   return started.get(key)
 }
 let mediaOnDemand = null
 function makeCallOnDemand(number) {
   mediaReady.value = true
-  mediaOnDemand ??= Promise.all(enabledIntegrations.value.map(startMedium))
+  mediaOnDemand ??= Promise.all(enabledMedia.value.map(startMedium))
   return mediaOnDemand.then(() => makeCall(number))
 }
 
@@ -177,13 +178,10 @@ watch(
   () =>
     nextTick(async () => {
       if (!onDemand())
-        for (const integration of enabledIntegrations.value) {
-          await startMedium(integration)
-          callMedium.value = integration.label
-        }
+        for (const medium of enabledMedia.value) await startMedium(medium)
 
       if (isAnyEnabled.value) {
-        callMedium.value = enabledIntegrations.value[0]?.label ?? 'Twilio'
+        callMedium.value = enabledMedia.value[0]?.medium ?? ''
         setMakeCall(onDemand() ? makeCallOnDemand : makeCall)
       }
     }),

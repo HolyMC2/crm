@@ -4,6 +4,7 @@ from frappe import _
 from frappe.integrations.utils import create_request_log
 
 from crm.integrations.api import _get_contact_for_verified_provider, get_contact_by_phone_number
+from crm.telephony.call_log import link_customer
 from crm.utils.realtime_scope import enabled_users, publish_to_users
 
 # Endpoints for webhook
@@ -237,17 +238,7 @@ def create_call_log(
 def link(contact_number, call_log, *, phone_lookup=None):
 	# Outgoing worker calls retain actor scope; only the verified webhook supplies
 	# the private resolver. No role, direction string or client flag confers trust.
-	contact = (phone_lookup or get_contact_by_phone_number)(contact_number)
-	if contact.get("name"):
-		doctype = "Contact"
-		docname = contact.get("name")
-		if contact.get("lead"):
-			doctype = "CRM Lead"
-			docname = contact.get("lead")
-		elif contact.get("deal"):
-			doctype = "CRM Deal"
-			docname = contact.get("deal")
-		call_log.link_with_reference_doc(doctype, docname)
+	link_customer(call_log, (phone_lookup or get_contact_by_phone_number)(contact_number))
 
 
 def get_call_log(call_payload):

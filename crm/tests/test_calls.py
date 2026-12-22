@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import re
 import sys
 import types
 import unittest
@@ -21,8 +22,12 @@ from werkzeug.wrappers import Request
 
 from crm import call_entry, call_rule, call_team, calls_answer, calls_board, calls_sla, metas
 from crm.integrations import api as integrations_api
-from crm.integrations.twilio import api, twilio_handler
+from crm.integrations.twilio import api, twilio_handler, twiml
+from crm.integrations.twilio.provider import TwilioProvider
 from crm.integrations.twilio.verification import request_is_authentic
+from crm.telephony import call_log, line, reach, registry
+from crm.telephony.answer import BROWSER, PHONE, SOFTPHONE, Ring, Target
+from crm.telephony.provider import Provider
 from crm.tests.shop_region import shop_in
 
 SHOP = "+526690000001"
@@ -49,10 +54,13 @@ def fake_twilio(sip_domain=""):
 	twilio.get_dial_outcome_url.return_value = "https://shop.example/outcome"
 	twilio.get_update_call_status_callback_url.return_value = "https://shop.example/status"
 	twilio.get_recording_status_callback_url.return_value = "https://shop.example/rec"
-	twilio.generate_twilio_parallel_response = (
-		lambda *a, **k: twilio_handler.Twilio.generate_twilio_parallel_response(twilio, *a, **k)
-	)
 	return twilio
+
+
+def twilio_answers(call_id=None) -> str:
+	"""The TwiML a call to the shop gets."""
+	steps = line.incoming(TwilioProvider(), caller=CUSTOMER, number=SHOP, call_id=call_id)
+	return twiml.render(fake_twilio(), steps).to_xml()
 
 
 class TestAnswerRules(unittest.TestCase):
@@ -72,13 +80,10 @@ class TestAnswerRules(unittest.TestCase):
 		self.assertEqual(calls_answer.speech_language("", "mx"), "")
 
 	def test_closed_says_the_message_then_takes_a_message(self):
-		xml = calls_answer.unanswered(
-			calls_answer.policy(frappe._dict(RULES)),
-			closed=True,
-			language="es-MX",
-			recording_callback="https://shop.example/rec",
-			done_url="https://shop.example/done",
-		).to_xml()
+		steps = calls_answer.unanswered(
+			calls_answer.policy(frappe._dict(RULES)), closed=True, language="es-MX"
+		)
+		xml = twiml.render(fake_twilio(), steps).to_xml()
 		say = xml[xml.index("<Say") : xml.index("</Say>")]
 		self.assertIn('language="es-MX"', say)
 		self.assertIn('voice="Polly.Mia-Neural"', say)
@@ -89,13 +94,10 @@ class TestAnswerRules(unittest.TestCase):
 		self.assertTrue(xml.endswith("<Hangup /></Response>"))
 
 	def test_no_messages_allowed_just_ends(self):
-		xml = calls_answer.unanswered(
-			calls_answer.policy(frappe._dict(RULES, call_voicemail=0)),
-			closed=False,
-			language="",
-			recording_callback="r",
-			done_url="d",
-		).to_xml()
+		steps = calls_answer.unanswered(
+			calls_answer.policy(frappe._dict(RULES, call_voicemail=0)), closed=False, language=""
+		)
+		xml = twiml.render(fake_twilio(), steps).to_xml()
 		self.assertNotIn("<Say", xml)
 		self.assertNotIn("<Record", xml)
 
@@ -109,31 +111,44 @@ class TestRingTheTeam(unittest.TestCase):
 			"nadie@example.com": {"call_receiving_device": "Computer"},
 		}
 		signed_in = ["tere@example.com", "marco@example.com"]
-		with patch.object(twilio_handler, "get_active_loggedin_users", return_value=signed_in):
-			targets = twilio_handler.ring_targets(fake_twilio("shop.sip.twilio.com"), owners)
+		with (
+			patch.object(reach, "signed_in", return_value=set(signed_in)),
+			patch.object(TwilioProvider, "softphones", return_value=True),
+		):
+			by_user = reach.targets(TwilioProvider(), owners)
 		self.assertEqual(
-			targets,
+			by_user,
+			{
+				"tere@example.com": [Target(BROWSER, "tere@example.com")],
+				"jenni@example.com": [Target(PHONE, "+526695550000")],
+				"marco@example.com": [Target(SOFTPHONE, "marco"), Target(BROWSER, "marco@example.com")],
+				"nadie@example.com": [],
+			},
+		)
+		targets = tuple(target for found in by_user.values() for target in found)
+		ring = Ring(targets, caller=CUSTOMER, seconds=25)
+		xml = twiml.render(fake_twilio("shop.sip.twilio.com"), [ring]).to_xml()
+		self.assertEqual(
+			re.findall(r"<(Client|Number|Sip)[^>]*>([^<]+)</", xml),
 			[
-				("client", twilio_handler.Twilio.safe_identity("tere@example.com")),
-				("number", "+526695550000"),
-				("sip", "sip:marco@shop.sip.twilio.com"),
-				("client", twilio_handler.Twilio.safe_identity("marco@example.com")),
+				("Client", "tere(at)example.com"),
+				("Number", "+526695550000"),
+				("Sip", "sip:marco@shop.sip.twilio.com"),
+				("Client", "marco(at)example.com"),
 			],
 		)
 
 	def _process(self, *, closed, owners, rules=RULES):
-		twilio = fake_twilio()
 		with (
-			patch.object(twilio_handler.Twilio, "connect", return_value=twilio),
-			patch.object(twilio_handler, "inbox_settings", return_value=frappe._dict(rules)),
-			patch.object(twilio_handler, "is_closed", return_value=closed),
-			patch.object(twilio_handler, "get_twilio_number_owners", return_value=owners),
-			patch.object(twilio_handler, "get_active_loggedin_users", return_value=list(owners)),
-			patch.object(twilio_handler, "mark_unanswered") as mark,
+			patch.object(line, "settings", return_value=frappe._dict(rules)),
+			patch.object(line, "is_closed", return_value=closed),
+			patch.object(reach, "owners", return_value=owners),
+			patch.object(reach, "signed_in", return_value=set(owners)),
+			patch.object(call_log, "mark_unanswered") as mark,
 			patch.object(call_rule, "staff", return_value=None),
 			patch.object(calls_answer, "site_language", return_value="es-MX"),
 		):
-			xml = twilio_handler.IncomingCall(CUSTOMER, SHOP, call_sid="CAfictional").process().to_xml()
+			xml = twilio_answers("CAfictional")
 		return xml, mark
 
 	def test_closed_rings_nobody(self):
@@ -191,14 +206,14 @@ class TestCallLogOutcome(unittest.TestCase):
 		self.enterContext(patch.object(frappe.db, "commit"))
 
 	def test_nobody_answered_stays_missed_after_a_message(self):
-		twilio_handler.mark_unanswered(self.sid, "no-answer")
+		call_log.mark_unanswered(self.sid, "no-answer")
 		details = MagicMock(status="completed", duration=48, start_time=None, end_time=None)
 		api._save_call_details(self.sid, details)
 		log = frappe.get_doc("CRM Call Log", self.sid)
 		self.assertEqual((log.status, log.dial_outcome), ("No Answer", "no-answer"))
 
 	def test_closed_marks_after_hours(self):
-		twilio_handler.mark_unanswered(self.sid, "closed", after_hours=True)
+		call_log.mark_unanswered(self.sid, "closed", after_hours=True)
 		self.assertEqual(
 			frappe.db.get_value("CRM Call Log", self.sid, ["status", "after_hours"]), ("No Answer", 1)
 		)
@@ -207,20 +222,18 @@ class TestCallLogOutcome(unittest.TestCase):
 		user = frappe.db.get_value(
 			"User", {"enabled": 1, "user_type": "System User", "name": ["!=", "Administrator"]}
 		)
-		log = frappe.get_doc("CRM Call Log", self.sid)
-		api._note_answer(
-			log, frappe._dict(CallSid="CAleg1", To="client:" + twilio_handler.Twilio.safe_identity(user))
-		)
+		answered = twilio_handler.agent_for_leg("client:" + twilio_handler.Twilio.safe_identity(user))
+		call_log.note_answer(self.sid, "CAleg1", answered)
 		self.assertEqual(
 			frappe.db.get_value("CRM Call Log", self.sid, ["answered_leg", "receiver"]), ("CAleg1", user)
 		)
-		self.assertTrue(api._losing_leg(self.sid, frappe._dict(CallSid="CAleg2", CallStatus="canceled")))
-		self.assertFalse(api._losing_leg(self.sid, frappe._dict(CallSid="CAleg1", CallStatus="completed")))
+		self.assertTrue(call_log.lost_the_race(self.sid, "CAleg2", "canceled"))
+		self.assertFalse(call_log.lost_the_race(self.sid, "CAleg1", "completed"))
 
 	def test_dial_outcome_answered_hangs_up_and_no_answer_takes_a_message(self):
 		with (
 			patch.object(api, "validate_twilio_request", return_value=fake_twilio()),
-			patch.object(twilio_handler, "inbox_settings", return_value=frappe._dict(RULES)),
+			patch.object(line, "settings", return_value=frappe._dict(RULES)),
 			patch.object(calls_answer, "site_language", return_value="es-MX"),
 		):
 			done = api.twilio_dial_outcome(CallSid=self.sid, DialCallStatus="completed")
@@ -294,15 +307,14 @@ class TestRingOnShift(unittest.TestCase):
 
 	def process(self, rules, at_work=(), kept=True, signed_in=(SELLER, LISTED, OWNER)):
 		with (
-			patch.object(twilio_handler.Twilio, "connect", return_value=fake_twilio()),
-			patch.object(twilio_handler, "inbox_settings", return_value=frappe._dict(rules)),
-			patch.object(twilio_handler, "is_closed", return_value=False),
-			patch.object(twilio_handler, "get_twilio_number_owners", return_value=self.owners),
-			patch.object(twilio_handler, "get_active_loggedin_users", return_value=list(signed_in)),
+			patch.object(line, "settings", return_value=frappe._dict(rules)),
+			patch.object(line, "is_closed", return_value=False),
+			patch.object(reach, "owners", return_value=self.owners),
+			patch.object(reach, "signed_in", return_value=set(signed_in)),
 			patch.object(call_rule, "staff", return_value=staff(at_work, kept)),
 			patch.object(calls_answer, "site_language", return_value="es-MX"),
 		):
-			xml = twilio_handler.IncomingCall(CUSTOMER, SHOP, call_sid=self.sid).process().to_xml()
+			xml = twilio_answers(self.sid)
 		log = json.loads(frappe.db.get_value("CRM Call Log", self.sid, "ring_log") or "null")
 		return xml, log
 
@@ -351,12 +363,73 @@ class TestRingOnShift(unittest.TestCase):
 
 	def test_the_board_names_who_was_on_shift_and_rang(self):
 		self.process(dict(RULES, call_ring_rule="shift"), at_work=(SELLER,))
-		twilio_handler.mark_unanswered(self.sid, "no-answer")
+		call_log.mark_unanswered(self.sid, "no-answer")
 		with patch.object(calls_board, "site_hours", return_value=calls_board.Hours()):
 			out = calls_board.board(7, datetime(2026, 11, 27, 12, 0))
 		ring = out["items"][self.sid]["ring"]
 		self.assertEqual(ring["on_shift"], ["Turno"])
 		self.assertEqual(len(ring["rang"]), 2)
+
+
+class PaperProvider(Provider):
+	"""A provider another app would add: its own medium, stored on the field of a known one."""
+
+	key = "paper"
+	medium = "Paper"
+	number_field = "exotel_number"
+	rings_team = True
+	on = True
+
+	def enabled(self):
+		return self.on
+
+	def account_numbers(self):
+		return [SHOP]
+
+	def recording_auth(self):
+		return ("paper-user", "paper-pass")
+
+
+class TestAnotherProvider(unittest.TestCase):
+	def setUp(self):
+		self.addCleanup(frappe.db.rollback)
+		self.enterContext(patch.object(frappe.db, "commit"))
+		self.enterContext(
+			patch.object(registry, "providers", return_value=[TwilioProvider(), PaperProvider()])
+		)
+		self.enterContext(patch.object(TwilioProvider, "enabled", return_value=False))
+		user(SELLER)
+		frappe.db.delete("CRM Telephony Agent")
+
+	def test_the_line_is_the_provider_that_is_on(self):
+		self.assertEqual(registry.line().key, "paper")
+		with patch.object(PaperProvider, "on", False):
+			self.assertEqual(registry.line().key, "twilio")
+
+	def test_a_manager_puts_people_on_its_number_and_the_call_rings_them(self):
+		with patch.object(frappe, "get_roles", return_value=["Sales Manager"]):
+			out = call_team.save(SELLER, 1)
+		self.assertEqual(out["numbers"], [SHOP])
+		self.assertTrue(out["enabled"])
+		agent = frappe.db.get_value(
+			"CRM Telephony Agent", SELLER, ["exotel_number", "twilio_number", "default_medium"]
+		)
+		self.assertEqual(agent[0], SHOP)
+		self.assertFalse(agent[1])
+		with (
+			patch.object(line, "settings", return_value=frappe._dict(RULES, call_ring_rule="list")),
+			patch.object(line, "is_closed", return_value=False),
+			patch.object(reach, "signed_in", return_value={SELLER}),
+			patch.object(calls_answer, "site_language", return_value="es-MX"),
+		):
+			steps = line.incoming(PaperProvider(), caller=CUSTOMER, number=SHOP, call_id=None)
+		self.assertEqual(steps, [Ring((Target(BROWSER, SELLER),), caller=CUSTOMER, seconds=25)])
+
+	def test_the_spa_and_the_recordings_know_it(self):
+		out = integrations_api.is_call_integration_enabled()
+		self.assertEqual(out["integrations"], {"twilio": False, "paper": True})
+		self.assertEqual(integrations_api._get_recording_credentials("Paper"), ("paper-user", "paper-pass"))
+		self.assertIsNone(integrations_api._get_recording_credentials("Manual"))
 
 
 class TestIncomingOnlyToken(unittest.TestCase):
@@ -415,10 +488,10 @@ class TestRingNow(unittest.TestCase):
 		with (
 			patch.object(frappe, "get_roles", return_value=["Sales Manager"]),
 			patch.object(call_team, "shop_numbers", return_value=[SHOP]),
-			patch.object(twilio_handler, "inbox_settings", return_value=frappe._dict(RULES)),
-			patch.object(twilio_handler, "is_closed", return_value=False),
-			patch.object(twilio_handler, "get_twilio_number_owners", return_value=owners),
-			patch.object(twilio_handler, "get_active_loggedin_users", return_value=[SELLER]),
+			patch.object(line, "settings", return_value=frappe._dict(RULES)),
+			patch.object(line, "is_closed", return_value=False),
+			patch.object(reach, "owners", return_value=owners),
+			patch.object(reach, "signed_in", return_value={SELLER}),
 			patch.object(call_rule, "staff", return_value=staff(at_work=(SELLER,))),
 		):
 			now = call_team.ring_now("shift", "list", "")
@@ -1164,11 +1237,15 @@ class TestTwilioRequestAuth(unittest.TestCase):
 		return patch.object(frappe.local, "request", request, create=True)
 
 	def test_unsigned_matching_account_cannot_dial_or_create_call_log(self):
-		with self.request(), patch.object(api, "create_call_log") as log:
+		with (
+			self.request(),
+			patch.object(api, "create_call_log") as log,
+			patch.object(api.twiml, "dial_out") as dial,
+		):
 			with self.assertRaises(frappe.PermissionError):
 				api.sip_voice(**self.args)
 		log.assert_not_called()
-		self.twilio.generate_twilio_dial_response.assert_not_called()
+		dial.assert_not_called()
 
 	def test_authentic_request_passes_account_and_signature_validation(self):
 		signature = RequestValidator("fictional-ci-auth-token").compute_signature(self.url, self.args)

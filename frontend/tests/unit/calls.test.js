@@ -1057,6 +1057,21 @@ describe('callUIOnDemand', async () => {
     })
   })
 
+  describe('CallUI with a default the shop switched off', () => {
+    it('places the call on the medium that is on', async () => {
+      const { defaultCallingMedium } = await import('@/composables/telephony')
+      defaultCallingMedium.value = 'Exotel'
+      line.phone = true
+      mount()
+      await flush()
+      const placed = setMakeCall.mock.calls.at(-1)[0]('+5215550000000')
+      await flush()
+      await placed
+      expect(twilio.makeOutgoingCall).toHaveBeenCalledWith('+5215550000000')
+      defaultCallingMedium.value = ''
+    })
+  })
+
   describe('CallUI on a wide screen', () => {
     it('starts the SDK after the first route, as before', async () => {
       line.phone = false

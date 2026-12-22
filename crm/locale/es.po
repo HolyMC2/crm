@@ -54771,8 +54771,8 @@ msgstr "Solo un gerente puede elegir quién contesta la línea de la tienda."
 msgid "Choose an active person."
 msgstr "Elige una persona activa."
 
-msgid "Connect the shop's Twilio number first, in Ajustes › Teléfono."
-msgstr "Primero conecta el número de Twilio de la tienda, en Ajustes › Teléfono."
+msgid "Connect the shop's phone number first, in Ajustes › Teléfono."
+msgstr "Primero conecta el número de teléfono de la tienda, en Ajustes › Teléfono."
 
 msgid "This shop has several numbers; set each person's number in Ajustes › Teléfono."
 msgstr "Esta tienda tiene varios números; pon el número de cada persona en Ajustes › Teléfono."
@@ -63718,3 +63718,19 @@ msgstr "Sin resultados para «{0}». Prueba con otras palabras o reporta un prob
 #: frontend/src/components/shell/MuelleHelpSheet.vue
 msgid "Type what you need help with to search guides and solutions."
 msgstr "Escribe qué necesitas para buscar guías y soluciones."
+
+#: frontend/src/components/Settings/Telephony/TelephonySettings.vue
+msgid "{0} number"
+msgstr "Número de {0}"
+
+#: frontend/src/components/Settings/Telephony/TelephonySettings.vue
+msgid "The {0} number your calls go out from."
+msgstr "El número de {0} desde el que salen tus llamadas."
+
+#: frontend/src/components/Settings/Telephony/TelephonySettings.vue
+msgid "Enter the {0} number"
+msgstr "Escribe el número de {0}"
+
+#: frontend/src/components/Settings/Telephony/TelephonySettings.vue
+msgid "The shop's calls through {0}"
+msgstr "Las llamadas de la tienda por {0}"

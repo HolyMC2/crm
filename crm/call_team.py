@@ -1,10 +1,12 @@
-"""Who the shop's line rings: the people on the Twilio number (CRM Telephony Agent with that `twilio_number`), where each one takes calls and who always rings, set by a manager from Bandeja de clientes > Llamadas."""
+"""Who the shop's line rings: the people on its number (CRM Telephony Agent), where each one takes calls and who always rings, set by a manager from Bandeja de clientes > Llamadas."""
 
 from __future__ import annotations
 
 import frappe
 from frappe import _
 from frappe.utils import cint
+
+from crm.telephony import registry
 
 AGENT = "CRM Telephony Agent"
 DEVICES = ("Computer", "Phone", "SIP Phone")
@@ -21,40 +23,20 @@ def _digits(value) -> str:
 
 
 def shop_numbers() -> list[str]:
-	"""The line's numbers: the ones already given to someone, else the Twilio account's."""
-	numbers = sorted(
-		{
-			n
-			for n in frappe.get_all(AGENT, filters={"twilio_number": ["is", "set"]}, pluck="twilio_number")
-			if n
-		}
-	)
-	if numbers:
-		return numbers
-	from crm.integrations.twilio.twilio_handler import Twilio
-
-	try:
-		twilio = Twilio.connect()
-	except Exception:
-		return []
-	if not twilio:
-		return []
-	try:
-		return sorted(n for n in twilio.get_phone_numbers() if n)
-	except Exception:
-		frappe.log_error(title="Twilio numbers not readable")
-		return []
+	"""The line's numbers: the ones already given to someone, else the provider account's."""
+	return registry.line().shop_numbers()
 
 
 def team() -> dict:
 	require_manager()
+	provider = registry.line()
 	numbers = shop_numbers()
-	fields = ["name", "twilio_number", "call_receiving_device", "mobile_no", "sip_username"]
+	fields = ["name", "call_receiving_device", "mobile_no", "sip_username"]
 	if frappe.get_meta(AGENT).has_field("ring_always"):
 		fields.append("ring_always")
 	rows = frappe.get_all(
 		AGENT,
-		filters={"twilio_number": ["in", numbers]} if numbers else {"name": ["is", "not set"]},
+		filters={provider.number_field: ["in", numbers]} if numbers else {"name": ["is", "not set"]},
 		fields=fields,
 		order_by="user_name asc",
 	)
@@ -79,17 +61,11 @@ def team() -> dict:
 	return {
 		"numbers": numbers,
 		"people": people,
-		"enabled": bool(cint(_twilio_enabled())),
+		"enabled": provider.enabled(),
 		"kept": kept,
 		"default_rule": call_rule.rule_of("", kept),
 		"areas": call_rule.areas(staff.get("team")),
 	}
-
-
-def _twilio_enabled():
-	if not frappe.db.exists("DocType", "CRM Twilio Settings"):
-		return 0
-	return frappe.db.get_single_value("CRM Twilio Settings", "enabled")
 
 
 def save(user: str, rings, device: str | None = None, mobile_no: str | None = None, always=None) -> dict:
@@ -100,23 +76,25 @@ def save(user: str, rings, device: str | None = None, mobile_no: str | None = No
 	rings = bool(cint(rings))
 	numbers = shop_numbers()
 	if rings and not numbers:
-		frappe.throw(_("Connect the shop's Twilio number first, in Ajustes › Teléfono."))
+		frappe.throw(_("Connect the shop's phone number first, in Ajustes › Teléfono."))
 	if rings and len(numbers) > 1:
 		frappe.throw(_("This shop has several numbers; set each person's number in Ajustes › Teléfono."))
 	if device and device not in DEVICES:
 		frappe.throw(_("Choose where this person takes calls."))
+	provider = registry.line()
+	field = provider.number_field
 	doc = frappe.get_doc(AGENT, user) if frappe.db.exists(AGENT, user) else None
 	if not rings:
-		if doc and doc.twilio_number:
-			doc.twilio_number = ""
+		if doc and doc.get(field):
+			doc.set(field, "")
 			doc.save(ignore_permissions=True)
 		return team()
 	if not doc:
 		doc = frappe.new_doc(AGENT)
 		doc.user = user
 		doc.user_name = frappe.utils.get_fullname(user)
-	doc.twilio_number = numbers[0]
-	doc.default_medium = doc.default_medium or "Twilio"
+	doc.set(field, numbers[0])
+	doc.default_medium = doc.default_medium or provider.medium
 	if mobile_no is not None and _digits(mobile_no):
 		doc.mobile_no = mobile_no.strip()
 	device = device or doc.call_receiving_device or "Computer"
@@ -156,12 +134,11 @@ def ring_now(rule: str | None = None, fallback: str | None = None, skip_areas=No
 	"""Who a call to the shop's line would ring right now, and why, for the settings page."""
 	require_manager()
 	from crm import call_rule, calls_answer
-	from crm.inbox import office_hours
-	from crm.integrations.twilio import twilio_handler
+	from crm.telephony import line, reach
 
 	numbers = shop_numbers()
-	settings = twilio_handler.inbox_settings()
-	closed = calls_answer.policy(settings)["after_hours"] and twilio_handler.is_closed(settings, office_hours)
+	settings = line.settings()
+	closed = calls_answer.policy(settings)["after_hours"] and line.is_closed(settings)
 	if not numbers:
 		return {"numbers": 0, "closed": closed, "rule": "", "mode": "", "because": "", "people": []}
 	plan = call_rule.plan(
@@ -174,11 +151,9 @@ def ring_now(rule: str | None = None, fallback: str | None = None, skip_areas=No
 	owners = plan["owners"]
 	for user, details in owners.items():
 		details.setdefault("name", user)
-	signed_in = set(twilio_handler.get_active_loggedin_users(list(owners))) if owners else set()
-	twilio_settings = frappe.get_single("CRM Twilio Settings") if _twilio_enabled() else None
-	sip_on = bool(
-		twilio_settings and twilio_settings.get("enable_sip_phone") and twilio_settings.get("sip_domain")
-	)
+	signed_in = reach.signed_in(owners)
+	provider = registry.line()
+	sip_on = provider.enabled() and provider.softphones()
 	people = []
 	for user in plan["ring"]:
 		why = plan["why"].get(user) or {}
