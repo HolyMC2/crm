@@ -257,10 +257,23 @@
           v-for="row in addons"
           :key="row.key"
           class="flex items-start gap-3 py-3"
+          :data-fresh="washed === row.key ? '' : undefined"
         >
           <div class="min-w-0 flex-1">
             <p class="text-base font-medium text-ink-gray-9">{{ row.name }}</p>
+            <!-- A bought add-on says how its delivery stands (Boat's
+                 `delivery`) instead of «Activo» from the moment it is bought. -->
             <p
+              v-if="row.delivery"
+              class="text-sm"
+              :class="DELIVERY_INK[row.delivery.tone]"
+              :data-state="row.delivery.state"
+              :data-testid="`complemento-entrega-${row.key}`"
+            >
+              {{ row.delivery.label }}
+            </p>
+            <p
+              v-else
               class="text-sm"
               :class="row.active ? 'text-ink-green-8' : 'text-ink-gray-8'"
               :data-testid="
@@ -342,6 +355,14 @@
                 @click="askStamps('monthly')"
               />
             </div>
+            <Button
+              v-if="row.delivery?.help"
+              variant="subtle"
+              class="mt-2 min-h-11 max-sm:w-full"
+              :label="__('Ask support for help', null, 'Cuenta')"
+              :data-testid="`complemento-ayuda-${row.key}`"
+              @click="askDeliveryHelp(row)"
+            />
             <p
               v-if="row.reason"
               :id="`cuenta-complemento-${row.key}`"
@@ -446,7 +467,14 @@
   </div>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 import { Button, toast } from 'frappe-ui'
 import { EmptyState, StatusChip } from '@/components/ui'
 import AjustesSwitch from '@/components/ajustes/AjustesSwitch.vue'
@@ -484,10 +512,12 @@ const props = defineProps({
   door: { type: Object, required: true },
   /** Raised by the page to open «Almacenamiento»'s sheet on one more block; «storage-handled» says it was answered, so the page drops it. */
   openStorage: { type: Number, default: 0 },
+  /** The add-on a link names (its service_key, or «cfdi»): its row washes once and, when it can be bought, its purchase sheet opens; «addon-handled» says it was answered. */
+  openAddon: { type: String, default: '' },
   /** How long the stamp package sheet waits after a choice before asking Boat. */
   debounceMs: { type: Number, default: 300 },
 })
-const emit = defineEmits(['act', 'storage-handled'])
+const emit = defineEmits(['act', 'storage-handled', 'addon-handled'])
 
 // The prices of the cycle this site pays (meters.billing.billing_cycle): a plan
 // request carries the plan, never the cycle.
@@ -561,6 +591,40 @@ function toggle(row) {
     }),
   )
 }
+// The ink of each delivery tone (tienda.js addonDelivery).
+const DELIVERY_INK = {
+  neutral: 'text-ink-gray-8',
+  warning: 'text-ink-amber-8',
+  danger: 'text-ink-red-7',
+  success: 'text-ink-green-8',
+}
+function askDeliveryHelp(row) {
+  props.door.contactSupport(
+    __('I need help to finish turning on {0}.', [row.name], 'Cuenta'),
+  )
+}
+// The row a link sent the owner to, washed once (the shell's [data-fresh]: 2.4 s).
+const WASH_MS = 2400
+const washed = ref('')
+let washTimer = 0
+onBeforeUnmount(() => clearTimeout(washTimer))
+function answerLink() {
+  const wanted = props.openAddon
+  if (!wanted) return
+  const key = wanted === 'cfdi' ? STAMPS_ADDON : wanted
+  const row = addons.value.find((one) => one.key === key)
+  if (row) {
+    washed.value = key
+    clearTimeout(washTimer)
+    washTimer = setTimeout(() => (washed.value = ''), WASH_MS)
+    if (!row.active && !row.endsOn && row.available && !blocked.value)
+      toggle(row)
+  }
+  emit('addon-handled')
+}
+// This tab is a chunk of its own: the link may be waiting when it mounts.
+onMounted(answerLink)
+watch(() => props.openAddon, answerLink)
 function stampsAct(key) {
   stampsOpen.value = false
   emit('act', key)

@@ -63920,3 +63920,8 @@ msgstr "País, giro y operación, paso a paso"
 msgctxt "Suscripciones"
 msgid "Subscriptions you pay"
 msgstr "Suscripciones que pagas"
+
+#: frontend/src/components/cuenta/CuentaTienda.vue
+msgctxt "Cuenta"
+msgid "I need help to finish turning on {0}."
+msgstr "Necesito ayuda para terminar de activar {0}."

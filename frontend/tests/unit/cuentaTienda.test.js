@@ -57,6 +57,7 @@ vi.mock('@/components/ui', async (importOriginal) => {
 
 import {
   addonConfirm,
+  addonDelivery,
   addonRows,
   keptUntil,
   planConfirm,
@@ -274,6 +275,58 @@ const KEPT = {
   ),
 }
 
+const delivery = (state, label, next = '') => ({
+  state,
+  label_es: label,
+  next,
+  reason: '',
+  step: 0,
+  steps: 2,
+})
+const withCfdi = (values) => ({
+  ...STORE,
+  addons: STORE.addons.map((addon) =>
+    addon.service_key === 'cfdi_timbres' ? { ...addon, ...values } : addon,
+  ),
+})
+
+describe('how a bought add-on’s delivery stands (Boat’s `delivery`)', () => {
+  it('Boat’s sentence with the tone of who has to act; help only when support finishes it', () => {
+    const read = (state, next) =>
+      addonDelivery({ active: true, delivery: delivery(state, 'Va', next) })
+    expect(read('preparing')).toEqual({
+      state: 'preparing',
+      label: 'Va',
+      tone: 'neutral',
+      help: false,
+    })
+    expect(read('blocked', 'rfc')).toMatchObject({
+      tone: 'warning',
+      help: false,
+    })
+    expect(read('blocked', 'support')).toMatchObject({ help: true })
+    expect(read('failed', 'support')).toMatchObject({
+      tone: 'danger',
+      help: true,
+    })
+    expect(read('ready')).toMatchObject({ tone: 'success', help: false })
+  })
+
+  it('an older Boat, a state this screen does not know and an add-on turned off say nothing', () => {
+    expect(addonDelivery({ active: true })).toBeNull()
+    expect(
+      addonDelivery({ active: true, delivery: delivery('lost', 'x') }),
+    ).toBeNull()
+    expect(
+      addonDelivery({ active: true, delivery: delivery('ready', '') }),
+    ).toBeNull()
+    expect(
+      addonDelivery({ active: false, delivery: delivery('ready', 'Listo') }),
+    ).toBeNull()
+    expect(addonRows(STORE)[0].delivery).toBeNull()
+  })
+})
+
 describe('an add-on turned off that still runs (addon_keeps_cycle)', () => {
   it('says when it turns off and offers «Reanudar» instead of its switch', () => {
     const [cfdi, ...rest] = addonRows(KEPT, { resume: true })
@@ -398,10 +451,10 @@ function readyDoor(data = boot()) {
   pagos.resolvePaymentState(data.payment_state)
   return pagos
 }
-function mount(pagos) {
+function mount(pagos, props = {}) {
   root = document.createElement('div')
   document.body.appendChild(root)
-  app = createApp({ render: () => h(CuentaTienda, { door: pagos }) })
+  app = createApp({ render: () => h(CuentaTienda, { door: pagos, ...props }) })
   app.config.globalProperties.__ = (...args) => window.__(...args)
   app.mount(root)
 }
@@ -540,6 +593,81 @@ describe('CuentaTienda', () => {
     expect(reason.textContent).toContain(
       'WhatsApp todavía no se entrega en tu región.',
     )
+  })
+
+  it('a bought add-on reads its delivery instead of «Activo», with help when support finishes it', async () => {
+    mount(
+      readyDoor(
+        boot(
+          withCfdi({
+            active: true,
+            delivery: delivery('blocked', 'Falta el RFC de tu negocio', 'rfc'),
+          }),
+        ),
+      ),
+    )
+    await flush()
+    const line = () =>
+      root.querySelector('[data-testid="complemento-entrega-cfdi_timbres"]')
+    expect(line().textContent.trim()).toBe('Falta el RFC de tu negocio')
+    expect(line().closest('li').textContent).not.toContain('Active')
+    expect(
+      root.querySelector('[data-testid="complemento-ayuda-cfdi_timbres"]'),
+    ).toBeNull()
+    app.unmount()
+    root.remove()
+
+    mount(
+      readyDoor(
+        boot(
+          withCfdi({
+            active: true,
+            delivery: delivery('failed', 'No se pudo activar', 'support'),
+          }),
+        ),
+      ),
+    )
+    await flush()
+    root.querySelector('[data-testid="complemento-ayuda-cfdi_timbres"]').click()
+    expect(state.support).toEqual([
+      'I need help to finish turning on Timbres CFDI.',
+    ])
+  })
+
+  it('a link to an add-on washes its row and opens its purchase; one on, not offered or held opens nothing', async () => {
+    const row = () =>
+      root
+        .querySelector('[data-testid="complemento-cfdi_timbres"]')
+        ?.closest('li')
+    const handled = vi.fn()
+    const open = async (door, openAddon) => {
+      mount(door, { openAddon, onAddonHandled: handled })
+      await flush()
+    }
+    await open(readyDoor(), 'cfdi')
+    expect(row().hasAttribute('data-fresh')).toBe(true)
+    expect(await sheet()).not.toBeNull()
+    expect(document.querySelector('[role="dialog"] h2').textContent).toBe(
+      'Turn on Timbres CFDI',
+    )
+    expect(handled).toHaveBeenCalledTimes(1)
+    expect(state.mutate).not.toHaveBeenCalled()
+
+    const held = readyDoor()
+    held.loading.value = true
+    const none = { ...STORE, addons: STORE.addons.slice(1) }
+    for (const [door, name] of [
+      [readyDoor(boot(withCfdi({ active: true }))), 'cfdi'],
+      [readyDoor(boot(none)), 'cfdi'],
+      [readyDoor(), 'whatsapp_waba'],
+      [held, 'cfdi'],
+    ]) {
+      app.unmount()
+      root.remove()
+      await open(door, name)
+      expect(document.querySelector('[role="dialog"]')).toBeNull()
+    }
+    expect(handled).toHaveBeenCalledTimes(5)
   })
 
   it('a refusal stays in the sheet in Boat’s words', async () => {

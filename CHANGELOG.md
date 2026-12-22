@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — Mi cuenta says how the CFDI service is coming along, and has an address for it (lane facturacion-un-camino-1, with boat; not deployed)
+
+- **Why:** the CFDI add-on read «Activo» from the moment it was bought, while it could take a day or wait on the RFC without a word; and no link could reach it.
+- **Change:**
+  - Mi cuenta › Plan › Complementos: a bought add-on shows Boat's delivery (in line, installing, missing RFC, needs help, failed, ready) instead of «Activo», and «Pedir ayuda a soporte» when support has to finish it.
+  - `/crm/cuenta?seccion=addons&servicio=cfdi` (or an add-on's `service_key`) opens Plan on the add-ons, washes the row and opens its purchase when it is off and can be bought. It buys nothing by itself.
+- **Tests:** `cuentaTienda.test.js`, `cuenta.test.js`; pictures at 412 and 1440 px, light and dark, on a lease (qc-proof).
+- **Settings and own shops:** nothing to switch on; no migration. With an older Boat the rows read as before. Rollback: revert.
+
 ## 2026-12-22 — One job, one screen, one name: the doors of the 12-20 and 12-21 pages (lane superficies-duplicadas; not deployed)
 
 - **Why:** pages added on 12-20 and 12-21 repeat jobs that already had a screen, and one door had up to three names and icons.

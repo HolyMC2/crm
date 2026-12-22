@@ -1287,6 +1287,42 @@ describe('cuenta', () => {
       ids.mockRestore()
     })
 
+    it('a link to an add-on (?seccion=addons&servicio=cfdi) opens Plan on it and leaves the address clean', async () => {
+      const boot = trialBoot()
+      boot.store = {
+        current_plan: 'pro',
+        plans: [],
+        addons: [
+          {
+            service_key: 'cfdi_timbres',
+            service_name: 'CFDI',
+            unit_price_mxn: 149,
+            pricing_mode: 'flat',
+            meter_unit: 'month',
+            active: false,
+            status: 'disponible',
+          },
+        ],
+      }
+      answers(boot)
+      const ids = vi.spyOn(document, 'getElementById')
+      const router = await page('/cuenta?seccion=addons&servicio=cfdi', {
+        cuenta: true,
+        plan: null,
+      })
+      expect(await until('[data-testid="cuenta-confirmar"]')).not.toBeNull()
+      expect(router.currentRoute.value.query).toEqual({ tab: 'tienda' })
+      expect(ids).toHaveBeenCalledWith('cuenta-complementos')
+      ids.mockRestore()
+      expect(
+        document
+          .querySelector('[data-testid="complemento-cfdi_timbres"]')
+          .closest('li')
+          .hasAttribute('data-fresh'),
+      ).toBe(true)
+      expect(state.mutate).not.toHaveBeenCalled()
+    })
+
     it('a plan the platform cannot answer offers «Revisar estado» and help', async () => {
       state.read.mockRejectedValue(new Error('down'))
       await page('/cuenta', { cuenta: true, plan: null })

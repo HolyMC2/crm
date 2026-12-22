@@ -165,6 +165,22 @@ function addonMeter(addon) {
   return t('Measured per {0}', [unitWord(addon.meter_unit)])
 }
 
+// Boat's word on a bought add-on's delivery (`delivery`): its sentence comes
+// written, the tone says whether someone has to act.
+const DELIVERY_TONES = {
+  preparing: 'neutral',
+  blocked: 'warning',
+  failed: 'danger',
+  ready: 'success',
+}
+
+/** How a bought add-on's delivery stands, or null when Boat says nothing of it. */
+export function addonDelivery(addon) {
+  const { state, label_es: label, next } = addon?.delivery || {}
+  if (!addon?.active || !DELIVERY_TONES[state] || !label) return null
+  return { state, label, tone: DELIVERY_TONES[state], help: next === 'support' }
+}
+
 /** The add-ons Boat offers this site, each with its switch and why it is off. */
 export function addonRows(store, { resume = false } = {}) {
   return (store?.addons || [])
@@ -179,6 +195,7 @@ export function addonRows(store, { resume = false } = {}) {
         meter: addonMeter(addon),
         price: endsOn ? t('Turns off on {0}', [endsOn]) : addonPrice(addon),
         active: Boolean(addon.active),
+        delivery: addonDelivery(addon),
         available,
         endsOn,
         reason:

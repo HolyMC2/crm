@@ -253,8 +253,10 @@
           v-else-if="tab === 'tienda'"
           :door="door"
           :open-storage="storageAsk"
+          :open-addon="addonAsk"
           @act="act"
           @storage-handled="storageAsk = 0"
+          @addon-handled="addonAsk = ''"
         />
         <CuentaContactos v-else-if="tab === 'contactos'" :door="door" />
         <CuentaHistorial v-else-if="tab === 'historial'" :door="door" />
@@ -389,6 +391,8 @@ const mounted = reactive({ activar: false, recargar: false })
 // A «Comprar más espacio» tap waiting for Tienda's Almacenamiento, which
 // answers it once and hands it back (0), so a later visit opens nothing.
 const storageAsk = ref(0)
+// The add-on a link names (?servicio=), answered once the same way.
+const addonAsk = ref('')
 
 // The processor returns the owner to this panel and the section they paid from.
 const door = createPagos({
@@ -587,6 +591,18 @@ function act(key, payload) {
   } else if (key === 'support') door.contactSupport()
 }
 
+// ?seccion=addons&servicio=<service_key, or cfdi>: Plan on its add-ons and the
+// one named, in one navigation that also leaves the address clean.
+async function openAddons() {
+  const { servicio } = route.query
+  const query = { ...route.query, tab: 'tienda' }
+  delete query.seccion
+  delete query.servicio
+  await router.replace({ query })
+  revealSection(SECTION.addons)
+  addonAsk.value = typeof servicio === 'string' ? servicio : ''
+}
+
 // The first read once the boot says this person may open the account, then
 // the way back from a top-up (?recarga=), and Hoy's «Activar» (?activar=1) or
 // Boat's top-up link (?recargar=1) opens its sheet when nothing holds payments.
@@ -609,7 +625,7 @@ watch(
       // Diseño del sitio's «Elegir mi dirección»: the block, then a clean address.
       act('direccion')
       dropQuery('seccion')
-    }
+    } else if (route.query.seccion === 'addons') openAddons()
   },
   { immediate: true },
 )
