@@ -679,7 +679,7 @@ function newRequestId(prefix) {
 }
 
 function money(value, currency) {
-  return formatCurrency(Number(value) || 0, currency || tenantCurrency())
+  return formatCurrency(value, currency || tenantCurrency())
 }
 
 function formatQty(value) {

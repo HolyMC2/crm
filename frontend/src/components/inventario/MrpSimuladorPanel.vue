@@ -154,9 +154,7 @@
                 ? 'Existencia completa en bodega'
                 : 'Para cubrir el lote objetivo'
             "
-            :tone="
-              simulation.estimated_purchase_cost > 0 ? 'warning' : 'success'
-            "
+            :tone="purchaseTone"
             data-kpi="mrp-purchase-cost"
           />
         </KpiGrid>
@@ -780,8 +778,14 @@ const yieldKpis = computed(
 
 const yieldOrders = computed(() => yieldData.value?.orders || [])
 
+const purchaseTone = computed(() => {
+  const cost = simulation.value?.estimated_purchase_cost
+  if (cost === null || cost === undefined) return 'neutral'
+  return cost > 0 ? 'warning' : 'success'
+})
+
 function money(value) {
-  return formatCurrency(Number(value) || 0, activeCurrency.value)
+  return formatCurrency(value, activeCurrency.value)
 }
 
 function formatQty(value) {

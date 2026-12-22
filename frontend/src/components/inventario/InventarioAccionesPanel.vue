@@ -435,14 +435,13 @@
               <p class="text-xs text-ink-gray-7">Margen estimado</p>
               <p
                 class="font-semibold tabular-nums"
-                :class="
-                  markdownPreview.below_cost
-                    ? 'text-ink-red-7'
-                    : 'text-ink-green-8'
-                "
+                :class="marginTone"
+                data-markdown-margin
               >
                 {{ money(markdownPreview.margin_amount) }}
-                ({{ formatNum(markdownPreview.margin_pct) }}%)
+                <template v-if="markdownPreview.margin_pct != null"
+                  >({{ formatNum(markdownPreview.margin_pct) }}%)</template
+                >
               </p>
             </div>
           </div>
@@ -679,8 +678,16 @@ const drawerSubtitle = computed(() => {
   return 'Genera un traslado en borrador para mover mercancía a otra bodega.'
 })
 
+const marginTone = computed(() => {
+  const margin = markdownPreview.value?.margin_amount
+  if (margin === null || margin === undefined) return 'text-ink-gray-9'
+  return markdownPreview.value.below_cost
+    ? 'text-ink-red-7'
+    : 'text-ink-green-8'
+})
+
 function money(value) {
-  return formatCurrency(Number(value) || 0, effectiveCurrency.value)
+  return formatCurrency(value, effectiveCurrency.value)
 }
 
 function formatNum(value) {

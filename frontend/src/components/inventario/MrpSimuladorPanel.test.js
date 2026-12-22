@@ -378,6 +378,39 @@ describe('MrpSimuladorPanel', () => {
     ).toContain('MAT-MR-DRAFT-001')
   })
 
+  it('shows a dash, never zero, for the costs the server keeps from this person', async () => {
+    const cost = [
+      'unit_cost',
+      'line_cost',
+      'total_production_cost',
+      'estimated_purchase_cost',
+    ]
+    const hidden = JSON.parse(
+      JSON.stringify(simulationPayload(), (key, value) =>
+        cost.includes(key) ? undefined : value,
+      ),
+    )
+    state.call.mockImplementation(async (method) => {
+      if (method === `${API}.listar_boms_activas`) return bomsPayload()
+      if (method === `${API}.rendimiento_ordenes_produccion`)
+        return yieldPayload()
+      if (method === `${API}.simular_faltantes_mrp`) return hidden
+      return {}
+    })
+    await mountPanel()
+    root.querySelector('[data-mrp-run-btn]').click()
+    await flush()
+
+    const purchase = root.querySelector('[data-kpi="mrp-purchase-cost"]')
+    expect(purchase.querySelector('strong').textContent).toBe('—')
+    expect(purchase.dataset.tone).toBe('neutral')
+    expect(
+      root.querySelector('[data-kpi="mrp-unit-cost"]').textContent,
+    ).toContain('Total lote: —')
+    expect(root.textContent).not.toContain('$')
+    expect(root.querySelectorAll('tr[data-bom-node]')).toHaveLength(2)
+  })
+
   it('shows server error via errorText when simulation fails', async () => {
     state.call.mockImplementation(async (method) => {
       if (method === `${API}.listar_boms_activas`) return bomsPayload()

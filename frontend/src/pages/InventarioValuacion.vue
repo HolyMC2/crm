@@ -716,6 +716,11 @@ export function previewLandedCost(items, charges, distributeBy = 'Amount') {
   )
   if (totalChargesCents <= 0) return null
 
+  // The server leaves the cost out for who may not see it: the charge still
+  // splits by pieces, and every figure that needs the cost stays missing.
+  const costKnown = items.every((it) => it.rate != null || it.amount != null)
+  const withCost = (value) => (costKnown ? value : null)
+
   const normalized = items
     .map((it) => {
       const qty = Number(it.qty) || 0
@@ -770,20 +775,21 @@ export function previewLandedCost(items, charges, distributeBy = 'Amount') {
         : 0
     return {
       ...it,
-      originalAmount: it.originalAmountCents / 100,
+      originalRate: withCost(it.originalRate),
+      originalAmount: withCost(it.originalAmountCents / 100),
       applicableCharges,
       unitDelta: Math.round(unitDelta * 10000) / 10000,
-      newRate: Math.round(newRate * 10000) / 10000,
-      newAmount: newAmtCents / 100,
-      increasePct,
+      newRate: withCost(Math.round(newRate * 10000) / 10000),
+      newAmount: withCost(newAmtCents / 100),
+      increasePct: withCost(increasePct),
     }
   })
 
   return {
     distributeBy,
     totalCharges: totalChargesCents / 100,
-    totalOriginalAmount: totalOrigCents / 100,
-    totalNewAmount: totalNewCents / 100,
+    totalOriginalAmount: withCost(totalOrigCents / 100),
+    totalNewAmount: withCost(totalNewCents / 100),
     items: outItems,
   }
 }
@@ -958,10 +964,12 @@ const canSubmit = computed(
 )
 
 function money(value, currency) {
-  return formatCurrency(Number(value) || 0, currency || tenantCurrency())
+  return formatCurrency(value, currency || tenantCurrency())
 }
 
+// A missing figure is one the server keeps from this person, not a zero.
 function formatNum(value) {
+  if (value === null || value === undefined) return '—'
   return formatNumber(Number(value) || 0, { maximumFractionDigits: 1 })
 }
 

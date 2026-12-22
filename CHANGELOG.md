@@ -10,6 +10,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `/crm/cuenta?seccion=addons&servicio=cfdi` (or an add-on's `service_key`) opens Plan on the add-ons, washes the row and opens its purchase when it is off and can be bought. It buys nothing by itself.
 - **Tests:** `cuentaTienda.test.js`, `cuenta.test.js`; pictures at 412 and 1440 px, light and dark, on a lease (qc-proof).
 - **Settings and own shops:** nothing to switch on; no migration. With an older Boat the rows read as before. Rollback: revert.
+## 2026-12-22 — A cost the server keeps from someone reads «—», not $0.00 (lane finanzas-costo-oculto, in one train with doco's finanzas-solo-contador; not deployed)
+
+- **Why:** doco now leaves cost, margin and stock value out of the answer for who may not see them, and four screens turned the missing figure into zero: «Valor total $0.00», «Margen $0.00» in green.
+- **Change:** Valuación, Piso de producción, the MRP simulator and the clearance panel print «—» for a missing figure, with no green or amber tone. The landed-cost preview still splits a charge by pieces, and leaves out the new cost when it does not know the old one.
+- **Tests:** `inventarioValuacion`, `manufacturaPiso`, `MrpSimuladorPanel`, `InventarioAccionesPanel`.
+- **Settings and own shops:** nothing to switch on; no migration. Rollback: revert, together with doco's lane.
 
 ## 2026-12-22 — One job, one screen, one name: the doors of the 12-20 and 12-21 pages (lane superficies-duplicadas; not deployed)
 

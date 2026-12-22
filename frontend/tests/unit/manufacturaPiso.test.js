@@ -345,6 +345,39 @@ describe('ManufacturaPiso page', () => {
     )
   })
 
+  it('shows a dash, never zero, for the costs the server keeps from this person', async () => {
+    const board = JSON.parse(
+      JSON.stringify(sampleBoard(), (key, value) =>
+        key === 'estimated_cost' ? undefined : value,
+      ),
+    )
+    state.call
+      .mockResolvedValueOnce(board)
+      .mockResolvedValueOnce({
+        stock_entry: 'MAT-STE-2026-0001',
+        submitted: true,
+        work_order: 'WO-0001',
+        produced_qty: 3,
+        scrap_qty: 0,
+        cost: { scrap_loss_pct: 0 },
+      })
+      .mockResolvedValueOnce(board)
+    mountPage()
+    await flush()
+    host.querySelector('[data-record-btn="WO-0001"]').click()
+    await flush()
+    const produced = host.querySelector('[data-input-produced]')
+    produced.value = '3'
+    produced.dispatchEvent(new Event('input'))
+    await flush()
+    host.querySelector('[data-submit-progress]').click()
+    await flush()
+
+    const banner = host.querySelector('[data-progress-banner]').textContent
+    expect(banner).toMatch(/Costo por pieza:\s*—/)
+    expect(host.textContent).not.toContain('$')
+  })
+
   it('switches to Faltantes de material tab and creates a draft Material Request', async () => {
     state.call.mockResolvedValueOnce(sampleBoard()).mockResolvedValueOnce({
       material_request: 'MAT-MR-2026-0001',

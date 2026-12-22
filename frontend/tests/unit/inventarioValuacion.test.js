@@ -345,6 +345,20 @@ describe('previewLandedCost & buildDeadStockCsv', () => {
     ).toBeNull()
   })
 
+  it('splits by pieces without inventing a cost the server left out', () => {
+    const items = [
+      { item_code: 'A', qty: 1 },
+      { item_code: 'B', qty: 3 },
+    ]
+    const charges = [{ description: 'Flete', amount: 40 }]
+    const byQty = previewLandedCost(items, charges, 'Qty')
+    expect(byQty.items.map((i) => i.applicableCharges)).toEqual([10, 30])
+    for (const key of ['originalRate', 'newRate', 'newAmount', 'increasePct'])
+      expect(byQty.items.map((i) => i[key])).toEqual([null, null])
+    expect(byQty.totalNewAmount).toBeNull()
+    expect(previewLandedCost(items, charges, 'Amount')).toBeNull()
+  })
+
   it('builds a BOM CSV and neutralizes formula prefixes', () => {
     const csv = buildDeadStockCsv([
       {
@@ -579,6 +593,32 @@ describe('InventarioValuacion page', () => {
     await flush()
 
     expect(root.querySelector('[data-submit-lcv]').disabled).toBe(true)
+  })
+
+  it('shows a dash, never zero, for the value the server keeps from this person', async () => {
+    const cost = [
+      'total_value',
+      'value',
+      'pct',
+      'dead_stock_value',
+      'dead_stock_pct',
+      'slow_moving_value',
+      'slow_moving_pct',
+    ]
+    state.call.mockResolvedValueOnce(
+      JSON.parse(
+        JSON.stringify(sampleAging(), (key, value) =>
+          cost.includes(key) && typeof value === 'number' ? undefined : value,
+        ),
+      ),
+    )
+    await mountPage()
+
+    const tile = root.querySelector('[data-kpi-tile="Valor en inventario"]')
+    expect(tile.querySelector('strong').textContent).toBe('—')
+    expect(root.textContent).not.toContain('$')
+    expect(root.textContent).not.toMatch(/(^|[^\d.])0%/)
+    expect(root.textContent).toContain('Funda Modelo Anterior')
   })
 
   it('shows a clean error alert if aging endpoint fails', async () => {
