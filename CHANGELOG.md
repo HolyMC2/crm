@@ -9,6 +9,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change (movements):** Stock Ledger Entry, GL Entry, Bank Transaction and POS Cash Movement lead with a sentence («Salió 1 de Centro», «Salieron $120.00», «Falta explicar $120.00») and the documents behind it.
 - **Change (a day of work):** Attendance, Employee Checkin, Shift Assignment and Leave Application open that person's week on that day, with the door to their page, and read «Asistió», «Faltó», «Con permiso».
 - **Change (Almacén):** pieces, products, value at cost, what is below zero, the products with the most pieces, the places inside a group, and «Ver movimientos».
+- **Change (doors):** an account opens its balance and movements, an item group its products, a user the page of its person. A record no longer says its own name twice, and a calendar lists its holidays, not every Sunday.
 - **Change (own pages):** Expense Claim opens in Gastos and Quality Feedback in Encuestas. Usuario leaves out its screen preferences.
 - **Fix (costs):** the record of a stock document sent its cost to someone the owner keeps costs from (`muelle_cost_hidden`): `crm/api/costs.py` takes those figures out of the answer, rows included. A Stock Entry, an adjustment and a draft the person may write keep them: they type them.
 - **Tests:** `documentosPiezas`, `test_documentos_tablas`; pictures at 412 and 1440 px, before and after (qc-proof).

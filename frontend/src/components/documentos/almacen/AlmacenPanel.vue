@@ -60,8 +60,11 @@ import { KpiGrid, KpiTile, ListGroup, ListRow } from '@/components/ui'
 import { shellBoot } from '@/composables/muelleShell'
 import { documentRoute } from '@/documentos/registry'
 import { BTN } from '@/documentos/tools'
-import { formatMoney } from '@/utils/display'
-import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
+import {
+  formatCurrency,
+  tenantCurrency,
+  tenantLocale,
+} from '@/utils/tenantFormat'
 
 const props = defineProps({
   record: { type: Object, required: true },
@@ -100,7 +103,8 @@ const tiles = computed(() => {
     { label: 'Productos', value: number(products) },
     value !== null && {
       label: 'Valor a costo',
-      value: formatMoney(value, tenantCurrency()),
+      // A warehouse's worth is read in whole units: cents break the tile.
+      value: formatCurrency(value, tenantCurrency(), { decimals: 0 }),
     },
     negative && {
       label: 'En negativo',

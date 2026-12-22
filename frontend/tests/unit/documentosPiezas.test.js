@@ -171,10 +171,14 @@ describe('a ledger row', () => {
       type_of_transaction: 'Outward',
       warehouse: 'Centro - GD',
       item_code: 'MOD1',
+      item_name: 'Samsung A07',
     }
-    expect(says('Serial and Batch Bundle', doc).headline).toBe(
-      'Salieron 2 de Centro',
-    )
+    const bundle = says('Serial and Batch Bundle', doc)
+    expect(bundle.headline).toBe('Salieron 2 de Centro')
+    expect(bundle.rows[0]).toMatchObject({
+      title: 'Samsung A07',
+      detail: 'MOD1',
+    })
     const account = movementView({ doctype: 'Account', name: 'Caja - GD', doc })
     expect(account.rows[0].to).toBe('/bancos/catalogo/Caja%20-%20GD')
   })

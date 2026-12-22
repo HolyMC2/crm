@@ -37,7 +37,7 @@ function moved(qty, store) {
 }
 function product(record) {
   const code = record.doc.item_code
-  const title = named(record, 'item_code')
+  const title = record.doc.item_name || named(record, 'item_code')
   return {
     icon: 'lucide-package',
     title,
