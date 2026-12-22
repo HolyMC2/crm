@@ -18,7 +18,7 @@ class CRMTelephonyAgent(Document):
 		from crm.fcrm.doctype.crm_telephony_phone.crm_telephony_phone import CRMTelephonyPhone
 
 		call_receiving_device: DF.Literal["Computer", "Phone", "SIP Phone"]
-		default_medium: DF.Literal["", "Twilio", "Exotel"]
+		default_medium: DF.Literal["", "Twilio", "Exotel", "WhatsApp"]
 		exotel_number: DF.Data | None
 		mobile_no: DF.Data | None
 		phone_nos: DF.Table[CRMTelephonyPhone]
@@ -27,6 +27,7 @@ class CRMTelephonyAgent(Document):
 		twilio_number: DF.Data | None
 		user: DF.Link
 		user_name: DF.Data | None
+		whatsapp_number: DF.Data | None
 	# end: auto-generated types
 
 	def validate(self):

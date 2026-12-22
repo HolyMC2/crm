@@ -114,7 +114,7 @@
       </div>
 
       <template v-if="isManager()">
-        <template v-for="(medium, index) in callingMedia" :key="medium.key">
+        <template v-for="(medium, index) in configurable" :key="medium.key">
           <div
             v-if="index"
             class="h-px border-t mx-2 border-outline-elevation-2"
@@ -167,6 +167,7 @@ const { isEnabled } = useTelephony()
 const enabledMedia = computed(() =>
   callingMedia.filter(({ key }) => isEnabled(key)),
 )
+const configurable = callingMedia.filter(({ settingsStep }) => settingsStep)
 const mediumOptions = [
   { label: '', value: '' },
   ...callingMedia.map(({ medium }) => ({ label: medium, value: medium })),

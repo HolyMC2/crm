@@ -2,6 +2,18 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — Customers' WhatsApp calls ring in Muelle, and «Llamar» can go out by WhatsApp (lane llamadas-whatsapp, with frappe_whatsapp and doco_marketing; not deployed)
+
+- **Why:** a customer who called the shop's WhatsApp number got no answer: the number lives in Meta's API and nobody's phone rings. Marco 2026-12-22 asked for WhatsApp calls on top of the common telephony layer.
+- **Change:**
+  - Incoming: the call rings on any page of Muelle for whoever the shop's rule picks (`call_rule`), and as a push on their phones with Muelle closed. The first to answer takes it and the others stop; when everyone declines, the customer hears it at once. The audio goes straight from the browser to Meta over WebRTC. On a phone the call becomes one line above the bar, so the worker keeps using Muelle.
+  - Outgoing: «Llamar» on a record, in Ventas and in the calls history goes out by WhatsApp. When Meta needs the customer's permission, the card offers to ask in the chat (inside the 24 hours) or to dial the phone.
+  - The call log gets every call (`telephony_medium` WhatsApp) with its customer, who rang, who answered and Meta's times, so the calls board and goals count them.
+  - Settings, Bandeja › Llamadas: a switch per WhatsApp number that acts at once and says why when Meta refuses (limit under 2,000 customers a day, no payment method, …); «Record WhatsApp calls», off by default. The same switch is a row of Ajustes del negocio, so the owner's assistant can change it. Office hours are sent to Meta, which then offers the next opening instead of a call; a holiday takes its weekday out until it has passed.
+  - Common layer: `Provider.browser_only` and `plays_audio`, `registry.lines()`; one list of people answers every line.
+- **Tests:** `test_whatsapp_calls` (incoming, outgoing, switch, hours, recording), `test_calls`, `whatsappCalls.test.js`; end to end on a lease, two browsers talking over real WebRTC (qc-proof).
+- **Settings and own shops:** off until the owner turns it on per number. Needs a number that is only in the API (not in the WhatsApp Business app). New fields: `whatsapp_number` (CRM Telephony Agent), `call_record_whatsapp` (CRM Inbox Settings), `calls_enabled` and `calls_hours_hash` (WhatsApp Account). Rollback: turn the numbers off, then revert.
+
 ## 2026-12-22 — One telephony layer: Twilio and Exotel are providers of it (lane telefonia-proveedor; not deployed)
 
 - **Why:** who rings, the after-hours answer, the message, the call log and the settings screens were written inside the Twilio package and against `twilio_number`, so a second provider (or WhatsApp calls) meant copying them.

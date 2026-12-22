@@ -27,6 +27,9 @@ self.addEventListener('push', (event) => {
       // same tag per conversation → OS stacks instead of spamming
       tag: data.tag || 'crm',
       renotify: true,
+      // A ringing call stays on screen and buzzes longer.
+      requireInteraction: Boolean(data.urgent),
+      vibrate: data.urgent ? [400, 200, 400, 200, 400] : undefined,
       actions: acciones.map((a) => ({
         action: String(a.accion),
         title: String(a.titulo || a.accion),

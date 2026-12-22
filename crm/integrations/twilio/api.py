@@ -194,7 +194,7 @@ def update_call_log(call_sid, status=None):
 		try:
 			return _save_call_details(call_sid, twilio.get_call_info(call_sid), status)
 		except Exception as exc:
-			if not _is_write_conflict(exc):
+			if not call_logs.is_write_conflict(exc):
 				raise
 			# Twilio sends one call's callbacks (each leg, each status) close together,
 			# so another request may have saved this log after this one read it
@@ -239,14 +239,6 @@ def _save_call_details(call_sid, call_details, status=None, keep_final_status=Fa
 	# after it, and a retry starts from a rollback of this request only.
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	return log
-
-
-def _is_write_conflict(exc) -> bool:
-	"""The log moved under this request: 1020 «Record has changed since last read» (Frappe raises QueryDeadlockError), a 1213 deadlock, or Frappe's own «modified after you opened it» check."""
-	if isinstance(exc, frappe.QueryDeadlockError | frappe.TimestampMismatchError):
-		return True
-	args = getattr(exc, "args", None) or ()
-	return bool(args) and args[0] in (1020, 1213)
 
 
 # Twilio calls it as Guest; validate_twilio_request checks Twilio's signature first.

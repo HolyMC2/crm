@@ -60,6 +60,8 @@ describe('an interval that reads from the server rests while the tab is hidden',
     'components/doco/inbox/UnassignedWorkspace.vue': 'clock repaint',
     'components/doco/inbox/ThreadSummary.vue': 'clock repaint',
     'services/doco/silentPrint.ts': 'waits 200 ms for a print window to draw',
+    'telephony/ringtone.js': 'the ring of an incoming call',
+    'components/Telephony/CallCard.vue': 'call timer repaint',
   }
   const intervals = ALL.filter(
     (f) => code(f) && !f.dirs.includes('vendor'),

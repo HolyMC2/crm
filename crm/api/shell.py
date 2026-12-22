@@ -1241,6 +1241,8 @@ def _build_boot(scope: str) -> dict:
 		# Rooms (crm.salas): on or off here and the record types that open one; the
 		# unread count loads after the first page (crm.api.salas.status).
 		"salas": _salas(),
+		# Customers' WhatsApp calls ring on any page: the shell keeps their card ready.
+		"whatsapp_calls": _whatsapp_calls(),
 		# Compatibility for the Contactos pages and NotPermitted (one release).
 		"sales_access": bool(modules.get("ventas", {}).get("enabled")),
 		"capabilities": {"directory": bool(modules.get("contactos", {}).get("enabled"))},
@@ -1278,6 +1280,16 @@ def boot_for_page():
 		frappe.logger("crm.shell").exception("inline shell boot failed")
 		frappe.clear_last_message()
 		return None
+
+
+def _whatsapp_calls() -> bool:
+	try:
+		from crm.integrations.whatsapp_calls.provider import WhatsAppProvider
+
+		return WhatsAppProvider().enabled() and bool(frappe.has_permission("CRM Call Log", "read"))
+	except Exception:
+		frappe.logger("crm.shell").exception("WhatsApp calls could not load")
+		return False
 
 
 def _salas() -> dict:

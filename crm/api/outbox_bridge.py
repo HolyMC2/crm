@@ -162,6 +162,20 @@ def open_first_contact(account, peer, actor, send_key):
 	return doc.name
 
 
+def conversation_for_reply(account, peer, actor, send_key):
+	"""The conversation a person writes in: theirs, or nobody's and now theirs. Refuses naming whoever has it."""
+	name = open_first_contact(account, peer, actor, send_key)
+	if not name:
+		refuse("channel_not_ready")
+	current = control._load(name)
+	refusal = _control_refusal(current, "Human", actor)
+	if refusal == "take":
+		return control.internal_take_for_reply(name, actor, send_key)
+	if refusal:
+		refuse(refusal, owner=current.human_owner)
+	return current
+
+
 def control_preview(name, actor):
 	"""What a person's send into this conversation would meet, without changing it."""
 	doc = control._load(name)

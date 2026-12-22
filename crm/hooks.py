@@ -226,7 +226,11 @@ whatsapp_template_context = {
 crm_telephony_providers = [
 	"crm.integrations.twilio.provider.TwilioProvider",
 	"crm.integrations.exotel.provider.ExotelProvider",
+	"crm.integrations.whatsapp_calls.provider.WhatsAppProvider",
 ]
+# frappe_whatsapp hands over what Meta reports about a call and a customer's «you may call me».
+whatsapp_call_event = ["crm.integrations.whatsapp_calls.events.on_event"]
+whatsapp_call_permission = ["crm.integrations.whatsapp_calls.events.on_permission"]
 
 # CRM's own API inbox channel (a CRM Integration bridging another channel through n8n).
 crm_channel_adapters = {"API": "crm.integrations.channel"}
@@ -249,6 +253,7 @@ doc_events = {
 	"DocType": {"on_update": "crm.shell_dictionary.clear", "on_trash": "crm.shell_dictionary.clear"},
 	"Custom Field": {"on_update": "crm.shell_dictionary.clear", "on_trash": "crm.shell_dictionary.clear"},
 	"Property Setter": {"on_update": "crm.shell_dictionary.clear", "on_trash": "crm.shell_dictionary.clear"},
+	"CRM Holiday List": {"on_update": "crm.integrations.whatsapp_calls.hours.sync_soon"},
 	"CRM Deal Status": {"after_insert": "crm.pipeline.services.configuration.add_legacy_status"},
 	"Contact": {
 		"validate": ["crm.api.contact.validate"],
@@ -418,6 +423,7 @@ scheduler_events = {
 		"crm.inbox.csat.expire_due",
 		"crm.salas.jobs.archive_closed_rooms",
 		"crm.api.webchat.purge_old_files",
+		"crm.integrations.whatsapp_calls.hours.sync",
 	],
 	"weekly": ["crm.api.event.trigger_weekly_event_notifications"],
 	"daily_long": ["crm.lead_syncing.background_sync.sync_leads_from_sources_daily"],

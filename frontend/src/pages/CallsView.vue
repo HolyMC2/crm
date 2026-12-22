@@ -70,7 +70,7 @@
               :href="`tel:${dialable(r)}`"
               class="flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-8 hover:bg-surface-gray-2"
               :aria-label="__('Llamar')"
-              @click.stop
+              @click.stop="callBack($event, r)"
               ><span class="lucide-phone size-5" aria-hidden="true"
             /></a>
           </template>
@@ -268,6 +268,7 @@ import {
 } from 'vue'
 import { createListResource } from 'frappe-ui'
 import { isMobile } from '@/composables/breakpoint'
+import { shellBoot } from '@/composables/muelleShell'
 import CallDetailDrawer from '@/components/doco/calls/CallDetailDrawer.vue'
 import CallsBoard from '@/components/doco/calls/CallsBoard.vue'
 import {
@@ -612,6 +613,13 @@ function dirIcon(r) {
 function dialable(r) {
   const digits = String(phoneOf(r)).replace(/[^+\d]/g, '')
   return digits.length >= 7 ? digits : ''
+}
+// A shop with WhatsApp calls returns them from Muelle; the rest use the phone's dialler.
+async function callBack(event, r) {
+  if (!shellBoot.value?.whatsapp_calls) return
+  event.preventDefault()
+  const { dial } = await import('@/telephony/whatsappCall')
+  dial(dialable(r))
 }
 function phoneOf(r) {
   return (r.type === 'Outgoing' ? r.to : r.from) || r.from || r.to || '—'

@@ -63734,3 +63734,161 @@ msgstr "Escribe el número de {0}"
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue
 msgid "The shop's calls through {0}"
 msgstr "Las llamadas de la tienda por {0}"
+
+msgid "WhatsApp calls"
+msgstr "Llamadas por WhatsApp"
+
+msgid "Customers call your WhatsApp number and your team answers in Muelle."
+msgstr "Los clientes llaman a tu número de WhatsApp y tu equipo contesta en Muelle."
+
+msgid "Customers can only write to your WhatsApp number."
+msgstr "Los clientes solo pueden escribir a tu número de WhatsApp."
+
+msgid "The call was not answered"
+msgstr "La llamada no se contestó"
+
+msgid "This call is not yours."
+msgstr "Esta llamada no es tuya."
+
+msgid "Write to this customer first: you can ask within 24 hours of their last message."
+msgstr "Escríbele primero a este cliente: puedes pedirle permiso dentro de las 24 horas de su último mensaje."
+
+msgid "May we call you on WhatsApp to help you?"
+msgstr "¿Podemos llamarte por WhatsApp para atenderte?"
+
+msgid "{0} already answered."
+msgstr "{0} ya contestó."
+
+msgid "The call already ended."
+msgstr "La llamada ya terminó."
+
+msgid "WhatsApp call"
+msgstr "Llamada de WhatsApp"
+
+msgid "Missed WhatsApp call"
+msgstr "Llamada perdida de WhatsApp"
+
+msgid "Calls need a WhatsApp conversation."
+msgstr "Las llamadas necesitan una conversación de WhatsApp."
+
+msgid "This customer has not agreed to receive your calls."
+msgstr "Este cliente no ha aceptado recibir tus llamadas."
+
+msgid "You already asked this customer. WhatsApp lets you ask once a day."
+msgstr "Ya le pediste permiso a este cliente. WhatsApp deja pedirlo una vez al día."
+
+msgid "This customer already accepts your calls. Call them."
+msgstr "Este cliente ya acepta tus llamadas. Llámale."
+
+msgid "WhatsApp cannot call this number. Call them by phone."
+msgstr "WhatsApp no puede llamar a este número. Llámale por teléfono."
+
+msgid "This customer is already on a call with the shop."
+msgstr "Este cliente ya está en una llamada con la tienda."
+
+msgid "WhatsApp does not allow more calls today. Try tomorrow, or call by phone."
+msgstr "WhatsApp no permite más llamadas hoy. Intenta mañana o llama por teléfono."
+
+msgid "Too many calls at once. Try again in a minute."
+msgstr "Son demasiadas llamadas a la vez. Intenta en un minuto."
+
+msgid "WhatsApp does not let numbers of this country place calls."
+msgstr "WhatsApp no deja que los números de este país hagan llamadas."
+
+msgid "Meta paused this number's calls because of low ratings."
+msgstr "Meta pausó las llamadas de este número por malas calificaciones."
+
+msgid "Meta allows calls once the number can message 2,000 customers a day."
+msgstr "Meta permite llamadas cuando el número puede escribir a 2,000 clientes al día."
+
+msgid "Add a payment method to the WhatsApp account in Meta, then try again."
+msgstr "Agrega una forma de pago a la cuenta de WhatsApp en Meta y vuelve a intentar."
+
+msgid "Calls are off for this number. Turn them on in Bandeja › Llamadas."
+msgstr "Las llamadas de este número están apagadas. Actívalas en Bandeja › Llamadas."
+
+msgid "This number's calls go to another phone system. Turn SIP off in Meta first."
+msgstr "Las llamadas de este número van a otro sistema telefónico. Primero apaga SIP en Meta."
+
+msgid "Meta is not sending this number's calls to Muelle. Report the problem to support."
+msgstr "Meta no está enviando a Muelle las llamadas de este número. Reporta el problema a soporte."
+
+msgid "Meta did not give Muelle permission for calls. Connect WhatsApp again."
+msgstr "Meta no le dio a Muelle permiso para llamadas. Vuelve a conectar WhatsApp."
+
+msgid "The WhatsApp connection expired. Connect it again."
+msgstr "La conexión de WhatsApp venció. Vuelve a conectarla."
+
+msgid "Finish connecting WhatsApp first."
+msgstr "Primero termina de conectar WhatsApp."
+
+msgid "This number cannot be called on WhatsApp."
+msgstr "A este número no se le puede llamar por WhatsApp."
+
+msgid "The microphone did not start. Check its permission and try again."
+msgstr "El micrófono no arrancó. Revisa su permiso y vuelve a intentar."
+
+msgid "WhatsApp did not answer. Try again in a moment."
+msgstr "WhatsApp no respondió. Intenta de nuevo en un momento."
+
+msgid "The recording was not saved."
+msgstr "La grabación no se guardó."
+
+msgid "Meta turned this number's calls off. Turn them off and on again here."
+msgstr "Meta apagó las llamadas de este número. Apágalas y préndelas aquí otra vez."
+
+msgid "Calls did not change"
+msgstr "Las llamadas no cambiaron"
+
+msgid "Record WhatsApp calls"
+msgstr "Grabar las llamadas de WhatsApp"
+
+msgid "Mute"
+msgstr "Silenciar"
+
+msgid "Ask for permission in the chat"
+msgstr "Pedir permiso en el chat"
+
+msgid "Call by phone"
+msgstr "Llamar por teléfono"
+
+msgid "Calling on WhatsApp…"
+msgstr "Llamando por WhatsApp…"
+
+msgid "On a WhatsApp call"
+msgstr "En una llamada de WhatsApp"
+
+msgid "The call did not go out"
+msgstr "La llamada no salió"
+
+msgid "Call ended · {0}"
+msgstr "Llamada terminada · {0}"
+
+msgid "Muelle cannot use the microphone. Allow it for this page and try again."
+msgstr "Muelle no puede usar el micrófono. Permítelo para esta página y vuelve a intentar."
+
+msgid "You asked for permission in the chat"
+msgstr "Le pediste permiso en el chat"
+
+msgid "{0} accepts your calls"
+msgstr "{0} acepta tus llamadas"
+
+msgid "{0} does not accept calls"
+msgstr "{0} no acepta llamadas"
+
+msgid "The recording of the call was not saved"
+msgstr "La grabación de la llamada no se guardó"
+
+msgid "WhatsApp Number"
+msgstr "Número de WhatsApp"
+
+msgctxt "Call"
+msgid "Answer"
+msgstr "Contestar"
+
+msgctxt "Call"
+msgid "{0} waiting"
+msgstr "{0} en espera"
+
+msgid "Turn on WhatsApp calls, or connect the shop's phone number in Ajustes › Teléfono."
+msgstr "Activa las llamadas por WhatsApp o conecta el número de la tienda en Ajustes › Teléfono."

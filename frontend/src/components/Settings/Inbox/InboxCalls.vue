@@ -1,5 +1,6 @@
 <template>
   <div class="flex flex-col gap-6">
+    <WhatsAppCalls v-model:doc="doc" @changed="load" />
     <section :aria-labelledby="`${id}-team`" class="flex flex-col gap-3">
       <h3 :id="`${id}-team`" class="title-face text-lg font-semibold">
         {{ __("Who answers the shop's line") }}
@@ -16,7 +17,9 @@
         data-no-line
       >
         {{
-          __("Connect the shop's phone number first, in Ajustes › Teléfono.")
+          __(
+            "Turn on WhatsApp calls, or connect the shop's phone number in Ajustes › Teléfono.",
+          )
         }}
       </p>
       <template v-else-if="team">
@@ -50,7 +53,7 @@
             </button>
           </div>
           <Field
-            v-if="'call_ring_fallback' in doc"
+            v-if="'call_ring_fallback' in doc && team.devices !== false"
             :model-value="doc.call_ring_fallback || 'list'"
             type="select"
             class="w-full max-w-md"
@@ -60,7 +63,11 @@
             @update:model-value="(value) => (doc.call_ring_fallback = value)"
           />
           <p
-            v-if="doc.call_ring_fallback === 'message' && !doc.call_voicemail"
+            v-if="
+              team.devices !== false &&
+              doc.call_ring_fallback === 'message' &&
+              !doc.call_voicemail
+            "
             role="alert"
             class="text-p-sm text-ink-red-7"
           >
@@ -133,6 +140,7 @@
               {{ __('Always') }}
             </button>
             <select
+              v-if="team.devices !== false"
               :value="person.device"
               class="h-8 rounded-4 border border-outline-gray-2 bg-surface-base px-2 text-sm"
               :aria-label="`${person.full_name}: ${__('Where they take calls')}`"
@@ -222,7 +230,13 @@
       </template>
     </section>
 
-    <section :aria-labelledby="`${id}-nobody`" class="flex flex-col gap-2">
+    <!-- Messages and the ring time belong to a phone line: WhatsApp has neither. -->
+    <section
+      v-if="team?.devices !== false"
+      :aria-labelledby="`${id}-nobody`"
+      class="flex flex-col gap-2"
+      data-nobody-answers
+    >
       <h3 :id="`${id}-nobody`" class="title-face text-lg font-semibold">
         {{ __('When nobody can answer') }}
       </h3>
@@ -327,6 +341,7 @@ import { Button, FormControl, call, toast } from 'frappe-ui'
 import Link from '@/components/Controls/Link.vue'
 import { Field, Segmented, chipClass } from '@/components/ui'
 import SettingSwitch from './SettingSwitch.vue'
+import WhatsAppCalls from './WhatsAppCalls.vue'
 import { nowTitleOf, reachLineOf, skippedAreas, whyLineOf } from './ringNow'
 
 const doc = defineModel('doc', { type: Object, required: true })

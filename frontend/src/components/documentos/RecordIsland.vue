@@ -9,8 +9,19 @@
       role="group"
       aria-label="Contactar"
     >
+      <button
+        v-if="callTo && shellBoot?.whatsapp_calls"
+        type="button"
+        :class="ICON"
+        :aria-label="`Llamar a ${who}`"
+        :title="`Llamar por WhatsApp · ${reach.phone}`"
+        data-reach="call"
+        @click="callOnWhatsApp"
+      >
+        <span class="lucide-phone size-5" aria-hidden="true" />
+      </button>
       <a
-        v-if="callTo"
+        v-else-if="callTo"
         :href="callTo"
         :class="ICON"
         :aria-label="`Llamar a ${who}`"
@@ -87,6 +98,7 @@ import { useSalaRecord } from '@/salas/record'
 import { useRecordActions } from '@/composables/recordActions'
 import { keyOwner } from '@/composables/shellKeyboard'
 import { leaveTo } from '@/composables/leavePage'
+import { shellBoot } from '@/composables/muelleShell'
 import AccionesMenu from './AccionesMenu.vue'
 
 const props = defineProps({
@@ -115,6 +127,10 @@ const digits = computed(() =>
   String(props.reach?.phone || '').replace(/[^+\d]/g, ''),
 )
 const callTo = computed(() => (digits.value ? `tel:${digits.value}` : ''))
+async function callOnWhatsApp() {
+  const { dial } = await import('@/telephony/whatsappCall')
+  dial(digits.value, props.who)
+}
 const whatsapp = computed(() => {
   if (!digits.value) return null
   if (props.composer) return { href: '' }

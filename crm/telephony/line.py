@@ -6,7 +6,7 @@ from frappe import _
 from frappe.utils import now_datetime
 
 from . import call_log, reach
-from .answer import Ring, Say, Step
+from .answer import HangUp, Ring, Say, Step
 from .provider import Provider
 
 
@@ -31,9 +31,13 @@ def incoming(provider: Provider, *, caller: str, number: str, call_id: str | Non
 	language = calls_answer.site_language()
 	if rules["after_hours"] and is_closed(values):
 		call_log.mark_unanswered(call_id, call_log.CLOSED, after_hours=True)
+		if not provider.plays_audio:
+			return [HangUp()]
 		return calls_answer.unanswered(rules, closed=True, language=language)
 
-	plan = call_rule.plan(number, settings=values, provider=provider)
+	# «Then the message» needs a provider that can take one; without it the list rings.
+	fallback = None if provider.plays_audio else call_rule.LIST
+	plan = call_rule.plan(number, settings=values, fallback=fallback, provider=provider)
 	by_user = reach.targets(provider, plan["owners"])
 	call_log.note_ring(call_id, call_rule.log_entry(plan, {user for user, found in by_user.items() if found}))
 	targets = tuple(target for user in plan["ring"] for target in by_user.get(user) or ())
@@ -41,6 +45,8 @@ def incoming(provider: Provider, *, caller: str, number: str, call_id: str | Non
 		return [Ring(targets, caller=caller, seconds=rules["ring_seconds"])]
 
 	call_log.mark_unanswered(call_id, call_log.NO_ANSWER)
+	if not provider.plays_audio:
+		return [HangUp()]
 	if rules["voicemail"]:
 		return calls_answer.unanswered(rules, closed=False, language=language)
 	return [Say(_("Agent is unavailable to take the call, please call after some time."), language)]

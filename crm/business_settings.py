@@ -434,8 +434,29 @@ def crm_rows() -> list[dict]:
 				"set": "crm.business_settings.set_morning",
 			}
 		)
+	rows.extend(whatsapp_call_rows())
 	rows.extend(salas_rows())
 	return rows
+
+
+def whatsapp_call_rows() -> list[dict]:
+	from crm.call_team import MANAGERS
+	from crm.integrations.whatsapp_calls.provider import available
+
+	if not MANAGERS & set(frappe.get_roles()) or not available():
+		return []
+	return [
+		{
+			"key": "crm.llamadas_whatsapp",
+			"area": "mensajes",
+			"kind": "switch",
+			"label": _("WhatsApp calls"),
+			"on": _("Customers call your WhatsApp number and your team answers in Muelle."),
+			"off": _("Customers can only write to your WhatsApp number."),
+			"get": "crm.integrations.whatsapp_calls.switch.all_on",
+			"set": "crm.integrations.whatsapp_calls.switch.turn_all",
+		}
+	]
 
 
 def salas_rows() -> list[dict]:

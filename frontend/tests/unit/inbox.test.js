@@ -116,12 +116,19 @@ vi.mock('@/components/Controls/Link.vue', () => ({
 vi.mock('@/components/Settings/Inbox/SettingSwitch.vue', () => ({
   default: {
     props: ['label', 'modelValue', 'disabled', 'blocked'],
-    setup: (p) => () =>
-      h(
-        'div',
-        { 'data-switch': p.label, 'data-disabled': String(!!p.disabled) },
-        p.blocked || '',
-      ),
+    emits: ['update:modelValue'],
+    setup:
+      (p, { emit }) =>
+      () =>
+        h(
+          'div',
+          {
+            'data-switch': p.label,
+            'data-disabled': String(!!p.disabled),
+            onClick: () => emit('update:modelValue', p.modelValue ? 0 : 1),
+          },
+          p.blocked || '',
+        ),
   },
 }))
 
@@ -247,10 +254,12 @@ describe('inboxCalls', () => {
 
   beforeEach(() => api.call.mockReset())
 
-  async function mount(doc, team = TEAM) {
-    api.call.mockImplementation(
-      async (method) => (api.calls.push(method), team),
-    )
+  // `whatsapp`: the shop's WhatsApp numbers (crm.api.whatsapp_calls.numbers).
+  async function mount(doc, team = TEAM, whatsapp = []) {
+    api.call.mockImplementation(async (method) => {
+      api.calls.push(method)
+      return method === 'crm.api.whatsapp_calls.numbers' ? whatsapp : team
+    })
     const el = document.createElement('div')
     document.body.append(el)
     const app = createApp({
@@ -286,7 +295,10 @@ describe('inboxCalls', () => {
       select.value = 'Phone'
       select.dispatchEvent(new Event('change'))
       await nextTick()
-      expect(api.call).toHaveBeenCalledTimes(1)
+      expect(api.call).not.toHaveBeenCalledWith(
+        'crm.api.calls.save_team_member',
+        expect.anything(),
+      )
       const form = el.querySelector('[data-ask-mobile]')
       const input = form.querySelector('input')
       input.value = '669 555 0000'
@@ -303,6 +315,59 @@ describe('inboxCalls', () => {
           mobile_no: '669 555 0000',
         },
       )
+    })
+
+    const LINE = {
+      account: 'Ventas',
+      label: 'Ventas',
+      number: '+526690000001',
+      on: false,
+      problem: '',
+    }
+    const flick = async (el) => {
+      el.querySelector('[data-line=Ventas]').click()
+      for (let i = 0; i < 6; i++) await nextTick()
+    }
+
+    it('turns a WhatsApp number’s calls on at once, and only then offers to record', async () => {
+      const el = await mount({ call_record_whatsapp: 0 }, TEAM, [LINE])
+      await nextTick()
+      expect(el.querySelector('[data-record]')).toBeNull()
+      api.call.mockImplementation(async (method) =>
+        String(method).endsWith('.turn') ? [{ ...LINE, on: true }] : TEAM,
+      )
+      await flick(el)
+      expect(api.call).toHaveBeenCalledWith('crm.api.whatsapp_calls.turn', {
+        account: 'Ventas',
+        on: 1,
+      })
+      expect(el.querySelector('[data-record]')).not.toBeNull()
+    })
+
+    it('says why Meta refused and leaves the switch off', async () => {
+      const el = await mount({}, TEAM, [LINE])
+      await nextTick()
+      // A plain function: vitest reports a spy's own rejected result as unhandled.
+      const refusal = [
+        'Agrega una forma de pago a la cuenta de WhatsApp en Meta.',
+      ]
+      api.call.mockImplementation((method) =>
+        String(method).endsWith('.turn')
+          ? { then: (_ok, fail) => fail({ messages: refusal }) }
+          : Promise.resolve(TEAM),
+      )
+      await flick(el)
+      const section = el.querySelector('[data-whatsapp-calls]')
+      expect(section.querySelector('[role=alert]').textContent).toContain(
+        'forma de pago',
+      )
+      expect(section.querySelector('[data-record]')).toBeNull()
+    })
+
+    it('hides devices and messages where every call is a WhatsApp one', async () => {
+      const el = await mount({}, { ...TEAM, devices: false })
+      expect(el.querySelector('[data-call-team] select')).toBeNull()
+      expect(el.querySelector('[data-nobody-answers]')).toBeNull()
     })
 
     it('says to connect the number when the shop has none', async () => {

@@ -285,6 +285,8 @@ def _summary(payload):
 		return "{0}: {1}{2}".format(label, body, " · " + ", ".join(codes) if codes else "")
 	if kind == "interactive" and content.get("type") == "flow":
 		return "{0}: {1}".format(_("Form"), (content.get("body") or {}).get("text", ""))
+	if kind == "interactive" and content.get("type") == "call_permission_request":
+		return content["body"]["text"]
 	return content.get("caption") or "[{0}]".format(kind)
 
 
@@ -522,6 +524,12 @@ def queue_flow_message(conversation, expected_generation, request_id, payload):
 	return _queue_human(conversation, expected_generation, request_id, payload, action="flow_reply")
 
 
+@_pending_on_queue_contention
+def queue_call_permission(conversation, expected_generation, request_id, payload):
+	"""WhatsApp's own «may we call you» question (crm.integrations.whatsapp_calls.permission)."""
+	return _queue_human(conversation, expected_generation, request_id, payload, action="call_permission")
+
+
 def _queue_human(conversation, expected_generation, request_id, payload, *, action="manual_reply"):
 	actor = frappe.session.user
 	request_id = control._text(request_id, 140)
@@ -548,6 +556,10 @@ def _queue_human(conversation, expected_generation, request_id, payload, *, acti
 			from crm.api.flow_messages import freeze as freeze_flow
 
 			frozen = freeze_flow({**payload, "request_id": request_id}, current)
+		elif action == "call_permission":
+			from crm.integrations.whatsapp_calls.permission import freeze as freeze_question
+
+			frozen = freeze_question(payload, current)
 		else:
 			frozen = _payload(payload, current)
 		if frappe.db.get_value(DOCTYPE, name, "name", for_update=True):

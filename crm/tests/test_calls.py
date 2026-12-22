@@ -493,7 +493,7 @@ class TestRingNow(unittest.TestCase):
 		owners = {LISTED: {"name": LISTED, "call_receiving_device": "Computer"}}
 		with (
 			patch.object(frappe, "get_roles", return_value=["Sales Manager"]),
-			patch.object(call_team, "shop_numbers", return_value=[SHOP]),
+			patch.object(TwilioProvider, "shop_numbers", return_value=[SHOP]),
 			patch.object(line, "settings", return_value=frappe._dict(RULES)),
 			patch.object(line, "is_closed", return_value=False),
 			patch.object(reach, "owners", return_value=owners),
@@ -750,7 +750,7 @@ class TestCallTeam(unittest.TestCase):
 		self.user = frappe.db.get_value(
 			"User", {"enabled": 1, "user_type": "System User", "name": ["not in", ["Administrator", "Guest"]]}
 		)
-		self.enterContext(patch.object(call_team, "shop_numbers", return_value=[SHOP_CALLS_BOARD]))
+		self.enterContext(patch.object(TwilioProvider, "shop_numbers", return_value=[SHOP_CALLS_BOARD]))
 
 	def test_a_manager_puts_a_person_on_the_line(self):
 		with patch.object(frappe, "get_roles", return_value=["Sales Manager"]):

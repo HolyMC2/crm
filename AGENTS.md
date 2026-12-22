@@ -101,6 +101,16 @@ and `api.py` (the webhooks).
 | `crm/fcrm/doctype/crm_telephony_agent/` | Extended with `sip_username`, `sip_password`, `call_receiving_device='SIP Phone'` option |
 | `crm/fcrm/doctype/crm_twilio_settings/` | Extended with `enable_sip_phone` toggle + `sip_domain` |
 
+WhatsApp calls (`crm/integrations/whatsapp_calls/`) are a provider with no audio of its own: the browser talks to Meta over WebRTC, and the server only passes the session along.
+
+| File | Role |
+|---|---|
+| `events.py` | what Meta reports (hook `whatsapp_call_event` of frappe_whatsapp): the log, who hears it. Runs after the receipt commits, in its own transaction |
+| `calls.py` | what a person does: answer (the first one wins), decline, hang up, place, ask for permission |
+| `live.py` | the call while it lasts, in Redis; the socket event and the push to closed phones |
+| `switch.py`, `hours.py`, `reasons.py` | the owner's switch per number, the office hours Meta shows, Meta's refusals in the worker's words |
+| `frontend/src/telephony/whatsappCall.js`, `components/Telephony/CallCard.vue` | the one call of this browser and its card, mounted by the shell on every page |
+
 ### Deal creation (Doco custom)
 | File | Role |
 |---|---|

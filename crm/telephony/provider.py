@@ -19,6 +19,10 @@ class Provider:
 	number_field = ""
 	# An incoming call rings the people the shop's rule picks (crm.call_rule).
 	rings_team = False
+	# Its calls can only be answered in Muelle, never on a person's phone or softphone.
+	browser_only = False
+	# The caller can hear a message and leave one.
+	plays_audio = True
 
 	def enabled(self) -> bool:
 		if not self.settings_doctype or not frappe.db.exists("DocType", self.settings_doctype):

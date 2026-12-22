@@ -334,6 +334,8 @@
             class="flex flex-none empty:hidden"
           />
         </div>
+        <!-- A customer's WhatsApp call rings here, whatever page is open. -->
+        <CallCard v-if="shellBoot?.whatsapp_calls" :phone="phone" />
         <ShellBottomNav
           v-if="phone && navVisible"
           :slots="barSlots"
@@ -473,6 +475,7 @@ const CameraSheet = lazySheet(loadCameraSheet)
 // A refused module's pane, with every module's words: loaded only when one is.
 const RefusalPane = lazySheet(() => import('./RefusalPane.vue'))
 const ScanSheet = lazySheet(loadScanSheet)
+const CallCard = lazySheet(() => import('@/components/Telephony/CallCard.vue'))
 const MuelleHelpSheet = lazySheet(loadHelpSheet)
 
 const route = useRoute(),

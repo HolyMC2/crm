@@ -253,6 +253,20 @@ def _fetch_recording(url: str, auth, headers: dict):
 	frappe.throw(_("Too many redirects while fetching recording"), frappe.ValidationError)
 
 
+def _own_recording(log):
+	"""A recording kept on this site (a WhatsApp call): only the file that hangs from this call."""
+	from frappe.utils.response import send_private_file
+
+	attached = {
+		"file_url": log.recording_url,
+		"attached_to_doctype": "CRM Call Log",
+		"attached_to_name": log.name,
+	}
+	if not frappe.db.exists("File", attached):
+		frappe.throw(_("Recording URL not found"), frappe.DoesNotExistError)
+	return send_private_file(log.recording_url.removeprefix("/private"))
+
+
 @frappe.whitelist()
 def get_recording_url(call_log_name: str):
 	"""Proxy a call recording (authenticating with the provider) so it plays in the browser.
@@ -269,6 +283,9 @@ def get_recording_url(call_log_name: str):
 
 	if not log.recording_url:
 		frappe.throw(_("Recording URL not found"), frappe.DoesNotExistError)
+
+	if log.recording_url.startswith("/private/files/"):
+		return _own_recording(log)
 
 	auth = _get_recording_credentials(log.telephony_medium)
 	# forward the browser's Range header so the provider (Twilio/Exotel CDN) can return

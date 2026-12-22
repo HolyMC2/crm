@@ -22,6 +22,20 @@ OUTCOME_STATUS = {
 UNANSWERED_LEG = frozenset({"canceled", "no-answer", "busy", "failed"})
 
 
+def locked(call_id: str):
+	"""The call's log with its row locked, or None; the first read of a fresh transaction."""
+	found = frappe.db.get_value(DOCTYPE, call_id, "name", for_update=True)
+	return frappe.get_doc(DOCTYPE, found) if found else None
+
+
+def is_write_conflict(exc: Exception) -> bool:
+	"""The log moved under this request: 1020 «Record has changed since last read» (Frappe raises QueryDeadlockError), a 1213 deadlock, or Frappe's own «modified after you opened it» check."""
+	if isinstance(exc, frappe.QueryDeadlockError | frappe.TimestampMismatchError):
+		return True
+	args = getattr(exc, "args", None) or ()
+	return bool(args) and args[0] in (1020, 1213)
+
+
 def link_customer(log, contact: dict) -> None:
 	"""Put the call on the person's open deal, else their lead, else their contact."""
 	if not contact.get("name"):

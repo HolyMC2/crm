@@ -26,6 +26,11 @@ class CRMInboxSettings(Document):
 			frappe.throw(_("The rating message must include {link}, where the rating link goes."))
 		self._validate_calls()
 
+	def on_update(self):
+		from crm.integrations.whatsapp_calls import hours
+
+		hours.sync_soon()
+
 	def _validate_calls(self):
 		if not self.meta.has_field("call_ring_seconds"):
 			return

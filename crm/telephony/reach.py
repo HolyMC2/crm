@@ -50,6 +50,8 @@ def signed_in(users) -> set[str]:
 def targets(provider: Provider, people: dict) -> dict[str, list[Target]]:
 	"""{user: every place that rings for them}; an empty list when nothing can."""
 	present = signed_in(people)
+	if provider.browser_only:
+		return {name: [Target(BROWSER, name)] if name in present else [] for name in people}
 	softphones = provider.softphones()
 	return {
 		name: _targets_of(name, details, present=name in present, softphones=softphones)

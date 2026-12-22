@@ -23,22 +23,28 @@ def _digits(value) -> str:
 
 
 def shop_numbers() -> list[str]:
-	"""The line's numbers: the ones already given to someone, else the provider account's."""
-	return registry.line().shop_numbers()
+	"""Every number customers call: the ones already given to someone, else the provider accounts'."""
+	return [number for _provider, numbers in _lines() for number in numbers]
+
+
+def _lines() -> list[tuple]:
+	return [(provider, provider.shop_numbers()) for provider in registry.lines()]
+
+
+def _members(lines) -> dict:
+	"""or_filters for the people on any of the lines."""
+	return {provider.number_field: ["in", numbers] for provider, numbers in lines if numbers}
 
 
 def team() -> dict:
 	require_manager()
-	provider = registry.line()
-	numbers = shop_numbers()
+	lines = _lines()
+	members = _members(lines)
 	fields = ["name", "call_receiving_device", "mobile_no", "sip_username"]
 	if frappe.get_meta(AGENT).has_field("ring_always"):
 		fields.append("ring_always")
-	rows = frappe.get_all(
-		AGENT,
-		filters={provider.number_field: ["in", numbers]} if numbers else {"name": ["is", "not set"]},
-		fields=fields,
-		order_by="user_name asc",
+	rows = (
+		frappe.get_all(AGENT, or_filters=members, fields=fields, order_by="user_name asc") if members else []
 	)
 	people = []
 	for row in rows:
@@ -59,9 +65,11 @@ def team() -> dict:
 	staff = call_rule.staff(listed=[p["user"] for p in people], team_only=True) or {}
 	kept = bool(staff.get("kept"))
 	return {
-		"numbers": numbers,
+		"numbers": [number for _provider, numbers in lines for number in numbers],
 		"people": people,
-		"enabled": provider.enabled(),
+		"enabled": any(provider.enabled() for provider, _numbers in lines),
+		# Without a phone line every call is answered in Muelle: there is no device to choose.
+		"devices": any(not provider.browser_only for provider, _numbers in lines),
 		"kept": kept,
 		"default_rule": call_rule.rule_of("", kept),
 		"areas": call_rule.areas(staff.get("team")),
@@ -74,27 +82,28 @@ def save(user: str, rings, device: str | None = None, mobile_no: str | None = No
 	if not frappe.db.get_value("User", user, "enabled"):
 		frappe.throw(_("Choose an active person."))
 	rings = bool(cint(rings))
-	numbers = shop_numbers()
-	if rings and not numbers:
+	lines = _lines()
+	if rings and not any(numbers for _provider, numbers in lines):
 		frappe.throw(_("Connect the shop's phone number first, in Ajustes › Teléfono."))
-	if rings and len(numbers) > 1:
+	if rings and any(len(numbers) > 1 for _provider, numbers in lines):
 		frappe.throw(_("This shop has several numbers; set each person's number in Ajustes › Teléfono."))
 	if device and device not in DEVICES:
 		frappe.throw(_("Choose where this person takes calls."))
-	provider = registry.line()
-	field = provider.number_field
 	doc = frappe.get_doc(AGENT, user) if frappe.db.exists(AGENT, user) else None
 	if not rings:
-		if doc and doc.get(field):
-			doc.set(field, "")
+		if doc:
+			for provider, _numbers in lines:
+				doc.set(provider.number_field, "")
 			doc.save(ignore_permissions=True)
 		return team()
 	if not doc:
 		doc = frappe.new_doc(AGENT)
 		doc.user = user
 		doc.user_name = frappe.utils.get_fullname(user)
-	doc.set(field, numbers[0])
-	doc.default_medium = doc.default_medium or provider.medium
+	for provider, numbers in lines:
+		if numbers:
+			doc.set(provider.number_field, numbers[0])
+	doc.default_medium = doc.default_medium or lines[0][0].medium
 	if mobile_no is not None and _digits(mobile_no):
 		doc.mobile_no = mobile_no.strip()
 	device = device or doc.call_receiving_device or "Computer"
@@ -118,9 +127,9 @@ def save(user: str, rings, device: str | None = None, mobile_no: str | None = No
 	return team()
 
 
-def _reach(details: dict, signed_in: set, sip_on: bool) -> dict:
-	"""Where a call finds this person: their phone, a SIP softphone, or Muelle (open or not)."""
-	device = details.get("call_receiving_device") or "Computer"
+def _reach(details: dict, signed_in: set, sip_on: bool, in_muelle: bool = False) -> dict:
+	"""Where a call finds this person: their phone, a SIP softphone, or Muelle (open or not); `in_muelle` when the line has no other way."""
+	device = "Computer" if in_muelle else details.get("call_receiving_device") or "Computer"
 	mobile = _digits(details.get("agent_mobile") or details.get("mobile_no"))
 	if device == "Phone" and mobile:
 		return {"reach": "phone", "mobile_end": mobile[-4:]}
@@ -136,7 +145,8 @@ def ring_now(rule: str | None = None, fallback: str | None = None, skip_areas=No
 	from crm import call_rule, calls_answer
 	from crm.telephony import line, reach
 
-	numbers = shop_numbers()
+	provider = registry.line()
+	numbers = provider.shop_numbers()
 	settings = line.settings()
 	closed = calls_answer.policy(settings)["after_hours"] and line.is_closed(settings)
 	if not numbers:
@@ -147,12 +157,12 @@ def ring_now(rule: str | None = None, fallback: str | None = None, skip_areas=No
 		rule=rule or None,
 		fallback=fallback or None,
 		skip=skip_areas if skip_areas is not None else None,
+		provider=provider,
 	)
 	owners = plan["owners"]
 	for user, details in owners.items():
 		details.setdefault("name", user)
 	signed_in = reach.signed_in(owners)
-	provider = registry.line()
 	sip_on = provider.enabled() and provider.softphones()
 	people = []
 	for user in plan["ring"]:
@@ -164,7 +174,7 @@ def ring_now(rule: str | None = None, fallback: str | None = None, skip_areas=No
 				"kind": why.get("kind") or "list",
 				"shift": why.get("shift") or "",
 				"checked_in": why.get("checked_in") or "",
-				**_reach(owners.get(user) or {}, signed_in, sip_on),
+				**_reach(owners.get(user) or {}, signed_in, sip_on, provider.browser_only),
 			}
 		)
 	return {
