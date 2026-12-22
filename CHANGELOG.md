@@ -2,6 +2,17 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — One job, one screen, one name: the doors of the 12-20 and 12-21 pages (lane superficies-duplicadas; not deployed)
+
+- **Why:** pages added on 12-20 and 12-21 repeat jobs that already had a screen, and one door had up to three names and icons.
+- **Change:**
+  - The accounting tools are one list (`ACCOUNTANT_POWER_TOOLS`): Más, the rail's menu and the Bancos bar read it, and the search uses the same names and icons («Cierre contable», «Presupuesto anual», «Monedas y tipo de cambio»). The doors to `/cartera` are out until its home is decided; its links in Mi cuenta stay.
+  - `/bancos/fiscal-mx` opens Contador › Anexo 24 y DIOT, and Bancos where `erpnext_mexico_compliance` is not installed; its door is «Contador» and shows only with that app. `FiscalMx.vue` is gone. Checking RFCs typed by hand against the 69-B list went with it: Contador screens the company's own suppliers. «Cierre contable» links its SAT checks to the tax close in Contador.
+  - Integraciones keeps the connection for assistants and one row to `/automatizaciones/webhooks`; its own destinations list, which never sent anything, is gone. Ajustes del negocio shows each configuration door once, only to who manages the business.
+  - «Suscripciones de clientes» (Ventas) and «Suscripciones que pagas» (Gastos). The search finds both, Pre-nómina and Disparadores › Webhooks.
+- **Tests:** `nav`, `progressiveTiers` (tier × lens × Contador installed), `nativePlacesPalette`, `ContabilidadPowerBar`, `integracionesApi`, `polizasCierre`, `muelleShell`, `wave2CuentaNegocio`; before and after pictures at 412 and 1440 px on a lease (qc-proof).
+- **Settings and own shops:** nothing to switch on; no migration. Rollback: revert the merge's own commit.
+
 ## 2026-12-22 — Customers' WhatsApp calls ring in Muelle, and «Llamar» can go out by WhatsApp (lane llamadas-whatsapp, with frappe_whatsapp and doco_marketing; not deployed)
 
 - **Why:** a customer who called the shop's WhatsApp number got no answer: the number lives in Meta's API and nobody's phone rings. Marco 2026-12-22 asked for WhatsApp calls on top of the common telephony layer.
