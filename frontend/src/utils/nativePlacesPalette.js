@@ -44,7 +44,7 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
   }),
   Object.freeze({
     id: 'bancos.polizas',
-    title: 'Bancos › Pólizas contables',
+    title: 'Bancos › Pólizas',
     href: '/bancos/polizas',
     icon: 'lucide-book-open-check',
     module: 'bancos',
@@ -53,7 +53,7 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
   }),
   Object.freeze({
     id: 'bancos.cierre',
-    title: 'Bancos › Cierre de período',
+    title: 'Bancos › Cierre contable',
     href: '/bancos/cierre',
     icon: 'lucide-calendar-check-2',
     module: 'bancos',
@@ -64,7 +64,7 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     id: 'bancos.activos',
     title: 'Bancos › Activos fijos',
     href: '/bancos/activos',
-    icon: 'lucide-landmark',
+    icon: 'lucide-building',
     module: 'bancos',
     keywords:
       'activos fijos depreciacion amortizacion maquinaria equipo patrimonio fixed assets',
@@ -73,14 +73,14 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     id: 'bancos.monedas',
     title: 'Bancos › Monedas y tipo de cambio',
     href: '/bancos/monedas',
-    icon: 'lucide-arrow-left-right',
+    icon: 'lucide-coins',
     module: 'bancos',
     keywords:
       'monedas tipo de cambio fx divisas dolares usd eur banxico revaluacion cambiaria exchange rate',
   }),
   Object.freeze({
     id: 'bancos.consolidacion',
-    title: 'Bancos › Consolidación financiera',
+    title: 'Bancos › Consolidación',
     href: '/bancos/consolidacion',
     icon: 'lucide-layers',
     module: 'bancos',
@@ -89,30 +89,21 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
   }),
   Object.freeze({
     id: 'bancos.presupuestos',
-    title: 'Bancos › Presupuestos',
+    title: 'Bancos › Presupuesto anual',
     href: '/bancos/presupuestos',
-    icon: 'lucide-target',
+    icon: 'lucide-piggy-bank',
     module: 'bancos',
     keywords:
       'presupuestos contables budget real vs presupuestado variacion centro de costos metas financieras',
   }),
   Object.freeze({
     id: 'bancos.fiscal-mx',
-    title: 'Bancos › Cumplimiento fiscal MX',
+    title: 'Bancos › Fiscal MX',
     href: '/bancos/fiscal-mx',
-    icon: 'lucide-scale',
+    icon: 'lucide-landmark',
     module: 'bancos',
     keywords:
       'fiscal sat diot cfdi nomina impuestos iva isr retenciones xml contabilidad electronica mexico',
-  }),
-  Object.freeze({
-    id: 'bancos.cartera',
-    title: 'Bancos › Cartera de empresas',
-    href: '/cartera',
-    icon: 'lucide-briefcase',
-    module: 'bancos',
-    keywords:
-      'cartera despacho contable clientes empresas multiempresa contador firmas',
   }),
   Object.freeze({
     id: 'equipo.asistencia',

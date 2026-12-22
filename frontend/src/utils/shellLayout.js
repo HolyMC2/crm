@@ -85,7 +85,11 @@ export const TIENDAS_PLACE = Object.freeze({
   to: '/tiendas',
 })
 
-/** Full Contabilidad / Bancos power tools surfaced by `accountantLens` (on any tier) or `controller`. */
+/**
+ * Full Contabilidad / Bancos power tools surfaced by `accountantLens` (on any tier) or `controller`.
+ * The one list of these doors: Más, the rail's menu and the Bancos bar read it, and the
+ * palette's entries (utils/nativePlacesPalette.js) carry the same names and icons.
+ */
 export const ACCOUNTANT_POWER_TOOLS = Object.freeze([
   Object.freeze({
     key: 'estados-financieros',
@@ -103,7 +107,7 @@ export const ACCOUNTANT_POWER_TOOLS = Object.freeze([
   }),
   Object.freeze({
     key: 'cierre',
-    label: 'Cierre',
+    label: 'Cierre contable',
     icon: 'lucide-calendar-check-2',
     to: '/bancos/cierre',
     module: 'bancos',
@@ -131,7 +135,7 @@ export const ACCOUNTANT_POWER_TOOLS = Object.freeze([
   }),
   Object.freeze({
     key: 'monedas',
-    label: 'Monedas y FX',
+    label: 'Monedas y tipo de cambio',
     icon: 'lucide-coins',
     to: '/bancos/monedas',
     module: 'bancos',
@@ -145,7 +149,7 @@ export const ACCOUNTANT_POWER_TOOLS = Object.freeze([
   }),
   Object.freeze({
     key: 'presupuestos',
-    label: 'Presupuestos',
+    label: 'Presupuesto anual',
     icon: 'lucide-piggy-bank',
     to: '/bancos/presupuestos',
     module: 'bancos',
@@ -155,13 +159,6 @@ export const ACCOUNTANT_POWER_TOOLS = Object.freeze([
     label: 'Fiscal MX',
     icon: 'lucide-landmark',
     to: '/bancos/fiscal-mx',
-    module: 'bancos',
-  }),
-  Object.freeze({
-    key: 'cartera',
-    label: 'Cartera',
-    icon: 'lucide-hand-coins',
-    to: '/cartera',
     module: 'bancos',
   }),
 ])
@@ -333,11 +330,7 @@ function tierOrderFor(tier, effectiveAccountantLens) {
 
 function resolvedAccountantTools(byKey, effectiveAccountantLens) {
   if (!effectiveAccountantLens) return []
-  const hasBancos = byKey.has('bancos')
-  const hasCobranza = byKey.has('cobranza')
-  return ACCOUNTANT_POWER_TOOLS.filter((tool) =>
-    tool.key === 'cartera' ? hasBancos || hasCobranza : hasBancos,
-  )
+  return ACCOUNTANT_POWER_TOOLS.filter((tool) => byKey.has(tool.module))
 }
 
 /** Split the worker's places into bar, more, hidden and accountant power tools. */

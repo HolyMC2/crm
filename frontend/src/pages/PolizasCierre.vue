@@ -1,5 +1,5 @@
 <template>
-  <!-- Pólizas contables y Cierre de período (/crm/bancos/polizas & /crm/bancos/cierre):
+  <!-- Pólizas contables y Cierre contable (/crm/bancos/polizas & /crm/bancos/cierre):
        manual multi-line Journal Entry composer with live Cargo/Abono balance,
        1-tap reversal on submitted entries, and universal country-neutral period close. -->
   <div
@@ -499,6 +499,14 @@
               </div>
             </li>
           </ul>
+
+          <!-- The month's taxes close in Contador; here only the books do. -->
+          <a
+            href="/contador/impuestos?tab=cierre"
+            class="press mt-2 inline-flex min-h-11 items-center rounded-full bg-surface-gray-2 px-4 text-base font-medium text-ink-gray-8"
+            data-cierre-contador
+            >Cierre fiscal en Contador</a
+          >
         </section>
       </template>
     </div>
@@ -852,7 +860,7 @@ const TABS = [
   { value: 'polizas', label: 'Pólizas' },
   { value: 'reglas', label: 'Reglas bancarias' },
   { value: 'recurrentes', label: 'Recurrentes y diferidos' },
-  { value: 'cierre', label: 'Cierre' },
+  { value: 'cierre', label: 'Cierre contable' },
 ]
 
 const ESTADO_CHIPS = [
@@ -945,7 +953,7 @@ const reglasLoading = ref(false)
 const recurrentesLoading = ref(false)
 
 const appBarTitle = computed(() => {
-  if (activeTab.value === 'cierre') return 'Cierre de período'
+  if (activeTab.value === 'cierre') return 'Cierre contable'
   if (activeTab.value === 'reglas') return 'Reglas bancarias'
   if (activeTab.value === 'recurrentes') return 'Recurrentes y diferidos'
   return 'Pólizas'
@@ -1236,7 +1244,7 @@ async function confirmRevert() {
   }
 }
 
-// Tab 2: Cierre de período
+// Tab 2: Cierre contable
 const now = new Date()
 const selectedYear = ref(now.getFullYear())
 const selectedMonth = ref(now.getMonth() + 1)

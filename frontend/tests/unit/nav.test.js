@@ -304,7 +304,6 @@ describe('routeHomes', async () => {
           '/bancos/consolidacion',
           '/bancos/presupuestos',
           '/bancos/fiscal-mx',
-          '/cartera',
         ]),
       )
       for (const path of [

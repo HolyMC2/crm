@@ -170,8 +170,8 @@
                   >Vista Contador (solo para mí)</span
                 >
                 <span class="text-xs text-ink-gray-6"
-                  >Muestra Estados financieros, Pólizas, Cierre, Balanza,
-                  Catálogo y Cartera en cualquier nivel.</span
+                  >Muestra Estados financieros, Pólizas, Cierre contable,
+                  Balanza y Catálogo en cualquier nivel.</span
                 >
               </label>
               <AjustesSwitch

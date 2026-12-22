@@ -234,7 +234,6 @@ describe('progressive disclosure tiers — arrangeShell', () => {
       'consolidacion',
       'presupuestos',
       'fiscal-mx',
-      'cartera',
     ]
     for (const tier of OPERATION_TIERS) {
       const arranged = arrangeShell({
@@ -252,9 +251,6 @@ describe('progressive disclosure tiers — arrangeShell', () => {
         arranged.accountantTools.find((t) => t.key === 'estados-financieros')
           ?.to,
       ).toBe('/bancos/estados')
-      expect(
-        arranged.accountantTools.find((t) => t.key === 'cartera')?.to,
-      ).toBe('/cartera')
       // Even on starter, accounting modules are never auto-folded when accountantLens is on.
       const hiddenKeys = keysOf(arranged.hidden)
       for (const accKey of [
@@ -290,7 +286,6 @@ describe('progressive disclosure tiers — arrangeShell', () => {
       '/bancos/consolidacion',
       '/bancos/presupuestos',
       '/bancos/fiscal-mx',
-      '/cartera',
     ]) {
       expect(toolPaths).toContain(expectedPath)
       expect(declaredPaths.has(expectedPath), expectedPath).toBe(true)
@@ -318,7 +313,7 @@ describe('progressive disclosure tiers — arrangeShell', () => {
     expect(arranged.accountantTools.length).toBe(ACCOUNTANT_POWER_TOOLS.length)
   })
 
-  it('accountantLens respects DD18 permissions: no power tools when worker lacks Bancos/Cobranza', () => {
+  it('accountantLens respects DD18 permissions: no power tools when worker lacks Bancos', () => {
     const arranged = arrangeShell({
       role: 'cajero',
       modules: modulesOf('hoy', 'productos', 'pendientes'),

@@ -11,7 +11,7 @@
       :title="
         activeTab === 'consolidacion'
           ? 'Consolidación financiera'
-          : 'Presupuestos'
+          : 'Presupuesto anual'
       "
       :loading="loading"
     >
@@ -1139,7 +1139,7 @@ const API_BASE = 'doco.workspaces.consolidacion_presupuestos'
 
 const TABS = [
   { value: 'consolidacion', label: 'Consolidación' },
-  { value: 'presupuestos', label: 'Presupuestos' },
+  { value: 'presupuestos', label: 'Presupuesto anual' },
 ]
 
 const STATUS_META = {

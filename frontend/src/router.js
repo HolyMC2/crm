@@ -840,7 +840,7 @@ const routes = [
     component: () => import('@/pages/ConsolidacionPresupuestos.vue'),
     meta: {
       app: 'bancos',
-      title: 'Presupuestos',
+      title: 'Presupuesto anual',
       ownPhoneHeader: true,
     },
   },
@@ -913,7 +913,7 @@ const routes = [
     component: () => import('@/pages/PolizasCierre.vue'),
     meta: {
       app: 'bancos',
-      title: 'Cierre de período',
+      title: 'Cierre contable',
       ownPhoneHeader: true,
       stableKey: true,
     },

@@ -27,62 +27,13 @@
 </template>
 
 <script>
-export const POWER_BAR_LINKS = Object.freeze([
-  Object.freeze({
-    key: 'estados',
-    label: 'Estados financieros',
-    to: '/bancos/estados',
-    icon: 'lucide-file-spreadsheet',
-  }),
-  Object.freeze({
-    key: 'polizas',
-    label: 'Pólizas',
-    to: '/bancos/polizas',
-    icon: 'lucide-book-open-check',
-  }),
-  Object.freeze({
-    key: 'cierre',
-    label: 'Cierre de mes',
-    to: '/bancos/cierre',
-    icon: 'lucide-calendar-check-2',
-  }),
-  Object.freeze({
-    key: 'activos',
-    label: 'Activos fijos',
-    to: '/bancos/activos',
-    icon: 'lucide-building',
-  }),
-  Object.freeze({
-    key: 'monedas',
-    label: 'Monedas y cambio',
-    to: '/bancos/monedas',
-    icon: 'lucide-coins',
-  }),
-  Object.freeze({
-    key: 'consolidacion',
-    label: 'Consolidación',
-    to: '/bancos/consolidacion',
-    icon: 'lucide-layers',
-  }),
-  Object.freeze({
-    key: 'presupuestos',
-    label: 'Presupuestos',
-    to: '/bancos/presupuestos',
-    icon: 'lucide-calculator',
-  }),
-  Object.freeze({
-    key: 'fiscal-mx',
-    label: 'Fiscal MX',
-    to: '/bancos/fiscal-mx',
-    icon: 'lucide-landmark',
-  }),
-  Object.freeze({
-    key: 'cartera',
-    label: 'Cartera multi-RFC',
-    to: '/cartera',
-    icon: 'lucide-hand-coins',
-  }),
-])
+import { ACCOUNTANT_POWER_TOOLS } from '@/utils/shellLayout'
+
+// Bancos already opens these two from its own rows.
+const IN_BANCOS = new Set(['balanza', 'catalogo'])
+export const POWER_BAR_LINKS = Object.freeze(
+  ACCOUNTANT_POWER_TOOLS.filter((tool) => !IN_BANCOS.has(tool.key)),
+)
 </script>
 
 <script setup>
@@ -105,7 +56,7 @@ const visible = computed(() => {
 
 function linkTarget(item) {
   const empresa = route?.query?.empresa
-  if (empresa && item.key !== 'cartera') {
+  if (empresa) {
     return { path: item.to, query: { empresa: String(empresa) } }
   }
   return item.to

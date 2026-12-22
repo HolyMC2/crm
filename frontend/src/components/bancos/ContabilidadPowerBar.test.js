@@ -8,7 +8,7 @@ import { resetShellForTests, shellBoot } from '@/composables/muelleShell'
 import appRouter from '@/router'
 
 const EXPECTED_ROUTES = [
-  { key: 'estados', path: '/bancos/estados' },
+  { key: 'estados-financieros', path: '/bancos/estados' },
   { key: 'polizas', path: '/bancos/polizas' },
   { key: 'cierre', path: '/bancos/cierre' },
   { key: 'activos', path: '/bancos/activos' },
@@ -16,7 +16,6 @@ const EXPECTED_ROUTES = [
   { key: 'consolidacion', path: '/bancos/consolidacion' },
   { key: 'presupuestos', path: '/bancos/presupuestos' },
   { key: 'fiscal-mx', path: '/bancos/fiscal-mx' },
-  { key: 'cartera', path: '/cartera' },
 ]
 
 describe('ContabilidadPowerBar', () => {
@@ -88,7 +87,7 @@ describe('ContabilidadPowerBar', () => {
     ).toBeNull()
   })
 
-  it('shows all 9 accounting shortcuts when accountant_lens is active (even on starter tier)', async () => {
+  it('shows every accounting shortcut when accountant_lens is active (even on starter tier)', async () => {
     shellBoot.value = {
       operation_tier: 'starter',
       accountant_lens: true,
@@ -105,7 +104,7 @@ describe('ContabilidadPowerBar', () => {
     expect(links).toEqual(EXPECTED_ROUTES)
   })
 
-  it('shows all 9 accounting shortcuts in controller tier without explicit accountant_lens', async () => {
+  it('shows every accounting shortcut in controller tier without explicit accountant_lens', async () => {
     shellBoot.value = {
       operation_tier: 'controller',
       accountant_lens: false,
@@ -114,7 +113,9 @@ describe('ContabilidadPowerBar', () => {
     await mountBar()
     const bar = host.querySelector('[data-testid="contabilidad-power-bar"]')
     expect(bar).not.toBeNull()
-    expect(bar.querySelectorAll('a[data-power-link]')).toHaveLength(9)
+    expect(bar.querySelectorAll('a[data-power-link]')).toHaveLength(
+      EXPECTED_ROUTES.length,
+    )
   })
 
   it('shows for contador role outside starter tier', async () => {
@@ -129,7 +130,7 @@ describe('ContabilidadPowerBar', () => {
     ).not.toBeNull()
   })
 
-  it('preserves the active empresa query on company-scoped links but not on cartera', async () => {
+  it('preserves the active empresa query on every link', async () => {
     shellBoot.value = {
       operation_tier: 'controller',
       accountant_lens: false,
@@ -137,12 +138,12 @@ describe('ContabilidadPowerBar', () => {
     }
     await mountBar('/bancos?empresa=Taller%20Norte')
 
-    const estados = host.querySelector('a[data-power-link="estados"]')
-    const cartera = host.querySelector('a[data-power-link="cartera"]')
+    const estados = host.querySelector(
+      'a[data-power-link="estados-financieros"]',
+    )
     expect(estados.getAttribute('href')).toBe(
       '/bancos/estados?empresa=Taller+Norte',
     )
-    expect(cartera.getAttribute('href')).toBe('/cartera')
   })
 
   it('resolves every shortcut path to an exact valid route in the app router', () => {

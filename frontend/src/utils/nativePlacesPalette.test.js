@@ -9,6 +9,7 @@ import {
   nativePlaces,
   searchNativePlaces,
 } from '@/utils/nativePlacesPalette'
+import { ACCOUNTANT_POWER_TOOLS } from '@/utils/shellLayout'
 import {
   createShellProviders,
   orderPaletteSections,
@@ -32,7 +33,6 @@ const EXPECTED_ROUTES = [
   '/bancos/consolidacion',
   '/bancos/presupuestos',
   '/bancos/fiscal-mx',
-  '/cartera',
   '/equipo/asistencia',
   '/compras/comparar',
   '/inventario/valuacion',
@@ -86,16 +86,16 @@ const fullOwnerBoot = () =>
   })
 
 describe('nativePlacesPalette', () => {
-  it('indexes all 31 native and admin routes with unique ids, ir_a group and lucide icons', () => {
+  it('indexes all 30 native and admin routes with unique ids, ir_a group and lucide icons', () => {
     const routes = NATIVE_PALETTE_PLACES.map((entry) => entry.href)
-    expect(routes).toHaveLength(31)
+    expect(routes).toHaveLength(30)
     expect(new Set(routes)).toEqual(new Set(EXPECTED_ROUTES))
 
     const ids = NATIVE_PALETTE_PLACES.map((entry) => entry.id)
-    expect(new Set(ids).size).toBe(31)
+    expect(new Set(ids).size).toBe(30)
 
     const items = nativePlaces(fullOwnerBoot())
-    expect(items).toHaveLength(31)
+    expect(items).toHaveLength(30)
     for (const item of items) {
       expect(item.group).toBe('ir_a')
       expect(item.icon).toMatch(/^lucide-[a-z0-9-]+$/)
@@ -124,8 +124,6 @@ describe('nativePlacesPalette', () => {
     ['diot', '/bancos/fiscal-mx'],
     ['cfdi', '/bancos/fiscal-mx'],
     ['nomina', '/bancos/fiscal-mx'],
-    ['cartera', '/cartera'],
-    ['despacho', '/cartera'],
     ['asistencia', '/equipo/asistencia'],
     ['reloj', '/equipo/asistencia'],
     ['comparar', '/compras/comparar'],
@@ -224,7 +222,6 @@ describe('nativePlacesPalette', () => {
       '/bancos/consolidacion',
       '/bancos/presupuestos',
       '/bancos/fiscal-mx',
-      '/cartera',
     ])
     expect(accountantRoutes).not.toContain('/negocio')
     expect(accountantRoutes).not.toContain('/negocio/integraciones')
@@ -344,19 +341,19 @@ describe('nativePlacesPalette', () => {
     )
 
     // Recents drop native places when access is later revoked.
-    expect(nativeHrefAllowed('/cartera', boot)).toBe(true)
-    expect(nativeHrefAllowed('/cartera', makeBoot({ modules: ['hoy'] }))).toBe(
-      false,
-    )
+    expect(nativeHrefAllowed('/bancos/polizas', boot)).toBe(true)
+    expect(
+      nativeHrefAllowed('/bancos/polizas', makeBoot({ modules: ['hoy'] })),
+    ).toBe(false)
     expect(nativeHrefAllowed('/other', makeBoot())).toBe(true)
 
     const kept = await resolveRecent(
       [
         {
-          id: 'bancos.cartera',
+          id: 'bancos.polizas',
           group: 'ir_a',
-          title: 'Bancos › Cartera de empresas',
-          href: '/cartera',
+          title: 'Bancos › Pólizas',
+          href: '/bancos/polizas',
         },
         {
           id: 'negocio.integraciones',
@@ -422,6 +419,19 @@ describe('nativePlacesPalette', () => {
       )
     },
   )
+
+  it('names and draws each accounting tool as Más and the Bancos bar do', () => {
+    const byHref = new Map(NATIVE_PALETTE_PLACES.map((p) => [p.href, p]))
+    const pairs = ACCOUNTANT_POWER_TOOLS.flatMap((tool) => {
+      const place = byHref.get(tool.to)
+      return place ? [[place.title, place.icon, tool]] : []
+    })
+    expect(pairs.length).toBeGreaterThan(6)
+    for (const [title, icon, tool] of pairs) {
+      expect(title).toBe(`Bancos › ${tool.label}`)
+      expect(icon, tool.key).toBe(tool.icon)
+    }
+  })
 
   it('scores title-word prefix matches higher than keyword-only or weak matches', () => {
     const auxiliar = nativePlaces(fullOwnerBoot()).find(

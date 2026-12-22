@@ -479,6 +479,9 @@ describe('PolizasCierre.vue', () => {
       expect(el.querySelector('[data-cierre-sat]')).toBeTruthy()
     })
 
+    expect(
+      el.querySelector('[data-cierre-contador]').getAttribute('href'),
+    ).toBe('/contador/impuestos?tab=cierre')
     expect(el.querySelector('[data-cierre-sat-check="descarga"]')).toBeTruthy()
     expect(el.querySelector('[data-cierre-sat-check="efos"]')).toBeTruthy()
   })
