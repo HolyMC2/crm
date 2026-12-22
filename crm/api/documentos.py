@@ -132,6 +132,16 @@ DISPLAY = {
 	"Stock Ledger Entry": {"title": ("item_code",), "date": "posting_date"},
 	"Warehouse": {"title": ("warehouse_name",)},
 }
+# What the bar and a row say of a doctype whose list stays on the floor: its
+# columns and facets still come from its own meta.
+FACES = {
+	"Journal Entry": {
+		"title": ("title", "pay_to_recd_from"),
+		"amount": "total_debit",
+		"date": "posting_date",
+	},
+	"Serial No": {"title": ("item_name", "item_code"), "date": "posting_date"},
+}
 
 MAX_PAGE = 100
 MAX_CHIPS = 12
@@ -266,7 +276,7 @@ def check_inventario_permission():
 
 
 def _display(meta):
-	known = DISPLAY.get(meta.name) or {}
+	known = DISPLAY.get(meta.name) or FACES.get(meta.name) or {}
 	title = tuple(f for f in known.get("title", ()) if meta.has_field(f))
 	if not title and meta.title_field and meta.title_field != "name" and meta.has_field(meta.title_field):
 		title = (meta.title_field,)

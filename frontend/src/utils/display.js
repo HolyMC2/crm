@@ -502,6 +502,14 @@ const STATUS_IN = {
     'in progress': ['En seguimiento', 'info'],
     closed: ['Cerrada', 'neutral'],
   },
+  // A Serial No: one unit and where it is.
+  serie: {
+    active: ['En existencia', 'success'],
+    inactive: ['Sin entrada', 'neutral'],
+    consumed: ['Usada', 'neutral'],
+    delivered: ['Vendida', 'neutral'],
+    expired: ['Garantía vencida', 'neutral'],
+  },
 }
 
 /** The [label, tone] of a known status, or null (an unknown text is not a status). */

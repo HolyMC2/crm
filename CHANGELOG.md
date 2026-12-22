@@ -16,6 +16,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change (Documentos › Empleados):** people with their initials, and «Trabaja aquí», «Ya no trabaja aquí» instead of «Activa» and «Left». Gender and contract type read in Spanish.
 - **Tests:** `equipoPersonaPagina`, `equipoSemana`, `equipoPersona`, `documentos`, `test_documentos`; pictures at 305, 412, 768 and 1440 px, light and dark, Gris and Morado (qc-proof).
 - **Settings and own shops:** nothing to switch on; each part follows what the shop already uses (clock, pay setup, goals, shops). No migration. With an older doco the page shows without the week. Rollback: revert.
+## 2026-12-22 — A póliza shows where the money leaves and where it goes, and a serial number tells its whole life (lane fichas-poliza-serie; not deployed)
+
+- **Why:** the two busiest records still on the generic page said nothing useful. A póliza opened without its accounts or amounts (only «Total cargos», «Total abonos» and the company), and a serial number was titled with its own digits. Marco 2026-12-22: records like these are too important to be generic.
+- **Change (Póliza):** the bar says who and how much and what kind of póliza it is; under it, «Sale de (abono)» and «Va a (cargo)» side by side, the largest line first with its share, the party and its document one tap away, and the concept. It says so when cargos and abonos do not match. Its list shows the amount.
+- **Change (Número de serie):** the product names it, its state reads «En existencia» or «Vendida», and the page says where the unit is now («La tiene Ana López», «Está en Centro»), its warranty, the days it took to sell, and every document it went through: bought, moved, sold, returned, claimed and repaired. `crm.api.documentos_serie.vida`; a document the worker may not read keeps only what and when.
+- **Change (engine):** profiles take `hideData`, the fields «Datos» leaves out because the bar or a panel says them. `FACES` in `documentos.py` names the title, amount and date of a doctype whose list keeps the floor's columns.
+- **Tests:** `documentosPolizaSerie`, `test_documentos_serie`; pictures at 412 and 1440 px, light and dark (qc-proof).
+- **Settings and own shops:** nothing to switch on; no migration. Repairs show where the shop has Taller. Rollback: revert.
 
 ## 2026-12-22 — Mi cuenta says how the CFDI service is coming along, and has an address for it (lane facturacion-un-camino-1, with boat; not deployed)
 

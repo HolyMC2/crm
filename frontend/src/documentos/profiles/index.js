@@ -30,12 +30,16 @@ const CURATED = {
   'POS Closing Shift': () => import('./pos_shift.js'),
   // Equipo owns the person's page; its «Datos» edit with these fields.
   Employee: () => import('./employee.js'),
+  'Journal Entry': () => import('./journal_entry.js'),
+  'Serial No': () => import('./serial_no.js'),
 }
 // Curated records whose lists stay on the generic floor (its columns and facets).
 const RECORD_ONLY = new Set([
   'POS Opening Shift',
   'POS Closing Shift',
   'Employee',
+  'Journal Entry',
+  'Serial No',
 ])
 
 /** The merged profile for a registry entry (or a bare doctype on the floor). */

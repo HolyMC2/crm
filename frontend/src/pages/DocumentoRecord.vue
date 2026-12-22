@@ -220,6 +220,7 @@
             <DatosList
               v-else-if="key === 'datos'"
               :fields="record.fields"
+              :hide="profile.hideData || []"
               :currency="currency"
               :boot="shellBoot"
             />
