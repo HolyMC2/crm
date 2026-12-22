@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — A price says which list it belongs to, and a user's last sign-in reads as a date (lane fichas-detalle; not deployed)
+
+- **Why:** the last look at the records of lane fichas-resto. An Item Price showed product, currency and amount and never whether it was the counter's price or the supplier's; «Último ingreso» read `2026-12-07 02:55:15.193121`.
+- **Change:** `crm/api/documentos.py` keeps the price list on Item Price, in its data and in the list's filters (every other document still leaves it out), and sends a moment stored as text as a date and time.
+- **Tests:** `crm/tests/test_documentos.py` (`test_a_price_names_its_list_and_a_sale_does_not`, `test_a_moment_kept_as_text_reads_as_a_date`).
+
 ## 2026-12-22 — Every record in Documentos says what it is about: its tables, what moved, whose day it was, what a warehouse holds (lane fichas-resto; not deployed)
 
 - **Why:** after people, pólizas and serial numbers, the other types still opened as a list of fields. Marco 2026-12-22: «continúa con el resto de docs que necesitan polishing». None of them showed the rows of its own tables, ledger rows hid what they did among twenty fields, and a warehouse did not say what it holds.

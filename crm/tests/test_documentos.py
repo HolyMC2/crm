@@ -1666,6 +1666,33 @@ class TestVentasWithoutERPNext(IntegrationTestCase):
 			row = documentos._data_fields(doc)[0]
 		self.assertEqual((row["title"], row["options"]), ("es:Male", None))
 
+	def test_a_price_names_its_list_and_a_sale_does_not(self):
+		from crm.api import documentos
+
+		field = frappe._dict(
+			fieldname="price_list", fieldtype="Link", label="Price List", options="Price List", hidden=0
+		)
+		doc = _employee([field])
+		doc.price_list, doc._rows["price_list"] = "Mostrador", "Mostrador"
+		for doctype, shown in (("Item Price", ["Mostrador"]), ("Sales Invoice", [])):
+			doc.doctype = doctype
+			with patch.object(documentos, "_link_title", side_effect=lambda _doctype, value: value):
+				self.assertEqual([row["title"] for row in documentos._data_fields(doc)], shown)
+		if not documentos._exists("Item Price"):
+			self.skipTest("ERPNext is not installed")
+		meta = frappe.get_meta("Item Price")
+		facets = documentos._floor_facets(meta, documentos._display(meta))
+		self.assertIn("price_list", [facet["fieldname"] for facet in facets])
+
+	def test_a_moment_kept_as_text_reads_as_a_date(self):
+		from crm.api import documentos
+
+		field = frappe._dict(fieldname="last_login", fieldtype="Read Only", label="Last Login", hidden=0)
+		doc = _employee([field])
+		for value, kind in (("2026-12-07 02:55:15.193121", "Datetime"), ("2026-12-07", "Read Only")):
+			doc.last_login = doc._rows["last_login"] = value
+			self.assertEqual(documentos._data_fields(doc)[0]["fieldtype"], kind)
+
 	def test_datos_skips_a_field_desk_shows_only_under_an_off_switch(self):
 		from crm.api import documentos
 

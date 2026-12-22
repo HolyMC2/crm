@@ -377,7 +377,7 @@ def _floor_facets(meta, display):
 			continue
 		if df.fieldname != display["status"] and not (df.in_list_view or df.in_standard_filter):
 			continue
-		if df.fieldtype == "Link" and df.options in _DATOS_LINK_SKIP:
+		if _bookkeeping_link(meta.name, df):
 			continue
 		out.append(
 			{
@@ -1245,10 +1245,14 @@ _DATOS_LINK_SKIP = {
 	"Finance Book",
 	"Accounting Dimension",
 }
+# …except on the record they are about: a price without its list says nothing.
+_DATOS_LINK_KEEP = {"Item Price": {"Price List"}}
 # depends_on of the plain «show when this field is set» kind: eval:doc.is_financed
 _DEPENDS_ON_FIELD = re.compile(r"^eval:\s*doc\.([a-z_][a-z0-9_]*)\s*$")
 # A machine reference (request ids, hashes): no spaces, long, digits and separators.
 _MACHINE_ID = re.compile(r"^(?=.*\d)[A-Za-z0-9]+[-_.][A-Za-z0-9_.-]{10,}$")
+# A moment Frappe keeps as text (User.last_login is a Read Only field).
+_MOMENT = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$")
 
 
 # Lists of words ERPNext keeps as doctypes: read translated, never as a link.
@@ -1260,6 +1264,14 @@ def _is_json(text) -> bool:
 		return isinstance(json.loads(text), dict | list)
 	except ValueError:
 		return False
+
+
+def _bookkeeping_link(doctype, df) -> bool:
+	return (
+		df.fieldtype == "Link"
+		and df.options in _DATOS_LINK_SKIP
+		and df.options not in _DATOS_LINK_KEEP.get(doctype, ())
+	)
 
 
 def _data_fields(doc, skip=()):
@@ -1291,7 +1303,7 @@ def _data_fields(doc, skip=()):
 		# Switches read as noise on a document («Impreso: Sí»); the edit sheet shows them.
 		if df.fieldtype == "Check":
 			continue
-		if df.fieldtype == "Link" and df.options in _DATOS_LINK_SKIP:
+		if _bookkeeping_link(doc.doctype, df):
 			continue
 		if df.fieldtype == "Data" and isinstance(value, str) and _MACHINE_ID.match(value) and not df.options:
 			continue
@@ -1319,6 +1331,8 @@ def _data_fields(doc, skip=()):
 			row["title"] = _yes_no(df, value) or _(value)
 		elif df.fieldtype in ("Text Editor", "Text", "Small Text", "Long Text"):
 			row["value"] = strip_html(cstr(value))[:600]
+		elif df.fieldtype in ("Read Only", "Data") and _MOMENT.match(cstr(value)):
+			row["fieldtype"] = "Datetime"
 		out.append(row)
 		if len(out) >= 60:
 			break
