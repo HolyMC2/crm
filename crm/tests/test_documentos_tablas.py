@@ -61,7 +61,7 @@ class TestTablas(IntegrationTestCase):
 
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
 class TestCosts(TestCase):
-	def doc(self, doctype="Stock Ledger Entry"):
+	def doc(self, doctype="Stock Ledger Entry", submittable=False):
 		class Part(SimpleNamespace):
 			def set(self, field, value):
 				setattr(self, field, value)
@@ -69,9 +69,11 @@ class TestCosts(TestCase):
 			def get(self, field, default=None):
 				return getattr(self, field, default)
 
-		meta = SimpleNamespace(get_table_fields=lambda: [SimpleNamespace(fieldname="entries")])
+		meta = SimpleNamespace(
+			get_table_fields=lambda: [SimpleNamespace(fieldname="entries")], is_submittable=submittable
+		)
 		row = Part(qty=1, incoming_rate=80)
-		return Part(doctype=doctype, meta=meta, actual_qty=-1, valuation_rate=80, entries=[row])
+		return Part(doctype=doctype, meta=meta, docstatus=0, actual_qty=-1, valuation_rate=80, entries=[row])
 
 	def test_who_may_not_see_costs_reads_the_pieces_only(self):
 		doc = self.doc()
@@ -86,6 +88,16 @@ class TestCosts(TestCase):
 			with patch.object(costs, "hidden", return_value=hidden):
 				costs.strip(doc)
 			self.assertEqual(doc.valuation_rate, 80)
+
+	def test_who_writes_a_draft_sees_the_cost_they_type(self):
+		for writes, rate in ((True, 80), (False, None)):
+			doc = self.doc("BOM", submittable=True)
+			with (
+				patch.object(costs, "hidden", return_value=True),
+				patch.object(frappe, "has_permission", return_value=writes),
+			):
+				costs.strip(doc)
+			self.assertEqual(doc.valuation_rate, rate)
 
 	def test_a_broken_hook_hides(self):
 		with (

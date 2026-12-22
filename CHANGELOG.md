@@ -10,7 +10,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change (a day of work):** Attendance, Employee Checkin, Shift Assignment and Leave Application open that person's week on that day, with the door to their page, and read «Asistió», «Faltó», «Con permiso».
 - **Change (Almacén):** pieces, products, value at cost, what is below zero, the products with the most pieces, the places inside a group, and «Ver movimientos».
 - **Change (own pages):** Expense Claim opens in Gastos and Quality Feedback in Encuestas. Usuario leaves out its screen preferences.
-- **Fix (costs):** the record of a stock document sent its cost to someone the owner keeps costs from (`muelle_cost_hidden`): `crm/api/costs.py` takes those figures out of the answer, rows included.
+- **Fix (costs):** the record of a stock document sent its cost to someone the owner keeps costs from (`muelle_cost_hidden`): `crm/api/costs.py` takes those figures out of the answer, rows included. A Stock Entry, an adjustment and a draft the person may write keep them: they type them.
 - **Tests:** `documentosPiezas`, `test_documentos_tablas`; pictures at 412 and 1440 px, before and after (qc-proof).
 - **Settings and own shops:** nothing to switch on; no migration. Rollback: revert.
 

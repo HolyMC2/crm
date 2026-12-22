@@ -3,7 +3,9 @@
 import frappe
 
 HOOK = "muelle_cost_hidden"
-# Documents of the stock ledger, and the fields on them (or on their rows) that say a cost.
+# What the stock ledger writes, and the recipes and orders built on it, with the fields (their
+# own or their rows') that say a cost. A Stock Entry and a Stock Reconciliation are not here:
+# whoever makes one types its cost.
 DOCTYPES = frozenset(
 	{
 		"BOM",
@@ -12,9 +14,7 @@ DOCTYPES = frozenset(
 		"Landed Cost Voucher",
 		"Serial No",
 		"Serial and Batch Bundle",
-		"Stock Entry",
 		"Stock Ledger Entry",
-		"Stock Reconciliation",
 		"Work Order",
 	}
 )
@@ -66,9 +66,12 @@ def hidden(user: str | None = None) -> bool:
 
 
 def strip(doc) -> None:
-	"""Take the cost figures out of a stock document (already loaded for reading) when the worker may not see them."""
+	"""Take the cost figures out of a stock document (already loaded for reading) when the worker may not see them. A draft they may write keeps them: they fill them in."""
 	if doc.doctype not in DOCTYPES or not hidden():
 		return
+	if doc.meta.is_submittable and not doc.docstatus:
+		if frappe.has_permission(doc.doctype, "write", doc=doc):
+			return
 	rows = [row for df in doc.meta.get_table_fields() for row in doc.get(df.fieldname) or []]
 	for part in (doc, *rows):
 		for field in FIELDS & part.__dict__.keys():
