@@ -191,16 +191,18 @@ const failure = ref(null)
 // key → what the last tap asked for, until the server says the same
 const wanted = reactive(new Map())
 
-// The server names icons the shell does not ship; each has one it does.
+// The server names icons the shell does not ship; each has one it does. The
+// names go without their prefix: the build ships every icon class it reads here.
 const ICONS = {
-  'lucide-badge-dollar-sign': 'lucide-hand-coins',
-  'lucide-check-square': 'lucide-square-check-big',
-  'lucide-clipboard-plus': 'lucide-clipboard-list',
-  'lucide-cog': 'lucide-settings',
-  'lucide-cpu': 'lucide-wrench',
-  'lucide-file-signature': 'lucide-file-text',
+  'badge-dollar-sign': 'lucide-hand-coins',
+  'check-square': 'lucide-square-check-big',
+  'clipboard-plus': 'lucide-clipboard-list',
+  cog: 'lucide-settings',
+  cpu: 'lucide-wrench',
+  'file-signature': 'lucide-file-text',
 }
-const iconOf = (name, other) => ICONS[name] || name || other
+const iconOf = (name, other) =>
+  ICONS[String(name || '').replace('lucide-', '')] || name || other
 const floor = (doc) =>
   `/documentos/tipo/${encodeURIComponent(doc.doctype || '')}`
 /** The server names addresses from the site's root; the router's start at /crm. */
