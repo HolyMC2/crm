@@ -177,7 +177,7 @@
         </div>
         <Switch v-model="reportsOn" />
       </div>
-      <template v-if="assistantVoice?.enabled">
+      <template v-if="assistantVoice?.enabled && voiceLanguages.data">
         <div class="flex items-center justify-between gap-4 py-3 px-2">
           <div class="min-w-0 truncate text-p-base-medium text-ink-gray-7">
             {{ __('Voice language and accent') }}
@@ -223,7 +223,14 @@ import {
   discardSettingsDocument,
   useSettingsDraft,
 } from '@/composables/settingsSession'
-import { Button, FormControl, Select, Switch, toast } from 'frappe-ui'
+import {
+  Button,
+  FormControl,
+  Select,
+  Switch,
+  createResource,
+  toast,
+} from 'frappe-ui'
 import { computed } from 'vue'
 
 const DOCTYPE = 'Books Assistant Settings'
@@ -238,20 +245,6 @@ const FIELDS = [
   'importar_max_filas',
   'reportes_en_chat',
   'voice_language',
-]
-// Frappe's own language codes; the names come from the browser, in the reader's language.
-const VOICES = [
-  'es-MX',
-  'es-AR',
-  'es-CL',
-  'es-CO',
-  'es-DO',
-  'es-EC',
-  'es-GT',
-  'es-PE',
-  'es',
-  'en',
-  'pt-BR',
 ]
 // The stored choices of importar_asistente (doco datos_ajustes): the values stay
 // as the server keeps them; only their labels are translated.
@@ -330,15 +323,14 @@ const moneyEffort = withDefault('assistant_money_effort', 'high')
 const importar = withDefault('importar_asistente', IMPORT_BASIC)
 
 const voiceLanguage = withDefault('voice_language', '')
-const languageName = new Intl.DisplayNames(
-  [document.documentElement.lang || 'es'],
-  { type: 'language' },
-)
+// the languages this site has that the assistant can hear (doco voice_api)
+const voiceLanguages = createResource({
+  url: 'doco.docoutils.assistant.voice_api.languages',
+  auto: true,
+})
 const voiceOptions = computed(() => [
   { label: __("The country's own"), value: '' },
-  ...[...new Set([...VOICES, voiceLanguage.value])]
-    .filter(Boolean)
-    .map((code) => ({ label: languageName.of(code), value: code })),
+  ...(voiceLanguages.data || []),
 ])
 
 function modelOptions(current, allowBlank) {
