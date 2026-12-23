@@ -68,6 +68,7 @@ import {
 } from '@/components/cuenta/incidentes'
 import ExportarDatos from '@/components/cuenta/ExportarDatos.vue'
 import { useStubs } from './helpers/mockSwitch.js'
+import { until } from './helpers/until.js'
 
 const state = vi.hoisted(() => ({
   read: vi.fn(),
@@ -1186,14 +1187,6 @@ describe('cuenta', () => {
       ).toContain('Plan Pro')
     })
 
-    async function until(selector) {
-      for (let i = 0; i < 100; i++) {
-        const found = document.querySelector(selector)
-        if (found) return found
-        await new Promise((resolve) => setTimeout(resolve, 5))
-      }
-      return null
-    }
     function answers(boot) {
       state.call.mockResolvedValue({
         user: { name: 'owner@example.test' },

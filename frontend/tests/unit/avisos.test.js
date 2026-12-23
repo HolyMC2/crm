@@ -46,6 +46,7 @@ import {
   whatsappLink,
 } from '@/components/bancos/avisos'
 import { useStubs } from './helpers/mockSwitch.js'
+import { until } from './helpers/until.js'
 
 vi.mock('frappe-ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
@@ -791,15 +792,6 @@ describe('avisos', async () => {
       app = null
     })
     const streams = () => sent.filter((c) => c.method.endsWith('get_stream'))
-    async function until(find) {
-      for (let i = 0; i < 200; i++) {
-        const found = find()
-        if (found) return found
-        await new Promise((resolve) => setTimeout(resolve, 5))
-        await nextTick()
-      }
-      return find()
-    }
     async function mount(component, props = {}, path = '/') {
       root = document.createElement('div')
       document.body.appendChild(root)

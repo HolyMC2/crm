@@ -96,6 +96,7 @@ import {
   recordLabel,
 } from '@/components/memoria/memoria'
 import { useStubs } from './helpers/mockSwitch.js'
+import { until } from './helpers/until.js'
 
 const state = vi.hoisted(() => ({ call: vi.fn(), theme: null }))
 
@@ -604,16 +605,6 @@ describe('perfil', () => {
   }
 
   // The sheets are async chunks: wait for their first render.
-  async function until(find, tries = 100) {
-    for (let i = 0; i < tries; i++) {
-      const found = find()
-      if (found) return found
-      await new Promise((resolve) => setTimeout(resolve, 10))
-      await nextTick()
-    }
-    return find()
-  }
-
   async function mount() {
     root = document.createElement('div')
     document.body.appendChild(root)
@@ -1407,16 +1398,6 @@ describe('perfilSeguridad', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
       await nextTick()
     }
-  }
-
-  async function until(find, tries = 100) {
-    for (let i = 0; i < tries; i++) {
-      const found = find()
-      if (found) return found
-      await new Promise((resolve) => setTimeout(resolve, 10))
-      await nextTick()
-    }
-    return find()
   }
 
   const $ = (id) => document.querySelector(`[data-testid="${id}"]`)
@@ -2438,17 +2419,6 @@ describe('sessionGuard', () => {
       BOOT_CACHE_PREFIX + currentScope(),
       JSON.stringify({ at: Date.now(), boot: boot() }),
     )
-
-  async function until(find, tries = 200) {
-    for (let i = 0; i < tries; i++) {
-      await Promise.resolve()
-      await nextTick()
-      const found = find()
-      if (found) return found
-      await new Promise((done) => setTimeout(done, 10))
-    }
-    return find()
-  }
 
   let app, root, router
 

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { _openSheets, _resetSheetHistory } from '@/components/ui/sheetHistory'
+import { until } from './helpers/until.js'
 
 const state = vi.hoisted(() => ({ call: vi.fn(), answer: null }))
 vi.mock('frappe-ui', async () => {
@@ -117,13 +118,6 @@ const flush = async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     await nextTick()
   }
-}
-async function until(check, tries = 300) {
-  for (let i = 0; i < tries && !check(); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    await nextTick()
-  }
-  return check()
 }
 async function mount(path = '/hoy') {
   const { default: Hoy } = await import('@/pages/Hoy.vue')

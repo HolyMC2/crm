@@ -18,6 +18,7 @@ import {
   saveFollowUp,
 } from '@/utils/followUpService'
 import { useStubs } from './helpers/mockSwitch.js'
+import { until } from './helpers/until.js'
 
 const mocks = vi.hoisted(() => ({
   call: vi.fn(),
@@ -490,10 +491,6 @@ describe('deal360Context', () => {
       await nextTick()
       await new Promise((resolve) => setTimeout(resolve, 0))
     }
-  }
-
-  const until = async (probe) => {
-    for (let i = 0; i < 100 && !probe(); i++) await flush()
   }
 
   let app

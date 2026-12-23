@@ -41,6 +41,7 @@ vi.mock('@/components/Controls/Link.vue', async () => {
 import { toast } from 'frappe-ui'
 import ProductoNuevo from '@/pages/ProductoNuevo.vue'
 import { productOnTheWay } from '@/components/productos/enCamino'
+import { until } from './helpers/until.js'
 
 let app, root
 const flush = async () => {
@@ -83,12 +84,6 @@ async function mount(path) {
   return router
 }
 // The return helpers load on the first save or cancel: wait for the route.
-async function until(check, tries = 300) {
-  for (let i = 0; i < tries && !check(); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    await nextTick()
-  }
-}
 function fill() {
   for (const [selector, value] of [
     ['[data-field="item_name"] input', 'Coca 600'],

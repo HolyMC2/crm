@@ -32,6 +32,7 @@ import {
 } from '@/utils/verticalSections'
 import { useVerticalConfig } from '@/composables/verticalConfig'
 import { useStubs } from './helpers/mockSwitch.js'
+import { until } from './helpers/until.js'
 
 const api = vi.hoisted(() => ({
   call: vi.fn(),
@@ -1301,15 +1302,6 @@ describe('reglas', () => {
   }
 
   // Async panes load their chunks: wait until what the test reads is there.
-  async function until(selector) {
-    for (let i = 0; i < 100; i++) {
-      const found = root.querySelector(selector)
-      if (found) return found
-      await flush()
-    }
-    throw new Error(`never showed: ${selector}`)
-  }
-
   let app, root, calls
 
   beforeEach(() => {

@@ -39,6 +39,7 @@ import SendDocumentDialog from '@/components/Composer/SendDocumentDialog.vue'
 import { gemoji } from 'gemoji'
 import { isEmoji } from '@/utils/emoji'
 import { useStubs } from './helpers/mockSwitch.js'
+import { until } from './helpers/until.js'
 
 const state = vi.hoisted(() => ({ coreLoads: 0 }))
 
@@ -568,13 +569,6 @@ describe('composerLazyEditor', () => {
   }
 
   // The lazy chunk resolves through the module loader: poll for the mount.
-  const until = async (probe) => {
-    for (let i = 0; i < 100; i++) {
-      if (probe()) return
-      await flush()
-    }
-  }
-
   let app
 
   let root

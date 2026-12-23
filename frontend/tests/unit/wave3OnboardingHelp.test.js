@@ -76,6 +76,7 @@ import {
   openHelpSheet,
   resetHelpSheetForTests,
 } from '@/components/shell/helpDoor'
+import { until } from './helpers/until.js'
 
 const SOURCE = {
   key: 'abordo.primeros_pasos',
@@ -110,14 +111,6 @@ async function flush(times = 6) {
     await Promise.resolve()
     await nextTick()
   }
-}
-
-async function until(check, tries = 100) {
-  for (let i = 0; i < tries && !check(); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    await nextTick()
-  }
-  return check()
 }
 
 async function mountComponent(component, props = {}, path = '/hoy') {

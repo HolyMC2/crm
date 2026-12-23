@@ -45,7 +45,7 @@ describe('the specs wait for what they assert, not for a guess of how long it ta
   // land on a loaded one. Wait on the thing itself (`vi.waitFor`), or move the
   // clock (`vi.useFakeTimers`). The specs that still sleep are counted here:
   // lower FIXED_WAITS when one goes.
-  const FIXED_WAITS = 85
+  const FIXED_WAITS = 75
   const SLEEP =
     /setTimeout\(\s*(?:r|res|resolve|done)\w*,\s*([1-9]\d*)\s*\)|\bwait\(\s*([1-9]\d*)\s*\)/g
 

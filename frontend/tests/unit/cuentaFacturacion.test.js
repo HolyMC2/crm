@@ -43,6 +43,7 @@ import {
 import CuentaResumen from '@/components/cuenta/CuentaResumen.vue'
 import RecargarSheet from '@/components/cuenta/RecargarSheet.vue'
 import { useStubs } from './helpers/mockSwitch.js'
+import { until } from './helpers/until.js'
 
 const state = vi.hoisted(() => ({
   read: vi.fn(),
@@ -2630,15 +2631,6 @@ describe('cuentaRecarga', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
       await nextTick()
     }
-  }
-
-  async function until(selector) {
-    for (let i = 0; i < 100; i++) {
-      const found = document.querySelector(selector)
-      if (found) return found
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    }
-    return null
   }
 
   function mount(component, props = {}, router) {

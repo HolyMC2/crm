@@ -6,7 +6,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 
 - **Why:** 73 of 239 gate runs were red in two weeks. 32 were specs that lose to a loaded host, about 30 were checks that take seconds and first ran at `land`.
 - **Timers end with their test** (`tests/setup.js`): a debounce left running called the next test's stub («call is not a function» with every test green). Console lines no longer travel through the worker's channel.
-- **Four specs wait for what they assert** (record copies, Decidir, Archivos, quote lines) instead of sleeping 30 to 1,100 ms.
+- **Specs wait for what they assert** (record copies, Decidir, Archivos, quote lines, «Traer compras») instead of sleeping 30 to 1,100 ms. Eleven hand-written waits that gave up after 100 to 300 tries, half a second on any host, are one helper that waits by the clock (`tests/unit/helpers/until.js`). `guards.test.js` counts the fixed sleeps left (75) and lets none in.
 - **`scripts/ci/commit.sh`**: Semgrep on the added lines and the specs that read the source, run by devflow's commit gate. A spec the change does not edit, that fails in the suite and passes alone, is recorded as a flake and the gate goes on.
 - **The gate names the native tests that failed**; it looked for a format the runner no longer prints. The translation duplicate check takes 0.3 s instead of 21.
 

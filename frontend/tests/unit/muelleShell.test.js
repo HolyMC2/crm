@@ -162,6 +162,7 @@ import {
 import { agendaShortcuts } from '@/composables/useAgenda'
 import { useRecordActions } from '@/composables/recordActions'
 import { PALETTE_DEBOUNCE_MS, bootScope } from '@/vendor/muelle-shell/contracts'
+import { quiet, until } from './helpers/until.js'
 
 function boot(overrides = {}) {
   return {
@@ -562,10 +563,9 @@ describe('module registry', () => {
       }),
     )
     await mount('/archivos')
-    expect(await until(() => document.querySelector('[role="alert"]'))).toBe(
-      null,
-    )
-    expect(document.body.textContent).toContain('page')
+    await until(() => document.body.textContent.includes('page'))
+    await quiet()
+    expect(document.querySelector('[role="alert"]')).toBe(null)
     expect(
       document.querySelector(
         'a[href$="/archivos"], [data-module="archivos"]',
@@ -2297,16 +2297,6 @@ function phoneScroller({ client, scroll }) {
   }
 }
 
-async function until(find, tries = 200) {
-  for (let i = 0; i < tries; i++) {
-    await Promise.resolve()
-    await nextTick()
-    const found = find()
-    if (found) return found
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
-  return find()
-}
 // Más folds its settings block: open it before reaching for a setting.
 async function openMoreSettings() {
   const fold = await until(() =>
@@ -3019,7 +3009,8 @@ describe('Avisos in the shell', () => {
     })
     state.mobile.value = false
     await mount('/deals')
-    await until(() => false, 40)
+    await until(() => root.textContent.includes('page'))
+    await quiet()
     expect(root.querySelector('button[aria-label^="Avisos"]')).toBeNull()
   })
 
@@ -5627,7 +5618,7 @@ describe('a link to nowhere', () => {
     const pane = await until(() =>
       root.querySelector('[data-testid="refusal"]'),
     )
-    for (let i = 0; i < 20; i++) await until(() => false, 1)
+    await quiet()
     expect(bootCalls()).toHaveLength(1)
     // The boot did not load: Gastos did not open, which is no denial, and
     // with nowhere else to go «Reintentar» is the one filled button.

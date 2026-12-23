@@ -1631,6 +1631,8 @@ describe('comprasRegistros', () => {
         rows: [{ compra: 'MP-9', monto: 120, concepto: 'Funda A05' }],
         has_more: false,
       }
+      // the line shows at the tap, before the request it stands for has gone
+      await vi.waitFor(() => expect(sent('apply')).toHaveLength(1))
       release({ receipt: 'Se trajeron 1 compras.' })
       await vi.waitFor(() => expect(root.textContent).toContain('Funda A05'))
       expect(line()).toBeNull()
