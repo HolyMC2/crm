@@ -1,12 +1,17 @@
 // A spoken message in the conversation (useAssistant.sendVoice): the note shows at once,
 // its words take its place, a failure gives the note back, and the answer may be read aloud.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h } from 'vue'
+
+const begun = vi.hoisted(() => [])
 
 const read = vi.hoisted(() => vi.fn())
 vi.mock('frappe-ui', () => ({
   call: vi.fn(async (method) =>
     method.endsWith('.status')
-      ? { enabled: true, chat_id: 'desk:ana', voice: { enabled: true } }
+      ? method.includes('voice_api')
+        ? { enabled: true, max_seconds: 60 }
+        : { enabled: true, chat_id: 'desk:ana', voice: { enabled: true } }
       : [],
   ),
 }))
@@ -15,6 +20,14 @@ vi.mock('@/components/assistant/readAloud', async (original) => ({
   readAloud: read,
 }))
 
+vi.mock('@/components/assistant/voiceNote', async (original) => ({
+  ...(await original()),
+  startNote: (options) => begun.push(options),
+}))
+
+const { default: AssistantMic } = await import(
+  '@/components/assistant/AssistantMic.vue'
+)
 const store = await import('@/components/assistant/useAssistant')
 const { setAnswersAloud } = await import('@/components/assistant/readAloud')
 const { assistant, onMessage, send, sendVoice } = store
@@ -35,6 +48,54 @@ beforeEach(() => {
   )
 })
 afterEach(() => vi.unstubAllGlobals())
+
+describe('the composer’s microphone', () => {
+  let app, root
+  const start = async (status, draft = '') => {
+    vi.stubGlobal('MediaRecorder', class {})
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn() },
+    })
+    assistant.status = status
+    assistant.draft = draft
+    const heard = []
+    root = document.createElement('div')
+    app = createApp({
+      render: () => h(AssistantMic, { onText: (text) => heard.push(text) }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-testid=assistant-mic]')).toBeTruthy(),
+    )
+    root.querySelector('button').click()
+    const { deliver } = begun.at(-1)
+    return { wrong: await deliver(note(), { ms: 900 }), heard }
+  }
+  afterEach(() => app.unmount())
+
+  it('sends what was said when nothing is written', async () => {
+    answer = { ok: true, text: 'cuánto vendí hoy' }
+    const { heard } = await start({ enabled: true, voice: { enabled: true } })
+    expect([posted.at(-1)[0], heard]).toEqual(['say', []])
+  })
+
+  it('joins the words to what is already written', async () => {
+    answer = { ok: true, text: 'con marco' }
+    const { heard } = await start(
+      { enabled: true, voice: { enabled: true } },
+      'Pantalla A05',
+    )
+    expect([posted.at(-1)[0], heard]).toEqual(['transcribe', ['con marco']])
+  })
+
+  it('on a server from before, the words wait in the box', async () => {
+    answer = { ok: true, text: 'hola' }
+    const { heard } = await start({ enabled: true })
+    expect([posted.at(-1)[0], heard]).toEqual(['transcribe', ['hola']])
+  })
+})
 
 const note = () => new Blob(['voz'], { type: 'audio/mp4' })
 const mine = () => assistant.messages.filter((m) => m.role === 'user')

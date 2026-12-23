@@ -22,22 +22,37 @@
   </button>
 </template>
 <script setup>
-import { computed } from 'vue'
+import { call } from 'frappe-ui'
+import { computed, onMounted, ref } from 'vue'
 import { assistant, hearNote, sendVoice } from './useAssistant'
 import { primeSound } from './readAloud'
 import { holdToTalk, recordable, startNote, voice } from './voiceNote'
 
 const emit = defineEmits(['text'])
-const on = computed(() => assistant.status?.voice?.enabled && recordable())
+// A server from before this button says it hears only when asked, and hears a
+// note into the box: the words are read and sent by hand, as before.
+const older = ref(null)
+onMounted(async () => {
+  if (assistant.status?.voice || !recordable()) return
+  older.value = await call('doco.docoutils.assistant.voice_api.status').catch(
+    () => null,
+  )
+})
+const shop = computed(() => assistant.status?.voice || older.value)
+const on = computed(() => shop.value?.enabled && recordable())
 const recording = computed(() => ['recording', 'locked'].includes(voice.state))
 
 function note() {
   primeSound()
-  return { deliver, maxSeconds: assistant.status?.voice?.max_seconds }
+  return { deliver, maxSeconds: shop.value?.max_seconds }
 }
 async function deliver(blob, about) {
   // half a message or files waiting: the words go beside them
-  if (!assistant.draft.trim() && !assistant.attachments.length)
+  if (
+    assistant.status?.voice &&
+    !assistant.draft.trim() &&
+    !assistant.attachments.length
+  )
     return sendVoice(blob, about)
   const { text, wrong } = await hearNote(blob)
   if (text) emit('text', text)
