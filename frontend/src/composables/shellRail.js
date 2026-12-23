@@ -1,4 +1,5 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { call } from 'frappe-ui'
 import { shellBoot } from '@/composables/muelleShell'
 import { isWide } from '@/composables/breakpoint'
@@ -120,6 +121,27 @@ export function refreshRailCounts({ force = false } = {}) {
   return countsLoading
 }
 
+export const RAIL_COUNTS_EVERY_MS = 120000
+
+/** The shell's one read of the counts, for the rail, the bar and Más: at once, when the worker comes back to the window or moves to another page, and every two minutes while it is in view. The shell calls it once; the bars only show `railCounts`, so one that comes and goes (the keyboard hides the phone's) asks nothing. */
+export function useRailCountsPoll() {
+  const route = useRoute()
+  let timer = 0
+  const again = () => refreshRailCounts()
+  onMounted(() => {
+    refreshRailCounts({ force: true })
+    window.addEventListener('focus', again)
+    timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshRailCounts()
+    }, RAIL_COUNTS_EVERY_MS)
+  })
+  onBeforeUnmount(() => {
+    window.removeEventListener('focus', again)
+    window.clearInterval(timer)
+  })
+  watch(() => route.path, again)
+}
+
 /** A module's count: the fresh read first, else what the boot said (Equipo's badge). `null` when nothing waits. */
 export function moduleCount(module, counts = railCounts.value) {
   const found = counts[module?.key] ?? module?.badge
@@ -130,6 +152,17 @@ export function moduleCount(module, counts = railCounts.value) {
     text: count > 99 ? '99+' : String(count),
     urgent: !!(typeof found === 'object' && found?.urgent),
   }
+}
+
+/** The classes of a count beside its icon, one look everywhere: the shop's accent, red only when something in it is overdue. `ring` cuts it out of the icon it touches. */
+export function countBadge(found, { ring = false } = {}) {
+  return [
+    'num pointer-events-none h-[18px] min-w-[18px] flex-none rounded-full px-1 text-center text-[11px] font-semibold leading-[18px]',
+    ring ? 'ring-2 ring-[var(--surface-base)]' : '',
+    found?.urgent
+      ? 'bg-surface-red-7 text-white'
+      : 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]',
+  ]
 }
 
 /** Tests: start from a clean slate. */

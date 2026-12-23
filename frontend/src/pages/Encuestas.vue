@@ -216,7 +216,12 @@
           type="select"
           :aria-label="__('List', null, 'Encuestas')"
           :model-value="view"
-          :options="entries.map((e) => ({ label: e.label, value: e.value }))"
+          :options="
+            entries.map((e) => ({
+              label: e.count ? `${e.label} (${e.count})` : e.label,
+              value: e.value,
+            }))
+          "
           @update:model-value="selectView"
         />
         <FormControl
@@ -502,14 +507,14 @@ let searchTimer = 0
 
 function countLabel(value) {
   const count = counts.value[value]
-  if (count === undefined) return ''
-  return count > countCap.value ? ` (${countCap.value}+)` : ` (${count})`
+  if (count === undefined || value === 'todas') return undefined
+  return count > countCap.value ? `${countCap.value}+` : String(count)
 }
 const entries = computed(() =>
   VIEWS.map((v) => ({
     ...v,
-    label:
-      viewLabel(v.value) + (v.value === 'todas' ? '' : countLabel(v.value)),
+    label: viewLabel(v.value),
+    count: countLabel(v.value),
   })),
 )
 const guard = computed(() =>

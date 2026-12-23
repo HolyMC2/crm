@@ -4,16 +4,27 @@ import {
   moduleEnabled,
 } from '@/vendor/muelle-shell/contracts'
 import { hasApp } from '@/utils/crmCapabilities'
+import {
+  canManageBusiness,
+  settingsDoor,
+} from '@/components/shell/settingsDoors'
 import { FISCAL_MX_APP } from '@/utils/shellLayout'
 import { shopUses } from '@/utils/shopUses'
 
-/** Whether this user can open owner/admin business configuration screens. */
-export function canManageBusiness(boot) {
-  return Boolean(
-    boot?.user?.is_admin === true ||
-      boot?.user?.nav_role === 'dueno' ||
-      boot?.user?.arranges_team === true,
-  )
+export { canManageBusiness }
+
+/** A settings page as the palette finds it: the shell's one door (settingsDoors.js) plus the words people type for it. */
+const settingsPlace = (id, key, keywords) => {
+  const door = settingsDoor(key)
+  return Object.freeze({
+    id,
+    door,
+    icon: door.icon,
+    keywords,
+    ...(door.to ? { href: door.to } : {}),
+    ...(door.desk ? { desk: door.desk } : {}),
+    ...(door.action ? { action: door.action } : {}),
+  })
 }
 
 /** Static native ERP, Accounting, Business Settings and Onboarding places. */
@@ -203,15 +214,11 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     keywords:
       'manufactura produccion piso ordenes trabajo fabricacion bom taller planta manufacturing',
   }),
-  Object.freeze({
-    id: 'negocio.ajustes',
-    title: 'Ajustes del negocio',
-    href: '/negocio',
-    icon: 'lucide-sliders-horizontal',
-    businessAdmin: true,
-    keywords:
-      'ajustes negocio configuracion preferencias switches opciones tienda settings',
-  }),
+  settingsPlace(
+    'negocio.ajustes',
+    'negocio',
+    'ajustes negocio configuracion preferencias switches opciones tienda settings',
+  ),
   Object.freeze({
     id: 'negocio.modulos',
     title: 'Negocio › Módulos por giro',
@@ -239,33 +246,21 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     keywords:
       'terminales pago clip point mercado pago lector tarjeta cobro pinpad pos',
   }),
-  Object.freeze({
-    id: 'negocio.avisos',
-    title: 'Negocio › Avisos del equipo',
-    href: '/negocio/avisos',
-    icon: 'lucide-bell',
-    businessAdmin: true,
-    keywords:
-      'avisos equipo notificaciones entrega canales whatsapp telegram push alertas',
-  }),
-  Object.freeze({
-    id: 'negocio.tiendas',
-    title: 'Tiendas',
-    href: '/tiendas',
-    icon: 'lucide-store',
-    businessAdmin: true,
-    keywords:
-      'tiendas sucursales locales puntos venta encargados almacenes branches stores',
-  }),
-  Object.freeze({
-    id: 'negocio.disparadores',
-    title: 'Disparadores',
-    href: '/disparadores',
-    icon: 'lucide-zap',
-    businessAdmin: true,
-    keywords:
-      'disparadores automatizaciones reglas eventos avisos triggers workflows',
-  }),
+  settingsPlace(
+    'negocio.avisos',
+    'avisos-equipo',
+    'avisos equipo notificaciones entrega canales whatsapp telegram push alertas negocio',
+  ),
+  settingsPlace(
+    'negocio.tiendas',
+    'tiendas',
+    'tiendas sucursales locales puntos venta encargados almacenes branches stores',
+  ),
+  settingsPlace(
+    'negocio.disparadores',
+    'disparadores',
+    'disparadores automatizaciones reglas eventos avisos triggers workflows',
+  ),
   Object.freeze({
     id: 'automatizaciones.webhooks',
     title: 'Disparadores › Webhooks',
@@ -275,52 +270,41 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     keywords:
       'webhooks avisar otro sistema enviar eventos url firma automatizacion desarrolladores',
   }),
-  Object.freeze({
-    id: 'asistente.herramientas',
-    title: 'Herramientas del asistente',
-    href: '/asistente/herramientas',
-    icon: 'lucide-sliders-horizontal',
-    businessAdmin: true,
-    keywords:
-      'asistente herramientas muelle ia bot limites permisos acciones tools',
-  }),
-  Object.freeze({
-    id: 'asistente.avisos',
-    title: 'Avisos del asistente',
-    href: '/asistente/avisos',
-    icon: 'lucide-bell-ring',
-    businessAdmin: true,
-    keywords:
-      'asistente avisos ronda resumen manana notificaciones muelle alertas',
-  }),
-  Object.freeze({
-    id: 'asistente.clientes',
-    title: 'Asistente para clientes',
-    href: '/asistente/clientes',
-    icon: 'lucide-messages-square',
-    businessAdmin: true,
-    keywords:
-      'asistente clientes bot canales whatsapp respuestas atencion automatizada',
-  }),
-  Object.freeze({
-    id: 'negocio.impresion',
-    title: 'Formatos de impresión',
-    href: '/impresion',
-    icon: 'lucide-file-text',
-    adminOnly: true,
-    keywords:
-      'impresion formatos imprimir ticket factura pdf plantilla print format',
-  }),
-  Object.freeze({
-    id: 'negocio.scripts',
-    title: 'Scripts',
-    href: '/scripts',
-    icon: 'lucide-code',
-    adminOnly: true,
-    desktopOnly: true,
-    keywords:
-      'scripts codigo cliente servidor campos personalizados automatizacion',
-  }),
+  settingsPlace(
+    'asistente.herramientas',
+    'herramientas',
+    'asistente herramientas muelle ia bot limites permisos acciones tools',
+  ),
+  settingsPlace(
+    'asistente.avisos',
+    'avisos-asistente',
+    'asistente avisos ronda resumen manana notificaciones muelle alertas',
+  ),
+  settingsPlace(
+    'asistente.clientes',
+    'asistente-clientes',
+    'asistente clientes bot canales whatsapp respuestas atencion automatizada',
+  ),
+  settingsPlace(
+    'negocio.impresion',
+    'impresion',
+    'impresion formatos imprimir ticket factura pdf plantilla print format',
+  ),
+  settingsPlace(
+    'negocio.scripts',
+    'scripts',
+    'scripts codigo cliente servidor campos personalizados automatizacion',
+  ),
+  settingsPlace(
+    'negocio.ventas',
+    'ventas',
+    'ajustes ventas configuracion crm etapas tratos correo settings',
+  ),
+  settingsPlace(
+    'negocio.administracion',
+    'administracion',
+    'administracion escritorio desk erpnext frappe sistema admin',
+  ),
   Object.freeze({
     id: 'empezar.negocio',
     title: 'Configurar tu negocio',
@@ -334,7 +318,10 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
 ])
 
 const BY_HREF = new Map(
-  NATIVE_PALETTE_PLACES.map((entry) => [entry.href, entry]),
+  NATIVE_PALETTE_PLACES.filter((entry) => entry.href).map((entry) => [
+    entry.href,
+    entry,
+  ]),
 )
 
 function foldPaletteText(value) {
@@ -388,6 +375,7 @@ export function nativePlaceScore(item, query) {
 /** Whether a single native place entry is accessible under the given shell boot. */
 export function nativePlaceAllowed(entry, boot) {
   if (!entry || !boot) return false
+  if (entry.door) return entry.door.allowed(boot)
   if (entry.module) {
     if (entry.capability) {
       if (!can(boot, entry.module, entry.capability)) return false
@@ -397,7 +385,6 @@ export function nativePlaceAllowed(entry, boot) {
   }
   if (entry.app && !hasApp(entry.app)) return false
   if (entry.uses && !shopUses(boot, ...entry.uses)) return false
-  if (entry.adminOnly && boot?.user?.is_admin !== true) return false
   if (entry.businessAdmin && !canManageBusiness(boot)) return false
   return true
 }
@@ -414,15 +401,20 @@ export function nativePlaces(boot) {
   const items = []
   for (const entry of NATIVE_PALETTE_PLACES) {
     if (!nativePlaceAllowed(entry, boot)) continue
+    // A door that does not fit this screen (Scripts, the Desk) is not offered.
+    if (entry.door?.fits && !entry.door.fits()) continue
     items.push({
       id: entry.id,
       group: 'ir_a',
-      title: entry.title,
+      title: entry.door ? entry.door.label() : entry.title,
       keywords: entry.keywords,
       icon: entry.icon,
-      href: entry.href,
-      ...(entry.desktopOnly ? { desktopOnly: true } : {}),
-      nativePlace: true,
+      ...(entry.href ? { href: entry.href } : {}),
+      ...(entry.desk ? { desk: entry.desk } : {}),
+      ...(entry.action ? { action: entry.action } : {}),
+      // Only a page of the shell outranks the rest: «ventas» leads with Ventas,
+      // not with its settings.
+      ...(entry.href ? { nativePlace: true } : {}),
     })
   }
   return items

@@ -35,7 +35,9 @@
         />
         <span class="lucide-menu relative size-5" />
       </span>
-      <span class="block max-w-full truncate px-px tracking-tight">Más</span>
+      <span class="block max-w-full truncate px-px tracking-tight">{{
+        __('More')
+      }}</span>
     </span>
   </div>
   <div

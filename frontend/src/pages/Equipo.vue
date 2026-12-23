@@ -45,7 +45,7 @@
               @change="selectSegment($event.target.value)"
             >
               <option v-for="e in entries" :key="e.value" :value="e.value">
-                {{ e.label }}
+                {{ e.count ? `${e.label} (${e.count})` : e.label }}
               </option>
             </select>
             <p v-if="subtitle" class="text-sm leading-snug text-ink-gray-6">
@@ -474,11 +474,11 @@ onBeforeUnmount(disposeSeatStep)
 const entries = computed(() =>
   segmentsFor(Boolean(caps.value.hr)).map((s) => ({
     ...s,
-    label:
-      segmentLabel(s.value) +
-      (counts.value[s.value] !== undefined
-        ? ` (${counts.value[s.value]})`
-        : ''),
+    label: segmentLabel(s.value),
+    count:
+      counts.value[s.value] !== undefined
+        ? String(counts.value[s.value])
+        : undefined,
   })),
 )
 const guard = computed(() =>

@@ -14,22 +14,13 @@
   >
     <template v-if="team || phone" #header>
       <template v-if="team">
-        <label for="layout-class" class="sr-only">{{ __('Puesto') }}</label>
-        <select
-          id="layout-class"
+        <Field
           v-model="teamState.klass.value"
-          class="h-11 w-full rounded-6 border-0 bg-surface-gray-2 pl-3 pr-8 text-base"
+          type="select"
+          :label="__('Puesto')"
+          :options="classes"
           data-testid="layout-class"
-        >
-          <option
-            v-for="(label, key) in NAV_CLASS_LABELS"
-            :key="key"
-            :value="key"
-          >
-            {{ label
-            }}{{ teamState.layouts.value[key] ? '' : ` · ${__('suggested')}` }}
-          </option>
-        </select>
+        />
       </template>
       <ShellPreview
         v-if="phone && !loadError"
@@ -111,21 +102,10 @@
         <section aria-labelledby="layout-more">
           <h3
             id="layout-more"
-            class="pb-1 text-sm font-semibold text-ink-gray-7"
+            class="pb-2 text-sm font-semibold text-ink-gray-7"
           >
             {{ __('In Más') }}
           </h3>
-          <p class="pb-2 text-sm text-ink-gray-6">
-            {{
-              team
-                ? __(
-                    'Hiding does not take access away: change the puesto in Equipo for that.',
-                  )
-                : __(
-                    'Hidden places still open from Más > Hidden and from the search.',
-                  )
-            }}
-          </p>
           <ArrangeList
             v-model:keys="more"
             list="more"
@@ -182,7 +162,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { Button, toast } from 'frappe-ui'
-import { BottomSheet } from '@/components/ui'
+import { BottomSheet, Field } from '@/components/ui'
 import { isMobile } from '@/composables/breakpoint'
 import {
   layoutSheet,
@@ -257,6 +237,14 @@ const morePlaces = computed(() =>
 // Mine: what the shell shows now. Team: the owner's layout for the chosen
 // class, else what the contracts defaults give that class.
 const teamState = useTeamLayouts()
+const classes = computed(() =>
+  Object.entries(NAV_CLASS_LABELS).map(([value, label]) => ({
+    value,
+    label: teamState.layouts.value[value]
+      ? label
+      : `${label} · ${__('suggested')}`,
+  })),
+)
 const loadError = computed(() => (team.value ? teamState.loadError.value : ''))
 function fillTeam() {
   fill(
@@ -284,7 +272,7 @@ const subtitle = computed(() =>
     ? __(
         'How each puesto starts. People only see what their permissions open, and can arrange their own.',
       )
-    : __('Keep what you use a tap away.'),
+    : '',
 )
 
 function without(key) {

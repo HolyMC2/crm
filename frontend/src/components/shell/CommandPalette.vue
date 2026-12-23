@@ -195,7 +195,11 @@ import {
   pushRecent,
   safeReturn,
 } from '@/vendor/muelle-shell/contracts'
-import { moduleKeyFor, shellModules } from '@/composables/muelleShell'
+import {
+  moduleKeyFor,
+  openSalesSettings,
+  shellModules,
+} from '@/composables/muelleShell'
 import { scanPickHref, siblingHref } from '@/composables/shellRail'
 import {
   createShellProviders,
@@ -449,6 +453,9 @@ function choose(item) {
   if (item.action === 'camera') nextTick(() => openCamera())
   // «Escanear un código»: the shell's scanner opens over this screen.
   if (item.action === 'scan') nextTick(() => openScan())
+  // «Ajustes de Ventas» opens over Ventas (settingsDoors.js).
+  if (item.action === 'sales-settings')
+    nextTick(() => openSalesSettings(router))
   // In-app help & manual sheet.
   if (item.action === 'help') nextTick(() => openHelpSheet())
   // Support actions from docoSupport (report a problem, my reports).

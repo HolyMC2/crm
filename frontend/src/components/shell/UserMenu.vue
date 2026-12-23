@@ -14,17 +14,11 @@
       data-testid="rail-account"
       @click="toggle"
     >
-      <span
-        class="flex size-8 flex-none items-center justify-center overflow-hidden rounded-full bg-surface-gray-3 text-xs font-semibold text-ink-gray-8"
-      >
-        <img
-          v-if="user.image"
-          :src="user.image"
-          alt=""
-          class="size-full object-cover"
-        />
-        <span v-else>{{ initials }}</span>
-      </span>
+      <PersonAvatar
+        :name="user.full_name || user.name || ''"
+        :image="user.image || ''"
+        size="sm"
+      />
       <span v-if="expanded" class="min-w-0 flex-1" aria-hidden="true">
         <span class="block truncate text-sm font-medium text-ink-gray-9">{{
           user.full_name || user.name
@@ -37,50 +31,48 @@
       </span>
     </button>
     <div v-if="open" class="fixed inset-0 z-40" @click="open = false" />
-    <!-- It grows from the account row at the rail's foot. -->
+    <!-- It grows from the account row at the rail's foot. Whoever runs the
+         shop gets a second column: every settings page one click away. -->
     <Transition name="pop">
       <div
         v-if="open"
         ref="menu"
         role="menu"
-        class="fixed bottom-3 z-50 w-64 origin-bottom-left rounded-7 border border-outline-gray-2 bg-surface-base py-1.5 shadow-xl"
-        :style="{ left: `${railWidth + 4}px` }"
+        class="fixed bottom-3 z-50 flex max-h-[80dvh] origin-bottom-left overflow-y-auto rounded-7 border border-outline-gray-2 bg-surface-base shadow-xl"
+        :style="{
+          left: `${railWidth + 4}px`,
+          maxWidth: `calc(100vw - ${railWidth + 12}px)`,
+        }"
       >
-        <div class="border-b border-outline-gray-1 px-3.5 pb-2.5 pt-1.5">
-          <div class="truncate text-sm font-semibold">
-            {{ user.full_name || user.name }}
+        <div class="w-64 flex-none py-1.5">
+          <div class="px-3.5 pb-2.5 pt-1.5">
+            <div class="truncate text-sm font-semibold">
+              {{ user.full_name || user.name }}
+            </div>
+            <div v-if="user.puesto" class="truncate text-xs text-ink-gray-6">
+              {{ user.puesto }}
+            </div>
           </div>
-          <div v-if="user.puesto" class="truncate text-xs text-ink-gray-6">
-            {{ user.puesto }}
-          </div>
-        </div>
-        <!-- The person's own pages: everyone's profile, the owner's account. -->
-        <div class="border-b border-outline-gray-1 py-1">
+          <!-- The person's own pages: everyone's profile, the owner's account. -->
           <RouterLink
             role="menuitem"
             to="/perfil"
-            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm hover:bg-surface-gray-2"
+            :class="ITEM"
             data-testid="menu-perfil"
             @click="open = false"
           >
-            <span
-              class="lucide-user-round size-4 text-ink-gray-6"
-              aria-hidden="true"
-            />
+            <span :class="['lucide-user-round', ICON]" aria-hidden="true" />
             {{ __('My profile') }}
           </RouterLink>
           <RouterLink
             v-if="cuentaOpen"
             role="menuitem"
             to="/cuenta"
-            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm hover:bg-surface-gray-2"
+            :class="ITEM"
             data-testid="menu-cuenta"
             @click="open = false"
           >
-            <span
-              class="lucide-credit-card size-4 text-ink-gray-6"
-              aria-hidden="true"
-            />
+            <span :class="['lucide-credit-card', ICON]" aria-hidden="true" />
             <span class="min-w-0 flex-1">
               <span class="block">{{ __('My account') }}</span>
               <span
@@ -90,58 +82,37 @@
               >
             </span>
           </RouterLink>
-          <RouterLink
-            v-if="canManageBusiness"
-            role="menuitem"
-            to="/negocio"
-            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm hover:bg-surface-gray-2"
-            data-testid="menu-negocio"
-            @click="open = false"
-          >
-            <span
-              class="lucide-sliders-horizontal size-4 text-ink-gray-6"
-              aria-hidden="true"
-            />
-            {{ __('Business settings') }}
-          </RouterLink>
-        </div>
-        <div class="px-3.5 pb-1 pt-2 text-xs text-ink-gray-6">
-          {{ __('Theme') }}
-        </div>
-        <div
-          class="flex gap-1 px-2.5 pb-2"
-          role="group"
-          :aria-label="__('Theme')"
-        >
-          <button
-            v-for="choice in THEME_CHOICES"
-            :key="choice.value"
-            role="menuitemradio"
-            :aria-checked="theme === choice.value"
-            class="flex flex-1 flex-col items-center gap-1 rounded-6 py-1.5 text-xs"
-            :class="
-              theme === choice.value
-                ? 'bg-surface-gray-3 font-semibold text-ink-gray-9'
-                : 'text-ink-gray-7 hover:bg-surface-gray-2'
-            "
-            @click="setTheme(choice.value)"
-          >
-            <span :class="[choice.icon, 'size-4']" aria-hidden="true" />
-            {{ __(choice.label) }}
-          </button>
-        </div>
-        <div class="border-t border-outline-gray-1 py-1">
+          <div class="flex items-center gap-2.5 py-0.5 pl-3.5 pr-2 text-sm">
+            <span :class="['lucide-palette', ICON]" aria-hidden="true" />
+            <span class="flex-1" aria-hidden="true">{{ __('Theme') }}</span>
+            <div class="flex gap-0.5" role="group" :aria-label="__('Theme')">
+              <button
+                v-for="choice in THEME_CHOICES"
+                :key="choice.value"
+                role="menuitemradio"
+                :aria-checked="theme === choice.value"
+                :aria-label="__(choice.label)"
+                :title="__(choice.label)"
+                class="press flex size-8 items-center justify-center rounded-full"
+                :class="
+                  theme === choice.value
+                    ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+                    : 'text-ink-gray-7'
+                "
+                @click="setTheme(choice.value)"
+              >
+                <span :class="[choice.icon, 'size-4']" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
           <button
             role="menuitem"
-            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-surface-gray-2"
+            :class="ITEM"
             data-testid="menu-shortcuts"
             :aria-keyshortcuts="ariaKeys('alt+h')"
             @click="showShortcuts"
           >
-            <span
-              class="lucide-keyboard size-4 text-ink-gray-6"
-              aria-hidden="true"
-            />
+            <span :class="['lucide-keyboard', ICON]" aria-hidden="true" />
             <span class="flex-1">{{ shellT('Keyboard shortcuts') }}</span>
             <kbd
               class="rounded-4 border border-outline-gray-2 px-1 font-sans text-xs text-ink-gray-6"
@@ -150,64 +121,48 @@
           </button>
           <button
             role="menuitem"
-            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-surface-gray-2"
+            :class="ITEM"
             data-testid="menu-help"
             @pointerenter="loadHelpSheet"
             @focus="loadHelpSheet"
             @click="openHelp"
           >
-            <span
-              class="lucide-circle-help size-4 text-ink-gray-6"
-              aria-hidden="true"
-            />
+            <span :class="['lucide-circle-help', ICON]" aria-hidden="true" />
             {{ __('Help & support') }}
-          </button>
-          <button
-            v-if="ventas"
-            role="menuitem"
-            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-surface-gray-2"
-            @click="openSettings"
-          >
-            <span
-              class="lucide-settings size-4 text-ink-gray-6"
-              aria-hidden="true"
-            />
-            {{ __('Ventas settings') }}
           </button>
           <button
             v-if="installAvailable"
             role="menuitem"
-            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm hover:bg-surface-gray-2"
+            :class="ITEM"
             @click="install"
           >
-            <span
-              class="lucide-download size-4 text-ink-gray-6"
-              aria-hidden="true"
-            />
+            <span :class="['lucide-download', ICON]" aria-hidden="true" />
             {{ __('Install app') }}
           </button>
-          <a
-            v-if="user.is_admin"
-            role="menuitem"
-            href="/desk"
-            target="_blank"
-            rel="noopener"
-            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm hover:bg-surface-gray-2"
-          >
-            <span
-              class="lucide-layout-grid size-4 text-ink-gray-6"
-              aria-hidden="true"
-            />
-            {{ __('Administration') }}
-          </a>
+          <!-- A door or two (a seller's) stay in the one column. -->
+          <SettingsDoors
+            v-if="!beside"
+            v-bind="DOORS"
+            :doors="doors"
+            @done="open = false"
+          />
           <button
             role="menuitem"
-            class="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-ink-red-8 hover:bg-surface-red-1"
+            :class="[ITEM, 'text-ink-red-8']"
             @click="signOut"
           >
             <span class="lucide-log-out size-4" aria-hidden="true" />
             {{ __('Sign out') }}
           </button>
+        </div>
+        <div
+          v-if="beside"
+          role="group"
+          class="w-60 min-w-0 border-l border-outline-gray-1 py-1.5"
+          :aria-label="__('Settings')"
+          data-testid="menu-settings"
+        >
+          <SettingsDoors v-bind="DOORS" :doors="doors" @done="open = false" />
         </div>
       </div>
     </Transition>
@@ -215,14 +170,16 @@
 </template>
 <script setup>
 import { computed, nextTick, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { sessionStore } from '@/stores/session'
-import { openSalesSettings, shellBoot } from '@/composables/muelleShell'
+import { shellBoot } from '@/composables/muelleShell'
 import { installApp, installAvailable } from '@/composables/shellInstall'
 import { THEME_CHOICES, useShellTheme } from '@/composables/shellTheme'
 import { railWidth } from '@/composables/shellRail'
 import { cuentaLine, cuentaOpen } from './cuentaDoor'
 import { loadHelpSheet, openHelpSheet } from './helpDoor'
+import { settingsDoors } from './settingsDoors'
+import PersonAvatar from './PersonAvatar.vue'
+import SettingsDoors from './SettingsDoors.vue'
 import {
   ariaKeys,
   keyLabel,
@@ -232,24 +189,17 @@ import {
   useShellLayer,
 } from '@/composables/shellKeyboard'
 
-defineProps({ ventas: Boolean, expanded: Boolean })
-const router = useRouter()
+defineProps({ expanded: Boolean })
 const session = sessionStore()
 const { theme, setTheme } = useShellTheme()
 const open = ref(false)
 const trigger = ref(null)
 const menu = ref(null)
 const user = computed(() => shellBoot.value?.user || {})
-const canManageBusiness = computed(() =>
-  Boolean(user.value.is_admin || user.value.nav_role === 'dueno'),
-)
+// More than a few settings pages stand beside the person's own rows.
+const doors = computed(() => settingsDoors(shellBoot.value))
+const beside = computed(() => doors.value.length > 3)
 const planLine = computed(() => cuentaLine(shellBoot.value?.account))
-const initials = computed(() => {
-  const parts = String(user.value.full_name || user.value.name || '?')
-    .trim()
-    .split(/\s+/)
-  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?'
-})
 // Open, the first entry takes the focus and Tab stays in the menu; Esc from
 // anywhere closes it and returns to the account button.
 function toggle() {
@@ -270,10 +220,6 @@ useShellLayer(menu, {
     close()
   },
 })
-function openSettings() {
-  open.value = false
-  openSalesSettings(router)
-}
 // Esc in the sheet returns to the account button, the menu is gone by then.
 function showShortcuts() {
   open.value = false
@@ -291,4 +237,13 @@ function signOut() {
   open.value = false
   session.logout.submit()
 }
+
+const ITEM =
+  'state-layer flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm'
+const ICON = 'size-4 flex-none text-ink-gray-6'
+const DOORS = Object.freeze({
+  itemClass: ITEM,
+  prefix: 'menu',
+  role: 'menuitem',
+})
 </script>

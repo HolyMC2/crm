@@ -98,6 +98,8 @@ vi.mock('@/utils/crmCapabilities', async (importOriginal) => {
 
 import '@/uiHost'
 import MuelleShell from '@/components/shell/MuelleShell.vue'
+import { avisosBadge } from '@/composables/useAvisos'
+import { keyboardOpen } from '@/composables/keyboard'
 import { mobileView } from '@/composables/mobileView'
 import { resetAppStripForTests } from '@/composables/appStrip'
 import {
@@ -674,6 +676,33 @@ describe('one frame for every route', () => {
     expect(reads()).toBe(1)
     window.dispatchEvent(new Event('focus'))
     await nextTick()
+    expect(reads()).toBe(1)
+  })
+
+  it('phone: the bar that comes back after the keyboard asks for no counts', async () => {
+    state.mobile.value = true
+    state.call.mockImplementation(async (method) => {
+      if (method === 'crm.api.shell.boot') return boot()
+      if (method === 'crm.api.shell.rail_counts')
+        return { ventas: { count: 3, urgent: false } }
+      return null
+    })
+    await mount('/contactos')
+    const bar = () => root.querySelector('nav[aria-label="Main navigation"]')
+    const reads = () =>
+      state.call.mock.calls.filter(
+        ([method]) => method === 'crm.api.shell.rail_counts',
+      ).length
+    expect(
+      await until(() => bar()?.querySelector('[data-bar-count]')),
+    ).toBeTruthy()
+    expect(reads()).toBe(1)
+    keyboardOpen.value = true
+    await nextTick()
+    expect(bar()).toBeNull()
+    keyboardOpen.value = false
+    await nextTick()
+    expect(bar().querySelector('[data-bar-count]').textContent).toBe('3')
     expect(reads()).toBe(1)
   })
 
@@ -2967,7 +2996,14 @@ describe('Avisos in the shell', () => {
       bar.querySelector('button[aria-label^="Avisos"]'),
     )
     expect(bell.getAttribute('aria-label')).toBe('Avisos, 3 to review')
-    expect(bell.textContent).toContain('3')
+    const count = [...bell.querySelectorAll('span')].at(-1)
+    expect(count.textContent).toBe('3')
+    // Waiting is the accent; red says something is overdue.
+    expect(count.className).toContain('bg-[var(--muelle-accent)]')
+    expect(count.className).not.toContain('red')
+    avisosBadge.value = { count: 3, urgent: true }
+    await nextTick()
+    expect(count.className).toContain('bg-surface-red-7')
   })
 
   it('no bell when the boot refuses Avisos', async () => {
@@ -4879,7 +4915,7 @@ describe('the bar and Más follow each worker (Personalizar, Barra por puesto)',
         (place) => place.dataset.previewPlace,
       )
     expect(places()).toEqual(['hoy', 'inventario', 'compras', 'productos'])
-    expect(preview.textContent).toContain('Más')
+    expect(preview.textContent).toContain('More')
     row('productos').querySelector('[data-action="off-bar"]').click()
     await settle()
     expect(places()).toEqual(['hoy', 'inventario', 'compras'])
@@ -5185,6 +5221,95 @@ describe('Mi cuenta and Mi perfil from the shell', () => {
     expect(negocio).not.toBeNull()
     expect(negocio.getAttribute('href')).toBe('/negocio')
     expect(negocio.textContent).toContain('Business settings')
+  })
+
+  // The owner's settings pages, and an administrator's own two.
+  const OWNER_PAGES = [
+    '/negocio',
+    '/tiendas',
+    '/disparadores',
+    '/negocio/avisos',
+    '/asistente/herramientas',
+    '/asistente/avisos',
+    '/asistente/clientes',
+  ]
+  const owner = (is_admin = false) =>
+    boot({
+      user: {
+        name: 'dueno@example.test',
+        full_name: 'Juan Carlos Pérez',
+        nav_role: 'dueno',
+        is_admin,
+      },
+    })
+  const pagesIn = (box) =>
+    [...box.querySelectorAll('a')].map((a) => a.getAttribute('href'))
+
+  it('desktop: every settings page is one click inside the account menu, no fold between', async () => {
+    state.mobile.value = false
+    serve(owner(true))
+    await mount('/contactos')
+    const account = root.querySelector('[aria-label="Account menu"]')
+    // The same two letters as every list: the first name and the last one.
+    expect(account.textContent.trim()).toMatch(/^JP/)
+    account.click()
+    await settle()
+    const column = document.querySelector('[data-testid="menu-settings"]')
+    expect(pagesIn(column).sort()).toEqual(
+      [...OWNER_PAGES, '/impresion', '/scripts', '/desk'].sort(),
+    )
+    expect(
+      column.querySelector('[data-testid="menu-ventas"]').textContent,
+    ).toContain('Ventas settings')
+  })
+
+  it('desktop: a seller’s one door stays in the person’s own column', async () => {
+    state.mobile.value = false
+    serve(cashier())
+    await mount('/contactos')
+    root.querySelector('[aria-label="Account menu"]').click()
+    await settle()
+    expect(document.querySelector('[data-testid="menu-settings"]')).toBeNull()
+    expect(document.querySelector('[data-testid="menu-ventas"]')).not.toBeNull()
+    expect(pagesIn(document.querySelector('[role="menu"]'))).toEqual([
+      '/perfil',
+    ])
+  })
+
+  it('phone: Más offers the owner the same pages, never the Desk or Scripts', async () => {
+    state.mobile.value = true
+    serve(owner(true))
+    await mount('/contactos')
+    root.querySelector('nav[aria-label="Main navigation"] > button').click()
+    await openMoreSettings()
+    const fold = await until(() => document.querySelector('#more-settings'))
+    const pages = pagesIn(fold)
+    for (const page of [...OWNER_PAGES, '/impresion'])
+      expect(pages).toContain(page)
+    expect(pages).not.toContain('/desk')
+    expect(pages).not.toContain('/scripts')
+  })
+
+  it('phone: Más opens on its places, under the name and the four shortcuts', async () => {
+    state.mobile.value = true
+    serve(owner())
+    await mount('/contactos')
+    root.querySelector('nav[aria-label="Main navigation"] > button').click()
+    const more = await until(() =>
+      document.querySelector('[data-shell-layer="more"]'),
+    )
+    await settle()
+    const stops = tabbables(more).map(
+      (el) => el.dataset.testid || el.getAttribute('href'),
+    )
+    const first = stops.findIndex(
+      (stop) => stop === '/correo' || stop === 'more-correo',
+    )
+    expect(stops.slice(0, 2)).toEqual(['more-customize', 'more-perfil'])
+    expect(first).toBeLessThan(6)
+    // No heading before the places: only Ventas' own lists keep their name.
+    expect(more.textContent).not.toContain('Modules')
+    expect(more.textContent).not.toContain('Other apps')
   })
 
   it('router redirects /configuracion to /negocio', () => {

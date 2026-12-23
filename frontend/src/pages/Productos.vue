@@ -1416,37 +1416,32 @@ let ticket = 0
 let searchTimer = 0
 let anchor = ''
 
-function countLabel(value) {
+function countText(value) {
   const count = counts.value[value]
   return count
-    ? `${viewLabel(value)} · ${formatNumber(count.count)}${count.more ? '+' : ''}`
-    : viewLabel(value)
+    ? `${formatNumber(count.count)}${count.more ? '+' : ''}`
+    : undefined
 }
 const entries = computed(() =>
   VIEWS.filter((v) => !v.inventory).map((v) => ({
     ...v,
-    label: countLabel(v.value),
+    label: viewLabel(v.value),
+    count: countText(v.value),
   })),
 )
 const inventoryEntries = computed(() =>
   VIEWS.filter((v) => v.inventory && caps.value?.views?.[v.value]).map((v) => ({
     ...v,
-    label: countLabel(v.value),
+    label: viewLabel(v.value),
+    count: countText(v.value),
   })),
 )
 const chips = computed(() => healthChips(summary.value))
 // Phone: the lists as one chip row, each with its count when known.
 const viewChips = computed(() =>
-  [...entries.value, ...inventoryEntries.value].map((entry) => {
-    const count = counts.value[entry.value]
-    return {
-      value: entry.value,
-      label: viewLabel(entry.value),
-      count: count
-        ? `${formatNumber(count.count)}${count.more ? '+' : ''}`
-        : undefined,
-    }
-  }),
+  [...entries.value, ...inventoryEntries.value].map(
+    ({ value, label, count }) => ({ value, label, count }),
+  ),
 )
 // What «Filtros» holds besides the list: the store, then the list's filters.
 const sheetCount = computed(

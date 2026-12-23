@@ -5513,7 +5513,11 @@ describe('productosPage', () => {
       })
       expect(last('health')).toMatchObject({ store: W, fresh: 0 })
       const text = root.textContent
-      expect(text).toContain('No bin · 3,830')
+      const queue = root.querySelector('aside [aria-current="page"]')
+      expect(queue.textContent).toContain('No bin')
+      expect(queue.querySelector('[data-entry-count]').textContent).toBe(
+        '3,830',
+      )
       expect(text).toMatch(/89[.,]1 % without a bin/)
       expect(text).toContain('4,299 products with stock')
       expect(text).toContain('Funda 1')

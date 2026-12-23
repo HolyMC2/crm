@@ -9,6 +9,8 @@ import {
   nativePlaces,
   searchNativePlaces,
 } from '@/utils/nativePlacesPalette'
+import { assistantOn } from '@/components/assistant/assistantDoor'
+import { SETTINGS_DOORS, settingsDoors } from '@/components/shell/settingsDoors'
 import { ACCOUNTANT_POWER_TOOLS } from '@/utils/shellLayout'
 import {
   createShellProviders,
@@ -27,8 +29,20 @@ vi.mock('@/utils/crmCapabilities', async (original) => ({
   ...(await original()),
   hasApp: (app) => apps.list.includes(app),
 }))
+const screen = vi.hoisted(() => ({ width: null }))
+vi.mock('@/composables/breakpoint', async () => {
+  const { computed, ref } = await import('vue')
+  screen.width = ref(1440)
+  return {
+    isMobile: computed(() => screen.width.value < 640),
+    isNarrow: computed(() => screen.width.value < 768),
+    isWide: computed(() => screen.width.value >= 1024),
+  }
+})
 beforeEach(() => {
   apps.list = ['erpnext_mexico_compliance']
+  screen.width.value = 1440
+  assistantOn.value = null
 })
 
 const EXPECTED_ROUTES = [
@@ -103,16 +117,27 @@ const fullOwnerBoot = ({ hr = true } = {}) => {
 }
 
 describe('nativePlacesPalette', () => {
-  it('indexes all 34 native and admin routes with unique ids, ir_a group and lucide icons', () => {
-    const routes = NATIVE_PALETTE_PLACES.map((entry) => entry.href)
+  it('indexes all 34 native and admin routes and the two doors that open otherwise, with unique ids, ir_a group and lucide icons', () => {
+    const routes = NATIVE_PALETTE_PLACES.map((entry) => entry.href).filter(
+      Boolean,
+    )
     expect(routes).toHaveLength(34)
     expect(new Set(routes)).toEqual(new Set(EXPECTED_ROUTES))
 
     const ids = NATIVE_PALETTE_PLACES.map((entry) => entry.id)
-    expect(new Set(ids).size).toBe(34)
+    expect(new Set(ids).size).toBe(36)
 
     const items = nativePlaces(fullOwnerBoot())
-    expect(items).toHaveLength(34)
+    expect(items).toHaveLength(36)
+    // Ventas' settings open over Ventas; the Desk is another page.
+    expect(
+      items
+        .filter((item) => !item.href)
+        .map(({ id, action, desk }) => [id, action, desk]),
+    ).toEqual([
+      ['negocio.ventas', 'sales-settings', undefined],
+      ['negocio.administracion', undefined, '/desk'],
+    ])
     for (const item of items) {
       expect(item.group).toBe('ir_a')
       expect(item.icon).toMatch(/^lucide-[a-z0-9-]+$/)
@@ -228,9 +253,10 @@ describe('nativePlacesPalette', () => {
       user: { is_admin: false, nav_role: 'vendedor' },
     })
     expect(canManageBusiness(sellerBoot)).toBe(false)
-    expect(nativePlaces(sellerBoot).map((item) => item.href)).toEqual([
-      '/ventas/suscripciones',
-      '/ventas/ciclo',
+    expect(nativePlaces(sellerBoot).map((item) => item.id)).toEqual([
+      'ventas.suscripciones',
+      'ventas.ciclo',
+      'negocio.ventas',
     ])
 
     const accountantBoot = makeBoot({
@@ -294,7 +320,9 @@ describe('nativePlacesPalette', () => {
       modules: [],
       user: { is_admin: true },
     })
-    expect(nativePlaces(adminWithoutHoy).map((i) => i.href)).toEqual([
+    const adminPlaces = nativePlaces(adminWithoutHoy)
+    expect(adminPlaces.at(-1).desk).toBe('/desk')
+    expect(adminPlaces.slice(0, -1).map((i) => i.href)).toEqual([
       '/negocio',
       '/negocio/modulos',
       '/negocio/integraciones',
@@ -309,6 +337,89 @@ describe('nativePlacesPalette', () => {
       '/impresion',
       '/scripts',
     ])
+  })
+
+  // One list of doors feeds Más, the account menu and ⌘K (settingsDoors.js).
+  describe('the settings doors', () => {
+    const OWNER = [
+      'negocio',
+      'tiendas',
+      'disparadores',
+      'avisos-equipo',
+      'herramientas',
+      'avisos-asistente',
+      'asistente-clientes',
+    ]
+    const doors = (boot) => settingsDoors(boot).map((door) => door.key)
+    const inPalette = (boot) => {
+      const shown = nativePlaces(boot).map((item) => item.id)
+      return NATIVE_PALETTE_PLACES.filter(
+        (entry) => entry.door && shown.includes(entry.id),
+      ).map((entry) => entry.door.key)
+    }
+
+    it('every door is in the palette', () => {
+      expect(
+        NATIVE_PALETTE_PLACES.filter((entry) => entry.door)
+          .map((entry) => entry.door.key)
+          .sort(),
+      ).toEqual(SETTINGS_DOORS.map((door) => door.key).sort())
+    })
+
+    it.each([
+      ['the owner’s class', { nav_role: 'dueno' }, [], false, OWNER],
+      [
+        'who arranges the team while their module names their bar',
+        { nav_role: 'inmobiliaria', arranges_team: true },
+        [],
+        false,
+        OWNER,
+      ],
+      [
+        'an administrator',
+        { is_admin: true },
+        ['ventas'],
+        false,
+        [...OWNER, 'impresion', 'ventas', 'scripts', 'administracion'],
+      ],
+      [
+        'a cashier with Ventas',
+        { nav_role: 'cajero' },
+        ['ventas'],
+        false,
+        ['ventas'],
+      ],
+      [
+        'a cashier with the assistant',
+        { nav_role: 'cajero' },
+        [],
+        true,
+        ['avisos-asistente'],
+      ],
+      ['a stock worker', { nav_role: 'almacen' }, [], false, []],
+    ])(
+      'for %s, the menus and ⌘K offer the same',
+      (_who, user, modules, assistant, expected) => {
+        assistantOn.value = assistant
+        const boot = makeBoot({ modules, user })
+        expect(doors(boot).sort()).toEqual([...expected].sort())
+        expect(inPalette(boot).sort()).toEqual([...expected].sort())
+      },
+    )
+
+    it('a phone never offers the Desk nor Scripts, a narrow window not Scripts', () => {
+      const admin = makeBoot({ user: { is_admin: true } })
+      screen.width.value = 412
+      for (const offered of [doors(admin), inPalette(admin)]) {
+        expect(offered).not.toContain('administracion')
+        expect(offered).not.toContain('scripts')
+      }
+      screen.width.value = 700
+      for (const offered of [doors(admin), inPalette(admin)]) {
+        expect(offered).toContain('administracion')
+        expect(offered).not.toContain('scripts')
+      }
+    })
   })
 
   it('supports optional capability checks via nativePlaceAllowed', () => {

@@ -1106,10 +1106,11 @@ function openFromNotice() {
 const entries = computed(() =>
   SEGMENTS.map((s) => ({
     ...s,
-    label:
+    label: segmentLabel(s.value),
+    count:
       counts.value[s.value] !== undefined
-        ? `${segmentLabel(s.value)} (${counts.value[s.value]})`
-        : segmentLabel(s.value),
+        ? String(counts.value[s.value])
+        : undefined,
   })),
 )
 const phoneEntries = computed(() =>

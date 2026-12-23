@@ -8,7 +8,7 @@
     :class="
       bar
         ? [
-            'size-7',
+            count ? 'h-7 gap-1 px-1.5' : 'size-7',
             active
               ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
               : 'text-ink-gray-7 hover:bg-surface-gray-2',
@@ -26,8 +26,10 @@
     />
     <span
       v-if="count"
-      class="num pointer-events-none absolute min-w-4 rounded-full bg-[var(--muelle-accent)] px-1 text-center text-[10px] font-semibold leading-4 text-[var(--muelle-accent-ink)]"
-      :class="bar ? '-right-1 -top-0.5' : 'right-0.5 top-0.5'"
+      :class="[
+        countBadge(null, { ring: !bar }),
+        bar ? '' : 'absolute -right-0.5 top-0.5',
+      ]"
       aria-hidden="true"
       data-testid="salas-door-count"
       >{{ count }}</span
@@ -37,6 +39,7 @@
 <script setup>
 import { computed, getCurrentInstance, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { countBadge } from '@/composables/shellRail'
 import { countLabel, salas, salasOn, startSalasLive } from '@/salas/live'
 
 defineProps({

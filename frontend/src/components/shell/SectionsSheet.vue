@@ -20,24 +20,14 @@
         data-testid="sections-mode"
       />
       <template v-if="team">
-        <label for="sections-class" class="sr-only">{{ __('Puesto') }}</label>
-        <select
-          id="sections-class"
+        <Field
           v-model="teamState.klass.value"
-          class="mt-2 h-11 w-full rounded-6 border-0 bg-surface-gray-2 pl-3 pr-8 text-base"
+          class="mt-2"
+          type="select"
+          :label="__('Puesto')"
+          :options="classes"
           data-testid="sections-class"
-        >
-          <option
-            v-for="(label, key) in NAV_CLASS_LABELS"
-            :key="key"
-            :value="key"
-          >
-            {{ label
-            }}{{
-              teamState.layouts.value[key] ? '' : ` · ${__('suggested order')}`
-            }}
-          </option>
-        </select>
+        />
       </template>
     </template>
 
@@ -72,13 +62,9 @@
         >
           {{ options.parts.rest }}
         </h3>
-        <p class="pb-2 text-sm text-ink-gray-6">
-          {{
-            options.hint ||
-            __(
-              'Hiding does not take access away: a hidden section still opens from the search.',
-            )
-          }}
+        <!-- Only where a hidden section is not in the search. -->
+        <p v-if="options.hint" class="pb-2 text-sm text-ink-gray-6">
+          {{ options.hint }}
         </p>
         <ArrangeList
           v-model:keys="rest"
@@ -131,7 +117,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { Button, toast } from 'frappe-ui'
-import { BottomSheet, Segmented } from '@/components/ui'
+import { BottomSheet, Field, Segmented } from '@/components/ui'
 import {
   loadShell,
   moduleLayout,
@@ -185,6 +171,14 @@ function fill(layout) {
 fill(mine.value)
 
 const teamState = useTeamLayouts(props.options.module)
+const classes = computed(() =>
+  Object.entries(NAV_CLASS_LABELS).map(([value, label]) => ({
+    value,
+    label: teamState.layouts.value[value]
+      ? label
+      : `${label} · ${__('suggested order')}`,
+  })),
+)
 const loadError = computed(() => (team.value ? teamState.loadError.value : ''))
 const fillTeam = () =>
   fill(teamState.layouts.value[teamState.klass.value] || null)
@@ -207,7 +201,7 @@ const subtitle = computed(() =>
     ? __('How each puesto finds {0}. People can still arrange their own.', [
         props.options.title,
       ])
-    : __('Put first what you open most.'),
+    : '',
 )
 
 function without(key) {

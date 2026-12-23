@@ -2,6 +2,17 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-23 — The settings pages have a door on a computer, and Más opens on its places (lane shell-mas-y-carriles; not deployed)
+
+- **On a computer:** the account menu shows whoever runs the shop a second column with Tiendas, Formatos de impresión, Disparadores, Avisos del equipo and the assistant's three pages: two clicks. Before, only ⌘K reached them. A seller's menu keeps one column.
+- **One list of doors** (`components/shell/settingsDoors.js`) feeds Más, the account menu and ⌘K. Nobody opens a page they could not open before. ⌘K also finds «Ajustes de Ventas» and «Administración».
+- **«Tiendas» says Tiendas:** Más, Ajustes del negocio and the page's own title read «Almacén», another app's word for «Stores».
+- **Más on the phone:** the name, four shortcuts, then the places. Four rows of places show where two did. «Personalizar» is the icon beside the name.
+- **Counts:** beside their icon in the shop's accent, red only when something is overdue, the bell included. One read serves the rail, the bar and Más; closing the keyboard no longer asks again.
+- **Section lists** (Productos, Equipo, Cobranza, Garantías, Encuestas, Manual): the count is a figure at the row's end, a long name takes two lines.
+- **Initials** are the first and the last word everywhere (Juan Carlos Pérez is JP).
+- **Tests:** `muelleShell.test.js`, `shell.test.js`, `list.test.js`, `live.test.js`, `producto.test.js`, `nativePlacesPalette.test.js`. **Migration:** none.
+
 ## 2026-12-22 — A list no longer shows the pattern of its names (lane clave-en-lista; not deployed)
 
 - **Documentos:** the rows of Attendance, Payment Request, Supplier Quotation and six other types carried their naming series («HR-ATT-.YYYY.-»). `crm/api/documentos.py` leaves it out of rows, columns and filters.

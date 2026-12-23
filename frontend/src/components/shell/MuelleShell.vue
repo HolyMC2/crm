@@ -22,7 +22,6 @@
         :hidden="shellLayout.hidden"
         :unavailable="unavailableModules"
         :active="activeKey"
-        :ventas="ventasEnabled"
         @palette="openPalette('all')"
         @assistant="askMuelle"
       />
@@ -45,7 +44,7 @@
           :stack="!backTo"
           :bell-active="activeKey === 'avisos'"
           class="transition-[margin] duration-200 ease-out motion-reduce:transition-none"
-          :style="headerHidden ? { marginTop: `-${headerHeight}px` } : null"
+          :style="headerHidden ? { marginTop: `-${HEADER_HEIGHT}px` } : null"
         >
           <template #title>
             <!-- Ventas pages may teleport their own header (breadcrumbs + actions)
@@ -411,7 +410,12 @@ import {
 import { useDialogKeys } from '@/composables/dialogKeys'
 import { useLetterHints } from '@/composables/letterHints'
 import { usePresence } from '@/composables/presence'
-import { scanPickHref, siblingHref, toggleRail } from '@/composables/shellRail'
+import {
+  scanPickHref,
+  siblingHref,
+  toggleRail,
+  useRailCountsPoll,
+} from '@/composables/shellRail'
 import { loadCapabilities } from '@/utils/crmCapabilities'
 import { createTargetFor } from '@/utils/shellCreate'
 import { applyShellAppearance } from '@/utils/shellAppearance'
@@ -552,7 +556,6 @@ const railPlaces = computed(() => [
   ...shellModules.value.filter((module) => module.key === 'avisos'),
 ])
 const ventasEnabled = computed(() => moduleEnabled(shellBoot.value, 'ventas'))
-const avisosEnabled = computed(() => moduleEnabled(shellBoot.value, 'avisos'))
 // The refusal answers for the module the route belongs to, never another one.
 const blocked = computed(() =>
   moduleRefusal(route, activeKey.value, {
@@ -634,7 +637,6 @@ const commandBarVisible = computed(
 // Phone header hides on scroll down and returns on scroll up. Only vertical
 // scrolls of the page's own scrollers count (chip rows scroll sideways).
 const HEADER_HEIGHT = 64
-const headerHeight = HEADER_HEIGHT
 const headerHidden = ref(false)
 const lastScroll = new WeakMap()
 function onContentScroll(event) {
@@ -706,6 +708,8 @@ useShellKeyboard({
   router,
   toggleSidebar,
 })
+// What waits in each module: one read for the rail, the phone's bar and Más.
+useRailCountsPoll()
 // Every dialog and sheet: Enter and Ctrl+Enter press its filled button.
 useDialogKeys()
 // «Saltar con letras»: `f` tags everything that can be pressed (switch in Alt+H).

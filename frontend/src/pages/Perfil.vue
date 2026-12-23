@@ -29,17 +29,11 @@
           :aria-label="__('You', null, 'Perfil')"
         >
           <div class="flex items-center gap-4">
-            <span
-              class="flex size-16 flex-none items-center justify-center overflow-hidden rounded-full bg-surface-gray-3 text-xl font-semibold text-ink-gray-8"
-            >
-              <img
-                v-if="doc.user_image"
-                :src="doc.user_image"
-                alt=""
-                class="size-full object-cover"
-              />
-              <span v-else aria-hidden="true">{{ initials }}</span>
-            </span>
+            <PersonAvatar
+              :name="nameOf(doc)"
+              :image="doc.user_image || ''"
+              size="lg"
+            />
             <div class="min-w-0 flex-1">
               <p
                 class="title-face break-words text-2xl font-semibold text-ink-gray-9 [text-wrap:balance]"
@@ -342,6 +336,7 @@ import {
 import { Button, toast } from 'frappe-ui'
 import { EmptyState, ListRow, Segmented } from '@/components/ui'
 import { prepareImage } from '@/components/ui/imageFiles'
+import PersonAvatar from '@/components/shell/PersonAvatar.vue'
 import {
   changePassword,
   languageLabel,
@@ -436,10 +431,6 @@ const puesto = computed(() => shellBoot.value?.user?.puesto || '')
 const name = computed(
   () => nameOf(doc.value) || __('No name yet', null, 'Perfil'),
 )
-const initials = computed(() => {
-  const parts = nameOf(doc.value).split(/\s+/).filter(Boolean)
-  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '?'
-})
 const prefsDirty = computed(
   () =>
     Boolean(doc.value) &&

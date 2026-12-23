@@ -49,7 +49,7 @@
             class="px-3.5 pb-1 pt-1.5 text-xs text-ink-gray-6"
             data-testid="rail-accountant-tools"
           >
-            Contabilidad
+            {{ __('Accounting') }}
           </div>
           <RouterLink
             v-for="tool in accountantTools"

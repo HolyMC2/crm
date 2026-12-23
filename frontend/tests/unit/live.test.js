@@ -155,8 +155,8 @@ describe('liveConnection', () => {
       expect(sign(root)).toBeNull()
     })
 
-    it('reads the words and the time in the rail with names', async () => {
-      const root = await shell({ rail: true, expanded: true })
+    it('reads its words in the desktop’s top bar', async () => {
+      const root = await shell({ bar: true })
       fixture.socket.fire('disconnect')
       vi.advanceTimersByTime(10_000)
       await nextTick()
@@ -165,8 +165,8 @@ describe('liveConnection', () => {
       ]
       expect(words.map((span) => span.textContent.trim())).toEqual([
         'Not updating',
-        '12:41',
       ])
+      expect(label(root)).toContain('12:41')
     })
 
     it('leaves an offline browser to the amber banner', async () => {

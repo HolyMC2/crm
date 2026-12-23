@@ -17,15 +17,9 @@
       </button>
     </div>
     <template v-for="section in sections" :key="section.key">
-      <h3
-        v-if="section.label && section.items.length"
-        class="pb-1.5 pt-3 text-xs font-medium text-ink-gray-5"
-      >
-        {{ __(section.label) }}
-      </h3>
       <nav
         v-if="section.items.length"
-        class="grid grid-cols-2 gap-1"
+        class="mb-1 grid grid-cols-2 gap-1"
         :aria-label="section.label ? __(section.label) : __('Ventas sections')"
         :data-ventas-nav="section.key"
       >
@@ -128,7 +122,7 @@ const sections = computed(() =>
   props.part === 'daily'
     ? [{ key: 'daily', label: '', items: primary.value }]
     : [
-        // The sheet itself is «Más», so this heading says «Otras listas».
+        // Named for a screen reader only: each door says what it is.
         { key: 'more', label: 'Other lists', items: more.value },
         { key: 'settings', label: 'Settings', items: settings.value },
       ],

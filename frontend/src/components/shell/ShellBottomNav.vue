@@ -22,7 +22,7 @@
         <span :class="[module.icon, ICON, module.key === lit ? ICON_ON : '']" />
         <span
           v-if="counts[module.key]"
-          :class="[BADGE, badgeTone(counts[module.key])]"
+          :class="[countBadge(counts[module.key], { ring: true }), COUNT_SPOT]"
           data-bar-count
           >{{ counts[module.key].text }}</span
         >
@@ -45,24 +45,20 @@
         <span :class="['lucide-menu', ICON, moreLit ? ICON_ON : '']" />
         <span
           v-if="moreCount"
-          :class="[BADGE, badgeTone(moreCount)]"
+          :class="[countBadge(moreCount, { ring: true }), COUNT_SPOT]"
           data-bar-count
           >{{ moreCount.text }}</span
         >
       </span>
-      <span :class="LABEL">Más</span>
+      <span :class="LABEL">{{ __('More') }}</span>
       <span v-if="moreCount" class="sr-only"> · {{ moreCount.text }}</span>
     </button>
   </nav>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import {
-  moduleCount,
-  railCounts,
-  refreshRailCounts,
-} from '@/composables/shellRail'
+import { countBadge, moduleCount, railCounts } from '@/composables/shellRail'
 import { barPending, openBarPlace, ownClick } from '@/composables/shellBarTap'
 
 const props = defineProps({
@@ -117,7 +113,8 @@ const moreLit = computed(() => offBar(lit.value))
 const moreCurrent = computed(() => offBar(props.active))
 
 // What waits in each module («14» on Ventas), the same counts as the desktop
-// rail, which a phone does not mount: read here on the same rhythm.
+// rail. The shell reads them (useRailCountsPoll): this bar comes and goes with
+// the keyboard.
 const counts = computed(() =>
   Object.fromEntries(
     props.slots.map((m) => [m.key, moduleCount(m, railCounts.value)]),
@@ -140,30 +137,5 @@ const moreCount = computed(() => {
 // The count stays inside the nav, ring included. Below 360 px the last tab's
 // pill ends 2.5 px from the screen's edge, so the count keeps to the pill
 // there instead of hanging past it («20» on Más was cut).
-const BADGE =
-  'num absolute -right-1 top-0.5 h-[18px] min-w-[18px] rounded-full px-1 text-center text-[11px] font-semibold leading-[18px] ring-2 ring-[var(--surface-base)] max-[359px]:right-0'
-const badgeTone = (found) =>
-  found.urgent
-    ? 'bg-surface-red-7 text-white'
-    : 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
-
-const COUNTS_EVERY_MS = 120000
-let countsTimer = 0
-const onFocus = () => refreshRailCounts()
-onMounted(() => {
-  refreshRailCounts({ force: true })
-  window.addEventListener('focus', onFocus)
-  countsTimer = window.setInterval(() => {
-    if (document.visibilityState === 'visible') refreshRailCounts()
-  }, COUNTS_EVERY_MS)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('focus', onFocus)
-  window.clearInterval(countsTimer)
-})
-// Another page: read again (refreshRailCounts skips a read fresher than 20 s).
-watch(
-  () => props.active,
-  () => refreshRailCounts(),
-)
+const COUNT_SPOT = 'absolute -right-1 top-0.5 max-[359px]:right-0'
 </script>

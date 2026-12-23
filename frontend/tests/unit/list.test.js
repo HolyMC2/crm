@@ -1195,6 +1195,7 @@ describe('listShape', () => {
       routes: [{ path: '/:p(.*)*', component: { render: () => null } }],
     })
     app = createApp({ render: () => h(component, props) })
+    app.config.globalProperties.__ = globalThis.__
     app.use(router)
     app.mount(root)
     await router.isReady()
@@ -1289,6 +1290,48 @@ describe('listShape', () => {
         entries: [{ value: 'all', label: 'Todos' }],
       })
       expect(root.querySelector('aside')).not.toBe(null)
+    })
+
+    it('a count is a figure at the row’s end, never part of the name', async () => {
+      await mount(ModuleLayout, {
+        title: 'Productos',
+        entries: [
+          { value: 'all', label: 'Todos' },
+          { value: 'price', label: 'Sin precio', count: '500+' },
+          { value: 'none', label: 'Por revisar', count: '0' },
+        ],
+      })
+      expect(
+        [...root.querySelectorAll('aside button')].map((row) => [
+          row.querySelector('.line-clamp-2').textContent,
+          row.querySelector('[data-entry-count]')?.textContent,
+        ]),
+      ).toEqual([
+        ['Todos', undefined],
+        ['Sin precio', '500+'],
+        ['Por revisar', '0'],
+      ])
+    })
+
+    it('the saved lists stand under a rule, named only for a screen reader', async () => {
+      await mount(ModuleLayout, {
+        title: 'Productos',
+        entries: [{ value: 'all', label: 'Todos' }],
+        savedEntries: [{ value: 'bin', label: 'Sin cajón', count: '4' }],
+        savedLabel: 'Inventario',
+        activeKey: 'bin',
+      })
+      const lists = [...root.querySelectorAll('aside nav')]
+      expect(lists.map((list) => list.getAttribute('aria-label'))).toEqual([
+        'Productos',
+        'Inventario',
+      ])
+      expect(root.querySelector('aside').textContent).not.toContain(
+        'Inventario',
+      )
+      expect(
+        lists[1].querySelector('[aria-current="page"]').textContent,
+      ).toContain('Sin cajón')
     })
   })
 

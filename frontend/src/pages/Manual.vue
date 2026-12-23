@@ -493,11 +493,11 @@ const entries = computed(() =>
   vistasFor(Boolean(caps.value.write)).map((vista) => ({
     value: vista.value,
     icon: vista.icon,
-    label:
-      vistaLabel(vista.value) +
-      (counts.value[vista.value] !== undefined
-        ? ` (${counts.value[vista.value]})`
-        : ''),
+    label: vistaLabel(vista.value),
+    count:
+      counts.value[vista.value] !== undefined
+        ? String(counts.value[vista.value])
+        : undefined,
   })),
 )
 // Nothing at all in the manual for this person (not just this search).

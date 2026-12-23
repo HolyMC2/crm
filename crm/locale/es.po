@@ -63704,6 +63704,31 @@ msgstr "Plantillas de tickets, cotizaciones y PDF"
 msgid "Triggers"
 msgstr "Disparadores"
 
+#: frontend/src/components/shell/MoreSheet.vue
+msgid "Dashboards"
+msgstr "Tableros"
+
+#: frontend/src/components/shell/MoreSheet.vue
+msgid "Sheets"
+msgstr "Hojas"
+
+#: frontend/src/components/shell/settingsDoors.js
+msgctxt "Shell"
+msgid "Stores"
+msgstr "Tiendas"
+
+#: frontend/src/components/shell/settingsDoors.js
+msgid "Scripts"
+msgstr "Scripts"
+
+#: frontend/src/components/shell/settingsDoors.js
+msgid "Assistant tools"
+msgstr "Herramientas del asistente"
+
+#: frontend/src/components/shell/settingsDoors.js
+msgid "Customer assistant"
+msgstr "Asistente para clientes"
+
 #: frontend/src/pages/AjustesNegocio.vue
 msgid "Automatic rules and notices on shop events"
 msgstr "Reglas y avisos automáticos ante eventos de tu tienda"

@@ -667,11 +667,8 @@ export function createShellProviders({ boot, modules }) {
             external: path,
           })
       items.push(...documentosPlaces(boot.value))
-      items.push(
-        ...nativePlaces(boot.value).filter(
-          (item) => !(item.desktopOnly && isNarrow.value),
-        ),
-      )
+      const native = nativePlaces(boot.value)
+      items.push(...native.filter((item) => item.nativePlace))
       if (moduleEnabled(boot.value, 'ventas'))
         for (const [path, label, icon, deskOnly] of VENTAS_PLACES)
           if (!(deskOnly && isNarrow.value))
@@ -682,6 +679,8 @@ export function createShellProviders({ boot, modules }) {
               icon,
               href: path,
             })
+      // «Ajustes de Ventas» and the Desk, after the lists people work from.
+      items.push(...native.filter((item) => !item.nativePlace))
       return items
         .filter((item) => matchTokens(query.text, item.title, item.keywords))
         .map((item, index) => {

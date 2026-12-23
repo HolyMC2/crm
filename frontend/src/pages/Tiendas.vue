@@ -9,13 +9,13 @@
       v-if="isPhone"
       back
       :back-label="__('More')"
-      :title="__('Stores')"
+      :title="__('Stores', null, 'Shell')"
       :bell="false"
     />
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div class="mx-auto w-full max-w-3xl space-y-5 px-4 pb-28 pt-3 lg:px-6">
         <h1 v-if="!isPhone" class="text-2xl font-semibold text-ink-gray-9">
-          {{ __('Stores') }}
+          {{ __('Stores', null, 'Shell') }}
         </h1>
         <p
           v-if="problem"

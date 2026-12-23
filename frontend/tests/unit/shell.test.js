@@ -1639,28 +1639,26 @@ describe('shellBottomNav', () => {
       { key: 'avisos', label: 'Avisos', icon: 'lucide-bell', to: '/avisos' },
     ]
 
-    it('reads the counts itself when it mounts', async () => {
+    // The shell reads them (useRailCountsPoll): the keyboard hides this bar
+    // and brings it back, which must not cost a request.
+    it('asks for nothing when it mounts', async () => {
+      call.mockClear()
       mountNav('hoy', modules)
       await nextTick()
-      expect(call).toHaveBeenCalledWith('crm.api.shell.rail_counts')
+      expect(call).not.toHaveBeenCalled()
     })
 
     it('a bar module shows what waits in it', async () => {
-      call.mockResolvedValueOnce({ contactos: { count: 3, urgent: false } })
+      railCounts.value = { contactos: { count: 3, urgent: false } }
       const root = mountNav('hoy', modules)
-      await vi.waitFor(() =>
-        expect(root.querySelectorAll('[data-bar-count]')).toHaveLength(1),
-      )
+      expect(root.querySelectorAll('[data-bar-count]')).toHaveLength(1)
       const tab = root.querySelector('a[href="/contactos"]')
       expect(tab.querySelector('[data-bar-count]').textContent).toBe('3')
     })
 
     it('a count stays inside the nav, where the command bar cannot cover it', async () => {
-      call.mockResolvedValueOnce({ contactos: { count: 3, urgent: false } })
+      railCounts.value = { contactos: { count: 3, urgent: false } }
       const root = mountNav('hoy', modules)
-      await vi.waitFor(() =>
-        expect(root.querySelector('[data-bar-count]')).not.toBeNull(),
-      )
       // The bar above is z-10.
       const badge = root
         .querySelector('[data-bar-count]')
@@ -1669,21 +1667,18 @@ describe('shellBottomNav', () => {
     })
 
     it('«Más» adds up the modules the bar leaves out, never Avisos', async () => {
-      call.mockResolvedValueOnce({
+      railCounts.value = {
         ventas: { count: 14, urgent: false },
         pendientes: { count: 2, urgent: true },
         avisos: { count: 9, urgent: false },
-      })
+      }
       const root = mountNav('hoy', modules)
       const more = root.querySelector('button')
-      await vi.waitFor(() =>
-        expect(more.querySelector('[data-bar-count]')?.textContent).toBe('16'),
-      )
+      expect(more.querySelector('[data-bar-count]').textContent).toBe('16')
       expect(more.textContent).toContain('· 16')
       expect(more.querySelector('[data-bar-count]').className).toContain(
         'bg-surface-red-7',
       )
-      expect(railCounts.value.ventas.count).toBe(14)
     })
   })
 })

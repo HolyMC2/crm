@@ -1,8 +1,8 @@
 <template>
-  <div :class="rail ? '' : 'flex-none'">
-    <!-- Rail and the desktop's top bar: the 400px panel opens at the right. -->
+  <div class="flex-none">
+    <!-- The desktop's top bar: the 400px panel opens at the right. -->
     <div
-      v-if="rail || bar"
+      v-if="bar"
       class="pointer-events-none absolute left-0 top-0 h-full w-full [&>*]:pointer-events-auto"
     >
       <!-- Ventas adds its calendar reminders to the same panel. -->
@@ -12,49 +12,28 @@
       <AvisosPanel v-else v-model:open="avisosPanelOpen" />
     </div>
     <button
-      class="relative flex flex-none items-center rounded-6 hover:bg-surface-gray-2"
-      :class="
-        bar
-          ? [
-              'press size-7 justify-center rounded-full',
-              avisosPanelOpen
-                ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
-                : 'text-ink-gray-7',
-            ]
-          : rail && expanded
-            ? 'h-9 w-full gap-3 px-2.5 text-sm text-ink-gray-7'
-            : rail
-              ? 'size-10 justify-center text-ink-gray-6'
-              : 'size-11 justify-center text-ink-gray-7'
-      "
+      class="press relative flex flex-none items-center justify-center rounded-full"
+      :class="[
+        bar ? (label ? 'h-7 gap-1 px-1.5' : 'size-7') : 'size-11',
+        bar && avisosPanelOpen
+          ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+          : 'text-ink-gray-7',
+      ]"
       :aria-label="ariaLabel"
-      :title="bar || (rail && !expanded) ? __('Avisos') : undefined"
+      :title="bar ? __('Avisos') : undefined"
       :aria-current="active ? 'page' : undefined"
       @click="open"
     >
       <span
-        :class="[
-          'lucide-bell flex-none',
-          bar ? 'size-4' : rail ? 'size-[18px]' : 'size-5',
-        ]"
+        :class="['lucide-bell flex-none', bar ? 'size-4' : 'size-5']"
         aria-hidden="true"
       />
       <span
-        v-if="rail && expanded"
-        class="flex-1 truncate text-left"
-        aria-hidden="true"
-        >{{ __('Avisos') }}</span
-      >
-      <span
         v-if="label"
-        class="pointer-events-none min-w-4 rounded-full bg-surface-red-7 px-1 text-center text-[10px] font-semibold leading-4 text-white"
-        :class="
-          rail && expanded
-            ? ''
-            : bar
-              ? 'absolute -right-1 -top-0.5'
-              : 'absolute right-0.5 top-0.5'
-        "
+        :class="[
+          countBadge(avisosBadge, { ring: !bar }),
+          bar ? '' : 'absolute -right-0.5 top-0.5',
+        ]"
         aria-hidden="true"
         >{{ label }}</span
       >
@@ -73,6 +52,7 @@ import {
 import { useRouter } from 'vue-router'
 import AvisosPanel from '@/components/avisos/AvisosPanel.vue'
 import { shellBoot } from '@/composables/muelleShell'
+import { countBadge } from '@/composables/shellRail'
 import { afterFirstRoute } from '@/utils/prefetch'
 import { afterWholeDictionary } from '@/utils/translationsReady'
 import {
@@ -82,14 +62,11 @@ import {
   startAvisosLive,
 } from '@/composables/useAvisos'
 
-// The Avisos entry of the shell: desktop rail bell with the slide-over,
-// phone header bell that opens the /avisos page.
+// The Avisos entry of the shell: the desktop top bar's bell with the
+// slide-over, the phone header's bell that opens the /avisos page.
 const props = defineProps({
-  rail: Boolean,
   /** In the desktop's top bar (ShellTopBar): a small icon, the panel at the right. */
   bar: Boolean,
-  /** Rail shown with names (shellRail): the bell reads «Avisos» and its count inline. */
-  expanded: Boolean,
   ventas: Boolean,
   active: Boolean,
 })
@@ -112,7 +89,7 @@ const ariaLabel = computed(() =>
 )
 
 function open() {
-  if (!props.rail && !props.bar) {
+  if (!props.bar) {
     router.push('/avisos')
     return
   }

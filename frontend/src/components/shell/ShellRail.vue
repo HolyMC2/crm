@@ -62,7 +62,9 @@
     </div>
     <div
       class="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden [scrollbar-width:none] hover:[scrollbar-width:thin]"
-      :class="expanded ? 'items-stretch gap-px' : 'items-center gap-1'"
+      :class="
+        expanded ? 'items-stretch gap-px' : 'w-full items-start gap-1 pl-2'
+      "
     >
       <RouterLink
         v-for="module in apps"
@@ -92,8 +94,7 @@
           <span :class="[module.icon, 'relative block size-[18px]']" />
           <span
             v-if="!expanded && counts[module.key]"
-            class="num absolute -right-2.5 -top-2 h-[18px] min-w-[18px] rounded-full px-1 text-center text-[11px] font-semibold leading-[18px] ring-2 ring-[var(--surface-base)]"
-            :class="badgeTone(counts[module.key])"
+            :class="iconCount(counts[module.key])"
             data-rail-count
             >{{ counts[module.key].text }}</span
           >
@@ -104,8 +105,7 @@
           }}</span>
           <span
             v-if="counts[module.key]"
-            class="num h-[18px] min-w-[18px] flex-none rounded-full px-1.5 text-center text-[11px] font-semibold leading-[18px]"
-            :class="badgeTone(counts[module.key])"
+            :class="countBadge(counts[module.key])"
             aria-hidden="true"
             data-rail-count
             >{{ counts[module.key].text }}</span
@@ -191,14 +191,15 @@
             "
             aria-hidden="true"
           >
-            <span :class="[app.icon, 'size-[18px]']" />
-            <span
-              v-if="counts[app.key]"
-              class="num absolute -right-2 -top-1.5 h-[18px] min-w-[18px] rounded-full px-1 text-center text-[11px] font-semibold leading-[18px] ring-2 ring-[var(--surface-base)]"
-              :class="badgeTone(counts[app.key])"
-              data-rail-count
-              >{{ counts[app.key].text }}</span
-            >
+            <span class="relative">
+              <span :class="[app.icon, 'block size-[18px]']" />
+              <span
+                v-if="!expanded && counts[app.key]"
+                :class="iconCount(counts[app.key])"
+                data-rail-count
+                >{{ counts[app.key].text }}</span
+              >
+            </span>
           </span>
           <span
             v-if="isOpen(app.key)"
@@ -206,12 +207,22 @@
             aria-hidden="true"
             data-app-open
           />
-          <span
-            v-if="expanded"
-            class="min-w-0 flex-1 truncate"
-            aria-hidden="true"
-            >{{ app.label }}</span
-          >
+          <template v-if="expanded">
+            <span class="min-w-0 flex-1 truncate" aria-hidden="true">{{
+              app.label
+            }}</span>
+            <!-- An open app keeps the row's end for its ×. -->
+            <span
+              v-if="counts[app.key]"
+              :class="[
+                countBadge(counts[app.key]),
+                isOpen(app.key) ? 'mr-5' : 'mr-1',
+              ]"
+              aria-hidden="true"
+              data-rail-count
+              >{{ counts[app.key].text }}</span
+            >
+          </template>
         </a>
         <button
           v-if="isOpen(app.key)"
@@ -264,7 +275,6 @@
       :class="expanded ? 'items-center gap-1' : 'flex-col-reverse items-center'"
     >
       <UserMenu
-        :ventas="ventas"
         :expanded="expanded"
         :class="expanded ? 'min-w-0 flex-1' : ''"
       />
@@ -297,7 +307,7 @@
   </nav>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   ariaKeys,
@@ -309,11 +319,11 @@ import {
   warmAssistant,
 } from '@/components/assistant/assistantDoor'
 import {
+  countBadge,
   moduleCount,
   railCounts,
   railExpanded,
   railWidth,
-  refreshRailCounts,
   siblingHref,
   toggleRail,
 } from '@/composables/shellRail'
@@ -337,7 +347,6 @@ const props = defineProps({
   hidden: { type: Array, default: () => [] },
   unavailable: { type: Array, default: () => [] },
   active: { type: String, default: '' },
-  ventas: Boolean,
 })
 const emit = defineEmits(['palette', 'assistant'])
 const askHold = askMuelleButton(() => emit('assistant'))
@@ -365,8 +374,7 @@ const toggleLabel = computed(() =>
 const apps = computed(() =>
   props.modules.filter((module) => !module.app && module.key !== 'avisos'),
 )
-// What waits in each module, read again when the worker comes back to the
-// window, moves to another page, or every two minutes while it is in view.
+// What waits in each module (the shell reads it: useRailCountsPoll).
 const counts = computed(() =>
   Object.fromEntries(
     [...props.modules, ...props.hidden].map((module) => [
@@ -375,32 +383,18 @@ const counts = computed(() =>
     ]),
   ),
 )
-const badgeTone = (found) =>
-  found.urgent
-    ? 'bg-surface-red-7 text-white'
-    : 'bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+// On an icon the count grows to the right from its corner, over the tile's free
+// side, so the icon still reads: three characters start at the icon's middle to
+// end inside the 56 px rail.
+const iconCount = (found) => [
+  ...countBadge(found, { ring: true }),
+  'absolute -top-3',
+  found.text.length > 2 ? 'left-1/2' : 'left-3',
+]
 function moduleLabel(module) {
   const found = counts.value[module.key]
   return found ? `${module.label} · ${found.text}` : module.label
 }
-const COUNTS_EVERY_MS = 120000
-let countsTimer = 0
-const onFocus = () => refreshRailCounts()
-onMounted(() => {
-  refreshRailCounts({ force: true })
-  window.addEventListener('focus', onFocus)
-  countsTimer = window.setInterval(() => {
-    if (document.visibilityState === 'visible') refreshRailCounts()
-  }, COUNTS_EVERY_MS)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('focus', onFocus)
-  window.clearInterval(countsTimer)
-})
-watch(
-  () => route.path,
-  () => refreshRailCounts(),
-)
 
 // The label beside a hovered or focused icon (collapsed rail only).
 const tip = ref(null)

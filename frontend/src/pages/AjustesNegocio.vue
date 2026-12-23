@@ -627,7 +627,7 @@ const OTHER_CONFIG_AREAS = computed(() => [
   },
   {
     key: 'tiendas',
-    label: __('Stores'),
+    label: __('Stores', null, 'Shell'),
     help: __('Branches, registers and managers'),
     icon: 'lucide-store',
     to: '/tiendas',
