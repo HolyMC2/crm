@@ -1,232 +1,228 @@
 <template>
+  <!-- Ajustes del negocio › Integraciones (/crm/negocio/integraciones): connect
+       an outside assistant. Its address to copy, what it may see and what it
+       may only propose, then the door to the notices other systems get.
+       Server: doco.workspaces.tenant_mcp. -->
   <div
-    class="flex h-full min-w-0 flex-1 flex-col overflow-y-auto"
+    class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden"
     data-integraciones-api
   >
     <AppBar
-      v-if="isPhone"
-      back="/negocio"
-      back-label="Ajustes del negocio"
-      title="Integraciones"
-      :loading="loading"
+      :back="{ name: 'AjustesNegocio' }"
+      :back-label="__('Business settings')"
+      :context="__('Business settings')"
+      :title="__('Integrations', null, 'Ajustes del negocio')"
+      :bell="isPhone"
     />
-    <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pb-24 pt-4">
-      <header v-if="!isPhone" class="flex items-center gap-3">
-        <RouterLink
-          to="/negocio"
-          class="inline-flex min-h-11 items-center rounded-6 px-2 text-base text-ink-gray-7 hover:bg-surface-gray-2"
-        >
-          Ajustes del negocio
-        </RouterLink>
-        <h1 class="flex-1 text-xl font-semibold text-ink-gray-9">
-          Integraciones
-        </h1>
-      </header>
-
+    <div class="min-h-0 flex-1 overflow-y-auto pb-24 lg:pb-12">
       <EmptyState
-        v-if="loading && !loaded"
-        state="loading"
-        title="Cargando integraciones…"
-      />
-      <EmptyState
-        v-else-if="denied"
-        title="Solo el dueño gestiona integraciones"
-        :message="error"
-      />
-      <EmptyState
-        v-else-if="error && !loaded"
-        state="error"
-        title="No se pudieron cargar las integraciones"
-        :message="error"
-        action="Reintentar"
+        v-if="failure"
+        v-bind="failure"
+        data-integraciones-error
         @action="load"
       />
-
-      <template v-else>
+      <EmptyState
+        v-else-if="!data"
+        state="loading"
+        :title="__('Reading your connections…', null, 'Conexiones')"
+      />
+      <div class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-1 sm:px-6">
         <section
-          class="space-y-3 rounded-8 border border-outline-gray-1 bg-surface-base p-4"
-          aria-labelledby="sec-mcp-title"
+          v-if="data"
+          aria-labelledby="integraciones-asistente"
           data-seccion-mcp
         >
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div class="space-y-1">
-              <h2
-                id="sec-mcp-title"
-                class="text-lg font-semibold text-ink-gray-9"
-              >
-                Conexión para asistentes externos (MCP)
-              </h2>
-              <p class="text-sm text-ink-gray-6">
-                Conecta tus asistentes favoritos usando los permisos exactos de
-                tu cuenta, sin costo adicional por plan.
-              </p>
-            </div>
-            <StatusChip
-              label="Incluido en todos los planes"
-              tone="green"
-              data-plan-incluido
+          <h2
+            id="integraciones-asistente"
+            class="title-face text-3xl font-semibold leading-tight text-ink-gray-9 [text-wrap:balance]"
+          >
+            {{ __('Connect your assistant', null, 'Conexiones') }}
+          </h2>
+          <p
+            class="mt-0.5 text-base text-[var(--muelle-on-surface-variant)]"
+            data-plan-incluido
+          >
+            {{
+              mcp.included_in_all_plans
+                ? __(
+                    'It sees what your account sees, at no extra cost',
+                    null,
+                    'Conexiones',
+                  )
+                : __('It sees what your account sees', null, 'Conexiones')
+            }}
+          </p>
+
+          <div class="mt-4 rounded-7 bg-surface-gray-1 p-4">
+            <p class="text-sm text-[var(--muelle-on-surface-variant)]">
+              {{ __('Paste this address in it', null, 'Conexiones') }}
+            </p>
+            <p
+              class="mt-1 select-all break-all text-base text-ink-gray-9"
+              data-mcp-url
+            >
+              {{ mcp.endpoint_url }}
+            </p>
+            <Button
+              variant="solid"
+              size="lg"
+              class="mt-3 min-h-11 w-full sm:w-auto"
+              :label="
+                copied
+                  ? __('Copied', null, 'Conexiones')
+                  : __('Copy the address', null, 'Conexiones')
+              "
+              :icon-left="copied ? 'lucide-check' : 'lucide-copy'"
+              data-copiar-mcp
+              @click="copy"
             />
           </div>
 
-          <div class="rounded-6 bg-surface-gray-1 p-3">
-            <p class="text-xs font-medium text-ink-gray-7">
-              Dirección de conexión de tu negocio
-            </p>
-            <div class="mt-1.5 flex flex-wrap items-center gap-2">
-              <code
-                class="min-w-0 flex-1 break-all rounded-5 bg-surface-base px-2.5 py-2 font-mono text-xs text-ink-gray-9"
-                data-mcp-url
-              >
-                {{ mcp.endpoint_url }}
-              </code>
+          <ListGroup tag="ul" class="mt-4" data-mcp-capacidades>
+            <li v-for="reach in reaches" :key="reach.key">
               <button
                 type="button"
-                :class="BTN.tonal"
-                data-copiar-mcp
-                @click="copiarTexto(mcp.endpoint_url, 'Dirección copiada.')"
+                class="state-layer flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left"
+                :aria-expanded="String(open === reach.key)"
+                :data-alcance="reach.key"
+                @click="open = open === reach.key ? '' : reach.key"
               >
-                Copiar dirección
-              </button>
-            </div>
-          </div>
-
-          <div
-            class="rounded-6 border border-outline-gray-2 bg-surface-amber-1/40 p-3 text-sm text-ink-gray-8"
-            data-aviso-borradores
-          >
-            <p class="font-medium text-ink-gray-9">
-              Confirmación obligatoria del dueño
-            </p>
-            <p class="mt-0.5 text-ink-gray-7">
-              Un asistente externo solo puede consultar datos permitidos y
-              preparar borradores. Ninguna venta, compra o factura se confirma
-              ni se timbra sin tu autorización.
-            </p>
-          </div>
-
-          <div class="space-y-2">
-            <h3 class="text-base font-medium text-ink-gray-7">
-              Capacidades disponibles
-            </h3>
-            <ul
-              class="divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-1"
-              data-mcp-capacidades
-            >
-              <li
-                v-for="tool in mcp.tools"
-                :key="tool.name"
-                class="flex items-start justify-between gap-3 px-3 py-2.5"
-                :data-capacidad="tool.name"
-              >
-                <div class="min-w-0">
-                  <p class="text-sm font-medium text-ink-gray-9">
-                    {{ tool.label }}
-                  </p>
-                  <p class="text-xs text-ink-gray-7">{{ tool.summary }}</p>
-                </div>
-                <StatusChip
-                  :label="
-                    tool.mode === 'draft' ? 'Solo borrador' : 'Solo lectura'
-                  "
-                  :tone="tool.mode === 'draft' ? 'amber' : 'gray'"
+                <span
+                  :class="[reach.icon, 'size-6 flex-none text-ink-gray-7']"
+                  aria-hidden="true"
                 />
-              </li>
-            </ul>
-          </div>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-base font-medium text-ink-gray-9">{{
+                    reach.title
+                  }}</span>
+                  <span
+                    class="block text-sm text-[var(--muelle-on-surface-variant)]"
+                    >{{ reach.line }}</span
+                  >
+                </span>
+                <span
+                  class="lucide-chevron-right size-5 flex-none text-ink-gray-7 transition-transform"
+                  :class="open === reach.key ? 'rotate-90' : ''"
+                  aria-hidden="true"
+                />
+              </button>
+              <ExpandTransition>
+                <ul v-if="open === reach.key" class="pb-2 pl-[3.25rem] pr-4">
+                  <li
+                    v-for="tool in reach.tools"
+                    :key="tool.name"
+                    class="py-1.5 text-base text-ink-gray-9"
+                    :data-capacidad="tool.name"
+                  >
+                    {{ tool.label }}
+                    <span
+                      class="block text-sm text-[var(--muelle-on-surface-variant)]"
+                      >{{ tool.summary }}</span
+                    >
+                  </li>
+                </ul>
+              </ExpandTransition>
+            </li>
+          </ListGroup>
         </section>
-      </template>
 
-      <!-- Its own door: it opens also while the connection above cannot load. -->
-      <RouterLink
-        v-if="!denied && (loaded || !loading)"
-        to="/automatizaciones/webhooks"
-        class="press flex min-h-14 items-center gap-3 rounded-8 border border-outline-gray-1 bg-surface-base px-4 py-3"
-        data-integraciones-webhooks
-      >
-        <span
-          class="lucide-webhook size-5 flex-none text-ink-gray-7"
-          aria-hidden="true"
-        />
-        <span class="min-w-0 flex-1">
-          <span class="block text-base font-medium text-ink-gray-9"
-            >Webhooks</span
-          >
-          <span class="block text-sm text-ink-gray-6"
-            >Avisa a otro sistema cuando algo pasa en tu negocio</span
-          >
-        </span>
-        <span
-          class="lucide-chevron-right size-4 flex-none text-ink-gray-5"
-          aria-hidden="true"
-        />
-      </RouterLink>
+        <!-- Its own door: it opens also while the connection above cannot load. -->
+        <ListGroup v-if="data || failure?.state === 'error'">
+          <ListRow
+            icon="lucide-webhook"
+            :title="__('Notices to other systems', null, 'Conexiones')"
+            :subtitle="notices"
+            :subtitle-lines="2"
+            to="/automatizaciones/webhooks"
+            data-integraciones-webhooks
+          />
+        </ListGroup>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
 import { call, toast } from 'frappe-ui'
-import { AppBar, EmptyState, StatusChip } from '@/components/ui'
+import {
+  AppBar,
+  Button,
+  EmptyState,
+  ExpandTransition,
+  ListGroup,
+  ListRow,
+} from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
-import { BTN } from '@/documentos/tools'
+import { readFailure } from '@/utils/readFailure'
 
-const API = 'doco.workspaces.tenant_mcp'
+const data = ref(null)
+const failure = ref(null)
+const open = ref('')
+const copied = ref(false)
 
-const loading = ref(false)
-const loaded = ref(false)
-const denied = ref(false)
-const error = ref('')
-
-const mcp = reactive({
-  endpoint_url: '',
-  protocol_version: '',
-  included_in_all_plans: true,
-  draft_only_writes: true,
-  tools: [],
+const mcp = computed(() => data.value?.mcp || {})
+// What it may do, in the two kinds that matter before connecting it.
+const reaches = computed(() => {
+  const tools = mcp.value.tools || []
+  const names = (list) => list.map((tool) => tool.label).join(', ')
+  const reads = tools.filter((tool) => tool.mode !== 'draft')
+  const drafts = tools.filter((tool) => tool.mode === 'draft')
+  return [
+    {
+      key: 'read',
+      icon: 'lucide-eye',
+      title: __('It can look up', null, 'Conexiones'),
+      line: names(reads),
+      tools: reads,
+    },
+    {
+      key: 'draft',
+      icon: 'lucide-pencil',
+      title: __('It can only propose', null, 'Conexiones'),
+      line: __(
+        'Nothing is confirmed, paid or stamped without you',
+        null,
+        'Conexiones',
+      ),
+      tools: drafts,
+    },
+  ].filter((reach) => reach.tools.length)
+})
+const notices = computed(() => {
+  const rows = data.value?.webhooks
+  if (!rows)
+    return __('When something happens in your shop', null, 'Conexiones')
+  const on = rows.filter((row) => row.enabled !== false).length
+  if (on === 1) return __('1 system is told', null, 'Conexiones')
+  return on
+    ? __('{0} systems are told', [on], 'Conexiones')
+    : __('No system is told yet', null, 'Conexiones')
 })
 
-function messageFromError(failure) {
-  if (!failure) return 'Ocurrió un error inesperado.'
-  const messages = failure.messages
-  if (Array.isArray(messages) && messages.length) {
-    return String(messages[0]).replace(/<[^>]+>/g, '')
-  }
-  return String(failure.message || failure).replace(/<[^>]+>/g, '')
-}
-
-async function copiarTexto(texto, aviso) {
-  if (!texto) return
+async function copy() {
   try {
-    await navigator.clipboard.writeText(texto)
-    toast.success(aviso)
+    await navigator.clipboard.writeText(mcp.value.endpoint_url)
+    copied.value = true
+    setTimeout(() => (copied.value = false), 2000)
   } catch {
-    toast.error('No se pudo copiar al portapapeles.')
+    toast.error(
+      __(
+        'Your browser did not let us copy: select the address and copy it.',
+        null,
+        'Conexiones',
+      ),
+    )
   }
 }
 
 async function load() {
-  loading.value = true
-  error.value = ''
-  denied.value = false
+  failure.value = null
   try {
-    const data = await call(`${API}.listar_integraciones`)
-    Object.assign(mcp, data?.mcp || {})
-    loaded.value = true
-  } catch (failure) {
-    const text = messageFromError(failure)
-    error.value = text
-    if (
-      failure?.httpStatus === 403 ||
-      /permiso|dueño|administrador/i.test(text)
-    ) {
-      denied.value = true
-    }
-  } finally {
-    loading.value = false
+    data.value = await call('doco.workspaces.tenant_mcp.listar_integraciones')
+  } catch (error) {
+    failure.value = readFailure(error)
   }
 }
-
 onMounted(load)
 </script>

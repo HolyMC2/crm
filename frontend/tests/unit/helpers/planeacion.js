@@ -1,4 +1,4 @@
-// Mounts a planning page of Bancos with the real kit and a real router; only
+// Mounts a page with the real kit and a real router; only
 // the server's answers are made up (`answers`: endpoint suffix → value or fn).
 import { createApp, h, nextTick } from 'vue'
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
@@ -40,7 +40,7 @@ export async function mountPage(page, { name, path, query = {} }) {
     history: createMemoryHistory(),
     routes: [
       { path, name, component: page },
-      ...['Bancos', 'BancosMonedas']
+      ...['Bancos', 'BancosMonedas', 'AjustesNegocio', 'Cuenta']
         .filter((other) => other !== name)
         .map((other) => ({ path: `/${other}`, name: other, component: blank })),
       { path: '/catalogo/:cuenta', name: 'CatalogoCuenta', component: blank },
