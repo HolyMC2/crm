@@ -16,10 +16,32 @@ const stubIcons = {
     id.startsWith('\0~icons/') ? 'export default { render: () => null }' : null,
 }
 
+// The land gate keeps the modules vitest compiles between runs (scripts/ci/local.sh sets the
+// folder). vitest keys each on its path, its source and this config, so what also depends on
+// another file is compiled every time: a component whose props or emits are an imported type.
+const keptModules = process.env.CRM_VITEST_CACHE
+const TYPED_BY_NAME = /define(?:Props|Emits|Model|Slots)<\s*[A-Z]/
+const keepModules = {
+  name: 'keep-modules',
+  configureVitest: ({ experimental_defineCacheKeyGenerator: key }) =>
+    key(({ id, sourceCode }) =>
+      !id.includes('/node_modules/') && TYPED_BY_NAME.test(sourceCode)
+        ? false
+        : undefined,
+    ),
+}
+
 export default defineConfig({
   // SFC and JSX transforms for component tests, as the build compiles them
   // (src/utils/dialogs.jsx); pure-JS unit tests are unaffected.
-  plugins: [kitControls(__dirname), vue(), vueJsx(), stubIcons, lucideSubset()],
+  plugins: [
+    kitControls(__dirname),
+    vue(),
+    vueJsx(),
+    stubIcons,
+    lucideSubset(),
+    ...(keptModules ? [keepModules] : []),
+  ],
   test: {
     globals: true,
     pool: 'threads',
@@ -29,6 +51,9 @@ export default defineConfig({
       happyDOM: { settings: { disableIframePageLoading: true } },
     },
     root: __dirname,
+    experimental: keptModules
+      ? { fsModuleCache: true, fsModuleCachePath: keptModules }
+      : {},
     // A file's first test (or its beforeEach) pays the cold import of the page it
     // mounts; on a loaded workstation that alone passed vitest's 5 s default.
     testTimeout: 20000,

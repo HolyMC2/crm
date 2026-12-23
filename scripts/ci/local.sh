@@ -79,6 +79,7 @@ logs="$run/logs"
 mkdir -p "$logs"
 find "$work" -mindepth 1 -maxdepth 1 -type d -mtime +2 -exec rm -rf {} + 2>/dev/null
 scratch_root=${CRM_CI_SCRATCH:-${TMPDIR:-/tmp}}
+find "$cache_root" -mindepth 1 -maxdepth 1 -type d -name 'vitest-*' -mtime +30 -exec rm -rf {} + 2>/dev/null
 find "$scratch_root" -mindepth 1 -maxdepth 1 -type d -name 'crm-ci-*' -user "$(id -u)" -mmin +360 \
 	-exec rm -rf {} + 2>/dev/null
 scratch=$(mktemp -d "$scratch_root/crm-ci-${sha:0:12}-XXXXXX") || { echo "local ci: cannot write $scratch_root" >&2; exit 2; }
@@ -264,6 +265,22 @@ start_fast() {
 	fast_start[$!]=$SECONDS
 }
 
+# vitest keeps the modules it compiled (frontend/vitest.config.js), and their path is part of the key,
+# so every run mounts its clone on the same folder, in a mount namespace of its own: two gates at once
+# do not see each other's. Where the host allows no such namespace the tests run without the cache.
+unit_tests() {
+	local kept="$cache_root/vitest-$lock_key"
+	mkdir -p "$kept/tree" "$kept/modules" || return 2
+	if ! unshare --user --map-root-user --mount true 2>/dev/null; then
+		(cd frontend && yarn test:run)
+		return
+	fi
+	find "$kept/modules" -type f -mtime +7 -delete
+	# The process inside expands these.
+	# shellcheck disable=SC2016
+	CRM_VITEST_CACHE="$kept/modules" unshare --user --map-root-user --mount \
+		bash -c 'mount --bind "$1" "$2" && cd "$2/frontend" && exec yarn test:run' _ "$PWD" "$kept/tree"
+}
 semgrep_run() { SEMGREP_BASELINE_REF="$base" ci_step linters.yml "Run Semgrep rules" "$semgrep_pin"; }
 start_fast ci-selftest "$fast" python3 -m unittest discover -s scripts/ci -p 'test_*.py'
 start_fast undefined-names "$fast" ci_step server-tests.yml "Check for undefined names" "$ruff_pin"
@@ -292,7 +309,7 @@ if [ "$need_front" = true ]; then
 	start_fast eslint "$fast" run_eslint
 	start_fast oxlint "$fast" ci_step frontend-tests.yml "Oxlint"
 	start_fast build "$build_tree" ci_step frontend-tests.yml "Build frontend"
-	start_fast unit-tests "$fast" bash -c 'cd frontend && yarn test:run'
+	start_fast unit-tests "$fast" unit_tests
 fi
 
 left=("${fast_pids[@]}")
