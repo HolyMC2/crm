@@ -78,7 +78,7 @@
             @update:model-value="(value) => go(value, null)"
           />
         </div>
-        <div class="-ml-3 flex items-center sm:ml-0">
+        <div v-if="period.start" class="-ml-3 flex items-center sm:ml-0">
           <button
             v-if="!free"
             type="button"
