@@ -70,7 +70,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
   ),
 )
 
-const state = vi.hoisted(() => ({ call: vi.fn() }))
+// answers by itself, as the other stubs do: a follow-up read of an earlier case
+// can fire while this one is in place, and mockReset goes back to this answer
+const state = vi.hoisted(() => ({ call: vi.fn(() => Promise.resolve(null)) }))
 
 describe('avisos', async () => {
   beforeAll(() => useStubs('avisos'))
