@@ -226,6 +226,7 @@ import {
   eventDates,
   isBar,
   monthWeeks,
+  packBars,
   wallInstant,
   wallParts,
 } from '@/components/agenda/agendaGrid'
@@ -310,10 +311,6 @@ const ariaLabel = (event) =>
     ? `${event.title}, ${__('All day')}`
     : `${event.title}, ${timeFmt.value.format(new Date(event.start))}`
 
-function spanOf(event) {
-  if (event.kind === 'task') return { first: event.date, last: event.date }
-  return eventDates(event, props.timeZone)
-}
 const model = computed(() => {
   const head = props.compact ? 24 : 28
   const weekH = Math.max(
@@ -323,51 +320,15 @@ const model = computed(() => {
   const capacity = Math.max(1, Math.floor((weekH - num.value - 2) / lane.value))
   return weeks.value.map((all) => {
     const dates = all.filter(visibleDay)
-    const first = dates[0]
-    const last = dates[dates.length - 1]
-    const rows = []
-    for (const event of props.events) {
-      const span = spanOf(event)
-      if (span.last < first || span.first > last) continue
-      let from = dates.findIndex((date) => date >= span.first)
-      let to =
-        dates.length -
-        1 -
-        [...dates].reverse().findIndex((date) => date <= span.last)
-      if (from < 0 || to >= dates.length || to < from) continue
-      rows.push({
-        event,
-        from,
-        to,
-        bar: isBar(event),
-        before: span.first < dates[from],
-        after: span.last > dates[to],
-        length: dayDiff(span.first, span.last),
-      })
-    }
-    rows.sort(
-      (a, b) =>
-        a.from - b.from ||
-        b.length - a.length ||
-        Number(b.bar) - Number(a.bar) ||
-        String(a.event.start || '').localeCompare(String(b.event.start || '')),
+    const { bars: rows, lanes } = packBars(
+      props.events,
+      dates,
+      props.timeZone,
+      {
+        onlyBars: false,
+      },
     )
-    const lanes = []
-    for (const row of rows) {
-      let lane = lanes.findIndex((busy) =>
-        busy.every(
-          (used, index) => index < row.from || index > row.to || !used,
-        ),
-      )
-      if (lane < 0) {
-        lane = lanes.length
-        lanes.push(Array(dates.length).fill(false))
-      }
-      for (let index = row.from; index <= row.to; index++)
-        lanes[lane][index] = true
-      row.lane = lane
-    }
-    const overflow = lanes.length > capacity
+    const overflow = lanes > capacity
     const cut = overflow ? Math.max(0, capacity - 1) : capacity
     const hidden = dates.map(
       (_, index) =>
@@ -586,7 +547,11 @@ function ghostsFor(week) {
       rows.push({ key: keyName, from, to, color, label })
   }
   if (g?.active && g.type === 'move') {
-    const span = spanOf(g.item.event)
+    const { event } = g.item
+    const span =
+      event.kind === 'task'
+        ? { first: event.date, last: event.date }
+        : eventDates(event, props.timeZone)
     const delta = dayDiff(g.from, g.to)
     const first = shiftDate(span.first, delta)
     const last = shiftDate(span.last, delta)

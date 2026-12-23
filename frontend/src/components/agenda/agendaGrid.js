@@ -179,35 +179,37 @@ export function layoutDay(segments) {
   return out
 }
 
-/** Bars for one row of consecutive dates (a week): each bar spans its visible days and takes the first lane free on all of them. */
+/** One row of days (a week, its weekend hidden or not): each event spans its visible days and takes the first lane free on all of them. Whole-day ones only, or every event (`onlyBars` off, the month): bars first, then the timed ones by hour. */
 export function packBars(events, dates, timeZone, { onlyBars = true } = {}) {
-  const first = dates[0]
-  const last = dates[dates.length - 1]
   const rows = []
   for (const event of events) {
-    if (onlyBars && !isBar(event)) continue
+    const bar = isBar(event)
+    if (onlyBars && !bar) continue
     const span =
       event.kind === 'task'
         ? { first: event.date, last: event.date }
         : eventDates(event, timeZone)
-    if (span.last < first || span.first > last) continue
-    const from = span.first < first ? 0 : dayDiff(first, span.first)
-    const to = span.last > last ? dates.length - 1 : dayDiff(first, span.last)
+    const from = dates.findIndex((date) => date >= span.first)
+    let to = dates.length - 1
+    while (to >= 0 && dates[to] > span.last) to--
+    // Before, after, or wholly on days that do not show.
+    if (from < 0 || to < from) continue
     rows.push({
       event,
       from,
       to,
-      before: span.first < first,
-      after: span.last > last,
+      bar,
+      before: span.first < dates[from],
+      after: span.last > dates[to],
       length: dayDiff(span.first, span.last),
+      rank: !bar ? 2 : event.kind === 'task' ? 1 : 0,
     })
   }
   rows.sort(
     (a, b) =>
       a.from - b.from ||
       b.length - a.length ||
-      Number(Boolean(a.event.kind === 'task')) -
-        Number(Boolean(b.event.kind === 'task')) ||
+      a.rank - b.rank ||
       String(a.event.start || '').localeCompare(String(b.event.start || '')),
   )
   const lanes = []

@@ -708,24 +708,38 @@ export function taskRoute(event, back = '') {
 }
 
 const PENDIENTES = 'doco.pendientes.api'
+// Pages of 100 pendientes one range may take.
+const TASK_PAGES = 5
+/** My pendientes due in these days, open and done, in one read. */
+async function tasksDue(args) {
+  const rows = []
+  for (let page = 0; page < TASK_PAGES; page++) {
+    const answer = await call(`${PENDIENTES}.queue`, {
+      ...args,
+      segment: 'range',
+      start: rows.length,
+    })
+    rows.push(...(answer?.rows || []))
+    if (!answer?.has_more) break
+  }
+  return rows
+}
+/** The open ones alone: what is left when a done one cannot be read. */
+async function openTasksDue(args) {
+  const answer = await call(`${PENDIENTES}.queue`, { ...args, segment: 'mine' })
+  return Object.values(answer?.sections || {}).flatMap(
+    (section) => section.rows || [],
+  )
+}
 export async function queryTasks(range, timeZone, { done = true } = {}) {
   const args = {
     date_from: range.startDate,
     date_to: shiftCalendarDate(range.endDate, -1),
     page_length: 100,
   }
-  const [open, closed] = await Promise.all([
-    call(`${PENDIENTES}.queue`, { ...args, segment: 'mine' }),
-    done
-      ? call(`${PENDIENTES}.queue`, { ...args, segment: 'done' }).catch(() => ({
-          rows: [],
-        }))
-      : Promise.resolve({ rows: [] }),
-  ])
-  const rows = []
-  for (const section of Object.values(open?.sections || {}))
-    rows.push(...(section.rows || []))
-  rows.push(...(closed?.rows || []).filter((row) => row.mine !== false))
+  const rows = done
+    ? await tasksDue(args).catch(() => openTasksDue(args))
+    : await openTasksDue(args)
   const seen = new Set()
   return rows
     .filter(
@@ -783,29 +797,97 @@ export const icsSubscription = (rotate = 0) =>
   call('doco.agenda.ics.subscription', { rotate })
 export const GOOGLE_RETURN_KEY = 'muelle_agenda_google_return'
 
-export function createRangeCache(limit = 24) {
+// The doctypes whose saves the live hub announces for each calendar.
+export const LIVE_DOCTYPES = Object.freeze({
+  Event: ['Event'],
+  [TASKS]: ['ToDo', 'CRM Task'],
+  Turno: ['Shift Assignment'],
+  'Patient Appointment': ['Patient Appointment'],
+  Taller: ['Repair Order'],
+})
+// The calendars those saves tell whole. A shift also comes from absences and
+// holidays, a clinic's day from its doctors' hours, and another app's calendar
+// from records this page does not know.
+const TOLD_WHOLE = new Set(['Event', TASKS, 'Taller'])
+/** The hub looks for an announcement it missed once a minute: a kept range stands no longer than that. */
+export const WARM_MS = 60_000
+
+/**
+ * The one rule of a kept range: shown as it is, or read again when it shows?
+ * It is fresh only when a change would have reached this page and none did: its
+ * calendar's changes are all announced, the page was listening when the read
+ * began (`entry.heard`) and still is (`listening`), nothing was announced since
+ * the read began (`entry.stale`), and the read is under a minute old. Anything
+ * else may be old: it paints at once and is read again.
+ */
+export function isFresh(entry, { source, listening, now = Date.now() }) {
+  return Boolean(
+    entry &&
+      TOLD_WHOLE.has(source) &&
+      entry.heard &&
+      listening &&
+      !entry.stale &&
+      now - entry.at < WARM_MS,
+  )
+}
+
+const EVER = { start: -Infinity, end: Infinity }
+/** The stretch of time a write to this event touches; a series reaches every week. */
+export function touchedSpan(event) {
+  if (event.seriesId || (event.repeat?.on ?? event.repeat)) return EVER
+  const start = Date.parse(event.start)
+  return { start, end: Date.parse(event.end) || start }
+}
+
+/** Each calendar's rows by range ({ value, at, heard, stale }), the oldest reads let go first. */
+export function createRangeCache(limit = 120) {
   const entries = new Map()
+  // Reads on their way: a change before they answer counts for them too.
+  const reading = new Set()
+  const keyOf = (source, range) => `${source}|${range.start}|${range.end}`
+  const overlaps = (range, spans) =>
+    spans.some(
+      (span) =>
+        span.start < Date.parse(range.end) &&
+        span.end >= Date.parse(range.start),
+    )
   return {
-    key: (source, range) => `${source}|${range.start}|${range.end}`,
-    get(key) {
-      return entries.get(key)
+    get(source, range) {
+      return entries.get(keyOf(source, range))
     },
-    set(key, value) {
-      entries.delete(key)
-      entries.set(key, { value, at: Date.now() })
-      while (entries.size > limit) entries.delete(entries.keys().next().value)
+    /** Kept, or being read now. */
+    has(source, range) {
+      const key = keyOf(source, range)
+      return entries.has(key) || [...reading].some((read) => read.key === key)
     },
-    /** Forgets the ranges that hold any of these instants (ms); the others stay. */
-    forget(instants) {
-      for (const key of [...entries.keys()]) {
-        const [, start, end] = key.split('|')
-        const from = Date.parse(start)
-        const to = Date.parse(end)
-        if (instants.some((at) => at >= from && at < to)) entries.delete(key)
+    /** A read starting now → what ends it with its rows (null: it failed, nothing is kept). */
+    begin(source, range, { heard = false } = {}) {
+      const key = keyOf(source, range)
+      const read = { key, source, range, at: Date.now(), heard, stale: false }
+      reading.add(read)
+      return (value) => {
+        if (!reading.delete(read)) return
+        entries.delete(key)
+        if (!value) return
+        const { at, stale } = read
+        entries.set(key, { source, range, value, at, heard, stale })
+        while (entries.size > limit) entries.delete(entries.keys().next().value)
       }
+    },
+    /** Someone changed this calendar (every calendar without a name), who knows which days: its ranges stay to paint and are read again when shown. */
+    stale(source = null) {
+      for (const row of [...entries.values(), ...reading])
+        if (!source || row.source === source) row.stale = true
+    },
+    /** This calendar changed on these days: the ranges that hold them go. */
+    forget(source, spans) {
+      const gone = (row) => row.source === source && overlaps(row.range, spans)
+      for (const [key, entry] of entries) if (gone(entry)) entries.delete(key)
+      for (const read of reading) if (gone(read)) reading.delete(read)
     },
     clear() {
       entries.clear()
+      reading.clear()
     },
   }
 }

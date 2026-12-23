@@ -291,7 +291,11 @@
           />
           <p v-if="slow" role="status" class="text-sm text-ink-gray-6">
             {{ __('This is taking longer than usual.') }}
-            <button type="button" class="min-h-11 underline" @click="load()">
+            <button
+              type="button"
+              class="min-h-11 underline"
+              @click="load({ again: true })"
+            >
               {{ __('Try again') }}
             </button>
           </p>
@@ -842,7 +846,7 @@ import { useSwipeNav } from '@/components/agenda/agendaSwipe'
 import { isMobile } from '@/composables/breakpoint'
 import { registerPageKeys } from '@/composables/shellKeyboard'
 import { DENSITIES, useAgendaPrefs } from '@/composables/useAgendaPrefs'
-import { createReadGate, hoyLive } from '@/composables/useHoy'
+import { RESYNC_FRESH_MS, hoyLive } from '@/composables/useHoy'
 import { useOwnEcho } from '@/composables/useHoyTaps'
 import {
   answerLost,
@@ -856,6 +860,7 @@ import {
   GOOGLE_RETURN_KEY,
   LIST_DAYS,
   LIST_MAX_DAYS,
+  LIVE_DOCTYPES,
   MY_CALENDARS,
   PER_RESOURCE,
   TASKS,
@@ -872,6 +877,7 @@ import {
   eventKey,
   formatWhen,
   icsSubscription,
+  isFresh,
   loadAgendaBoot,
   moveEvent,
   moveToDateTimes,
@@ -898,6 +904,7 @@ import {
   taskRoute,
   taskToEvent,
   today,
+  touchedSpan,
   updateEvent,
   usesHour12,
   wallToInstant,
@@ -1368,6 +1375,8 @@ async function boot({ refresh = false } = {}) {
     kept.prefs = true
     loadRemote()
   }
+  // Another access may read other rows: nothing kept stands.
+  if (refresh) cache.clear()
   // This page load's answer, or the copy kept on this device: the Agenda
   // paints at once and reads quietly behind it.
   const painted = !refresh && paintKept()
@@ -1402,13 +1411,13 @@ function paintKept() {
   if (!known?.caps) return false
   caps.value = known.caps
   tasksEnabled.value = Boolean(known.tasks)
-  const cached = fromCache(range.value)
-  if (cached) {
-    events.value = cached
-    syncSelection()
+  const target = range.value
+  if (keysShown().every((key) => cache.get(key, target))) {
+    showKept(target)
     return true
   }
   if (copy?.key && copy.key === loadKey.value && Array.isArray(copy.events)) {
+    onScreen = spanKey(target)
     events.value = copy.events
     problems.value = copy.problems || []
     syncSelection()
@@ -1427,34 +1436,37 @@ const wantTasks = computed(
   () => tasksEnabled.value && visibleCalendars.value.includes(TASKS),
 )
 
-async function fetchRange(target, { store = true } = {}) {
-  const sources = neededSources.value
+/** The calendars this Agenda reads, pendientes last. */
+const keysShown = () => [
+  ...neededSources.value,
+  ...(wantTasks.value ? [TASKS] : []),
+]
+
+/** One range of these calendars, kept for the next time it shows → { rows: calendar → its events, problems }. */
+async function fetchRange(target, keys) {
+  const heard = listening()
+  const ends = new Map(
+    keys.map((key) => [key, cache.begin(key, target, { heard })]),
+  )
+  const sources = keys.filter((key) => key !== TASKS)
   // One request for all the calendars where the server batches them, else
   // one each; the pendientes beside them.
   const { parts, tasks } = await readRange(target, {
     sources,
     batch: caps.value?.batch_query,
-    tasks: wantTasks.value,
+    tasks: keys.includes(TASKS),
     timeZone: timeZone.value,
   })
-  if (store) {
-    const failed = new Set(
-      parts.flatMap((part) => part.problems.map((problem) => problem.source)),
-    )
-    const bySource = Object.fromEntries(sources.map((source) => [source, []]))
-    for (const event of parts.flatMap((part) => part.events))
-      bySource[event.source]?.push(event)
-    for (const source of sources)
-      if (!failed.has(source))
-        cache.set(cache.key(source, target), bySource[source])
-    if (wantTasks.value && tasks) cache.set(cache.key(TASKS, target), tasks)
-  }
+  const found = parts.flatMap((part) => part.problems)
+  const failed = new Set(found.map((problem) => problem.source))
+  const rows = new Map(sources.map((source) => [source, []]))
+  for (const event of parts.flatMap((part) => part.events))
+    rows.get(event.source)?.push(event)
+  if (keys.includes(TASKS) && tasks) rows.set(TASKS, tasks)
+  for (const [key, end] of ends)
+    end((!failed.has(key) && rows.get(key)) || null)
   learnResources(parts)
-  return {
-    events: [...parts.flatMap((part) => part.events), ...(tasks || [])],
-    problems: parts.flatMap((part) => part.problems),
-    complete: tasks !== null,
-  }
+  return { rows, problems: found }
 }
 // The people each per-resource source returned: they become (or stay) calendars.
 function learnResources(parts) {
@@ -1476,18 +1488,6 @@ function learnResources(parts) {
   resources.value = next
   writeResourceCache(next)
 }
-function fromCache(target) {
-  const keys = [...neededSources.value, ...(wantTasks.value ? [TASKS] : [])]
-  const rows = []
-  for (const key of keys) {
-    const hit = cache.get(cache.key(key, target))
-    if (!hit) return null
-    rows.push(...hit.value)
-  }
-  return rows
-}
-
-let sequence = 0
 let loadedKey = ''
 const loadKey = computed(() =>
   rangeKey(range.value, neededSources.value, wantTasks.value),
@@ -1509,8 +1509,11 @@ const plan = computed(() => ({
   sources: neededSources.value,
   tasks: wantTasks.value,
 }))
-function keepCopy(result) {
+function keepCopy(target) {
   if (state.value.calendars || state.value.date !== todayDate.value) return
+  // A gap or a tap still saving is not today's Agenda.
+  if (problems.value.length || touched.size) return
+  if (!keysShown().every((key) => cache.get(key, target))) return
   const plain = plan.value
   if (state.value.view !== plain.view || listDays.value !== plain.listDays)
     return
@@ -1519,61 +1522,120 @@ function keepCopy(result) {
     tasks: tasksEnabled.value,
     plan: plain,
     key: loadKey.value,
-    events: result.events.filter((event) => !event.pending),
-    problems: result.problems,
+    events: events.value
+      .filter((event) => !event.pending)
+      .map((event) => (event.fresh ? { ...event, fresh: false } : event)),
+    problems: [],
   })
 }
-// One read per range: the live hub's resyncs while a load is in flight (its
-// first connect lands during the first one) or just after it find nothing new.
-const reads = createReadGate()
-async function load({ quiet = false } = {}) {
+// The range the rows on screen belong to, and the last read started for each
+// calendar: a read paints only the calendars no later one has taken over.
+let onScreen = ''
+const lastRead = new Map()
+const spanKey = (target) => `${target.start}|${target.end}`
+
+/** Another range takes the screen: what is kept of it paints at once, a calendar not kept yet leaves its rows until its read lands. */
+function showKept(target) {
+  onScreen = spanKey(target)
+  const kept = new Map(
+    keysShown().map((key) => [key, cache.get(key, target)?.value]),
+  )
+  const before = events.value
+  events.value = [...kept].flatMap(
+    ([key, rows]) => rows || before.filter((row) => row.source === key),
+  )
+  problems.value = problems.value.filter((row) => !kept.get(row.source))
+  if ([...kept.values()].some(Boolean)) syncSelection()
+}
+/** A read's calendars take their places; the others stay as they are on screen. */
+function paint(keys, { rows, problems: found }) {
+  const read = new Set(keys)
+  const shown = keysShown()
+  const before = events.value
+  events.value = shown.flatMap((key) =>
+    read.has(key)
+      ? rows.get(key) || []
+      : before.filter((row) => row.source === key),
+  )
+  problems.value = [
+    ...problems.value.filter(
+      (row) => !read.has(row.source) && shown.includes(row.source),
+    ),
+    ...found.filter((row) => read.has(row.source)),
+  ]
+  if (events.value.some((event) => calendarKey(event) === CITAS))
+    remember(CITAS)
+  const selected = parseEventKey(state.value.event)
+  if (!selected || read.has(selected.source)) syncSelection()
+}
+/** The spinner, the skeleton and «taking longer» follow the reads the screen still waits for. */
+function showWaiting() {
+  const open = [...lastRead.values()].filter(
+    (read) => !read.done && read.span === onScreen,
+  )
+  loading.value = open.length > 0
+  showSkeleton.value = open.some((read) => read.skeleton)
+  slow.value = open.some((read) => read.slow)
+}
+/**
+ * Puts the range in view on screen and reads what it needs: the calendars not
+ * kept and the kept ones that may be stale (useAgenda isFresh). `only` reads
+ * these calendars again, whatever is kept (they changed), `again` every one.
+ */
+async function load({ quiet = false, only = null, again = false } = {}) {
   if (!caps.value?.enabled) return
   loadedKey = loadKey.value
+  loadedCalendars = calendarsRead.value
   const target = range.value
-  const request = ++sequence
-  const cached = fromCache(target)
-  if (cached) {
-    events.value = cached
-    syncSelection()
+  const moved = onScreen !== spanKey(target)
+  if (moved) showKept(target)
+  const heard = listening()
+  const keys = keysShown().filter((key) => {
+    const entry = cache.get(key, target)
+    if (!entry || again) return true
+    if (only) return only.includes(key)
+    return !isFresh(entry, { source: key, listening: heard })
+  })
+  if (!keys.length) {
+    showWaiting()
+    return prefetch()
   }
-  loading.value = true
-  slow.value = false
-  const skeleton = setTimeout(() => {
-    if (request === sequence && !cached && !quiet) showSkeleton.value = true
-  }, 250)
-  const lag = setTimeout(
-    () => request === sequence && (slow.value = true),
-    8000,
-  )
-  reads.start()
-  const from = writes.readFrom()
-  let owed
+  // A skeleton only where nothing of this range is on screen yet.
+  const blank =
+    !quiet &&
+    (moved || !events.value.length) &&
+    keys.some((key) => !cache.get(key, target))
+  const read = { span: onScreen, at: Date.now(), done: false }
+  for (const key of keys) lastRead.set(key, read)
+  const late = (mark, ms) =>
+    setTimeout(() => {
+      read[mark] = true
+      showWaiting()
+    }, ms)
+  const timers = [blank && late('skeleton', 250), late('slow', 8000)]
+  showWaiting()
   try {
-    const result = await fetchRange(target)
-    if (request !== sequence) return
-    // A tap since this read started: the read after its run paints the range.
-    if (quiet && !writes.isFresh(from)) return
-    events.value = result.events
-    problems.value = result.problems
-    if (result.events.some((event) => calendarKey(event) === CITAS))
-      remember(CITAS)
-    syncSelection()
-    if (result.complete && !result.problems.length) keepCopy(result)
+    const result = await fetchRange(target, keys)
+    if (onScreen !== read.span) return
+    paint(
+      keys.filter(
+        (key) =>
+          lastRead.get(key) === read &&
+          // A tap on this calendar since: the read after its run paints it.
+          !(quiet && touched.has(key)),
+      ),
+      result,
+    )
+    keepCopy(target)
     prefetch()
   } finally {
-    clearTimeout(skeleton)
-    clearTimeout(lag)
-    owed = reads.end()
-    if (request === sequence) {
-      loading.value = false
-      showSkeleton.value = false
-      slow.value = false
-    }
+    timers.forEach(clearTimeout)
+    read.done = true
+    showWaiting()
   }
-  // A change arrived while this read was in flight: read once more.
-  if (owed) liveReload()
 }
-// The next and previous ranges load in the background, so paging feels instant.
+// The next and previous ranges load in the background, so paging feels
+// instant: only the calendars not kept yet.
 let prefetchTimer
 function prefetch() {
   clearTimeout(prefetchTimer)
@@ -1587,12 +1649,15 @@ function prefetch() {
         firstWeekday.value,
         listDays.value,
       )
-      if (!fromCache(target)) fetchRange(target).catch(() => {})
+      const missing = keysShown().filter((key) => !cache.has(key, target))
+      if (missing.length) fetchRange(target, missing).catch(() => {})
     }
   }, 400)
 }
-function invalidate() {
-  cache.clear()
+/** This calendar as the server has it now; its other weeks are read again when they show. */
+function readAgain(source) {
+  cache.stale(source)
+  return load({ only: [source] })
 }
 // Phone schedule: reaching the end loads two more weeks (up to six), then pages on.
 function moreDays() {
@@ -1612,7 +1677,7 @@ function earlierDays() {
 }
 async function refresh() {
   drawer.value = false
-  invalidate()
+  cache.clear()
   await load()
   toast.success(__('Agenda updated'))
 }
@@ -1662,32 +1727,63 @@ function pickPhoneView(view) {
   drawer.value = false
   setView(view)
 }
-// Range and calendar changes reload (once: boot's own load already covers its key).
-watch(loadKey, (key) => caps.value && !booting && key !== loadedKey && load())
-// Someone (or another tab) changed an event, a task or a shift: refresh quietly.
-async function liveReload() {
-  invalidate()
+// Range and calendar changes load (once: boot's own load already covers its
+// key). Other calendars to read: nothing kept stands.
+const calendarsRead = computed(() => keysShown().join())
+let loadedCalendars = ''
+watch(loadKey, (key) => {
+  if (!caps.value || booting || key === loadedKey) return
+  if (calendarsRead.value !== loadedCalendars) cache.clear()
+  load()
+})
+// Someone (or another tab) changed something in these calendars: read them again, quietly.
+async function liveReload(sources) {
+  const shown = onScreen
   const before = new Set(events.value.map(eventKey))
-  await load({ quiet: true })
-  markFresh(before)
+  await load({ quiet: true, only: sources })
+  if (onScreen === shown) markFresh(before)
 }
+// Changes that come together (a reconnection tells every calendar) share one read.
+const due = new Set()
+let duePass = null
+function readSoon(source, ms) {
+  due.add(source)
+  duePass ||= new Promise((resolve) => setTimeout(resolve, ms)).then(() => {
+    const sources = [...due]
+    due.clear()
+    duePass = null
+    return liveReload(sources)
+  })
+  return duePass
+}
+/** When the read behind this calendar's rows on screen (or the one on its way) began. */
+function readAt(source) {
+  const read = lastRead.get(source)
+  if (read?.span === onScreen) return read.at
+  return cache.get(source, range.value)?.at ?? -Infinity
+}
+const RESYNC_TOGETHER_MS = 300
 // The echo of this page's own write reads nothing: the read after its run brings it.
 const echo = useOwnEcho()
-useLiveWatch(
-  hoyLive(socket),
-  [
-    'Event',
-    'ToDo',
-    'CRM Task',
-    'Shift Assignment',
-    'Patient Appointment',
-    'Repair Order',
-  ],
-  (batch) => {
-    if (echo.isOwn(batch)) return true
-    return reads.admit(batch) ? liveReload() : undefined
-  },
-)
+const hub = hoyLive(socket)
+/** Whether a change made now would reach this page. */
+const listening = () => Boolean(hub?.status().connected) && !document.hidden
+// A change names its record, never its days: that calendar's other weeks may be
+// stale, and the one on screen is read again.
+function onLive(source, batch) {
+  cache.stale(source)
+  if (echo.isOwn(batch) || !keysShown().includes(source)) return true
+  // The hub resyncs every view when the socket first connects and on a return
+  // to the tab: a read this recent already answers it, unless a change came too.
+  const told = batch.reason === 'change' || batch.names.length > 0
+  if (!told && Date.now() - readAt(source) < RESYNC_FRESH_MS) return undefined
+  return readSoon(source, told ? 0 : RESYNC_TOGETHER_MS)
+}
+for (const [source, doctypes] of Object.entries(LIVE_DOCTYPES))
+  useLiveWatch(hub, doctypes, (batch) => onLive(source, batch))
+// What happened while nobody was listening is not announced later.
+const stopReconnect = hub?.onReconnect(() => cache.stale())
+const onHidden = () => document.hidden && cache.stale()
 
 // Every tap here (a pendiente's «Hecha» or its move, an event's status, place,
 // person or colour, a cita's outcome, the quick card, the event form) answers on
@@ -1703,19 +1799,31 @@ const actions = usePendienteActions({
   slideMs: 0,
 })
 const writes = actions.writes
-// The days the run touched: only the kept ranges that hold one are read again.
-const touched = new Set()
-function touch(...instants) {
-  for (const at of instants) if (at) touched.add(Date.parse(at))
+// What the run touched, by calendar: only the kept ranges that hold those days
+// go, and the read after the run is of these calendars alone.
+const touched = new Map()
+/** A tap changes this calendar where each of these events was and will be ({ start, end }). */
+function touch(source, ...places) {
+  if (!touched.has(source)) touched.set(source, [])
+  for (const place of places)
+    if (place?.start) touched.get(source).push(touchedSpan(place))
 }
 function touchDay(...dates) {
-  for (const date of dates)
-    if (date) touch(wallToInstant(date, '12:00', timeZone.value))
+  touch(
+    TASKS,
+    ...dates.filter(Boolean).map((date) => {
+      const noon = wallToInstant(date, '12:00', timeZone.value)
+      return { start: noon, end: noon }
+    }),
+  )
 }
 function settleRead() {
-  cache.forget([...touched, Date.parse(range.value.start)])
+  // «Actualizar» on a refusal, with no tap behind it: everything on screen.
+  if (!touched.size) return load({ quiet: true, again: true })
+  const sources = [...touched.keys()]
+  for (const [source, spans] of touched) cache.forget(source, spans)
   touched.clear()
-  return load({ quiet: true })
+  return load({ quiet: true, only: sources })
 }
 /** `name`'s live echo reads nothing from the tap until its write ends, and a moment after. */
 function withEcho(name, run) {
@@ -1977,7 +2085,7 @@ function reassign(event, id) {
   let saved = null
   patchLocal(event, { sourceResourceIds: [id], resourceIds: [id] })
   panelConstraints.value = []
-  touch(event.start)
+  touch(event.source, event)
   const said = toast.success(__('Assigned to {0}', [name]), {
     action: {
       label: __('Undo'),
@@ -2066,6 +2174,7 @@ async function saveCita(payload) {
   const current = citaForm.value
   if (!current) return
   busy.value = true
+  touch('Event')
   try {
     await writes.run(async () => {
       try {
@@ -2075,7 +2184,7 @@ async function saveCita(payload) {
         })
         if (result?.constraints)
           return (current.constraints = result.constraints)
-        if (result.start) touch(result.start)
+        touch('Event', result)
         if (citaForm.value === current) citaForm.value = null
         if (result.event) setState({ event: `Event:${result.event}` })
         toast.success(__('Appointment booked for {0}', [result.customer]))
@@ -2108,7 +2217,7 @@ function runCitaAction(id) {
   showCita({ ...cita, state: after.state, actions: [] })
   patchLocal(event, { status: after.status })
   panelConstraints.value = []
-  touch(event.start)
+  touch(event.source, event)
   const putBack = () => {
     showCita(before.cita)
     patchLocal(event, { status: before.status })
@@ -2167,6 +2276,7 @@ async function openCitaMessage(purpose) {
 }
 async function refreshCitas() {
   const answer = await loadAgendaBoot({ refresh: true })
+  cache.clear()
   caps.value = answer.caps
   tasksEnabled.value = answer.tasks
   await load()
@@ -2211,7 +2321,7 @@ async function openCitaFromQuery() {
   if (done) {
     delete rest.done
     toast.success(__('Device received. The appointment is marked as attended.'))
-    await load()
+    await readAgain('Event')
   }
   if (typeof query.cita === 'string' && query.cita) {
     delete rest.cita
@@ -2265,7 +2375,7 @@ function doMove(
   const key = eventKey(event)
   const previous = { start: event.start, end: event.end }
   patchLocal(event, times)
-  touch(previous.start, times.start)
+  touch(event.source, event, { ...event, ...times })
   return queue(recordName(event), async () => {
     const target = latest(event)
     try {
@@ -2431,7 +2541,7 @@ function recolor(event, hex) {
   const before = event.color
   patchLocal(event, { color: hex || '' })
   panelConstraints.value = []
-  touch(event.start)
+  touch(event.source, event)
   return queue(recordName(event), async () => {
     try {
       const result = await updateEvent(latest(event), { color: hex || '' })
@@ -2457,8 +2567,7 @@ async function guardAction(id) {
   if (id === 'move_series')
     return doMove(guard.event, guard.times, { scope: 'series' })
   if (id === 'retry') {
-    invalidate()
-    await load()
+    await readAgain(guard.event.source)
     const fresh = events.value.find(
       (event) => eventKey(event) === eventKey(guard.event),
     )
@@ -2477,7 +2586,7 @@ async function guardAction(id) {
 }
 function panelGuardAction(id) {
   panelConstraints.value = []
-  if (id === 'retry' || id === 'refresh') return load()
+  if (id === 'retry' || id === 'refresh') return load({ again: true })
   if (id === 'request_change') return openPropose(selectedEvent.value)
   if (id === 'edit' || id === 'pick_time') return openEdit(selectedEvent.value)
   return commonAction(id, selectedEvent.value)
@@ -2485,7 +2594,7 @@ function panelGuardAction(id) {
 const shorterView = () => setView(state.value.view === 'month' ? 'week' : 'day')
 function problemAction(id) {
   if (id === 'shorter_range') return shorterView()
-  return load()
+  return load({ again: true })
 }
 function commonAction(id, event) {
   if (id === 'open_native' && event) {
@@ -2499,7 +2608,7 @@ function commonAction(id, event) {
   if (id === 'open_turnos') return openTurnos()
   if (id === 'request_access') return copyAccessRequest()
   if (id === 'shorter_range') return shorterView()
-  return load()
+  return load({ again: true })
 }
 function openTurnos() {
   window.location.assign('/app/asistencia?v=turnos')
@@ -2527,7 +2636,7 @@ function changeStatus(event, action) {
   const before = event.status
   patchLocal(event, { status: STATUS_AFTER[action] || before })
   panelConstraints.value = []
-  touch(event.start)
+  touch(event.source, event)
   return queue(recordName(event), async () => {
     try {
       const result = await setStatus(latest(event), action)
@@ -2709,7 +2818,7 @@ function saveQuick(payload, confirm = 0) {
   const drop = () =>
     (events.value = events.value.filter((row) => row.id !== pending.id))
   events.value = [...events.value, pending]
-  touch(payload.start)
+  touch('Event', payload)
   return queue('', async () => {
     let result
     try {
@@ -3039,7 +3148,7 @@ function drawEdit(event, payload) {
   const fields = ['title', 'start', 'end', 'allDay', 'location']
   if ('color' in payload) fields.push('color')
   const before = Object.fromEntries(fields.map((name) => [name, shown[name]]))
-  touch(shown.start, payload.start)
+  touch(event.source, shown, { ...shown, ...payload })
   patchLocal(event, {
     ...Object.fromEntries(fields.map((name) => [name, payload[name]])),
     pending: true,
@@ -3079,7 +3188,7 @@ function drawNew(current, payload) {
       pending: true,
     },
   ]
-  touch(payload.start)
+  touch('Event', payload)
   return {
     putBack: () => swapPending(id, null),
     saved: (result) => swapPending(id, result),
@@ -3119,8 +3228,7 @@ async function formGuardAction(id) {
   if (id === 'confirm') return saveForm(current.lastPayload, 1)
   if (id === 'pick_time') return (current.constraints = [])
   if (id === 'retry' && current.mode === 'edit') {
-    invalidate()
-    await load()
+    await readAgain(current.event.source)
     const fresh = events.value.find(
       (event) => eventKey(event) === eventKey(current.event),
     )
@@ -3227,8 +3335,7 @@ async function googleAction(action) {
     if (action === 'sync') {
       const result = await syncGoogle()
       if (result?.constraints) throw new Error(result.constraints[0].message)
-      invalidate()
-      await load({ quiet: true })
+      await readAgain('Event')
       toast.success(result?.message || __('Google Calendar synced'))
     }
     if (action === 'disconnect') {
@@ -3389,6 +3496,7 @@ let clock
 onMounted(async () => {
   window.addEventListener('keydown', onKey)
   window.addEventListener('pointerdown', outsideViewMenu, true)
+  document.addEventListener('visibilitychange', onHidden)
   clock = setInterval(() => (now.value = Date.now()), 60 * 1000)
   document.title = `${__('Agenda')} · Muelle`
   // The view is always in the URL, so a shared or reloaded link opens the same view.
@@ -3401,6 +3509,10 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('pointerdown', outsideViewMenu, true)
+  document.removeEventListener('visibilitychange', onHidden)
+  // Nobody listens until the next visit: it paints what is kept and reads it again.
+  stopReconnect?.()
+  cache.stale()
   clearInterval(clock)
   clearTimeout(prefetchTimer)
   clearTimeout(freshTimer)

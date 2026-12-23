@@ -59,7 +59,7 @@ async function fetchAnswer(url, init) {
 }
 beforeEach(() => vi.stubGlobal('fetch', vi.fn(fetchAnswer)))
 
-// The Agenda's live watch, captured so a spec can hand it a batch.
+// The live watch of the pendientes, captured so a spec can hand it a batch.
 const live = { refetch: null }
 vi.mock('@/vendor/muelle-shell/live-sync/vue', async (importOriginal) => {
   const real = await importOriginal()
@@ -1186,24 +1186,21 @@ describe('agendaPage', () => {
       handler = (method, args) => {
         if (method === 'doco.pendientes.api.bootstrap') return { enabled: true }
         if (method === 'doco.pendientes.api.queue')
-          return args.segment === 'mine'
-            ? {
-                sections: {
-                  today: {
-                    rows: [
-                      {
-                        doctype: 'ToDo',
-                        name: 'TD-1',
-                        date: '2026-10-08',
-                        description: 'Llamar a Ana',
-                        status: 'Open',
-                        modified: 'm1',
-                      },
-                    ],
-                  },
-                },
-              }
-            : { rows: [] }
+          return {
+            rows:
+              args.segment === 'range'
+                ? [
+                    {
+                      doctype: 'ToDo',
+                      name: 'TD-1',
+                      date: '2026-10-08',
+                      description: 'Llamar a Ana',
+                      status: 'Open',
+                      modified: 'm1',
+                    },
+                  ]
+                : [],
+          }
         if (method === 'doco.pendientes.api.complete')
           return { doctype: 'ToDo', name: 'TD-1' }
         return base(method, args)
@@ -1476,7 +1473,7 @@ describe('agendaPage', () => {
       calls.filter(
         ([method, args]) =>
           method === 'doco.pendientes.api.queue' &&
-          args.segment === 'mine' &&
+          args.segment === 'range' &&
           args.date_from === '2026-10-05',
       ).length
     const conflict = () => ({
@@ -1498,9 +1495,7 @@ describe('agendaPage', () => {
       handler = (method, args) => {
         if (method === 'doco.pendientes.api.bootstrap') return { enabled: true }
         if (method === 'doco.pendientes.api.queue')
-          return args.segment === 'mine'
-            ? { sections: { today: { rows } } }
-            : { rows: [] }
+          return { rows: args.segment === 'range' ? rows : [] }
         return base(method, args)
       }
     })
@@ -2131,9 +2126,9 @@ describe('agendaTaskCreate', () => {
           ],
         }
       if (method === 'doco.pendientes.api.queue') {
-        if (args?.segment === 'mine' && handler.taskRows)
-          return { sections: { today: { rows: handler.taskRows, count: {} } } }
-        return { rows: [], sections: {} }
+        return {
+          rows: (args?.segment === 'range' && handler.taskRows) || [],
+        }
       }
       if (method === 'doco.pendientes.api.create')
         return {
@@ -2390,7 +2385,7 @@ describe('agendaTaskCreate', () => {
       await mounted
       await flush()
       expect(count('query')).toBe(1)
-      expect(count('queue')).toBe(2)
+      expect(count('queue')).toBe(1)
     })
 
     it('reads the events and the pendientes side by side', async () => {
@@ -2399,7 +2394,7 @@ describe('agendaTaskCreate', () => {
         method.endsWith('.query') ? never() : business(method, args)
       await mountAt('/agenda?view=week&date=2026-10-07')
       expect(count('query')).toBe(1)
-      expect(count('queue')).toBe(2)
+      expect(count('queue')).toBe(1)
     })
 
     it('a revisit paints the range at once and reads only the range again', async () => {
@@ -2421,7 +2416,7 @@ describe('agendaTaskCreate', () => {
       expect(methods()).not.toContain('get')
       expect(methods()).not.toContain('status')
       expect(count('query')).toBe(1)
-      expect(count('queue')).toBe(2)
+      expect(count('queue')).toBe(1)
     })
 
     it('the first visit of a page load paints the copy this device kept, then reads it quietly', async () => {

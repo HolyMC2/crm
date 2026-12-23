@@ -5,11 +5,13 @@ import {
   constraintActions,
   createRangeCache,
   instantToWall,
+  isFresh,
   isWarningOnly,
   moveToDateTimes,
   parseEventKey,
   parseState,
   querySources,
+  queryTasks,
   rangeFor,
   recordLink,
   rescheduleTimes,
@@ -18,9 +20,12 @@ import {
   splitAllDay,
   stateQuery,
   step,
+  TASKS,
   taskToEvent,
   toCalendarEvent,
+  touchedSpan,
   visibleHours,
+  WARM_MS,
   wallToInstant,
   weekStartsOn,
   withAgendaReturn,
@@ -734,6 +739,75 @@ describe('agendaGrid', () => {
     })
   })
 
+  describe('a week with its weekend hidden', () => {
+    const day = (d) => `2026-10-${d}T06:00:00Z`
+    const task = (id, date, extra = {}) => ({
+      id,
+      source: 'tasks',
+      kind: 'task',
+      date,
+      title: id,
+      ...extra,
+    })
+    const pack = (dates, events, options) =>
+      Object.fromEntries(
+        packBars(events, dates, MX, options).bars.map((bar) => [
+          bar.event.id,
+          bar,
+        ]),
+      )
+
+    it('spans the days that show, wherever the weekend falls in the row', () => {
+      // A week that starts on Wednesday: Saturday 10 and Sunday 11 are hidden.
+      const dates = [
+        '2026-10-07',
+        '2026-10-08',
+        '2026-10-09',
+        '2026-10-12',
+        '2026-10-13',
+      ]
+      const by = pack(dates, [
+        ev('Over', day('09'), day('13'), { allDay: true }),
+        ev('Weekend', day('10'), day('12'), { allDay: true }),
+        ev('From', day('10'), day('14'), { allDay: true }),
+        task('Saturday', '2026-10-10'),
+        task('Monday', '2026-10-12'),
+      ])
+      expect(by.Over).toMatchObject({
+        from: 2,
+        to: 3,
+        before: false,
+        after: false,
+      })
+      expect(by.From).toMatchObject({ from: 3, to: 4, before: true })
+      expect(by.Monday).toMatchObject({ from: 3, to: 3 })
+      expect(Object.keys(by).sort()).toEqual(['From', 'Monday', 'Over'])
+    })
+
+    it('the month draws bars first, then the timed ones by hour, pendientes among them', () => {
+      const at = (hour) => `2026-10-07T${hour}:00:00Z`
+      const events = [
+        ev('Late', at('22'), at('23')),
+        task('Untimed', '2026-10-07', { start: at('06') }),
+        task('Timed', '2026-10-07', { timed: true, start: at('16') }),
+        ev('Early', at('15'), at('16')),
+        ev('Whole', day('07'), day('08'), { allDay: true }),
+      ]
+      const by = pack(['2026-10-07'], events, { onlyBars: false })
+      expect(
+        Object.values(by)
+          .sort((a, b) => a.lane - b.lane)
+          .map((row) => [row.event.id, row.bar]),
+      ).toEqual([
+        ['Whole', true],
+        ['Untimed', true],
+        ['Early', false],
+        ['Timed', false],
+        ['Late', false],
+      ])
+    })
+  })
+
   describe('month and selections', () => {
     it('draws only the weeks that hold the month, from the chosen week start', () => {
       const weeks = monthWeeks('2026-10-14', 1)
@@ -838,13 +912,189 @@ describe('agendaGrid', () => {
       expect(prefs.weekStart).toBeNull()
       expect(cleanPrefs(null).hidden).toContain('Turno')
     })
+  })
 
-    it('caches ranges and forgets the oldest', () => {
+  describe('the kept ranges', () => {
+    const week = (day) => ({
+      start: `2026-10-${day}T06:00:00Z`,
+      end: new Date(
+        Date.parse(`2026-10-${day}T06:00:00Z`) + 7 * 86400000,
+      ).toISOString(),
+    })
+    const [one, two] = [week('05'), week('12')]
+    const keep = (cache, source, range, value = [source]) =>
+      cache.begin(source, range, { heard: true })(value)
+    const on = (day, hours = 1) => {
+      const start = Date.parse(`2026-10-${day}T16:00:00Z`)
+      return { start, end: start + hours * 3600000 }
+    }
+
+    it('keeps the newest reads and lets the oldest go', () => {
       const cache = createRangeCache(2)
-      const r = (n) => ({ start: `s${n}`, end: `e${n}` })
-      for (const n of [1, 2, 3]) cache.set(cache.key('Event', r(n)), [n])
-      expect(cache.get(cache.key('Event', r(1)))).toBeUndefined()
-      expect(cache.get(cache.key('Event', r(3))).value).toEqual([3])
+      for (const day of ['05', '12', '19'])
+        keep(cache, 'Event', week(day), [day])
+      expect(cache.get('Event', one)).toBeUndefined()
+      expect(cache.get('Event', week('19')).value).toEqual(['19'])
+    })
+
+    it('a change by someone else leaves the weeks to paint and marks that calendar alone', () => {
+      const cache = createRangeCache()
+      for (const source of ['Event', TASKS])
+        for (const range of [one, two]) keep(cache, source, range)
+      cache.stale('Event')
+      expect(cache.get('Event', one)).toMatchObject({
+        value: ['Event'],
+        stale: true,
+      })
+      expect(cache.get('Event', two).stale).toBe(true)
+      expect(cache.get(TASKS, one).stale).toBe(false)
+      cache.stale()
+      expect(cache.get(TASKS, two).stale).toBe(true)
+    })
+
+    it('a change with its days takes only the weeks that hold them', () => {
+      const cache = createRangeCache()
+      for (const source of ['Event', TASKS])
+        for (const range of [one, two]) keep(cache, source, range)
+      cache.forget('Event', [on('07')])
+      expect(cache.get('Event', one)).toBeUndefined()
+      expect(cache.get('Event', two)).toBeDefined()
+      expect(cache.get(TASKS, one)).toBeDefined()
+      // Sunday night to Monday: both weeks held it.
+      keep(cache, 'Event', one)
+      cache.forget('Event', [on('11', 24)])
+      expect(cache.get('Event', one)).toBeUndefined()
+      expect(cache.get('Event', two)).toBeUndefined()
+    })
+
+    it('a change while a read is on its way counts for that read', () => {
+      const cache = createRangeCache()
+      const answers = cache.begin('Event', one, { heard: true })
+      expect(cache.has('Event', one)).toBe(true)
+      cache.stale('Event')
+      answers(['before the change'])
+      expect(cache.get('Event', one).stale).toBe(true)
+      const late = cache.begin('Event', one, { heard: true })
+      cache.forget('Event', [on('07')])
+      late(['before the move'])
+      expect(cache.get('Event', one)).toBeUndefined()
+    })
+
+    it('a read that failed keeps nothing', () => {
+      const cache = createRangeCache()
+      keep(cache, 'Event', one)
+      cache.begin('Event', one)(null)
+      expect(cache.has('Event', one)).toBe(false)
+    })
+
+    it('knows the weeks a write reaches: both ends of a move, every week of a series', () => {
+      const cache = createRangeCache()
+      const start = '2026-10-07T16:00:00Z'
+      const end = '2026-10-07T17:00:00Z'
+      const touched = (event) => {
+        for (const range of [one, two]) keep(cache, 'Event', range)
+        cache.forget('Event', [touchedSpan(event)])
+        return [one, two].map((range) => !cache.get('Event', range))
+      }
+      expect(touched({ start, end })).toEqual([true, false])
+      expect(touched({ start })).toEqual([true, false])
+      expect(touched({ start, end, repeat: { on: '' } })).toEqual([true, false])
+      expect(touched({ start, end, seriesId: 'EV-1' })).toEqual([true, true])
+      expect(touched({ start, end, repeat: 'weekly' })).toEqual([true, true])
+    })
+
+    it('a kept week is fresh only when a change would have been heard and none was', () => {
+      const now = 1_000_000
+      const entry = { at: now - 5000, heard: true, stale: false }
+      const fresh = (patch = {}, where = {}) =>
+        isFresh(
+          { ...entry, ...patch },
+          { source: 'Event', listening: true, now, ...where },
+        )
+      expect(fresh()).toBe(true)
+      expect(fresh({}, { source: TASKS })).toBe(true)
+      expect(fresh({}, { source: 'Taller' })).toBe(true)
+      // Nothing kept, someone changed it, or read before the page was listening.
+      expect(isFresh(undefined, { source: 'Event', listening: true })).toBe(
+        false,
+      )
+      expect(fresh({ stale: true })).toBe(false)
+      expect(fresh({ heard: false })).toBe(false)
+      // Nobody is listening now, or the read is a minute old.
+      expect(fresh({}, { listening: false })).toBe(false)
+      expect(fresh({ at: now - WARM_MS + 1 })).toBe(true)
+      expect(fresh({ at: now - WARM_MS })).toBe(false)
+      // Calendars whose changes are not all announced are read each time.
+      for (const source of [
+        'Turno',
+        'Ausencias',
+        'Patient Appointment',
+        'Personal',
+        'Redes',
+      ])
+        expect(fresh({}, { source })).toBe(false)
+    })
+  })
+
+  describe('the pendientes of a range', () => {
+    const range = {
+      start: '2026-10-05T06:00:00Z',
+      end: '2026-10-12T06:00:00Z',
+      startDate: '2026-10-05',
+      endDate: '2026-10-12',
+    }
+    const due = (name, extra = {}) => ({
+      doctype: 'ToDo',
+      name,
+      date: '2026-10-07',
+      status: 'Open',
+      ...extra,
+    })
+    const names = (events) => events.map((event) => event.task.name)
+
+    it('asks once for the open and the done ones', async () => {
+      call.mockReset().mockResolvedValue({
+        rows: [due('A'), due('B', { status: 'Closed' })],
+        has_more: false,
+      })
+      const events = await queryTasks(range, 'America/Mexico_City')
+      expect(call.mock.calls).toEqual([
+        [
+          'doco.pendientes.api.queue',
+          {
+            segment: 'range',
+            date_from: '2026-10-05',
+            date_to: '2026-10-11',
+            page_length: 100,
+            start: 0,
+          },
+        ],
+      ])
+      expect(events.map((event) => event.status)).toEqual(['Scheduled', 'Done'])
+    })
+
+    it('goes on past a page of a hundred', async () => {
+      const first = Array.from({ length: 100 }, (_, n) => due(`P${n}`))
+      call
+        .mockReset()
+        .mockResolvedValueOnce({ rows: first, has_more: true })
+        .mockResolvedValueOnce({ rows: [due('LAST')], has_more: false })
+      const events = await queryTasks(range, 'America/Mexico_City')
+      expect(call.mock.calls[1][1].start).toBe(100)
+      expect(names(events)).toHaveLength(101)
+    })
+
+    it('keeps the open ones when a done one cannot be read', async () => {
+      call
+        .mockReset()
+        .mockImplementation((method, args) =>
+          args.segment === 'range'
+            ? Promise.reject(new Error('CRM Deal not found'))
+            : Promise.resolve({ sections: { today: { rows: [due('A')] } } }),
+        )
+      expect(names(await queryTasks(range, 'America/Mexico_City'))).toEqual([
+        'A',
+      ])
     })
   })
 
