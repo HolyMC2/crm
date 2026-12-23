@@ -1684,6 +1684,24 @@ class TestVentasWithoutERPNext(IntegrationTestCase):
 		facets = documentos._floor_facets(meta, documentos._display(meta))
 		self.assertIn("price_list", [facet["fieldname"] for facet in facets])
 
+	def test_a_list_never_shows_the_pattern_of_its_names(self):
+		from crm.api import documentos
+
+		checked = 0
+		for doctype in ("Attendance", "Payment Request", "Supplier Quotation"):
+			if not documentos._exists(doctype):
+				continue
+			meta = frappe.get_meta(doctype)
+			display = documentos._display(meta)
+			shown = documentos._list_fields(meta) + [
+				col["fieldname"]
+				for col in documentos._floor_columns(meta, display) + documentos._floor_facets(meta, display)
+			]
+			self.assertNotIn("naming_series", shown)
+			checked += 1
+		if not checked:
+			self.skipTest("ERPNext is not installed")
+
 	def test_a_moment_kept_as_text_reads_as_a_date(self):
 		from crm.api import documentos
 

@@ -316,7 +316,12 @@ def _list_fields(meta):
 	"""In-list fields for the generic floor (any doctype)."""
 	fields = []
 	for df in meta.fields:
-		if df.in_list_view and df.fieldtype not in _HIDDEN_TYPES and not df.permlevel:
+		if (
+			df.in_list_view
+			and df.fieldtype not in _HIDDEN_TYPES
+			and not df.permlevel
+			and df.fieldname != NAME_PATTERN
+		):
 			fields.append(df.fieldname)
 	return fields[:6]
 
@@ -324,6 +329,8 @@ def _list_fields(meta):
 # The floor (any doctype without a curated profile) reads its list from the meta, as Desk
 # does: the row carries the fields Desk lists, and the list is sliced by its status, choices
 # and links («facets»). A curated profile says all of this better and never uses it.
+# «HR-ATT-.YYYY.-»: what the record's name is made with says nothing on its row.
+NAME_PATTERN = "naming_series"
 FLOOR_COLUMNS = 4
 FLOOR_FACETS = 5
 FACET_VALUES = 8
@@ -338,7 +345,11 @@ def _select_choices(df):
 
 def _floor_usable(df, shown):
 	return (
-		df.fieldtype not in _HIDDEN_TYPES and not df.permlevel and not df.hidden and df.fieldname not in shown
+		df.fieldtype not in _HIDDEN_TYPES
+		and not df.permlevel
+		and not df.hidden
+		and df.fieldname not in shown
+		and df.fieldname != NAME_PATTERN
 	)
 
 

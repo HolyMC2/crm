@@ -2,6 +2,11 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — A list no longer shows the pattern of its names (lane clave-en-lista; not deployed)
+
+- **Documentos:** the rows of Attendance, Payment Request, Supplier Quotation and six other types carried their naming series («HR-ATT-.YYYY.-»). `crm/api/documentos.py` leaves it out of rows, columns and filters.
+- **Tests:** `crm/tests/test_documentos.py::test_a_list_never_shows_the_pattern_of_its_names`.
+
 ## 2026-12-22 — «Faltó» no longer reads «Descansa» (lane errores-pulido; not deployed)
 
 - **Equipo and Asistencia:** a day marked absent says «Faltó» in the person's week (doco lane errores-pulido sends it).
