@@ -37,13 +37,13 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
       'auxiliar contable libro mayor general ledger movimientos cuenta cargos abonos saldos gl entry',
   }),
   Object.freeze({
-    id: 'bancos.flujo-13-semanas',
-    title: 'Bancos › Flujo a 13 semanas',
-    href: '/bancos/flujo-13-semanas',
+    id: 'bancos.pronostico',
+    title: 'Bancos › Pronóstico',
+    href: '/bancos/pronostico',
     icon: 'lucide-trending-up',
     module: 'bancos',
     keywords:
-      'flujo efectivo 13 semanas tesoreria liquidez pronostico cash flow runway proyeccion',
+      'flujo efectivo 7 dias 30 dias 13 semanas tesoreria liquidez pronostico cash flow runway proyeccion me va a alcanzar',
   }),
   Object.freeze({
     id: 'bancos.polizas',

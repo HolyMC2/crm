@@ -390,6 +390,30 @@
           </button>
         </div>
 
+        <!-- Payments someone left in draft: a tap opens each one to confirm it. -->
+        <ListGroup
+          v-if="data.drafts?.length"
+          class="mb-4"
+          :aria-label="__('Payments to confirm')"
+          data-cobranza-borradores
+        >
+          <ListRow
+            v-for="d in data.drafts"
+            :key="d.name"
+            icon="lucide-banknote"
+            :title="__('Payment to confirm')"
+            :subtitle="draftLine(d)"
+            :subtitle-lines="2"
+            :meta="money(d.amount, d.currency)"
+            strong
+            :to="
+              documentRoute('Payment Entry', d.name, {
+                hint: { payment_type: 'Receive' },
+              })
+            "
+          />
+        </ListGroup>
+
         <p
           v-if="!invoices.length"
           class="rounded-6 bg-surface-gray-1 p-4 text-sm text-ink-gray-7"
@@ -661,7 +685,7 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { FormControl, toast } from 'frappe-ui'
-import { AppBar, StatusChip } from '@/components/ui'
+import { AppBar, ListGroup, ListRow, StatusChip } from '@/components/ui'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import RecordKit from '@/components/documentos/compras/RecordKit.vue'
 import { useRecordKit } from '@/components/documentos/compras/recordKit'
@@ -699,11 +723,13 @@ import {
   keyAction,
   listHref,
   loadCobranzaBoot,
+  mayPay,
   money,
   moneyWithBase,
   moveFocus,
   nextCustomer,
   parsePaymentDone,
+  payLabel,
   problemOf,
   promiseChip,
   queueQuery,
@@ -712,6 +738,7 @@ import {
   withDueSoon,
 } from '@/composables/useCobranza'
 import { useCobranzaUndo } from '@/composables/useCobranzaActions'
+import { modeOfPaymentLabel } from '@/utils/modeOfPayment'
 import { posCollectHref } from '@/utils/posHandoff'
 import {
   isTypingTarget,
@@ -879,10 +906,10 @@ const reach = computed(() => ({
 // statement; the bolt adds the next customer.
 const recordSteps = computed(() => {
   const out = []
-  if (caps.value.pay && invoices.value.length)
+  if (mayPay(caps.value) && invoices.value.length)
     out.push({
       key: 'pay',
-      label: __('Register payment'),
+      label: payLabel(caps.value),
       icon: 'lucide-banknote',
       keys: '$',
       run: () => openPayment(''),
@@ -957,6 +984,19 @@ function invoiceTitle(inv) {
   return inv?.posting_date
     ? __('Invoice of {0}', [formatDay(inv.posting_date)], CTX)
     : __('Invoice', null, CTX)
+}
+
+/** «Transferencia SPEI 771204, Mariana, hoy»: how a draft payment came in and who left it. */
+function draftLine(d) {
+  return [
+    [modeOfPaymentLabel(d.mode_of_payment || ''), d.reference_no]
+      .filter(Boolean)
+      .join(' '),
+    d.mine ? __('you', null, CTX) : d.by,
+    formatDay(d.date),
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 function sheetInvoice(inv) {
@@ -1076,7 +1116,7 @@ async function run(inv, action, manual = false) {
 }
 
 function openPayment(invoice) {
-  if (!caps.value.pay && !caps.value.collect) {
+  if (!mayPay(caps.value) && !caps.value.collect) {
     problem.value = {
       title: __('Not allowed', null, CTX),
       detail: __(
@@ -1085,7 +1125,7 @@ function openPayment(invoice) {
     }
     return
   }
-  if (!caps.value.pay) return collectInvoice(invoice || focusName.value)
+  if (!mayPay(caps.value)) return collectInvoice(invoice || focusName.value)
   payInvoice.value = invoice || ''
   payOpen.value = true
 }

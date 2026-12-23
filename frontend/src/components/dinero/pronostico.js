@@ -13,10 +13,17 @@ export function pronosticoApi(method, args = {}) {
   return call(`${SERVICE}.${method}`, params)
 }
 
+/** The 13 weeks: read by week, and never kept as the horizon the page opens on. */
+export const TRECE_SEMANAS = 90
 export const DIAS = Object.freeze([
   { value: 7, label: '7 días' },
   { value: 30, label: '30 días' },
+  { value: TRECE_SEMANAS, label: '13 semanas' },
 ])
+/** «En 30 días», «En 13 semanas». */
+export function plazoTexto(dias) {
+  return DIAS.find((d) => d.value === dias)?.label || `${dias} días`
+}
 
 const WEEKDAYS = [
   'domingo',
@@ -42,6 +49,8 @@ const MONTHS = [
   'dic',
 ]
 
+const round2 = (n) => Math.round(n * 100) / 100
+
 function parse(iso) {
   const [y, m, d] = String(iso || '')
     .slice(0, 10)
@@ -61,6 +70,46 @@ export function diaTexto(iso) {
 export function diaCorto(iso) {
   const d = parse(iso)
   return d ? `${d.getDate()} ${MONTHS[d.getMonth()]}` : ''
+}
+
+/** «22–28 dic», «29 dic – 4 ene». */
+export function semanaTexto(semana) {
+  const a = parse(semana?.desde)
+  const b = parse(semana?.hasta)
+  if (!a || !b) return ''
+  if (a.getMonth() === b.getMonth())
+    return `${a.getDate()}–${diaCorto(semana.hasta)}`
+  return `${diaCorto(semana.desde)} – ${diaCorto(semana.hasta)}`
+}
+
+/** The weeks of the forecast as table rows: what each starts with (what the one before left), what comes in and goes out, the difference and what it leaves; `corta`: its lowest day goes under the floor. */
+export function filasSemana(semanas, apertura, piso = 0) {
+  let antes = Number(apertura) || 0
+  return (semanas || []).map((s) => {
+    const row = {
+      ...s,
+      inicia: antes,
+      neto: round2(s.saldo - antes),
+      corta: (s.minimo ?? s.saldo) < (piso > 0 ? piso : 0) - 0.005,
+    }
+    antes = s.saldo
+    return row
+  })
+}
+
+/** How long the money lasts, said once: the day it runs out (when the page did not already name that day as the lowest), or the weeks it lasts past the ones on screen. */
+export function alcanceTexto(alcanza, { dias, bajo } = {}) {
+  if (alcanza?.hasta)
+    return alcanza.hasta === bajo
+      ? ''
+      : __('It runs out {0}', [diaTexto(alcanza.hasta)], 'Pronóstico')
+  if (alcanza?.semanas > dias / 7)
+    return __(
+      'At this pace it lasts {0} weeks',
+      [alcanza.semanas],
+      'Pronóstico',
+    )
+  return ''
 }
 
 /** The words of the floor the forecast warns under. */
@@ -99,6 +148,7 @@ export function barras(filas, piso = 0) {
   return {
     bars: rows.map((r) => ({
       fecha: r.fecha,
+      semana: semanaTexto(r),
       saldo: r.saldo,
       top: r.saldo >= 0 ? at(r.saldo) : cero,
       height: Math.max(Math.abs(at(r.saldo) - cero), 1),
@@ -137,10 +187,11 @@ const CUT = [
   'bajo',
   'falta',
   'falta_pronto',
+  'alcanza',
   'fuentes',
 ]
 
-/** The page from an `estado` answer: what does not depend on the horizon, and each horizon it holds as `cortes` ({7: …, 30: …}). */
+/** The page from an `estado` answer: what does not depend on the horizon, and each horizon it holds as `cortes` ({7: …, 30: …}; the 13 weeks come alone). */
 export function paginaDe(answer) {
   const { horizontes, ...page } = answer
   const cortes = {
@@ -170,8 +221,6 @@ export function conMeta(ventas, meta) {
     llega: pronostico >= meta - 0.005,
   }
 }
-
-const round2 = (n) => Math.round(n * 100) / 100
 
 function plusDays(iso, n) {
   const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number)

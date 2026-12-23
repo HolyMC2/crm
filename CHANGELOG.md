@@ -6,6 +6,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 
 - **Documentos:** the rows of Attendance, Payment Request, Supplier Quotation and six other types carried their naming series («HR-ATT-.YYYY.-»). `crm/api/documentos.py` leaves it out of rows, columns and filters.
 - **Tests:** `crm/tests/test_documentos.py::test_a_list_never_shows_the_pattern_of_its_names`.
+## 2026-12-22 — A partial payment is split where it is collected, and Pronóstico looks 13 weeks ahead (lane cobranza-pago-parcial; not deployed)
+
+- **Cobranza › Registrar pago:** the amount goes to the oldest invoice first or by hand, each line says what it takes and what it still owes, and «Dejar en borrador» leaves it for a person to check. Who creates payments but may not submit them can use it too; before, they were turned away. The customer's page lists what waits as «Pago por confirmar».
+- **Gastos › Pagar (several bills of one supplier):** takes any amount, split the same way, paid now or left as one draft.
+- **Both** say when someone already left a draft for the same invoices.
+- **Pronóstico** gains «13 semanas»: week by week, how long the money lasts, what is overdue either way with its list one tap away, and the company picker. It is never kept as the horizon the page opens on. `/bancos/flujo-13-semanas` lands there.
+- **Retired:** `Flujo13Semanas.vue`, `CobranzaDunningDrawer.vue`, `planeacion/{CarteraVencida,FlujoGrafica}.vue`, `planeacion/flujo.js`. The search «flujo» opens Pronóstico.
+- **Tests:** `cobranzaSheets.test.js`, `cobranza.test.js`, `pagarVarias.test.js`, `pronosticoAlToque.test.js`, `nav.test.js`, `nativePlacesPalette.test.js`.
 
 ## 2026-12-22 — «Faltó» no longer reads «Descansa» (lane errores-pulido; not deployed)
 

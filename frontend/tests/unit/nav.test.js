@@ -588,6 +588,14 @@ describe('routerAutomations', async () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
+  // The 13-week page became a horizon of Pronóstico: its old address still works.
+  it('the old 13-week address lands on Pronóstico’s 13 weeks, on the same company', async () => {
+    await router.push('/bancos/flujo-13-semanas?empresa=Tienda%20Sur')
+    const { name, path, query } = router.currentRoute.value
+    expect([name, path]).toEqual(['TuDinero', '/bancos/pronostico'])
+    expect(query).toEqual({ empresa: 'Tienda Sur', dias: '90' })
+  })
+
   describe('the Automatizaciones row', () => {
     it('opens the workspace in one tap, coming back to where the worker was', async () => {
       state.call.mockResolvedValue({

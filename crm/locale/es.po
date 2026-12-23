@@ -71672,3 +71672,110 @@ msgstr "Faltó"
 msgctxt "Contabilidad"
 msgid "{0} more in the file you download"
 msgstr "{0} más en el archivo que descargas"
+
+#: frontend/src/components/cobranza/PaymentSheet.vue
+msgid "Payment in draft"
+msgstr "Pago en borrador"
+
+#: frontend/src/components/cobranza/PaymentSheet.vue
+msgctxt "Cobranza"
+msgid "All of it"
+msgstr "Todo"
+
+#: frontend/src/components/cobranza/PaymentSheet.vue
+msgctxt "Cobranza"
+msgid "Leave in draft"
+msgstr "Dejar en borrador"
+
+#: frontend/src/composables/useCobranza.js
+msgid "Invoice {0} gets more than it owes ({1})."
+msgstr "La factura {0} recibe más de lo que debe ({1})."
+
+#: frontend/src/composables/useCobranza.js
+msgid "You split {0} more than they paid."
+msgstr "Repartiste {0} más de lo que pagó."
+
+#: frontend/src/composables/useCobranza.js
+msgid "Write how much goes to each invoice."
+msgstr "Escribe cuánto va a cada factura."
+
+#: frontend/src/composables/useCobranza.js
+msgid "{0} is still not split."
+msgstr "Faltan {0} por repartir."
+
+#: frontend/src/composables/useCobranza.js
+msgid "In a draft, the {0} left over stays in their favour."
+msgstr "En borrador, los {0} que sobran quedan a su favor."
+
+#: frontend/src/composables/useCobranza.js
+msgid "Leave a payment in draft"
+msgstr "Dejar un pago en borrador"
+
+#: frontend/src/composables/useCobranzaActions.js
+msgid "Payment of {0} left in draft"
+msgstr "Pago de {0} en borrador"
+
+#: frontend/src/composables/useCobranzaActions.js
+msgid "Draft discarded"
+msgstr "Borrador descartado"
+
+#: frontend/src/pages/CobranzaCliente.vue
+msgid "Payments to confirm"
+msgstr "Pagos por confirmar"
+
+#: frontend/src/pages/CobranzaCliente.vue
+msgid "Payment to confirm"
+msgstr "Pago por confirmar"
+
+#: frontend/src/components/pagos/PagoEnBorrador.vue
+msgctxt "Pagos"
+msgid "{0} from {1} is already in draft for these invoices"
+msgstr "{1} ya dejó {0} en borrador para estas facturas"
+
+#: frontend/src/components/gastos/BulkPaySheet.vue
+msgid "Bills this payment settles"
+msgstr "Facturas que abona este pago"
+
+#: frontend/src/components/gastos/BulkPaySheet.vue
+msgid "Choose bills of one supplier to leave their payment in draft."
+msgstr "Elige facturas de un solo proveedor para dejar su pago en borrador."
+
+#: frontend/src/components/gastos/BulkPaySheet.vue
+msgctxt "Gastos"
+msgid "Leave in draft"
+msgstr "Dejar en borrador"
+
+#: frontend/src/components/gastos/BulkPaySheet.vue
+msgctxt "Gastos"
+msgid "Pay {0}"
+msgstr "Pagar {0}"
+
+#: frontend/src/components/gastos/BulkPaySheet.vue
+msgctxt "Gastos"
+msgid "Write how much you pay."
+msgstr "Escribe cuánto pagas."
+
+#: frontend/src/components/gastos/BulkPaySheet.vue
+msgctxt "Gastos"
+msgid "You split {0} more than you pay."
+msgstr "Repartiste {0} más de lo que pagas."
+
+#: frontend/src/components/gastos/BulkPaySheet.vue
+msgctxt "Gastos"
+msgid "In a draft, what is left over stays in your favour."
+msgstr "En borrador, lo que sobra queda a tu favor."
+
+#: frontend/src/components/dinero/pronostico.js
+msgctxt "Pronóstico"
+msgid "It runs out {0}"
+msgstr "Se acaba {0}"
+
+#: frontend/src/components/dinero/pronostico.js
+msgctxt "Pronóstico"
+msgid "At this pace it lasts {0} weeks"
+msgstr "A este paso te alcanza para {0} semanas"
+
+#: frontend/src/pages/Pronostico.vue
+msgctxt "Pronóstico"
+msgid "{0}: starts with {1}, net {2}. Its lowest day: {3}"
+msgstr "{0}: empieza con {1}, neto {2}. Su día más bajo: {3}"

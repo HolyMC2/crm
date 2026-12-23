@@ -826,12 +826,13 @@ export function bulkPayMissing(form, accounts) {
   return missing
 }
 
-/** «Deshacer» of a payment just made: ERPNext cancels it (author only); one made with a bank line is unlinked from that line first. */
-export function cancelPayment(api, payment, movement = '') {
+/** «Deshacer» of a payment just made: ERPNext cancels it (author only); one made with a bank line is unlinked from that line first; one left in draft (`draft`) is discarded, never once someone confirmed it. */
+export function cancelPayment(api, payment, movement = '', draft = false) {
   return api('cancel_payment', {
     request_id: `${payment}:undo`,
     payment_entry: payment,
     ...(movement ? { movement } : {}),
+    ...(draft ? { draft: 1 } : {}),
   })
 }
 

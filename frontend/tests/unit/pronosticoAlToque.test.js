@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive } from 'vue'
 import {
+  alcanceTexto,
   conMeta,
   fechasDelMes,
+  filasSemana,
   gastoEnFuentes,
   ordenGastos,
   paginaDe,
+  semanaTexto,
 } from '@/components/dinero/pronostico'
 import Pronostico from '@/pages/Pronostico.vue'
 
@@ -14,7 +17,11 @@ import Pronostico from '@/pages/Pronostico.vue'
 // composables/useTapWrites.js); the writes go without the forecast (pagina=0)
 // and one read of it follows a run of them.
 
-const state = vi.hoisted(() => ({ call: vi.fn(), route: null }))
+const state = vi.hoisted(() => ({
+  call: vi.fn(),
+  route: null,
+  replace: vi.fn(),
+}))
 vi.mock('frappe-ui', async () => ({
   call: (...args) => state.call(...args),
   toast: { success: vi.fn(), error: vi.fn() },
@@ -24,12 +31,23 @@ vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
   return {
     AppBar: {
-      props: ['title', 'loading'],
+      props: ['title', 'loading', 'scopes', 'scope'],
+      emits: ['update:scope'],
       setup:
-        (p, { slots }) =>
+        (p, { slots, emit }) =>
         () =>
           h('header', { 'data-loading': p.loading || undefined }, [
             h('h1', p.title),
+            ...(p.scopes || []).map((s) =>
+              h(
+                'button',
+                {
+                  'data-scope': s.value,
+                  onClick: () => emit('update:scope', s.value),
+                },
+                s.label,
+              ),
+            ),
             slots.actions?.(),
           ]),
     },
@@ -45,6 +63,7 @@ vi.mock('@/components/ui', async () => {
               ])
             : null,
     },
+    chipClass: (await import('@/components/ui/chipClass')).chipClass,
     ChipGroup: (await import('@/components/ui/ChipGroup.vue')).default,
     ExpandTransition: (await import('@/components/ui/ExpandTransition.vue'))
       .default,
@@ -61,9 +80,14 @@ vi.mock('vue-router', async () => {
       setup:
         (_p, { slots, attrs }) =>
         () =>
-          h('a', attrs, slots.default?.()),
+          h(
+            'a',
+            { ...attrs, 'data-to': JSON.stringify(_p.to) },
+            slots.default?.(),
+          ),
     },
     useRoute: () => state.route,
+    useRouter: () => ({ replace: state.replace }),
   }
 })
 
@@ -225,6 +249,7 @@ describe('pronostico al toque', () => {
   })
   const mount = async () => {
     app = createApp({ render: () => h(Pronostico) })
+    app.config.globalProperties.__ = (...args) => window.__(...args)
     app.mount(host)
     await flush()
   }
@@ -276,6 +301,120 @@ describe('pronostico al toque', () => {
     ])
     expect(segment(0).getAttribute('aria-checked')).toBe('true')
     expect(estadoCalls()).toBe(1)
+  })
+
+  // What estado answers for 90 days: 13 weeks and no other horizon.
+  const semana = (desde, hasta, saldo, minimo = saldo) => ({
+    desde,
+    hasta,
+    entra: 1000,
+    sale: 700,
+    saldo,
+    minimo,
+  })
+  const trece = (extra = {}) => {
+    const { horizontes: _none, ...one } = estado()
+    return {
+      ...one,
+      dias: 90,
+      final: 9100,
+      alcanza: { hasta: null, semanas: 31 },
+      semanas: [
+        semana('2026-12-20', '2026-12-26', 8300),
+        semana('2026-12-27', '2027-01-02', 8600, -50),
+        semana('2027-01-03', '2027-01-09', 9100),
+      ],
+      vencido: {
+        cobrar: { monto: 1500.4, n: 2 },
+        pagar: { monto: 0, n: 0 },
+      },
+      ...extra,
+    }
+  }
+
+  it('13 semanas reads them once, lists each week and is never kept as the horizon', async () => {
+    reads = [estado(), trece()]
+    await mount()
+    segment(2).click()
+    await flush()
+    expect(state.call.mock.lastCall).toEqual([`${API}.estado`, { dias: 90 }])
+    expect($('[data-pronostico-hero]').textContent).toContain('En 13 semanas')
+    expect($('[data-pronostico-alcance]').textContent).toContain('31')
+    const rows = [...host.querySelectorAll('[data-pronostico-semana]')]
+    expect(rows).toHaveLength(3)
+    // starts with, in, out, net, left: each week starts with what the last left
+    expect(
+      [...rows[1].querySelectorAll('[role="cell"]')].map((c) =>
+        c.textContent.trim(),
+      ),
+    ).toEqual([
+      '27 dic27 dic – 2 ene',
+      '$8,300',
+      '$1,000',
+      '$700',
+      '$300',
+      '$8,600',
+    ])
+    // the whole window: today's money, all in, all out, the difference, the end
+    expect(
+      [
+        ...$('[data-pronostico-semanas-total]').querySelectorAll(
+          '[role="cell"]',
+        ),
+      ].map((c) => c.textContent.trim()),
+    ).toEqual(['Total', '$8,000', '$3,000', '$2,100', '$1,100', '$9,100'])
+    // a week that ends well but dips under the floor is marked
+    expect(rows[1].innerHTML).toContain('text-ink-red-7')
+    expect(rows[0].innerHTML).not.toContain('text-ink-red-7')
+    expect(
+      host.querySelectorAll('[data-pronostico-barras] [title]'),
+    ).toHaveLength(3)
+    // back to 30 at the tap, from what the page still holds
+    segment(1).click()
+    await nextTick()
+    expect($('[data-pronostico-hero]').textContent).toContain('En 30 días')
+    await flush()
+    expect(estadoCalls()).toBe(2)
+    expect(writes.map((w) => JSON.parse(w.args.cambios))).toEqual([
+      { horizonte: 30 },
+    ])
+  })
+
+  it('an answer for 13 weeks never shows under another horizon', async () => {
+    await mount()
+    waiting = []
+    segment(2).click()
+    await flush()
+    segment(0).click()
+    await flush()
+    waiting[0].answer(trece())
+    await flush()
+    expect($('[data-pronostico-hero]').textContent).toContain('En 7 días')
+    expect($('[data-pronostico-semanas]')).toBeNull()
+  })
+
+  it('?dias=90 opens on the 13 weeks; another company keeps them', async () => {
+    state.route = reactive({ query: { dias: '90' }, params: {} })
+    reads = [trece({ empresas: ['Mi Empresa', 'Tienda Sur'] })]
+    await mount()
+    expect(state.call.mock.calls[0]).toEqual([`${API}.estado`, { dias: 90 }])
+    expect(segment(2).getAttribute('aria-checked')).toBe('true')
+    $('[data-scope="Tienda Sur"]').click()
+    expect(state.replace).toHaveBeenLastCalledWith({
+      query: { empresa: 'Tienda Sur', dias: '90' },
+    })
+  })
+
+  it('what is overdue opens the list that collects it, only the side that has some', async () => {
+    reads = [trece()]
+    await mount()
+    const links = [...host.querySelectorAll('[data-pronostico-vencido]')]
+    expect(links.map((a) => a.dataset.pronosticoVencido)).toEqual(['cobrar'])
+    expect(links[0].textContent).toContain('$1,500')
+    expect(JSON.parse(links[0].dataset.to)).toEqual({
+      name: 'Cobranza',
+      query: { segment: 'vencidas', company: 'Mi Empresa' },
+    })
   })
 
   it('a refused horizon keeps the screen and says why', async () => {
@@ -635,6 +774,29 @@ describe('pronostico al toque: what the page holds', () => {
     expect(
       gastoEnFuentes([capped], antes, { ...antes, estado: 'descartado' }, opts),
     ).toEqual([capped])
+  })
+
+  it('weeks add up on screen and say how long the money lasts', () => {
+    const [a, b] = filasSemana(
+      [
+        { desde: '2026-12-22', hasta: '2026-12-28', saldo: 70.1 },
+        { desde: '2026-12-29', hasta: '2027-01-04', saldo: 100.3, minimo: 40 },
+      ],
+      100.2,
+      50,
+    )
+    expect([a.inicia, a.neto, a.corta]).toEqual([100.2, -30.1, false])
+    expect([b.inicia, b.neto, b.corta]).toEqual([70.1, 30.2, true])
+    expect([semanaTexto(a), semanaTexto(b)]).toEqual([
+      '22–28 dic',
+      '29 dic – 4 ene',
+    ])
+    const low = { dias: 90, bajo: '2027-01-26' }
+    expect(alcanceTexto({ hasta: '2027-01-24' }, low)).toContain('24 ene')
+    expect(alcanceTexto({ hasta: '2027-01-26' }, low)).toBe('')
+    expect(alcanceTexto({ semanas: 12 }, low)).toBe('')
+    expect(alcanceTexto({ semanas: 20 }, low)).toContain('20')
+    expect(alcanceTexto(null, low)).toBe('')
   })
 
   it('orders the expenses and the goal as the server does', () => {

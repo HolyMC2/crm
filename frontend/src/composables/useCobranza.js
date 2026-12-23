@@ -8,6 +8,7 @@ import {
 } from '@/composables/useCompras'
 import { normalizeCombo } from '@/vendor/muelle-shell/contracts'
 import { createModuleBoot } from '@/utils/moduleBoot'
+import { amountIn, splitOf } from '@/utils/reparto'
 
 // Cobranza: what each customer owes us → their record → one next action
 // (reminder letter, promise, call, collect at the register) → paid → next
@@ -268,11 +269,19 @@ export function invoiceAction(inv, { caps = {}, ladderReady = true } = {}) {
   return collect(caps)
 }
 
+/** Who opens «Registrar pago»: whoever registers it, or may leave it in draft for whoever does. */
+export function mayPay(caps = {}) {
+  return Boolean(caps.pay || caps.draft_pay)
+}
+export function payLabel(caps = {}) {
+  return caps.pay ? tr('Register payment') : tr('Leave a payment in draft')
+}
+
 function collect(caps) {
   if (caps.collect)
     return { key: 'collect', label: tr('Collect at the register') }
   // No register on this site: the payment is registered here (a Payment Entry).
-  if (caps.pay) return { key: 'pay', label: tr('Register payment') }
+  if (mayPay(caps)) return { key: 'pay', label: payLabel(caps) }
   return {
     key: 'collect',
     label: tr('Collect at the register'),
@@ -288,7 +297,7 @@ export function secondaryActions(inv, primary, caps = {}) {
   const keys = []
   if (caps.collect && primary.key !== 'collect') keys.push('collect')
   // «Registrar pago» (transfer, deposit, cash outside the register) beside «Cobrar en caja».
-  if (caps.pay && primary.key !== 'pay') keys.push('pay')
+  if (mayPay(caps) && primary.key !== 'pay') keys.push('pay')
   if (caps.promise && primary.key !== 'promise') keys.push('promise')
   if (primary.key !== 'call') keys.push('call')
   if (
@@ -299,7 +308,7 @@ export function secondaryActions(inv, primary, caps = {}) {
     keys.push(inv.current_dunning ? 'resend' : 'remind')
   const labels = {
     collect: tr('Collect at the register'),
-    pay: tr('Register payment'),
+    pay: payLabel(caps),
     promise: tr('Record promise'),
     call: tr('Log call'),
     remind: tr('Send reminder'),
@@ -708,7 +717,7 @@ export function queueShortcuts(caps = {}) {
       description: 'Record promise to pay',
     },
     caps.call && { id: 'cobranza.call', keys: ['l'], description: 'Log call' },
-    caps.pay && {
+    mayPay(caps) && {
       id: 'cobranza.pay',
       keys: ['$'],
       description: 'Register payment',
@@ -796,26 +805,11 @@ export function followupPresets(today) {
   ]
 }
 
-const cents = (value) => Math.round(Number(value || 0) * 100)
-
-/** What a payment of `amount` settles: the chosen invoices in the order given (oldest due first), each up to what it owes. */
-export function allocatePayment(invoices, amount) {
-  let rest = cents(amount)
-  const rows = []
-  for (const inv of invoices || []) {
-    if (rest <= 0) break
-    const take = Math.min(rest, cents(inv.outstanding))
-    if (take <= 0) continue
-    rows.push({ invoice: inv.name, amount: take / 100 })
-    rest -= take
-  }
-  return { rows, left: Math.max(rest, 0) / 100 }
-}
-
-/** Why «Registrar pago» cannot be saved yet, with its way out ({text, action}), or null. */
-export function paymentProblem(ctx, form) {
+/** Why «Registrar pago» cannot be saved yet, with its way out ({text, action}), or null. `draft`: the same for leaving it in draft, which needs less (the right to create it) and may hold more than the invoices owe. */
+export function paymentProblem(ctx, form, { draft = false } = {}) {
   if (!ctx) return null
-  if (!ctx.can_pay) return { text: ctx.problem || '', action: 'copy_request' }
+  if (!(draft ? ctx.can_draft : ctx.can_pay))
+    return { text: ctx.problem || '', action: 'copy_request' }
   const usable = (ctx.modes || []).filter((m) => m.account)
   if (!usable.length)
     return {
@@ -837,17 +831,50 @@ export function paymentProblem(ctx, form) {
       ),
       action: null,
     }
-  if (!(Number(form.amount) > 0))
+  if (!(amountIn(form.amount) > 0))
     return { text: tr('Write how much they paid.'), action: null }
-  const owed = chosen.reduce((sum, inv) => sum + cents(inv.outstanding), 0)
-  if (cents(form.amount) > owed)
+  const currency = chosen[0].currency
+  const split = splitOf(ctx.invoices, {
+    chosen: form.invoices,
+    amount: form.amount,
+    typed: form.typed || null,
+  })
+  if (split.over)
     return {
-      text: tr(
-        'The payment is more than the chosen invoices owe ({0}). Choose more invoices or lower the amount.',
-        [money(owed / 100, chosen[0].currency)],
-      ),
+      text: tr('Invoice {0} gets more than it owes ({1}).', [
+        split.over.name,
+        money(split.over.outstanding, currency),
+      ]),
       action: null,
     }
+  if (split.short > 0)
+    return {
+      text: tr('You split {0} more than they paid.', [
+        money(split.short, currency),
+      ]),
+      action: null,
+    }
+  if (!(split.total > 0))
+    return {
+      text: tr('Write how much goes to each invoice.'),
+      action: null,
+    }
+  if (!draft && split.left > 0) {
+    // What is left over has no invoice: only a draft keeps it, in their favour.
+    const kept = ctx.can_draft
+      ? ` ${tr('In a draft, the {0} left over stays in their favour.', [money(split.left, currency)])}`
+      : ''
+    return {
+      text:
+        amountIn(form.amount) > split.owed
+          ? tr(
+              'The payment is more than the chosen invoices owe ({0}). Choose more invoices or lower the amount.',
+              [money(split.owed, currency)],
+            ) + kept
+          : tr('{0} is still not split.', [money(split.left, currency)]) + kept,
+      action: null,
+    }
+  }
   const mode = usable.find((m) => m.name === form.mode)
   if (!mode) return { text: tr('Choose how they paid.'), action: null }
   if (mode.needs_reference && !String(form.reference || '').trim())

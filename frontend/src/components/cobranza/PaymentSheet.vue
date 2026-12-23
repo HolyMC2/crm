@@ -3,7 +3,7 @@
     :model-value="modelValue"
     kind="payment"
     size="xl"
-    :title="__('Register payment')"
+    :title="draftOnly ? __('Payment in draft') : __('Register payment')"
     :subtitle="ctx ? ctx.customer_name : customerName"
     @update:model-value="$emit('update:modelValue', $event)"
   >
@@ -22,7 +22,7 @@
     <template v-if="ctx">
       <!-- Refused: the specific reason, and both ways out (ask, or the register). -->
       <div
-        v-if="!ctx.can_pay"
+        v-if="!ctx.can_pay && !ctx.can_draft"
         role="alert"
         class="space-y-2 rounded-6 bg-surface-amber-1 p-3 text-sm"
         data-payment-refused
@@ -44,72 +44,53 @@
       </div>
 
       <template v-else>
-        <fieldset>
-          <legend class="mb-1 text-sm text-ink-gray-7">
-            {{ __('Invoices this payment settles') }}
-          </legend>
-          <ul
-            class="divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2"
-          >
-            <li v-for="inv in ctx.invoices" :key="inv.name">
-              <label
-                class="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2"
-              >
-                <input
-                  type="checkbox"
-                  class="h-5 w-5 shrink-0 rounded-4"
-                  :checked="form.invoices.includes(inv.name)"
-                  @change="toggle(inv.name)"
-                />
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate font-medium">{{ inv.name }}</span>
-                  <span
-                    class="block text-xs"
-                    :class="
-                      inv.overdue_days > 0
-                        ? 'text-ink-red-7'
-                        : 'text-ink-gray-6'
-                    "
-                    >{{ agingLabel(inv, ctx.today) }}</span
-                  >
-                </span>
-                <span class="shrink-0 text-right text-sm tabular-nums">
-                  <span class="block">{{
-                    money(inv.outstanding, inv.currency)
-                  }}</span>
-                  <span
-                    v-if="applied[inv.name] !== undefined"
-                    class="block text-xs text-ink-green-8"
-                    >{{
-                      applied[inv.name] >= inv.outstanding
-                        ? __('paid in full')
-                        : __('{0} applied', [
-                            money(applied[inv.name], inv.currency),
-                          ])
-                    }}</span
-                  >
-                </span>
-              </label>
-            </li>
-          </ul>
-        </fieldset>
+        <PagoEnBorrador :drafts="ctx.drafts || []" :invoices="form.invoices" />
 
-        <FormControl
-          v-model="form.amount"
-          type="number"
-          inputmode="decimal"
-          :label="__('Amount received ({0})', [currency])"
-          @update:model-value="amountTouched = true"
-        />
-        <FormControl
+        <div class="flex items-center gap-2">
+          <Field
+            v-model="form.amount"
+            class="min-w-0 flex-1"
+            type="money"
+            :currency="currency"
+            :label="__('Amount received ({0})', [currency])"
+            data-payment-amount
+            @update:model-value="amountTouched = true"
+          />
+          <button
+            type="button"
+            :class="chipClass(false)"
+            data-payment-all
+            @click="fillAll"
+          >
+            {{ __('All of it', null, CTX) }}
+          </button>
+        </div>
+        <Field
           v-model="form.mode"
           type="select"
           :label="__('How did they pay?')"
           :placeholder="__('Choose an option')"
           :options="modeOptions"
+          :error="modeNote"
+          data-payment-mode
         />
-        <p v-if="modeNote" class="text-xs text-ink-gray-6">{{ modeNote }}</p>
-        <div class="grid gap-3 sm:grid-cols-2">
+        <Field
+          v-if="needsReference"
+          v-model="form.reference"
+          :label="__('Transfer or deposit reference')"
+          data-payment-reference
+        />
+        <RepartoLista
+          v-model:chosen="form.invoices"
+          v-model:typed="form.typed"
+          :rows="rows"
+          :split="split"
+          :currency="currency"
+          :label="__('Invoices this payment settles')"
+          @update:chosen="followChoice"
+        />
+
+        <div class="grid grid-cols-2 gap-3">
           <FormControl
             v-model="form.date"
             type="date"
@@ -117,9 +98,16 @@
             :max="ctx.today"
           />
           <FormControl
+            v-if="needsReference"
+            v-model="form.referenceDate"
+            type="date"
+            :label="__('Reference date')"
+            :max="ctx.today"
+          />
+          <Field
             v-if="foreign"
             v-model="form.rate"
-            type="number"
+            class="col-span-2"
             inputmode="decimal"
             :label="
               __('Exchange rate (1 {0} = ? {1})', [
@@ -129,41 +117,31 @@
             "
           />
         </div>
-        <div v-if="needsReference" class="grid gap-3 sm:grid-cols-2">
-          <FormControl
-            v-model="form.reference"
-            type="text"
-            :label="__('Transfer or deposit reference')"
-          />
-          <FormControl
-            v-model="form.referenceDate"
-            type="date"
-            :label="__('Reference date')"
-            :max="ctx.today"
-          />
-        </div>
-        <FormControl
-          v-model="form.remarks"
-          type="textarea"
-          :label="__('Note (optional)')"
+        <Field v-model="form.remarks" :label="__('Note (optional)')" />
+        <Button
+          v-if="caps.collect"
+          class="-ml-2 min-h-11 sm:min-h-8"
+          variant="ghost"
+          :label="__('Collect at the register instead')"
+          @click="collect"
         />
 
         <div
-          v-if="problem"
+          v-if="shownProblem"
           role="status"
           class="space-y-2 rounded-6 bg-surface-amber-1 p-3 text-sm"
           data-payment-problem
         >
-          <p>{{ problem.text }}</p>
-          <div v-if="problem.action" class="flex flex-wrap gap-2">
+          <p>{{ shownProblem.text }}</p>
+          <div v-if="shownProblem.action" class="flex flex-wrap gap-2">
             <Button
-              v-if="problem.action === 'copy_request'"
+              v-if="shownProblem.action === 'copy_request'"
               class="min-h-11 sm:min-h-8"
               :label="__('Copy access request')"
               @click="copyRequest"
             />
             <a
-              v-if="problem.action === 'setup_modes'"
+              v-if="shownProblem.action === 'setup_modes'"
               class="inline-flex min-h-11 items-center text-ink-blue-link underline sm:min-h-0"
               href="/app/mode-of-payment"
               target="_blank"
@@ -200,30 +178,36 @@
     </template>
 
     <template #actions>
-      <Button
-        v-if="caps.collect && ctx?.can_pay"
-        class="min-h-11 sm:min-h-8"
-        variant="ghost"
-        :label="__('Collect at the register instead')"
-        @click="collect"
-      />
-      <Button
-        class="min-h-11 sm:min-h-8"
-        :label="__('Cancel')"
-        @click="$emit('update:modelValue', false)"
-      />
+      <div class="flex gap-2 sm:contents">
+        <Button
+          class="min-h-11 flex-1 sm:min-h-8 sm:flex-none"
+          :label="__('Cancel')"
+          @click="$emit('update:modelValue', false)"
+        />
+        <Button
+          v-if="ctx?.can_draft"
+          class="min-h-11 flex-1 sm:min-h-8 sm:flex-none"
+          :variant="draftOnly ? 'solid' : 'subtle'"
+          :label="__('Leave in draft', null, CTX)"
+          :loading="saving === 'draft'"
+          :disabled="Boolean(draftProblem) || Boolean(saving)"
+          data-payment-draft
+          @click="save('draft')"
+        />
+      </div>
       <Button
         v-if="ctx?.can_pay"
         class="min-h-11 sm:min-h-8"
         variant="solid"
         :label="
-          Number(form.amount) > 0
-            ? __('Register {0}', [money(form.amount, currency)])
+          amountIn(form.amount) > 0
+            ? __('Register {0}', [money(amountIn(form.amount), currency)])
             : __('Register payment')
         "
-        :loading="saving"
-        :disabled="Boolean(problem)"
-        @click="save"
+        :loading="saving === 'register'"
+        :disabled="Boolean(problem) || Boolean(saving)"
+        data-payment-register
+        @click="save('register')"
       />
     </template>
   </PowerSheet>
@@ -231,12 +215,14 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { Button, FormControl, toast } from 'frappe-ui'
+import { Field, chipClass } from '@/components/ui'
+import PagoEnBorrador from '@/components/pagos/PagoEnBorrador.vue'
+import RepartoLista from '@/components/pagos/RepartoLista.vue'
 import PowerSheet from '@/components/power/PowerSheet.vue'
 import {
   ACTIONS,
   CTX,
   agingLabel,
-  allocatePayment,
   cobranzaApi,
   money,
   paymentProblem,
@@ -244,11 +230,13 @@ import {
 } from '@/composables/useCobranza'
 import { createRequests } from '@/composables/useCobranzaActions'
 import { modeOfPaymentLabel } from '@/utils/modeOfPayment'
+import { amountIn, owedBy, splitOf } from '@/utils/reparto'
 
-// «Registrar pago»: a submitted ERPNext Payment Entry against the customer's
-// invoices (bank transfer, deposit, cash received outside the register). Cash
-// at the counter keeps going through the register («Cobrar en caja»); both are
-// offered. The server checks every permission and amount again.
+// «Registrar pago»: one ERPNext Payment Entry over the customer's invoices
+// (bank transfer, deposit, cash received outside the register), each taking
+// what the list says. Registered now, or left in draft for a person to check
+// and confirm. Cash at the counter keeps going through the register («Cobrar
+// en caja»). The server checks every permission and amount again.
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   customer: { type: String, default: '' },
@@ -263,11 +251,14 @@ const ctx = ref(null)
 const loading = ref(false)
 const loadError = ref(null)
 const saveError = ref(null)
-const saving = ref(false)
+// 'register' or 'draft' while that one saves
+const saving = ref('')
 const amountTouched = ref(false)
 const form = reactive({
   key: '',
   invoices: [],
+  // {invoice: text} while the person splits by hand
+  typed: null,
   amount: '',
   mode: '',
   date: '',
@@ -300,49 +291,45 @@ const modeOptions = computed(() =>
       ? modeOfPaymentLabel(m.name)
       : __('{0} (no account)', [modeOfPaymentLabel(m.name)]),
     value: m.name,
-    disabled: !m.account,
   })),
 )
-const modeNote = computed(() => {
-  const unusable = (ctx.value?.modes || []).find(
-    (m) => m.name === form.mode && !m.account,
-  )
-  return unusable?.problem || ''
-})
-const applied = computed(() =>
-  Object.fromEntries(
-    allocatePayment(chosen.value, form.amount).rows.map((row) => [
-      row.invoice,
-      row.amount,
-    ]),
-  ),
+const modeNote = computed(() =>
+  mode.value && !mode.value.account ? mode.value.problem || '' : '',
 )
-const problem = computed(() =>
-  ctx.value
-    ? paymentProblem(ctx.value, {
-        invoices: form.invoices,
-        amount: form.amount,
-        mode: form.mode,
-        reference: form.reference,
-        date: form.date,
-      })
-    : null,
+const rows = computed(() =>
+  (ctx.value?.invoices || []).map((inv) => ({
+    name: inv.name,
+    title: agingLabel(inv, ctx.value.today),
+    folio: inv.name,
+    overdue: inv.overdue_days > 0,
+    outstanding: inv.outstanding,
+  })),
+)
+// What the list shows is what is sent.
+const split = computed(() =>
+  splitOf(ctx.value?.invoices, {
+    chosen: form.invoices,
+    amount: form.amount,
+    typed: form.typed,
+  }),
+)
+const problem = computed(() => paymentProblem(ctx.value, form))
+const draftProblem = computed(() =>
+  paymentProblem(ctx.value, form, { draft: true }),
+)
+const draftOnly = computed(() =>
+  Boolean(ctx.value?.can_draft && !ctx.value.can_pay),
+)
+const shownProblem = computed(() =>
+  draftOnly.value ? draftProblem.value : problem.value,
 )
 
-function sumOf(invoices) {
-  return (
-    Math.round(
-      invoices.reduce((sum, inv) => sum + Number(inv.outstanding || 0), 0) *
-        100,
-    ) / 100
-  )
+// Until the person writes an amount, it is what the chosen invoices owe.
+function followChoice() {
+  if (!amountTouched.value) fillAll()
 }
-
-function toggle(name) {
-  form.invoices = form.invoices.includes(name)
-    ? form.invoices.filter((n) => n !== name)
-    : [...form.invoices, name]
-  if (!amountTouched.value) form.amount = String(sumOf(chosen.value))
+function fillAll() {
+  form.amount = String(owedBy(chosen.value))
 }
 
 async function load() {
@@ -356,7 +343,7 @@ async function load() {
     ctx.value = data
     const key = `${props.customer}|${props.company}|${props.invoice}`
     if (form.key === key) return
-    // A fresh draft: the invoice the worker came from, else everything overdue.
+    // A fresh form: the invoice the worker came from, else everything overdue.
     const overdue = data.invoices.filter((inv) => inv.overdue_days > 0)
     const start = props.invoice
       ? data.invoices.filter((inv) => inv.name === props.invoice)
@@ -367,7 +354,8 @@ async function load() {
     Object.assign(form, {
       key,
       invoices: start.map((inv) => inv.name),
-      amount: String(sumOf(start)),
+      typed: null,
+      amount: String(owedBy(start)),
       mode: data.default_mode || '',
       date: data.today,
       reference: '',
@@ -391,9 +379,12 @@ watch(
   { immediate: true },
 )
 
-async function save() {
-  if (problem.value) return
-  saving.value = true
+// Both buttons share one request: after a lost answer the next tap, whichever
+// it is, learns what the first one did instead of paying twice.
+async function save(way) {
+  const draft = way === 'draft'
+  if (saving.value || (draft ? draftProblem.value : problem.value)) return
+  saving.value = way
   saveError.value = null
   try {
     const result = await call(
@@ -402,13 +393,17 @@ async function save() {
       {
         customer: props.customer,
         company: props.company,
-        allocations: allocatePayment(chosen.value, form.amount).rows,
+        allocations: Object.entries(split.value.amounts).map(
+          ([invoice, amount]) => ({ invoice, amount }),
+        ),
         mode_of_payment: form.mode,
         posting_date: form.date,
         reference_no: needsReference.value ? form.reference : '',
         reference_date: needsReference.value ? form.referenceDate : '',
         exchange_rate: foreign.value && form.rate ? form.rate : null,
         remarks: form.remarks,
+        amount: amountIn(form.amount),
+        ...(draft ? { draft: 1 } : {}),
       },
     )
     form.key = ''
@@ -417,7 +412,7 @@ async function save() {
   } catch (error) {
     saveError.value = problemOf(error)
   } finally {
-    saving.value = false
+    saving.value = ''
   }
 }
 

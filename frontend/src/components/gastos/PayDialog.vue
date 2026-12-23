@@ -55,6 +55,11 @@
           <Button :label="__('Ask for setup')" @click="askSetup" />
         </div>
         <template v-else>
+          <PagoEnBorrador
+            :drafts="options.drafts || []"
+            :invoices="[name]"
+            kind="Pay"
+          />
           <p class="text-sm text-ink-gray-7">
             {{
               __('Owed: {0}', [
@@ -351,6 +356,7 @@ import { Button, FormControl } from 'frappe-ui'
 import CapturarDocumentoButton from '@/components/captura/CapturarDocumentoButton.vue'
 import PowerSheet from '@/components/power/PowerSheet.vue'
 import PaymentDates from '@/components/gastos/PaymentDates.vue'
+import PagoEnBorrador from '@/components/pagos/PagoEnBorrador.vue'
 import { allowedTargets, capturaBoot } from '@/composables/useCaptura'
 import {
   answerElsewhere,

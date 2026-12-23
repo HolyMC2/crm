@@ -12,7 +12,6 @@ import {
   addDays,
   agingLabel,
   agingTone,
-  allocatePayment,
   approxMoney,
   AUTO_ACTION_LABELS,
   AUTO_MISSING,
@@ -55,6 +54,7 @@ import {
   statTotals,
   withDueSoon,
 } from '@/composables/useCobranza'
+import { splitOf } from '@/utils/reparto'
 import { formatDay } from '@/utils/contactos'
 import { posCollectHref } from '@/utils/posHandoff'
 import { readFileSync } from 'node:fs'
@@ -1014,18 +1014,85 @@ describe('cobranzaPower', () => {
       ...extra,
     })
 
-    it('applies a payment to the oldest invoice first', () => {
-      expect(allocatePayment(ctx.invoices.slice(0, 2), 1200)).toEqual({
-        rows: [
-          { invoice: 'A', amount: 1000 },
-          { invoice: 'B', amount: 200 },
-        ],
+    it('applies a payment to the oldest invoice first, to the cent', () => {
+      const both = { chosen: ['A', 'B'] }
+      expect(splitOf(ctx.invoices, { ...both, amount: 1200 })).toEqual({
+        amounts: { A: 1000, B: 200 },
+        after: { A: 0, B: 300 },
+        over: null,
+        total: 1200,
+        owed: 1500,
         left: 0,
+        short: 0,
       })
-      expect(allocatePayment(ctx.invoices.slice(0, 1), 1000.1).left).toBe(0.1)
-      expect(allocatePayment(ctx.invoices.slice(0, 2), 0.1 + 0.2).rows).toEqual(
-        [{ invoice: 'A', amount: 0.3 }],
+      expect(
+        splitOf(ctx.invoices, { chosen: ['A'], amount: 1000.1 }).left,
+      ).toBe(0.1)
+      expect(
+        splitOf(ctx.invoices, { ...both, amount: 0.1 + 0.2 }).amounts,
+      ).toEqual({ A: 0.3 })
+      // the text of a money field, with its commas
+      expect(
+        splitOf(ctx.invoices, { ...both, amount: '1,200.50' }).amounts,
+      ).toEqual({ A: 1000, B: 200.5 })
+      // three thirds of 100 and one cent less: nothing made, nothing lost
+      const thirds = [33.33, 33.33, 33.34].map((outstanding, i) => ({
+        name: `T${i}`,
+        outstanding,
+      }))
+      const split = splitOf(thirds, {
+        chosen: ['T0', 'T1', 'T2'],
+        amount: 99.99,
+      })
+      expect(split.amounts).toEqual({ T0: 33.33, T1: 33.33, T2: 33.33 })
+      expect([split.total, split.left, split.after.T2]).toEqual([
+        99.99, 0, 0.01,
+      ])
+    })
+
+    it('by hand: each invoice what the person wrote, with what is over or short', () => {
+      const hand = (typed, amount = 700) =>
+        splitOf(ctx.invoices, { chosen: ['A', 'B'], amount, typed })
+      expect(hand({ A: '200', B: '500' })).toMatchObject({
+        amounts: { A: 200, B: 500 },
+        left: 0,
+        short: 0,
+        over: null,
+      })
+      expect(hand({ A: '100', B: '' })).toMatchObject({
+        amounts: { A: 100 },
+        left: 600,
+      })
+      expect(hand({ A: '400', B: '400' }).short).toBe(100)
+      expect(hand({ A: '100', B: '500.01' }, 600.01).over.name).toBe('B')
+    })
+
+    it('a draft may hold more than the invoices owe; registering may not', () => {
+      const draft = { draft: true }
+      const able = { ...ctx, can_draft: true }
+      const extra = form({ amount: 1600 })
+      expect(paymentProblem(able, extra, draft)).toBeNull()
+      expect(paymentProblem(able, extra).text).toMatch(
+        /more than .* left over stays in their favour/,
       )
+      const half = form({ typed: { A: '100', B: '' }, amount: 700 })
+      expect(paymentProblem(able, half).text).toMatch(/still not split/)
+      expect(paymentProblem(able, half, draft)).toBeNull()
+      for (const typed of [
+        { A: '1000.01', B: '' },
+        { A: '900', B: '400' },
+        { A: '', B: '' },
+      ])
+        expect(paymentProblem(able, form({ typed }), draft)).not.toBeNull()
+      // F-97: the bank's reference is asked for in a draft too
+      expect(
+        paymentProblem(able, form({ mode: 'Transferencia' }), draft).text,
+      ).toMatch(/reference/)
+      // who may only leave it in draft, and who may do neither
+      expect(
+        paymentProblem({ ...able, can_pay: false }, form(), draft),
+      ).toBeNull()
+      expect(paymentProblem(ctx, form(), draft).action).toBe('copy_request')
     })
 
     it('says what blocks it and how to resolve it', () => {
@@ -1083,6 +1150,11 @@ describe('cobranzaPower', () => {
         ),
       ).toContain('pay')
       expect(invoiceAction(inv, { caps: {} }).blocked).toBeTruthy()
+      // who creates payments but does not submit them leaves one in draft
+      expect(invoiceAction(inv, { caps: { draft_pay: true } })).toEqual({
+        key: 'pay',
+        label: 'Leave a payment in draft',
+      })
     })
   })
 

@@ -34,7 +34,7 @@ beforeEach(() => {
 const EXPECTED_ROUTES = [
   '/bancos/estados',
   '/bancos/auxiliar',
-  '/bancos/flujo-13-semanas',
+  '/bancos/pronostico',
   '/bancos/polizas',
   '/bancos/cierre',
   '/bancos/activos',
@@ -126,7 +126,8 @@ describe('nativePlacesPalette', () => {
     ['balance', '/bancos/estados'],
     ['auxiliar', '/bancos/auxiliar'],
     ['libro mayor', '/bancos/auxiliar'],
-    ['flujo', '/bancos/flujo-13-semanas'],
+    ['flujo', '/bancos/pronostico'],
+    ['13 semanas', '/bancos/pronostico'],
     ['flujo', '/bancos/estados'],
     ['polizas', '/bancos/polizas'],
     ['cierre', '/bancos/cierre'],
@@ -240,7 +241,7 @@ describe('nativePlacesPalette', () => {
     expect(accountantRoutes).toEqual([
       '/bancos/estados',
       '/bancos/auxiliar',
-      '/bancos/flujo-13-semanas',
+      '/bancos/pronostico',
       '/bancos/polizas',
       '/bancos/cierre',
       '/bancos/activos',
@@ -397,7 +398,7 @@ describe('nativePlacesPalette', () => {
 
   it.each([
     ['fiscal', '/bancos/fiscal-mx', 'Recarga FiscalCloud 500'],
-    ['flujo', '/bancos/flujo-13-semanas', 'Flujo de aire adaptador'],
+    ['flujo', '/bancos/pronostico', 'Flujo de aire adaptador'],
     ['polizas', '/bancos/polizas', 'Polizas de garantia kit'],
     ['valuacion', '/inventario/valuacion', 'Servicio de valuacion express'],
     ['comparar', '/compras/comparar', 'Guia comparar modelos'],

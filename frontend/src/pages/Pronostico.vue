@@ -1,7 +1,7 @@
 <template>
   <!-- Pronóstico (doco pronostico/caja.py): what the bank and the cash
-       boxes will hold each of the next 7 or 30 days, from what really comes
-       in and goes out, where each peso comes from, the low point against the
+       boxes will hold each of the next 7 or 30 days, or week by week for 13,
+       from what really comes in and goes out, where each peso comes from, the low point against the
        owner's floor, the month's sales at this pace against its goal, and the
        repeating expenses the owner answers once. The round and the assistant
        read the same numbers. Nothing here moves money. -->
@@ -14,7 +14,11 @@
       context="Tu dinero"
       :back="{ name: 'Bancos', query: companyQuery }"
       back-label="Volver a Bancos"
+      :scopes="empresas"
+      :scope="data?.company || ''"
+      :scope-title="__('Company', null, 'Planeación')"
       :loading="loading && !!data"
+      @update:scope="setEmpresa"
     >
       <template v-if="data?.can_edit" #actions>
         <button
@@ -55,6 +59,7 @@
           :model-value="shown"
           :options="DIAS"
           label="Días que mira"
+          fit="content"
           @update:model-value="pickDias"
         />
       </div>
@@ -65,7 +70,7 @@
         aria-label="Lo que tendrás"
         data-pronostico-hero
       >
-        <p class="text-sm text-ink-gray-7">En {{ data.dias }} días</p>
+        <p class="text-sm text-ink-gray-7">En {{ plazoTexto(data.dias) }}</p>
         <p class="text-2xl font-semibold tabular-nums text-ink-gray-9">
           {{ fmt(data.final) }}
         </p>
@@ -90,10 +95,17 @@
           Lo más bajo: {{ fmt(data.bajo.saldo) }}
           {{ diaTexto(data.bajo.fecha) }}
         </p>
+        <p
+          v-if="alcance"
+          class="text-sm text-ink-gray-8"
+          data-pronostico-alcance
+        >
+          {{ alcance }}
+        </p>
         <div
           class="relative mt-3 h-28"
           role="img"
-          :aria-label="`Saldo de cada día; ${pisoTexto(data.piso, fmt)}`"
+          :aria-label="`Saldo de cada ${porSemana ? 'semana' : 'día'}; ${pisoTexto(data.piso, fmt)}`"
           data-pronostico-barras
         >
           <span
@@ -112,7 +124,7 @@
               v-for="b in chart.bars"
               :key="b.fecha"
               class="relative h-full min-w-0 flex-1"
-              :title="`${diaCorto(b.fecha)}: ${fmt(b.saldo)}`"
+              :title="`${b.semana || diaCorto(b.fecha)}: ${fmt(b.saldo)}`"
             >
               <span
                 class="absolute inset-x-0 mx-auto max-w-6 rounded-t-[4px]"
@@ -130,7 +142,138 @@
           <span>{{ pisoTexto(data.piso, fmt) }}</span>
           <span>{{ diaCorto(last?.fecha) }}</span>
         </div>
+        <!-- Overdue money, either way, can still change the answer. -->
+        <div v-if="vencidos.length" class="mt-1 flex flex-wrap gap-x-2">
+          <RouterLink
+            v-for="v in vencidos"
+            :key="v.key"
+            :to="v.to"
+            :class="chipClass(false)"
+            :data-pronostico-vencido="v.key"
+          >
+            {{ v.label }}
+          </RouterLink>
+        </div>
       </section>
+
+      <!-- The 13 weeks; a tap says what the phone's row leaves out. -->
+      <div
+        v-if="porSemana"
+        role="table"
+        :aria-label="__('Week by week', null, 'Planeación')"
+        class="mx-4 mt-3 flex-none"
+        data-pronostico-semanas
+      >
+        <div
+          role="row"
+          class="flex items-baseline gap-3 border-b border-outline-gray-1 py-2 text-sm text-[var(--muelle-on-surface-variant)]"
+        >
+          <span role="columnheader" class="min-w-0 flex-1">{{
+            __('Week', null, 'Planeación')
+          }}</span>
+          <span role="columnheader" :class="[CELL, 'hidden sm:block']">{{
+            __('Starts with', null, 'Planeación')
+          }}</span>
+          <span role="columnheader" :class="CELL">{{
+            __('In', null, 'Planeación')
+          }}</span>
+          <span role="columnheader" :class="CELL">{{
+            __('Out', null, 'Planeación')
+          }}</span>
+          <span role="columnheader" :class="[CELL, 'hidden sm:block']">{{
+            __('Net', null, 'Planeación')
+          }}</span>
+          <span role="columnheader" :class="CELL">{{
+            __('Left', null, 'Planeación')
+          }}</span>
+        </div>
+        <div
+          v-for="s in semanas"
+          :key="s.desde"
+          class="border-b border-outline-gray-1"
+          :data-pronostico-semana="s.desde"
+        >
+          <div
+            role="row"
+            class="num flex min-h-11 items-center gap-3 text-base text-ink-gray-8"
+          >
+            <span role="cell" class="min-w-0 flex-1 whitespace-nowrap">
+              <button
+                type="button"
+                class="state-layer -ml-1 flex min-h-11 w-full items-center rounded-4 pl-1 text-left sm:pointer-events-none"
+                :aria-expanded="semana === s.desde"
+                @click="semana = semana === s.desde ? '' : s.desde"
+              >
+                <span class="sm:hidden">{{ diaCorto(s.desde) }}</span>
+                <span class="hidden sm:inline">{{ semanaTexto(s) }}</span>
+              </button>
+            </span>
+            <span role="cell" :class="[CELL, 'hidden sm:block']">{{
+              whole(s.inicia, data.currency)
+            }}</span>
+            <span role="cell" :class="CELL">{{
+              s.entra ? whole(s.entra, data.currency) : '—'
+            }}</span>
+            <span role="cell" :class="CELL">{{
+              s.sale ? whole(s.sale, data.currency) : '—'
+            }}</span>
+            <span role="cell" :class="[CELL, 'hidden sm:block']">{{
+              whole(s.neto, data.currency)
+            }}</span>
+            <span
+              role="cell"
+              :class="[
+                CELL,
+                'font-semibold',
+                s.corta ? 'text-ink-red-7' : 'text-ink-gray-9',
+              ]"
+              >{{ whole(s.saldo, data.currency) }}</span
+            >
+          </div>
+          <ExpandTransition>
+            <p
+              v-if="semana === s.desde"
+              class="num pb-3 text-sm text-ink-gray-7 sm:hidden"
+              data-pronostico-semana-detalle
+            >
+              {{
+                __(
+                  '{0}: starts with {1}, net {2}. Its lowest day: {3}',
+                  [
+                    semanaTexto(s),
+                    fmt(s.inicia),
+                    fmt(s.neto),
+                    fmt(s.minimo ?? s.saldo),
+                  ],
+                  'Pronóstico',
+                )
+              }}
+            </p>
+          </ExpandTransition>
+        </div>
+        <div
+          role="row"
+          class="num flex min-h-11 items-center gap-3 text-base font-semibold text-ink-gray-9"
+          data-pronostico-semanas-total
+        >
+          <span role="cell" class="min-w-0 flex-1">{{ __('Total') }}</span>
+          <span role="cell" :class="[CELL, 'hidden sm:block']">{{
+            whole(data.apertura.monto, data.currency)
+          }}</span>
+          <span role="cell" :class="CELL">{{
+            whole(total.entra, data.currency)
+          }}</span>
+          <span role="cell" :class="CELL">{{
+            whole(total.sale, data.currency)
+          }}</span>
+          <span role="cell" :class="[CELL, 'hidden sm:block']">{{
+            whole(data.final - data.apertura.monto, data.currency)
+          }}</span>
+          <span role="cell" :class="CELL">{{
+            whole(data.final, data.currency)
+          }}</span>
+        </div>
+      </div>
 
       <ul
         v-if="data.avisos.length"
@@ -470,7 +613,7 @@
 </template>
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
 import {
   AppBar,
@@ -480,38 +623,51 @@ import {
   Field,
   Segmented,
   Switch,
+  chipClass,
 } from '@/components/ui'
 import { errorText, money } from '@/components/bancos/bancos'
+import { whole } from '@/components/bancos/planeacion/lectura'
 import { parseAmount } from '@/components/dinero/colchon'
 import { booksSaidNo } from '@/components/dinero/porExplicar'
 import {
   DIAS,
+  TRECE_SEMANAS,
+  alcanceTexto,
   barras,
   conMeta,
   diaCorto,
   diaTexto,
+  filasSemana,
   fuenteMonto,
   gastoEnFuentes,
   gastoTexto,
   ordenGastos,
   paginaDe,
   pisoTexto,
+  plazoTexto,
   pronosticoApi,
   ritmoPct,
+  semanaTexto,
 } from '@/components/dinero/pronostico'
 import { useTapWrites } from '@/composables/useTapWrites'
 
 // Answers close together share the forecast's read after them.
 const SETTLE_MS = 400
+const CELL = 'w-[4.5rem] flex-none text-right sm:w-24'
 
 const route = useRoute()
+const router = useRouter()
 // The last read: what does not depend on the horizon, and each horizon it holds (`cortes`).
 const page = ref(null)
-// The horizon on screen: a tap flips it from what the page holds.
+// The horizon on screen: a tap flips it from what the page holds. An address
+// with ?dias=90 (the old 13-week page, the search) opens on the 13 weeks.
 const shown = ref(null)
+const pedido = () =>
+  Number(route.query.dias) === TRECE_SEMANAS ? TRECE_SEMANAS : null
 const loading = ref(false)
 const error = ref('')
 const abierta = ref('')
+const semana = ref('')
 const gastoProblem = ref('')
 const prefs = reactive({
   open: false,
@@ -564,9 +720,67 @@ const last = computed(() => {
   const rows = data.value?.filas || []
   return rows.length ? rows[rows.length - 1] : null
 })
-const chart = computed(() =>
-  barras(data.value?.filas, data.value?.piso?.monto || 0),
+const porSemana = computed(() => data.value?.dias === TRECE_SEMANAS)
+const semanas = computed(() =>
+  porSemana.value
+    ? filasSemana(
+        data.value.semanas,
+        data.value.apertura.monto,
+        data.value.piso?.monto || 0,
+      )
+    : [],
 )
+const total = computed(() =>
+  semanas.value.reduce(
+    (sum, s) => ({ entra: sum.entra + s.entra, sale: sum.sale + s.sale }),
+    { entra: 0, sale: 0 },
+  ),
+)
+// 90 days would be hairlines: the 13 weeks draw one bar each.
+const chart = computed(() =>
+  barras(
+    porSemana.value
+      ? semanas.value.map((s) => ({ ...s, fecha: s.desde }))
+      : data.value?.filas,
+    data.value?.piso?.monto || 0,
+  ),
+)
+const alcance = computed(() =>
+  alcanceTexto(data.value?.alcanza, {
+    dias: data.value?.dias,
+    bajo: data.value?.falta?.fecha,
+  }),
+)
+const empresas = computed(() => {
+  const names = data.value?.empresas || []
+  return names.length > 1
+    ? names.map((name) => ({ value: name, label: name }))
+    : []
+})
+const vencidos = computed(() => {
+  const { cobrar, pagar } = data.value?.vencido || {}
+  const company = data.value?.company
+  return [
+    cobrar?.monto > 0 && {
+      key: 'cobrar',
+      label: __(
+        'Overdue to you {0}',
+        [whole(cobrar.monto, data.value.currency)],
+        'Planeación',
+      ),
+      to: { name: 'Cobranza', query: { segment: 'vencidas', company } },
+    },
+    pagar?.monto > 0 && {
+      key: 'pagar',
+      label: __(
+        'You owe overdue {0}',
+        [whole(pagar.monto, data.value.currency)],
+        'Planeación',
+      ),
+      to: { name: 'Gastos', query: { segment: 'por-pagar', chip: 'vencidas' } },
+    },
+  ].filter(Boolean)
+})
 const pace = computed(() => ritmoPct(data.value?.ventas))
 const fuenteOpciones = computed(() =>
   (data.value?.todas_las_fuentes || []).map((f) => ({
@@ -594,14 +808,22 @@ function shellPath(to) {
 
 // `horizonWrites`: the horizon writes when the read began, null when one was on
 // its way or waiting then (the read cannot say what the server kept).
-function paint(answer, horizonWrites) {
+// `keep`: a horizon read on its own, so the ones the page already holds stay.
+function paint(answer, horizonWrites, keep = false) {
+  const before = page.value
   // another company opens on its own horizon; until then the old one stays selected
-  if (answer.company !== page.value?.company) shown.value = null
-  page.value = paginaDe(answer)
-  shown.value ??= page.value.dias
+  if (answer.company !== before?.company) shown.value = null
+  const next = paginaDe(answer)
+  if (keep && answer.company === before?.company)
+    next.cortes = { ...before.cortes, ...next.cortes }
+  page.value = next
+  shown.value ??= pedido() || page.value.dias
   if (horizonWrites === horizon.writes && !horizon.queued)
     horizon.kept = page.value.ajustes?.horizonte ?? null
   for (const w of unanswered.splice(0)) if (!w.kept(page.value)) w.say()
+  // The person went to another horizon while this one was read.
+  if (answer.dias !== shown.value && !next.cortes[shown.value])
+    load({ quiet: true, waits: true })
 }
 
 // A read the worker waits for (`waits`: a company's first, a horizon the page
@@ -622,10 +844,10 @@ async function load({ quiet = false, waits = !quiet, first = false } = {}) {
   try {
     const answer = await pronosticoApi('estado', {
       company: route.query.empresa || undefined,
-      dias: (!first && shown.value) || undefined,
+      dias: (first ? pedido() : shown.value) || undefined,
     })
     if (mine !== reads || (quiet && !writes.isFresh(from))) return
-    paint(answer, horizonWrites)
+    paint(answer, horizonWrites, waits && !first)
   } catch (e) {
     if (!quiet && mine === reads) error.value = errorText(e)
   } finally {
@@ -633,13 +855,21 @@ async function load({ quiet = false, waits = !quiet, first = false } = {}) {
   }
 }
 
+function setEmpresa(empresa) {
+  const query = { ...route.query, empresa }
+  if (shown.value === TRECE_SEMANAS) query.dias = String(TRECE_SEMANAS)
+  else delete query.dias
+  router.replace({ query })
+}
+
 // The other horizon is on screen at the tap; the choice is remembered for the
-// next visit by a write that answers without the forecast.
+// next visit by a write that answers without the forecast. The 13 weeks are a
+// longer look, never what the page opens on, and are read when asked for.
 function pickDias(value) {
   shown.value = value
   const p = page.value
-  if (!p.cortes[value]) load({ quiet: true, waits: true }) // a server that answers one horizon
-  if (!p.can_edit) return
+  if (!p.cortes[value]) load({ quiet: true, waits: true })
+  if (!p.can_edit || value === TRECE_SEMANAS) return
   const h = horizon
   h.wanted = value
   if (h.queued) return

@@ -205,7 +205,13 @@ utilities and takes the tonal surfaces, the corner sizes and the shop's colour t
   the account menu), and moves under the plan once a cancel is recorded, with «Reanudar». A Boat
   refusal is its sentence plus the button for its next step (`nextStep`: Equipo, the invoices,
   «Activar», support).
-- 2026-12-22 · Bancos planning pages (Flujo a 13 semanas, Presupuesto, Consolidación, Activos fijos,
+- 2026-12-22 · One payment over several invoices (`components/pagos/RepartoLista.vue`, the split in
+  `utils/reparto.js`), in Cobranza › Registrar pago and Gastos › Pagar: the amount first, then each
+  invoice with what this payment takes and what it still owes, oldest first or by hand. The rows on
+  screen are the rows sent. «Dejar en borrador» sits beside the filled button; `PagoEnBorrador.vue`
+  says when one already waits.
+- 2026-12-22 · Bancos planning pages (Flujo a 13 semanas, since moved into Pronóstico as «13 semanas»,
+  Presupuesto, Consolidación, Activos fijos,
   Monedas; `components/bancos/planeacion/`): the title of the page is a question the owner has, and
   the first line answers it in words («El dinero no alcanza: faltan $9,500»), red or amber only when
   it asks for something. Under it one drawing, then rows that each carry their own bar (`BarraUso`,

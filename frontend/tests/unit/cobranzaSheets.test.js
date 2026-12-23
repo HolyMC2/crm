@@ -75,7 +75,23 @@ vi.mock('@/composables/useCobranza', async (importOriginal) => ({
   cobranzaApi: (...args) => state.api(...args),
 }))
 
+vi.mock('vue-router', async (importOriginal) => {
+  const { h } = await import('vue')
+  return {
+    ...(await importOriginal()),
+    RouterLink: {
+      props: ['to'],
+      setup:
+        (props, { slots, attrs }) =>
+        () =>
+          h('a', { ...attrs, href: props.to?.path }, slots.default?.()),
+    },
+  }
+})
+
 import PaymentSheet from '@/components/cobranza/PaymentSheet.vue'
+import { useCobranzaUndo } from '@/composables/useCobranzaActions'
+import { toast } from 'frappe-ui'
 import StatementSheet from '@/components/cobranza/StatementSheet.vue'
 
 const CONTEXT = {
@@ -154,7 +170,23 @@ function mount(component, props) {
   app.mount(root)
   return events
 }
-const input = (label) => root.querySelector(`[data-label="${label}"]`)
+// The control under its label: the kit's Field, or frappe-ui's (stubbed above).
+const input = (label) => {
+  const plain = root.querySelector(`[data-label="${label}"]`)
+  if (plain) return plain
+  const found = [...root.querySelectorAll('[data-kit-field] label')].find((l) =>
+    l.textContent.trim().startsWith(label),
+  )
+  return found ? root.querySelector(`[id="${found.htmlFor}"]`) : null
+}
+const write = async (label, value, event = 'input') => {
+  const field = input(label)
+  field.value = value
+  field.dispatchEvent(new Event(event))
+  await flush()
+}
+const line = (name) =>
+  root.querySelector(`[data-reparto-fila="${name}"]`).textContent
 const button = (text) =>
   [...root.querySelectorAll('button')].find((b) => b.textContent.includes(text))
 beforeEach(() => {
@@ -181,18 +213,14 @@ describe('«Registrar pago»', () => {
       caps: { collect: true },
     })
     await flush()
-    expect(input('Amount received ({0})'.replace('{0}', 'MXN')).value).toBe(
-      '1500',
-    )
+    expect(input('Amount received (MXN)').value).toBe('1500')
     const checked = [...root.querySelectorAll('input[type="checkbox"]')].map(
       (c) => c.checked,
     )
     expect(checked).toEqual([true, true, false])
-    const amount = input('Amount received (MXN)')
-    amount.value = '1200'
-    amount.dispatchEvent(new Event('input'))
-    await flush()
-    expect(root.textContent).toContain('paid in full')
+    await write('Amount received (MXN)', '1200')
+    expect(line('OLD')).toContain('now, paid off')
+    expect(line('NEW')).toMatch(/200\.00 now, .*300\.00 left/)
     button('Register').click()
     await flush()
     const [method, args] = state.api.mock.calls.at(-1)
@@ -251,6 +279,7 @@ describe('«Registrar pago»', () => {
     expect(
       [...mode.querySelectorAll('option')].map((o) => [o.value, o.textContent]),
     ).toEqual([
+      ['', 'Choose an option'],
       ['Cash', 'Efectivo'],
       ['Wire Transfer', 'Transferencia'],
       ['Credit Card', 'Tarjeta de crédito (no account)'],
@@ -272,18 +301,12 @@ describe('«Registrar pago»', () => {
     })
     await flush()
     expect(input('Amount received (MXN)').value).toBe('500')
-    const mode = input('How did they pay?')
-    mode.value = 'Transferencia'
-    mode.dispatchEvent(new Event('change'))
-    await flush()
+    await write('How did they pay?', 'Transferencia', 'change')
     expect(root.querySelector('[data-payment-problem]').textContent).toMatch(
       /reference/,
     )
     expect(button('Register').disabled).toBe(true)
-    const reference = input('Transfer or deposit reference')
-    reference.value = 'SPEI 99'
-    reference.dispatchEvent(new Event('input'))
-    await flush()
+    await write('Transfer or deposit reference', 'SPEI 99')
     expect(root.querySelector('[data-payment-problem]')).toBeNull()
     expect(button('Register').disabled).toBe(false)
   })
@@ -310,6 +333,153 @@ describe('«Registrar pago»', () => {
     await flush()
     expect(events).toEqual([['collect', 'OLD']])
     expect(button('Register payment')).toBeUndefined()
+  })
+})
+
+describe('a payment left in draft', () => {
+  const DRAFT = {
+    payment_entry: 'PE-9',
+    draft: true,
+    amount: 1200.5,
+    currency: 'MXN',
+    can_cancel: true,
+  }
+  // The server: the context, then `answer` for each save.
+  function serve(context = {}, answer = async () => DRAFT) {
+    const sent = []
+    state.api.mockImplementation(async (method, args) => {
+      if (method.endsWith('payment_context'))
+        return { ...CONTEXT, can_draft: true, ...context }
+      sent.push(args)
+      return answer(sent.length)
+    })
+    return sent
+  }
+  const open = async (props = {}) => {
+    const events = mount(PaymentSheet, {
+      customer: 'Laura',
+      company: 'Tienda',
+      ...props,
+    })
+    await flush()
+    return events
+  }
+  const pick = async (way) => {
+    root.querySelector(`[data-testid="reparto-${way}"]`).click()
+    await flush()
+  }
+
+  it('sends the rows on screen and says it is a draft', async () => {
+    const sent = serve()
+    const events = await open()
+    await write('Amount received (MXN)', '1,200.50')
+    expect(line('NEW')).toMatch(/200\.50 now, .*299\.50 left/)
+    button('Leave in draft').click()
+    await flush()
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({
+      draft: 1,
+      amount: 1200.5,
+      allocations: [
+        { invoice: 'OLD', amount: 1000 },
+        { invoice: 'NEW', amount: 200.5 },
+      ],
+    })
+    expect(events).toEqual([['saved', DRAFT]])
+  })
+
+  it('by hand starts from oldest first and sends what was written', async () => {
+    const sent = serve()
+    await open()
+    await write('Amount received (MXN)', '1200')
+    await pick('hand')
+    const amounts = () =>
+      [...root.querySelectorAll('[data-reparto-monto]')].map((i) => i.value)
+    expect(amounts()).toEqual(['1000', '200'])
+    const [old, recent] = root.querySelectorAll('[data-reparto-monto]')
+    old.value = '700'
+    old.dispatchEvent(new Event('input'))
+    await flush()
+    // 300 has no invoice: it registers nowhere, a draft keeps it in their favour
+    expect(root.querySelector('[data-payment-problem]').textContent).toMatch(
+      /300\.00 is still not split/,
+    )
+    expect(root.querySelector('[data-payment-register]').disabled).toBe(true)
+    expect(root.querySelector('[data-payment-draft]').disabled).toBe(false)
+    recent.value = '500'
+    recent.dispatchEvent(new Event('input'))
+    await flush()
+    root.querySelector('[data-payment-register]').click()
+    await flush()
+    expect(sent[0].allocations).toEqual([
+      { invoice: 'OLD', amount: 700 },
+      { invoice: 'NEW', amount: 500 },
+    ])
+    expect(sent[0].draft).toBeUndefined()
+  })
+
+  it('never saves without a tap, twice, or under a second request after a lost answer', async () => {
+    let release
+    const lost = Object.assign(new Error('offline'), { offline: true })
+    const sent = serve({}, (n) =>
+      n === 1
+        ? new Promise((_resolve, reject) => (release = () => reject(lost)))
+        : Promise.resolve(DRAFT),
+    )
+    await open()
+    expect(sent).toHaveLength(0)
+    root.querySelector('[data-payment-draft]').click()
+    await nextTick()
+    root.querySelector('[data-payment-draft]').click()
+    root.querySelector('[data-payment-register]').click()
+    await flush()
+    expect(sent).toHaveLength(1)
+    release()
+    await flush()
+    // the other button asks about the same payment: it learns there is a draft
+    root.querySelector('[data-payment-register]').click()
+    await flush()
+    expect(sent).toHaveLength(2)
+    expect(sent[1].request_id).toBe(sent[0].request_id)
+  })
+
+  it('who may not submit payments gets the draft alone', async () => {
+    serve({ can_pay: false, problem: 'Necesitas permiso para validar pagos.' })
+    await open()
+    expect(root.querySelector('[data-payment-refused]')).toBeNull()
+    expect(root.querySelector('[data-payment-register]')).toBeNull()
+    expect(root.querySelector('h2').textContent).toBe('Payment in draft')
+    expect(root.querySelector('[data-payment-draft]').disabled).toBe(false)
+  })
+
+  it('points at the draft that already waits for these invoices', async () => {
+    const draft = (name, invoice) => ({
+      name,
+      amount: 900,
+      currency: 'MXN',
+      by: 'Mariana',
+      invoices: [{ invoice, amount: 900 }],
+    })
+    serve({ drafts: [draft('PE-7', 'OLD'), draft('PE-8', 'LATER')] })
+    await open()
+    const links = [...root.querySelectorAll('[data-pago-en-borrador]')]
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      expect.stringMatching(/\/cobros\/PE-7$/),
+    ])
+    expect(links[0].textContent).toContain('Mariana')
+  })
+
+  it('«Deshacer» discards the draft, never a payment someone confirmed', async () => {
+    const call = vi.fn().mockResolvedValue({ cancelled: true })
+    const undo = useCobranzaUndo({ call })
+    undo.paymentSaved(DRAFT)
+    const [message, { action }] = toast.success.mock.lastCall
+    expect(message).toMatch(/1,200\.50 left in draft/)
+    await action.onClick()
+    expect(call.mock.lastCall.slice(1)).toEqual([
+      'doco.workspaces.receivables_actions.cancel_payment',
+      { payment_entry: 'PE-9', draft: 1 },
+    ])
   })
 })
 

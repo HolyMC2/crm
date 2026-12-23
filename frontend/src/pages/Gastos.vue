@@ -603,6 +603,13 @@
               }}
             </p>
             <Button
+              v-if="caps.draft_pay"
+              variant="solid"
+              class="min-h-12 sm:min-h-8"
+              :label="__('Leave in draft', null, 'Gastos')"
+              @click="bulkOpen = true"
+            />
+            <Button
               class="min-h-12 sm:min-h-8"
               :label="__('Copy request')"
               @click="copyPayRequest"

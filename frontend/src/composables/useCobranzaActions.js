@@ -2,6 +2,7 @@ import { toast } from 'frappe-ui'
 import {
   ACTIONS,
   cobranzaApi,
+  money,
   outcomeUnknown,
   problemOf,
   requestId,
@@ -83,6 +84,21 @@ export function useCobranzaUndo({ reload, call = createRequests() } = {}) {
       )
     },
     paymentSaved(result) {
+      if (result.draft) {
+        const saved = tr('Payment of {0} left in draft', [
+          money(result.amount, result.currency),
+        ])
+        if (!result.can_cancel) return toast.success(saved)
+        return offerUndo(saved, () =>
+          undo(tr('Draft discarded'), () =>
+            call(
+              `discard-draft:${result.payment_entry}`,
+              `${ACTIONS}.cancel_payment`,
+              { payment_entry: result.payment_entry, draft: 1 },
+            ),
+          ),
+        )
+      }
       const message = tr('Payment {0} registered', [result.payment_entry])
       if (!result.can_cancel) return toast.success(message)
       offerUndo(message, () =>

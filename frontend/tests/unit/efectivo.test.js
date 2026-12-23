@@ -409,6 +409,7 @@ vi.mock('vue-router', async (importOriginal) =>
                 h('a', attrs, slots.default?.()),
           },
           useRoute: () => ({ query: state2.query, params: {} }),
+          useRouter: () => ({ replace: vi.fn() }),
         }
       },
       deudas: () => ({
@@ -4503,6 +4504,7 @@ describe('pronostico', () => {
     })
     const mount = () => {
       app = createApp({ render: () => h(Pronostico) })
+      app.config.globalProperties.__ = (...args) => window.__(...args)
       app.mount(host)
     }
 

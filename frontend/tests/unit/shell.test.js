@@ -1931,7 +1931,6 @@ describe('shellPickers', () => {
 
   describe('shell pickers never fall back to «Select option»', () => {
     it.each([
-      ['components/cobranza/PaymentSheet.vue', 'v-model="form.mode"'],
       ['components/cobranza/AutoSetupSheet.vue', ':model-value="form.account"'],
       ['components/archivos/ArchivoDetail.vue', 'v-model="manual.doctype"'],
       ['components/archivos/ArchivoDetail.vue', 'v-model="form.document_kind"'],
