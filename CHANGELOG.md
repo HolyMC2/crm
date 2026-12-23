@@ -50,6 +50,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Fix (assistant):** its working clock could start at «-1 s» when its first tick was older than its start; the test of it failed at random on a loaded host and stopped a landing.
 - **Tests:** `asistencia`, `empezar`, on the real kit.
 - **Lands with** doco, same lane.
+## 2026-12-22 — Hold the Muelle button to talk, let go to send (lane voz-muelle; not deployed)
+
+- **Why:** Marco 2026-12-22: «poder mandar audios al dejar presionado el botón de muelle, mejorar el soporte de audio y audio en español México». The only microphone was inside the chat, wrote the words in the box and left the sending to another tap.
+- **Change (the button):** the sparkle of the phone's bar and of the desktop rail opens the chat on a tap and records while it is held (`components/assistant/voiceNote.js`, `askMuelle.js`). Letting go sends; sliding left cancels; sliding up leaves the hands free, with «Enviar» and the bin. `VoiceNoteBar.vue` shows the time and the wave. A slip of the finger says how to use it.
+- **Change (the chat):** it opens on the note while it is being heard and its words take its place; a note that could not be sent keeps its audio for «Reintentar». The composer's microphone works the same, a tap leaves the hands free, and with something already written the words join it instead of being sent. Safari's recording goes with its own type.
+- **Change (the answer aloud):** the newest answer has a speaker: doco's voice for the shop's region, else the device's nearest one (Mexican, then its neighbours, Spain last). Ajustes › Asistente: the voice's language and accent for the shop, and «contestar en voz alta cuando le hablo» for this device, off at first.
+- **Needs:** doco lane voz-muelle (`voice_api.say`, `voice_api.speak`, `voice` in `shell_api.status`). Without it the button is a plain button.
+- **Tests:** `tests/unit/voiceNote.test.js`, `tests/unit/assistantVoice.test.js`; seen with Chromium's fake microphone at 412, 305 and 1280, light and dark.
 
 ## 2026-12-22 — A price says which list it belongs to, and a user's last sign-in reads as a date (lane fichas-detalle; not deployed)
 
