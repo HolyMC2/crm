@@ -107,8 +107,24 @@
             </span>
           </template>
         </div>
+        <p
+          v-if="message.voice && !message.text"
+          class="flex items-center gap-2"
+          data-testid="assistant-voice"
+        >
+          <span class="lucide-mic size-4 flex-none" aria-hidden="true" />
+          <span class="num">{{ clock(message.voice.ms || 0) }}</span>
+          <span class="text-sm text-ink-gray-6">{{
+            __('Listening to your note…')
+          }}</span>
+        </p>
         <p v-if="message.text" class="whitespace-pre-line break-words">
-          {{ message.text }}
+          <span
+            v-if="message.voice"
+            class="lucide-mic mr-1 inline-block size-3.5 align-[-2px] text-ink-gray-6"
+            role="img"
+            :aria-label="__('Voice note')"
+          />{{ message.text }}
         </p>
         <p
           v-if="message.failed"
@@ -228,6 +244,32 @@
           card
           @navigate="$emit('navigate')"
         />
+        <button
+          v-if="readable(message)"
+          type="button"
+          class="press -ml-2.5 flex size-11 items-center justify-center rounded-full text-ink-gray-6"
+          :aria-label="
+            reading.id === message.id ? __('Stop reading') : __('Read aloud')
+          "
+          :title="
+            reading.id === message.id ? __('Stop reading') : __('Read aloud')
+          "
+          :aria-pressed="reading.id === message.id"
+          data-testid="assistant-read"
+          @click="readAloud(message.id, message.text)"
+        >
+          <span
+            :class="
+              reading.id !== message.id
+                ? 'lucide-volume-2'
+                : reading.loading
+                  ? 'lucide-loader-circle animate-spin motion-reduce:animate-none'
+                  : 'lucide-square'
+            "
+            class="size-4"
+            aria-hidden="true"
+          />
+        </button>
         <p
           v-if="message.answered"
           class="inline-flex min-h-8 items-center gap-1.5 self-start rounded-4 bg-[var(--muelle-secondary-container)] px-3 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
@@ -312,6 +354,7 @@ import {
 } from './assistantSessions'
 import {
   firstRecordLink,
+  isProgress,
   proseOf,
   splitButtons,
   stripEmoji,
@@ -323,10 +366,22 @@ import { useSwipeDeck } from '@/components/ui/swipe.js'
 import { cardView, deckIdOf } from '@/vendor/muelle-shell/contracts'
 import { decidirArgs, mesaApi, refusalOf } from '@/utils/decidir'
 import { fileKind } from './assistantFiles'
+import { readAloud, reading } from './readAloud'
+import { clock } from './voiceNote'
 import { assistant, choose, retry, retryAnswer, tap } from './useAssistant'
 
 // docked: the log scrolls itself; in the sheet the sheet's body scrolls.
 const props = defineProps({ docked: { type: Boolean, default: false } })
+// the newest answer offers its voice; one being read keeps its button to stop
+const lastAnswer = computed(() =>
+  assistant.messages.findLast((m) => m.role === 'bot' && !isProgress(m)),
+)
+const readable = (message) =>
+  Boolean(
+    assistant.status?.voice?.enabled &&
+      message.text &&
+      (message === lastAnswer.value || reading.id === message.id),
+  )
 // a sent file's icon (literal classes: one built at runtime is never generated)
 const SENT_ICONS = {
   audio: 'lucide-file-audio-2',

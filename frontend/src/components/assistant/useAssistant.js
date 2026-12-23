@@ -36,6 +36,8 @@ import {
 import { canvas, onCanvasEvent, takePendingCanvas } from './assistantCanvas'
 import { answeredLocally, cardKey } from './decisionCardState'
 import { onBtwEvent } from './assistantBtw'
+import { answersAloud, readAloud } from './readAloud'
+import { noteName } from './voiceNote'
 import { currentPageContext, resetPageContexts } from './screenContext'
 import {
   _resetActivity,
@@ -536,6 +538,7 @@ export async function send(text, { context = undefined, files = [] } = {}) {
   assistant.messages = [...assistant.messages, message]
   assistant.error = ''
   assistant.thinking = true
+  spokenTurn = false
   // from here a typing event may be this turn's
   retired.busy = false
   armWatchdog()
@@ -564,6 +567,80 @@ export async function send(text, { context = undefined, files = [] } = {}) {
     assistant.error = errorText(error)
     clearTimeout(silence)
   }
+}
+
+const VOICE_API = 'doco.docoutils.assistant.voice_api'
+const unheard = () => __('Muelle could not hear the note. Try again.')
+
+/** A recorded note to doco's `method`, with the fields that go beside it → its answer, or null. */
+async function postNote(method, blob, fields = {}) {
+  const form = new FormData()
+  form.append('audio', blob, noteName(blob.type))
+  for (const [key, value] of Object.entries(fields)) form.append(key, value)
+  try {
+    const response = await fetch(`/api/method/${VOICE_API}.${method}`, {
+      method: 'POST',
+      body: form,
+      credentials: 'same-origin',
+      headers: { 'X-Frappe-CSRF-Token': window.csrf_token || '' },
+    })
+    return (await response.json())?.message || null
+  } catch {
+    return null
+  }
+}
+
+/** A note's words for the composer: {text} or {wrong}. */
+export async function hearNote(blob) {
+  const out = await postNote('transcribe', blob)
+  return out?.ok ? { text: out.text } : { wrong: out?.message || unheard() }
+}
+
+// the turn being answered was spoken: its answer may be read aloud
+let spokenTurn = false
+
+/**
+ * A recorded note as the person's message: doco hears it, logs it as spoken and
+ * answers it (voice_api.say). Its words take the bubble's place as soon as they
+ * are known. Resolves to '' or to why it could not be sent.
+ */
+export async function sendVoice(blob, { ms = 0 } = {}) {
+  const status = await loadStatus()
+  if (!status?.enabled) return unheard()
+  const clientId = newClientId()
+  const ctx = assistant.context || screenContext(currentRoute())
+  const message = {
+    id: clientId,
+    role: 'user',
+    text: '',
+    pending: true,
+    files: [],
+    voice: { ms },
+  }
+  const drop = () =>
+    (assistant.messages = assistant.messages.filter((m) => m.id !== clientId))
+  assistant.error = ''
+  retired.busy = false
+  // the sheet opens on the note while it is being heard
+  assistantWanted.value = true
+  assistant.open = true
+  if (!assistant.loaded) await loadHistory()
+  assistant.messages = [...assistant.messages, message]
+  const out = await postNote('say', blob, {
+    context: JSON.stringify(
+      assistant.contextOn ? ctx : { route: ctx?.route || '' },
+    ),
+    client_id: clientId,
+  })
+  if (!out?.ok) {
+    drop()
+    return out?.message || unheard()
+  }
+  patchMessage(clientId, { text: out.text, pending: false })
+  assistant.thinking = true
+  spokenTurn = true
+  armWatchdog()
+  return ''
 }
 
 export function retry(message) {
@@ -865,6 +942,9 @@ export function onMessage(payload) {
     assistant.progress = incoming.text
     assistant.thinking = true
   } else if (reply) {
+    if (spokenTurn && answersAloud.value && incoming.text)
+      readAloud(incoming.id, incoming.text)
+    spokenTurn = false
     // the oldest waiting tap's reply; one whose callback has not answered yet
     // settles when it does
     if (about.ticket) pay(about.ticket, replyOf(incoming, payload))
@@ -1009,6 +1089,7 @@ export function _resetAssistant() {
   })
   writes = useTapWrites()
   expected = []
+  spokenTurn = false
   _resetAssistantDoor()
   _resetActivity()
   healed.clear()

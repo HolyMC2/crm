@@ -177,6 +177,29 @@
         </div>
         <Switch v-model="reportsOn" />
       </div>
+      <template v-if="assistantVoice?.enabled">
+        <div class="flex items-center justify-between gap-4 py-3 px-2">
+          <div class="min-w-0 truncate text-p-base-medium text-ink-gray-7">
+            {{ __('Voice language and accent') }}
+          </div>
+          <Select
+            v-model="voiceLanguage"
+            :options="voiceOptions"
+            class="!w-56"
+            data-testid="voice-language"
+          />
+        </div>
+        <div class="flex items-center justify-between gap-4 py-3 px-2">
+          <div class="min-w-0 text-p-base-medium text-ink-gray-7">
+            {{ __('On this device, answer aloud when I talk to it') }}
+          </div>
+          <Switch
+            :model-value="answersAloud"
+            data-testid="voice-aloud"
+            @update:model-value="setAnswersAloud"
+          />
+        </div>
+      </template>
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
       <AssistantCambios />
       <div class="h-px border-t mx-2 border-outline-elevation-2" />
@@ -193,6 +216,8 @@ import AssistantCambios from '@/components/Settings/AssistantCambios.vue'
 import AssistantMemories from '@/components/Settings/AssistantMemories.vue'
 import AssistantSupplierNames from '@/components/Settings/AssistantSupplierNames.vue'
 import AssistantSupplierPapers from '@/components/Settings/AssistantSupplierPapers.vue'
+import { assistantVoice } from '@/components/assistant/assistantDoor'
+import { answersAloud, setAnswersAloud } from '@/components/assistant/readAloud'
 import {
   settingsDocumentResource,
   discardSettingsDocument,
@@ -212,6 +237,21 @@ const FIELDS = [
   'importar_asistente',
   'importar_max_filas',
   'reportes_en_chat',
+  'voice_language',
+]
+// Frappe's own language codes; the names come from the browser, in the reader's language.
+const VOICES = [
+  'es-MX',
+  'es-AR',
+  'es-CL',
+  'es-CO',
+  'es-DO',
+  'es-EC',
+  'es-GT',
+  'es-PE',
+  'es',
+  'en',
+  'pt-BR',
 ]
 // The stored choices of importar_asistente (doco datos_ajustes): the values stay
 // as the server keeps them; only their labels are translated.
@@ -288,6 +328,18 @@ const defaultEffort = withDefault('assistant_default_effort', 'medium')
 const moneyModel = withDefault('assistant_money_model', MONEY_MODEL)
 const moneyEffort = withDefault('assistant_money_effort', 'high')
 const importar = withDefault('importar_asistente', IMPORT_BASIC)
+
+const voiceLanguage = withDefault('voice_language', '')
+const languageName = new Intl.DisplayNames(
+  [document.documentElement.lang || 'es'],
+  { type: 'language' },
+)
+const voiceOptions = computed(() => [
+  { label: __("The country's own"), value: '' },
+  ...[...new Set([...VOICES, voiceLanguage.value])]
+    .filter(Boolean)
+    .map((code) => ({ label: languageName.of(code), value: code })),
+])
 
 function modelOptions(current, allowBlank) {
   const options = allowBlank

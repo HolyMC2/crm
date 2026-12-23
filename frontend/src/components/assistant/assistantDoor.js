@@ -23,6 +23,9 @@ export const assistantWanted = ref(false)
 /** shell_api.status said yes (null until the answer is in). */
 export const assistantOn = ref(null)
 
+/** What the shop's voice allows ({enabled, max_seconds}), known with the status. */
+export const assistantVoice = ref(null)
+
 const SAVED = 'assistant:status'
 // After the first route: the check never competes with the first screen.
 const CHECK_DELAY_MS = 1500
@@ -39,7 +42,7 @@ export function loadAssistantStatus({ refresh = false } = {}) {
   // answer from the same copy instead of asking on their first open.
   const saved = !refresh && readCachedList(SAVED, undefined, STATUS_FRESH_MS)
   if (saved) {
-    assistantOn.value = Boolean(saved.enabled)
+    settle(saved)
     return (statusPromise = Promise.resolve(saved))
   }
   statusPromise = call(`${ASSISTANT_API}.status`)
@@ -54,10 +57,15 @@ export function loadAssistantStatus({ refresh = false } = {}) {
       return { enabled: false }
     })
     .then((status) => {
-      assistantOn.value = Boolean(status.enabled)
+      settle(status)
       return status
     })
   return statusPromise
+}
+
+function settle(status) {
+  assistantOn.value = Boolean(status.enabled)
+  assistantVoice.value = status.voice || null
 }
 
 /** The boot's ask: the last answer shows the doors at once and the fresh check runs once the first route has its data, unless the answer is younger than STATUS_FRESH_MS. */
@@ -65,7 +73,7 @@ export function bootAssistantStatus(router) {
   if (statusPromise || assistantOn.value !== null) return
   const saved = readCachedList(SAVED)
   if (saved) {
-    assistantOn.value = Boolean(saved.enabled)
+    settle(saved)
     if (readCachedList(SAVED, undefined, STATUS_FRESH_MS)) return
   }
   afterFirstRoute(router, () => loadAssistantStatus(), {
@@ -79,6 +87,7 @@ export function _resetAssistantDoor() {
   warmed = false
   assistantWanted.value = false
   assistantOn.value = null
+  assistantVoice.value = null
   dropCachedList(SAVED)
 }
 

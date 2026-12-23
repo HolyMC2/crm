@@ -55507,6 +55507,49 @@ msgstr "{0}, el último {1}"
 #: frontend/src/components/Settings/AssistantSupplierPapers.vue
 msgid "Forgot the paper of {0}: the next one is asked"
 msgstr "Olvidado el papel de {0}: el siguiente se pregunta"
+#: frontend/src/components/assistant/askMuelle.js
+msgid "Ask Muelle, or hold to talk"
+msgstr "Pregúntale a Muelle, o mantén presionado para hablar"
+
+#: frontend/src/components/assistant/voiceNote.js
+msgid "Hold the button while you talk."
+msgstr "Mantén presionado el botón mientras hablas."
+
+#: frontend/src/components/assistant/voiceNote.js
+msgid "This device has no microphone."
+msgstr "Este equipo no tiene micrófono."
+
+#: frontend/src/components/assistant/VoiceNoteBar.vue
+msgid "Let go to discard"
+msgstr "Suelta para borrar"
+
+#: frontend/src/components/assistant/VoiceNoteBar.vue
+msgid "Listening to your note…"
+msgstr "Escuchando tu nota…"
+
+#: frontend/src/components/assistant/AssistantLog.vue
+msgid "Read aloud"
+msgstr "Leer en voz alta"
+
+#: frontend/src/components/assistant/AssistantLog.vue
+msgid "Stop reading"
+msgstr "Dejar de leer"
+
+#: frontend/src/components/assistant/AssistantLog.vue
+msgid "Voice note"
+msgstr "Nota de voz"
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "Voice language and accent"
+msgstr "Idioma y acento de la voz"
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "On this device, answer aloud when I talk to it"
+msgstr "En este equipo, contestar en voz alta cuando le hablo"
+
+#: frontend/src/components/Settings/AssistantSettings.vue
+msgid "The country's own"
+msgstr "El del país"
 
 #: frontend/src/components/Settings/AssistantSupplierNames.vue
 msgid "Supplier names it learned"

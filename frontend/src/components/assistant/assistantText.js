@@ -540,6 +540,8 @@ export function normalizeRow(row) {
     mid: row.mid || null,
     role: bot ? 'bot' : 'user',
     text,
+    // said aloud, not typed
+    voice: row.kind === 'voz' ? {} : null,
     buttons: bot ? row.buttons || [] : [],
     // the option this message was answered with (doco closes it): its state
     // instead of its buttons

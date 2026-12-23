@@ -47,15 +47,15 @@
         v-if="assistantOn"
         class="flex flex-none items-center justify-center text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-8"
         :class="expanded ? 'size-8 rounded-full' : 'size-10 rounded-6'"
-        :aria-label="__('Ask Muelle')"
-        :title="expanded ? `${__('Ask Muelle')} (${assistantKey})` : undefined"
-        :data-tip="`${__('Ask Muelle')} (${assistantKey})`"
+        :aria-label="askLabel"
+        :title="expanded ? `${askLabel} (${assistantKey})` : undefined"
+        :data-tip="`${askLabel} (${assistantKey})`"
         :aria-keyshortcuts="assistantKeys"
         data-testid="rail-assistant"
         @pointerenter="warmAssistant"
         @pointerdown="warmAssistant"
         @focus="warmAssistant"
-        @click="$emit('assistant')"
+        v-on="askHold"
       >
         <span class="lucide-sparkles size-[18px]" aria-hidden="true" />
       </button>
@@ -324,6 +324,7 @@ import {
   openApps,
   showShell,
 } from '@/composables/appStrip'
+import { askLabel, askMuelleButton } from '@/components/assistant/askMuelle'
 import UserMenu from './UserMenu.vue'
 import RailMore from './RailMore.vue'
 import { loadHelpSheet, openHelpSheet } from './helpDoor'
@@ -338,7 +339,8 @@ const props = defineProps({
   active: { type: String, default: '' },
   ventas: Boolean,
 })
-defineEmits(['palette', 'assistant'])
+const emit = defineEmits(['palette', 'assistant'])
+const askHold = askMuelleButton(() => emit('assistant'))
 
 // One row shape per width: an icon tile, or a full-width row with the name
 // (32 px rows keep every module and the other apps on a 900 px screen).

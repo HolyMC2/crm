@@ -176,10 +176,7 @@
           data-testid="assistant-file"
           @change="picked"
         />
-        <AssistantMic
-          @text="heard"
-          @error="(text) => (assistant.error = text)"
-        />
+        <AssistantMic @text="heard" />
         <span class="flex-1" />
         <AssistantModelPicker />
         <button

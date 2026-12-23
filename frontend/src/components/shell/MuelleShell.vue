@@ -275,11 +275,12 @@
             v-show="!barExpanded"
             type="button"
             :class="COMMAND_ICON"
-            :aria-label="__('Ask Muelle')"
-            :title="__('Ask Muelle')"
+            class="touch-none select-none"
+            :aria-label="askLabel"
+            :title="askLabel"
             data-testid="shell-assistant"
-            @pointerdown="warmAssistant"
-            @click="askMuelle"
+            @pointerdown.passive="warmAssistant"
+            v-on="askHold"
           >
             <span class="lucide-sparkles size-6" aria-hidden="true" />
           </button>
@@ -348,6 +349,7 @@
          beside the page on a wide desktop. Staff only; it loads when a door
          first opens it (assistantDoor.js). -->
       <AssistantSheet v-if="shellBoot && assistantWanted" />
+      <VoiceNoteBar v-if="voice.state" />
       <CameraSheet v-if="camera.wanted" />
       <ScanSheet v-if="scan.wanted" />
       <MuelleHelpSheet v-if="helpSheet.wanted" />
@@ -424,6 +426,8 @@ import {
   loadAssistantStatus,
   warmAssistant,
 } from '@/components/assistant/assistantDoor'
+import { askLabel, askMuelleButton } from '@/components/assistant/askMuelle'
+import { voice } from '@/components/assistant/voiceNote'
 import { moduleEnabled, moduleMeta } from '@/vendor/muelle-shell/contracts'
 import { warmListsAfterFirstRoute } from '@/utils/listWarmup'
 import { warmAfterFirstRoute, warmBarChunks } from '@/utils/prefetch'
@@ -471,6 +475,9 @@ const LayoutSheet = lazySheet(() => import('./LayoutSheet.vue'))
 const SectionsSheet = lazySheet(() => import('./SectionsSheet.vue'))
 const AssistantSheet = lazySheet(
   () => import('@/components/assistant/AssistantSheet.vue'),
+)
+const VoiceNoteBar = defineAsyncComponent(
+  () => import('@/components/assistant/VoiceNoteBar.vue'),
 )
 const CameraSheet = lazySheet(loadCameraSheet)
 // A refused module's pane, with every module's words: loaded only when one is.
@@ -739,6 +746,7 @@ warmAfterFirstRoute(router, loadPalette)
 function askMuelle() {
   loadAssistant().then((module) => module.openAssistant())
 }
+const askHold = askMuelleButton(askMuelle)
 let assistantModule = null
 const assistantKey = {
   get listed() {
