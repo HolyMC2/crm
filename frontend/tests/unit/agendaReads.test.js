@@ -461,6 +461,43 @@ describe('a kept week', () => {
   })
 })
 
+describe('a calendar nobody announces (absences, another app’s)', () => {
+  const back = async () => {
+    vi.setSystemTime(Date.now() + 300_000)
+    resync()
+    await quiet(700)
+  }
+
+  it('is read again with the rest on a return to the tab', async () => {
+    server.sources = ['Event', 'Taller', 'Redes']
+    server.Redes = [event('PUB-1', '09', { source: 'Redes' })]
+    await open()
+    server.Redes = [event('PUB-1', '10', { source: 'Redes' })]
+    await back()
+    expect(reads()).toEqual(['Event+Taller+Redes 10-05', 'tasks 10-05'])
+    expect(columnOf('PUB-1')).toBe(5)
+  })
+
+  it('also when it is the only one shown', async () => {
+    server.sources = ['Event', 'Redes']
+    server.Redes = [event('PUB-1', '09', { source: 'Redes' })]
+    await open('/agenda?view=week&date=2026-10-07&cal=Redes')
+    await back()
+    expect(reads()).toEqual(['Redes 10-05'])
+  })
+
+  it('stays as it is when a teammate saves in another calendar', async () => {
+    server.sources = ['Event', 'Redes']
+    server.Redes = [event('PUB-1', '09', { source: 'Redes' })]
+    await open()
+    vi.setSystemTime(Date.now() + 300_000)
+    announce('Event', 'EV-9')
+    await quiet()
+    expect(reads()).toEqual(['Event 10-05'])
+    expect(chip('PUB-1')).not.toBeNull()
+  })
+})
+
 describe('the Agenda after a drag', () => {
   it('writes once and reads its own calendar once, for the week on screen', async () => {
     await open()

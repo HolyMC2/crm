@@ -1747,8 +1747,8 @@ async function liveReload(sources) {
 // Changes that come together (a reconnection tells every calendar) share one read.
 const due = new Set()
 let duePass = null
-function readSoon(source, ms) {
-  due.add(source)
+function readSoon(keys, ms) {
+  for (const key of keys) due.add(key)
   duePass ||= new Promise((resolve) => setTimeout(resolve, ms)).then(() => {
     const sources = [...due]
     due.clear()
@@ -1776,12 +1776,21 @@ const listening = () =>
 // stale, and the one on screen is read again.
 function onLive(source, batch) {
   cache.stale(source)
-  if (echo.isOwn(batch) || !keysShown().includes(source)) return true
+  if (echo.isOwn(batch)) return true
+  const shown = keysShown()
   // The hub resyncs every view when the socket first connects and on a return
   // to the tab: a read this recent already answers it, unless a change came too.
-  const told = batch.reason === 'change' || batch.names.length > 0
-  if (!told && Date.now() - readAt(source) < RESYNC_FRESH_MS) return undefined
-  return readSoon(source, told ? 0 : RESYNC_TOGETHER_MS)
+  const old = (key) => Date.now() - readAt(key) >= RESYNC_FRESH_MS
+  const change = batch.reason === 'change'
+  const keys = []
+  if (shown.includes(source) && (change || batch.names.length || old(source)))
+    keys.push(source)
+  // It speaks for no calendar the hub does not watch: those come along.
+  if (!change)
+    keys.push(...shown.filter((key) => !LIVE_DOCTYPES[key] && old(key)))
+  const read = keys.length && readSoon(keys, change ? 0 : RESYNC_TOGETHER_MS)
+  if (keys.includes(source)) return read
+  return shown.includes(source) ? undefined : true
 }
 for (const [source, doctypes] of Object.entries(LIVE_DOCTYPES))
   useLiveWatch(hub, doctypes, (batch) => onLive(source, batch))
