@@ -164,6 +164,8 @@ function books(
 }
 
 async function mountPage() {
+  if (!vi.isFakeTimers())
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const { default: AvisosBanco } = await import(
     '@/components/bancos/AvisosBanco.vue'
   )
@@ -181,9 +183,11 @@ async function mountPage() {
   const app = createApp({ render: () => h(AvisosBanco) })
   app.use(router)
   app.mount(el)
+  // Only what is due now runs: the page's quiet read waits 800 ms after a tap,
+  // and on a loaded host eight real turns can take longer than that.
   const settle = async () => {
     for (let i = 0; i < 8; i++) {
-      await new Promise((r) => setTimeout(r, 0))
+      await vi.advanceTimersByTimeAsync(0)
       await nextTick()
     }
   }
