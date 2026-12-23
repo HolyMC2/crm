@@ -1,8 +1,9 @@
 <template>
   <!-- Ajustes del negocio › Terminales de pago (/crm/negocio/terminales): can I
        charge cards? With readers paired, whether they are ready and what the
-       one that is not needs; with none, which one the shop has. A code scanned
-       here is a reader's serial. Server: payment_terminals.api.pairing. -->
+       one that is not needs; with none, which one the shop has; on a shop
+       without the app, how it gets it. A code scanned here is a reader's
+       serial. Server: crm.api.terminales and payment_terminals.api.pairing. -->
   <div
     class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden"
     data-terminales-pago
@@ -26,6 +27,23 @@
         state="loading"
         :title="__('Looking for your terminals…', null, 'Conexiones')"
       />
+      <EmptyState
+        v-else-if="setup"
+        :title="
+          __('Your shop has no payment terminals yet', null, 'Conexiones')
+        "
+        :message="setup.message"
+        :data-terminales-falta="page.setup"
+      >
+        <Button
+          v-if="setup.action"
+          variant="solid"
+          class="min-h-11"
+          :label="setup.action"
+          data-terminales-siguiente
+          @click="setup.go"
+        />
+      </EmptyState>
       <div v-else class="mx-auto w-full max-w-3xl px-4 pt-1 sm:px-6">
         <h2
           class="title-face pb-4 text-3xl font-semibold leading-tight [text-wrap:balance]"
@@ -173,6 +191,7 @@
 
 <script setup>
 import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { call } from 'frappe-ui'
 import {
   AppBar,
@@ -205,6 +224,7 @@ const TONE = {
   danger: 'text-ink-red-7',
 }
 
+const router = useRouter()
 const page = ref(null)
 const failure = ref(null)
 const mounted = ref(false)
@@ -218,6 +238,37 @@ const results = reactive({})
 const terms = computed(() => page.value?.terminals || [])
 const makers = computed(() =>
   (page.value?.providers || []).filter((row) => row.available !== false),
+)
+// The app is missing: the one step that brings it, by who can take it.
+const setup = computed(
+  () =>
+    ({
+      me: {
+        message: __(
+          'Turn on the «Payment terminals» app and pair your reader here.',
+          null,
+          'Conexiones',
+        ),
+        action: __('Open Apps', null, 'Conexiones'),
+        go: () => router.push({ name: 'Cuenta', query: { tab: 'tienda' } }),
+      },
+      owner: {
+        message: __(
+          'Ask whoever manages the Muelle account to turn on the «Payment terminals» app.',
+          null,
+          'Conexiones',
+        ),
+      },
+      muelle: {
+        message: __(
+          'We turn them on with you, and you pair your reader here.',
+          null,
+          'Conexiones',
+        ),
+        action: __('Ask for help', null, 'Conexiones'),
+        go: openHelpSheet,
+      },
+    })[page.value?.setup],
 )
 const verdict = computed(() =>
   terms.value.length
@@ -248,6 +299,7 @@ async function scanSerial(provider) {
   scanningFor = ''
 }
 claimScans((code) => {
+  if (setup.value) return
   const provider = scanningFor || start.value.provider
   scanningFor = ''
   pair({ provider, serial: String(code).trim() })
@@ -256,7 +308,7 @@ claimScans((code) => {
 async function load() {
   failure.value = null
   try {
-    page.value = await call(`${API}listar_terminales_configuradas`)
+    page.value = await call('crm.api.terminales.page')
   } catch (error) {
     if (!page.value)
       failure.value = readFailure(error, {

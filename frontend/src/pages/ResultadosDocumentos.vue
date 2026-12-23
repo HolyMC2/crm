@@ -35,6 +35,7 @@
       @update:model-value="(value) => value && update({ tipo: value })"
     />
     <div
+      v-if="!setup"
       class="lens-controls flex flex-wrap items-center gap-2 px-4 pb-3 sm:px-6"
     >
       <FormControl
@@ -101,6 +102,23 @@
           </div>
         </div>
       </div>
+      <!-- The shop lacks what these lists read: the step, with its door for
+           whom may take it. -->
+      <EmptyState
+        v-else-if="setup"
+        :title="setup.title"
+        :message="setup.message"
+        data-testid="lens-setup"
+      >
+        <Button
+          v-if="setup.action"
+          variant="solid"
+          class="min-h-11"
+          :label="setup.action.label"
+          data-testid="lens-setup-go"
+          @click="openSetup"
+        />
+      </EmptyState>
       <div
         v-else-if="!filtered.length && !problem"
         class="mx-auto max-w-md px-6 py-10 text-center text-ink-gray-7"
@@ -114,7 +132,7 @@
           }}
         </p>
       </div>
-      <template v-else>
+      <template v-else-if="filtered.length">
         <section
           class="px-4 pb-4 sm:px-6"
           data-testid="lens-summary"
@@ -312,12 +330,19 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, FormControl } from 'frappe-ui'
-import { FilterChips, KpiGrid, KpiTile, StatusChip } from '@/components/ui'
+import {
+  EmptyState,
+  FilterChips,
+  KpiGrid,
+  KpiTile,
+  StatusChip,
+} from '@/components/ui'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
 import { problemOf } from '@/composables/useCobranza'
 import { money } from '@/composables/useCompras'
 import { useLiveList } from '@/composables/liveList'
 import { shellBoot } from '@/composables/muelleShell'
+import { siblingHref } from '@/composables/shellRail'
 import {
   CTX,
   TIPOS,
@@ -384,6 +409,8 @@ const rows = ref([])
 const loading = ref(false)
 const capped = ref(false)
 const problem = ref(null)
+// What the server says is missing before there can be a list: { title, message, action }.
+const setup = ref(null)
 const copied = ref('')
 const period = ref(null)
 const search = ref('')
@@ -556,6 +583,15 @@ function goBack(event) {
   event.preventDefault()
   router.push(local)
 }
+function openSetup() {
+  window.location.assign(
+    siblingHref(
+      { path: setup.value.action.href },
+      route.fullPath,
+      RETURN_LABEL,
+    ),
+  )
+}
 function update(patch) {
   router.replace({ query: { ...route.query, ...patch } })
 }
@@ -584,6 +620,13 @@ async function load() {
   try {
     const out = await resultadosApi('documents', args)
     if (mine !== ticket) return
+    setup.value = out.setup || null
+    if (setup.value) {
+      rows.value = []
+      capped.value = false
+      period.value = null
+      return
+    }
     const fresh = {
       rows: out.rows || [],
       capped: !!out.capped,
@@ -596,6 +639,7 @@ async function load() {
     period.value = fresh.period
   } catch (error) {
     if (mine === ticket) {
+      setup.value = null
       if (!known) rows.value = []
       problem.value = problemOf(error)
     }

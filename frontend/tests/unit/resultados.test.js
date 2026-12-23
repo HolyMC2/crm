@@ -78,7 +78,9 @@ import {
   periodFromQuery,
   periodQuery,
 } from '@/composables/useMetas'
+import ResultadosDocumentos from '@/pages/ResultadosDocumentos.vue'
 import { useStubs } from './helpers/mockSwitch.js'
+import { at, mountPage, text } from './helpers/planeacion.js'
 
 const spaced = (text) => text.replace(/[\u00a0\u202f]/g, ' ')
 
@@ -94,6 +96,8 @@ vi.mock('frappe-ui', async (importOriginal) =>
             () =>
               h('button', { onClick: () => emit('click') }, props.label),
         },
+        FormControl: (props, { attrs }) =>
+          h('input', { type: attrs.type, placeholder: attrs.placeholder }),
         call: vi.fn(),
       }),
       resultadosTicket: () => ({ call: vi.fn(), toast: {} }),
@@ -743,6 +747,79 @@ describe('resultados', () => {
       expect(clockText('9:05:00')).toBe('09:05')
       expect(clockText('')).toBe('')
       expect(clockText('nope')).toBe('')
+    })
+  })
+
+  describe('the lens says what is missing, and no figure', () => {
+    const assign = vi.fn()
+    let page
+    const open = async (status, body) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({
+          ok: status === 200,
+          status,
+          json: async () => body,
+          text: async () => JSON.stringify(body),
+        })),
+      )
+      page = await mountPage(ResultadosDocumentos, {
+        name: 'ResultadosDocumentos',
+        path: '/resultados/documentos',
+      })
+    }
+    const setup = (action) => ({
+      message: {
+        tipo: 'ventas',
+        rows: [],
+        setup: { title: 'Falta tu tienda', message: 'Aquí verás.', action },
+      },
+    })
+    beforeEach(() => {
+      assign.mockReset()
+      vi.stubGlobal('location', {
+        hostname: 'shop.test',
+        origin: 'http://shop.test',
+        assign,
+      })
+    })
+    afterEach(() => {
+      page?.unmount()
+      vi.unstubAllGlobals()
+    })
+
+    it('a shop not set up reads its step, with the door for whom may take it', async () => {
+      await open(
+        200,
+        setup({ label: 'Preparar tiendas', href: '/mercado/settings' }),
+      )
+      expect(text(at('lens-setup'))).toContain('Falta tu tienda')
+      expect(document.querySelector('[role="alert"]')).toBeNull()
+      expect(document.querySelector('[type="search"]')).toBeNull()
+      expect(at('lens-summary')).toBeNull()
+      at('lens-setup-go').click()
+      expect(assign.mock.calls[0][0]).toMatch(/^\/mercado\/settings\?/)
+    })
+
+    it('whoever may not take the step gets no door', async () => {
+      await open(200, setup(null))
+      expect(text(at('lens-setup'))).toContain('Aquí verás.')
+      expect(at('lens-setup-go')).toBeNull()
+    })
+
+    it('a refusal stays a refusal, without an amount nobody read', async () => {
+      await open(403, {
+        exc_type: 'PermissionError',
+        _server_messages: JSON.stringify([
+          JSON.stringify({ message: 'Pide acceso a tu encargado.' }),
+        ]),
+      })
+      const alert = text(document.querySelector('[role="alert"]'))
+      expect(alert).toContain('Not allowed')
+      expect(alert).toContain('Pide acceso a tu encargado.')
+      expect(alert).toContain('Copy access request')
+      expect(at('lens-setup')).toBeNull()
+      expect(at('lens-summary')).toBeNull()
     })
   })
 

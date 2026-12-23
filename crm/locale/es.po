@@ -69481,6 +69481,31 @@ msgstr "Pedir ayuda"
 
 #: frontend/src/pages/TerminalesPago.vue
 msgctxt "Conexiones"
+msgid "Your shop has no payment terminals yet"
+msgstr "Tu negocio aún no tiene terminales de pago"
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Turn on the «Payment terminals» app and pair your reader here."
+msgstr "Activa la aplicación «Terminales de pago» y empareja aquí tu lector."
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Open Apps"
+msgstr "Abrir Aplicaciones"
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Ask whoever manages the Muelle account to turn on the «Payment terminals» app."
+msgstr "Pide a quien lleva la cuenta de Muelle que active la aplicación «Terminales de pago»."
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "We turn them on with you, and you pair your reader here."
+msgstr "Las activamos contigo y emparejas aquí tu lector."
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
 msgid "Which terminal do you have?"
 msgstr "¿Qué terminal tienes?"
 

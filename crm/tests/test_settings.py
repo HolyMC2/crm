@@ -14,7 +14,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.tests.utils import FrappeTestCase
 
 from crm import business_settings as hub
-from crm.api import prospects
+from crm.api import prospects, terminales
 from crm.api.effective_settings import get_effective_settings
 from crm.api.exchange_rate import (
 	_fetch_from_exchangerate_api,
@@ -444,6 +444,54 @@ class TestBusinessSettings(IntegrationTestCase):
 		self.assertFalse(row["can_change"])
 		with self.assertRaises(frappe.PermissionError):
 			hub.set_choice("demo.calendar", "Daily")
+
+
+class TestTerminalesPage(IntegrationTestCase):
+	"""Terminales de pago (crm.api.terminales): the app's own list, or who adds the app the shop lacks."""
+
+	def setUp(self):
+		installed = [app for app in frappe.get_installed_apps() if app != terminales.APP]
+		self.apps = self.enterContext(
+			patch.object(terminales.frappe, "get_installed_apps", return_value=installed)
+		)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def as_roles(self, *roles):
+		self.enterContext(patch.object(frappe, "get_roles", return_value=["All", *roles]))
+		frappe.set_user("test@example.com")
+
+	def test_a_shop_without_the_app_says_who_adds_it(self):
+		self.as_roles("System Manager")
+		for account, answer in (
+			({"cuenta": True, "available": True}, "me"),
+			({"cuenta": False, "available": True}, "owner"),
+			({"cuenta": False, "available": False}, "muelle"),
+		):
+			with self.subTest(answer=answer), patch.object(terminales, "account", return_value=account):
+				self.assertEqual(terminales.page(), {"setup": answer})
+
+	def test_a_shop_without_the_app_refuses_whom_the_app_would(self):
+		self.as_roles("Sales User", "Sales Manager")
+		with self.assertRaises(frappe.PermissionError):
+			terminales.page()
+
+	def test_with_the_app_its_own_list_answers_and_refuses(self):
+		self.apps.return_value = [*self.apps.return_value, terminales.APP]
+		self.as_roles("Sales User")
+		listing = MagicMock(return_value={"terminals": []})
+		with patch.object(terminales.frappe, "get_attr", return_value=listing) as found:
+			self.assertEqual(terminales.page(), {"terminals": []})
+			found.assert_called_once_with("payment_terminals.api.pairing.listar_terminales_configuradas")
+			listing.side_effect = frappe.PermissionError
+			with self.assertRaises(frappe.PermissionError):
+				terminales.page()
+
+	def test_the_roles_are_the_apps(self):
+		try:
+			from payment_terminals.api.pairing import PAIRING_MANAGER_ROLES
+		except ImportError:
+			self.skipTest("payment_terminals is not on this bench")
+		self.assertEqual(terminales.MANAGER_ROLES, PAIRING_MANAGER_ROLES)
 
 
 class ShellColourRowTests(TestCase):

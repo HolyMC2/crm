@@ -20,7 +20,7 @@ vi.mock('frappe-ui', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
-const READ = 'listar_terminales_configuradas'
+const READ = 'crm.api.terminales.page'
 const PAIR = 'emparejar_terminal'
 const TEST = 'probar_terminal'
 
@@ -223,6 +223,36 @@ describe('Terminales de pago', () => {
     expect(
       q('[data-testid="form-provider-l1"]').getAttribute('aria-pressed'),
     ).toBe('true')
+  })
+
+  it('on a shop without the app, opens Apps for whom may turn it on', async () => {
+    await open({ [READ]: { setup: 'me' } })
+    expect(text(q('[data-terminales-falta]'))).toContain(
+      'Your shop has no payment terminals yet',
+    )
+    expect(q('[data-terminales-error]')).toBeNull()
+    expect(q('[data-terminales-proveedores]')).toBeNull()
+    expect(q('[data-terminales-abrir-emparejar]')).toBeNull()
+    await click(q('[data-terminales-siguiente]'))
+    expect(page.router.currentRoute.value.name).toBe('Cuenta')
+    expect(page.router.currentRoute.value.query).toEqual({ tab: 'tienda' })
+  })
+
+  it('on a shop without the app, says whom to ask to whoever may not turn it on', async () => {
+    await open({ [READ]: { setup: 'owner' } })
+    expect(text(q('[data-terminales-falta]'))).toContain(
+      'Ask whoever manages the Muelle account',
+    )
+    expect(q('[data-terminales-siguiente]')).toBeNull()
+  })
+
+  it('on a shop without the app or an account page, asks Muelle; a scan pairs nothing', async () => {
+    await open({ [READ]: { setup: 'muelle' } })
+    scanClaim()('N500W1')
+    await settle()
+    expect(q('[data-form-serial]')).toBeNull()
+    await click(q('[data-terminales-siguiente]'))
+    expect(helpSheet.open).toBe(true)
   })
 
   it('tells a role that may not enter whom to ask, without role names or a way to pair', async () => {
