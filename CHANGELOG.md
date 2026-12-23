@@ -14,7 +14,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Shops with the app:** the page read a GET-only method with a POST, which the server refuses. It now reads `crm.api.terminales.page`, which asks the app on the server.
 - **Resultados › Ventas** and its other lists on a shop without Mercado shops show the step the server names (`setup` in the answer) with its door, for whom may take it. They said «No permitido».
 - **No figure nobody read:** a refusal or a failed read no longer shows $0.00 and 0 tickets under it.
-- **Permissions:** unchanged. Terminales refuses the same three roles' absence with or without the app; the lists check the role before the setup.
+- **Permissions:** unchanged. Terminales opens to the same three roles with or without the app; the lists check the role before the setup.
 - **Tests:** `terminalesPago.test.js`, `resultados.test.js`, `test_settings.py` (`TestTerminalesPage`). **Migration:** none.
 
 ## 2026-12-23 — Two switches let Muelle see how the assistant does (lane asistente-lectura, with doco)
