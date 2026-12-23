@@ -107,7 +107,7 @@
             <template #subtitle>
               <span class="block truncate">{{ row.plan_label }}</span>
               <span
-                class="block truncate"
+                class="block whitespace-normal break-words"
                 :class="row.line.danger ? 'text-ink-red-7' : ''"
                 data-estado
                 >{{ row.line.text }}</span

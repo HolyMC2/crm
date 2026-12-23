@@ -92,7 +92,7 @@
                 row.customer
               }}</span>
               <span
-                class="block truncate"
+                class="block whitespace-normal break-words"
                 :class="INK[row.line.tone] || ''"
                 data-estado
                 >{{ row.line.text }}</span

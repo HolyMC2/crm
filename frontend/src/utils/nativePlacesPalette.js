@@ -167,7 +167,7 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
   }),
   Object.freeze({
     id: 'ventas.ciclo',
-    title: 'Ventas › Ciclo de venta',
+    title: 'Ciclo de venta',
     href: '/ventas/ciclo',
     icon: 'lucide-chart-bar',
     module: 'ventas',
