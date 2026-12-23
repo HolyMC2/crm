@@ -1,6 +1,6 @@
 <template>
   <div
-    class="mx-auto w-full max-w-3xl flex-none space-y-4 px-4 pb-24 pt-3 lg:pb-10"
+    class="mx-auto w-full max-w-4xl flex-none space-y-4 px-4 pb-24 pt-3 lg:pb-10"
     data-reglas-banco-panel
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -14,8 +14,7 @@
       />
       <div class="flex flex-none items-center gap-2">
         <Button
-          variant="outline"
-          size="sm"
+          size="lg"
           icon-left="lucide-play"
           label="Simular reglas"
           :loading="previewLoading"
@@ -25,7 +24,7 @@
         <Button
           v-if="data?.can_manage"
           variant="solid"
-          size="sm"
+          size="lg"
           icon-left="lucide-plus"
           label="Nueva regla"
           data-reglas-new
@@ -58,28 +57,15 @@
 
     <template v-else>
       <section aria-label="Reglas configuradas">
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="text-base font-semibold text-ink-gray-9">
-            Reglas activas y pausadas ({{ filteredRules.length }})
-          </h2>
-          <p class="text-xs text-ink-gray-7">
-            Se evalúan de menor a mayor prioridad.
-          </p>
-        </div>
-
         <EmptyState
           v-if="!filteredRules.length"
-          class="rounded-7 border border-outline-gray-2 bg-surface-base py-8"
+          class="py-8"
           state="empty"
           title="Sin reglas bancarias"
           message="Crea una regla para sugerir cuentas contables en tus movimientos bancarios sin conciliar."
         />
 
-        <ul
-          v-else
-          class="divide-y divide-outline-gray-1 overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
-          data-reglas-list
-        >
+        <ul v-else class="divide-y divide-outline-gray-1" data-reglas-list>
           <li
             v-for="rule in filteredRules"
             :key="rule.id"
@@ -145,49 +131,38 @@
       </section>
 
       <section
-        class="space-y-3 rounded-7 border border-outline-gray-2 bg-surface-base p-4"
+        class="space-y-3 border-t border-outline-gray-1 pt-4"
         aria-label="Vista previa de coincidencias"
         data-reglas-preview
       >
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 class="text-base font-semibold text-ink-gray-9">
-              Simulación sobre movimientos sin conciliar
-            </h2>
-            <p class="mt-0.5 text-xs text-ink-gray-7">
-              Revisa qué movimientos coinciden antes de generar pólizas en
-              borrador.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-end gap-2">
-            <Field
-              v-if="bankAccountOptions.length > 1"
-              :model-value="selectedBankAccount"
-              class="min-w-[12rem]"
-              type="select"
-              label="Cuenta bancaria"
-              :options="bankAccountOptions"
-              data-reglas-bank-filter
-              @update:model-value="onBankAccountChange"
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p
+            class="flex min-w-0 items-center gap-1.5 text-base text-ink-gray-7"
+            data-reglas-nunca-solo
+          >
+            <span
+              class="lucide-file-text size-4 flex-none"
+              aria-hidden="true"
             />
-            <Button
-              variant="subtle"
-              size="md"
-              icon-left="lucide-refresh-cw"
-              label="Actualizar"
-              :loading="previewLoading"
-              @click="loadPreview"
-            />
-          </div>
+            {{
+              __(
+                'What the rules find becomes drafts only. You post them.',
+                null,
+                'Contabilidad',
+              )
+            }}
+          </p>
+          <Field
+            v-if="bankAccountOptions.length > 1"
+            :model-value="selectedBankAccount"
+            class="w-full sm:w-72"
+            type="select"
+            label="Cuenta bancaria"
+            :options="bankAccountOptions"
+            data-reglas-bank-filter
+            @update:model-value="onBankAccountChange"
+          />
         </div>
-
-        <p
-          class="rounded-6 bg-surface-amber-1 px-3 py-2 text-xs font-medium text-ink-amber-8"
-          data-reglas-nunca-solo
-        >
-          Solo borrador bajo tu aprobación: ninguna póliza se contabiliza sola.
-          Selecciona las filas que quieras enviar a Pólizas en borrador.
-        </p>
 
         <p
           v-if="previewError"
@@ -273,9 +248,7 @@
 
               <Button
                 v-if="preview.can_create_draft"
-                variant="solid"
-                theme="green"
-                size="sm"
+                size="lg"
                 icon-left="lucide-file-plus-2"
                 :disabled="!selectedTxNames.length || generatingDrafts"
                 :loading="generatingDrafts"
@@ -357,7 +330,6 @@
     <BottomSheet
       v-model:open="editorOpen"
       :title="editor.id ? 'Editar regla bancaria' : 'Nueva regla bancaria'"
-      subtitle="Define qué movimientos reconocer y a qué cuenta contable proponerlos."
       :dismissible="!editorSaving"
     >
       <div class="space-y-3" data-regla-editor>
@@ -487,7 +459,6 @@
       <template #actions>
         <Button
           variant="solid"
-          theme="green"
           size="lg"
           :disabled="!canSaveEditor || editorSaving"
           :loading="editorSaving"

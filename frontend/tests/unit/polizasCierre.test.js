@@ -3,34 +3,27 @@ import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import PolizasCierre from '@/pages/PolizasCierre.vue'
 
-const apiMock = vi.hoisted(() => ({ call: vi.fn() }))
-
-vi.mock('frappe-ui', () => ({
-  call: (...args) => apiMock.call(...args),
-}))
-
-// Keep BottomSheet inline inside the mounted root so happy-dom tests can query
-// fields and buttons directly without Teleport portal indirection.
-vi.mock('@/components/ui', async (importOriginal) => {
-  const actual = await importOriginal()
+const api = vi.hoisted(() => ({ call: vi.fn() }))
+vi.mock('frappe-ui', () => ({ call: (...args) => api.call(...args) }))
+// The sheet in place, so a spec reads its fields without following a Teleport.
+vi.mock('@/components/ui/BottomSheet.vue', async () => {
+  const { h } = await import('vue')
   return {
-    ...actual,
-    BottomSheet: {
-      name: 'BottomSheet',
-      props: ['open', 'title', 'subtitle', 'dismissible'],
+    __esModule: true,
+    default: {
+      props: ['open', 'title', 'subtitle', 'dismissible', 'flush'],
       emits: ['update:open'],
-      setup(props, { slots }) {
-        return () =>
+      setup:
+        (props, { slots }) =>
+        () =>
           props.open
-            ? h('div', { 'data-ui-sheet': '', role: 'dialog' }, [
-                props.title ? h('h2', props.title) : null,
+            ? h('div', { role: 'dialog', 'aria-label': props.title }, [
+                props.subtitle,
+                slots.header?.(),
                 slots.default?.(),
-                slots.actions
-                  ? h('div', { 'data-ui-sheet-actions': '' }, slots.actions())
-                  : null,
+                slots.actions?.(),
               ])
-            : null
-      },
+            : null,
     },
   }
 })
@@ -169,6 +162,13 @@ const SAMPLE_CIERRE = {
     },
   ],
   trial_balance: { debit: 5000, credit: 5000, difference: 0, balanced: true },
+  drafts: {
+    journal_entries: 0,
+    sales_invoices: 0,
+    purchase_invoices: 0,
+    payment_entries: 0,
+    total: 0,
+  },
   freeze: {
     acc_frozen_upto: '2026-03-31',
     is_locked: false,
@@ -180,232 +180,311 @@ const SAMPLE_CIERRE = {
   sat_error: null,
 }
 
-let mountedApp = null
-let hostEl = null
-
-async function mountAt(path) {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: '/bancos', name: 'Bancos', component: { render: () => null } },
-      { path: '/bancos/polizas', name: 'Polizas', component: PolizasCierre },
-      {
-        path: '/bancos/cierre',
-        name: 'CierrePeriodo',
-        component: PolizasCierre,
-      },
-      {
-        path: '/bancos/balanza',
-        name: 'Balanza',
-        component: { render: () => null },
-      },
-      {
-        path: '/bancos/por-explicar',
-        name: 'PorExplicar',
-        component: { render: () => null },
-      },
-    ],
-  })
-  await router.push(path)
-  await router.isReady()
-
-  hostEl = document.createElement('div')
-  document.body.appendChild(hostEl)
-  mountedApp = createApp({ render: () => h(PolizasCierre) })
-  mountedApp.use(router)
-  mountedApp.mount(hostEl)
-  await nextTick()
-  return { el: hostEl, router }
-}
-
-async function setControlValue(el, selector, value) {
-  const control = el.querySelector(selector)
-  expect(control, `missing control ${selector}`).toBeTruthy()
-  control.value = value
-  control.dispatchEvent(
-    new Event(control.tagName === 'SELECT' ? 'change' : 'input', {
-      bubbles: true,
-    }),
-  )
-  await nextTick()
-}
+const SERVICE = 'doco.workspaces.polizas_cierre'
 
 describe('PolizasCierre.vue', () => {
+  let app
+  let host
+  let router
+  let answers
+
   beforeEach(() => {
-    apiMock.call.mockReset()
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-12T12:00:00') })
+    answers = {
+      listar_polizas: () => SAMPLE_POLIZAS,
+      cierre_estado: () => SAMPLE_CIERRE,
+    }
+    api.call.mockReset()
+    api.call.mockImplementation(async (method, args) =>
+      answers[method.split('.').pop()](args),
+    )
   })
-
   afterEach(() => {
-    mountedApp?.unmount()
-    mountedApp = null
-    hostEl?.remove()
-    hostEl = null
+    app?.unmount()
+    host?.remove()
+    vi.useRealTimers()
   })
 
-  it('lists recent journal entries and shows Revertir only on submitted reversible entries', async () => {
-    apiMock.call.mockResolvedValueOnce(SAMPLE_POLIZAS)
-    const { el } = await mountAt('/bancos/polizas')
-
-    await vi.waitFor(() => {
-      expect(el.querySelector('[data-polizas-list]')).toBeTruthy()
+  async function settle() {
+    for (let i = 0; i < 6; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+  async function open(path) {
+    const page = { render: () => null }
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/bancos', name: 'Bancos', component: page },
+        { path: '/bancos/polizas', name: 'Polizas', component: PolizasCierre },
+        {
+          path: '/bancos/cierre',
+          name: 'CierrePeriodo',
+          component: PolizasCierre,
+        },
+        {
+          path: '/documentos/tipo/:doctype',
+          name: 'DocumentosTipo',
+          component: page,
+        },
+        { path: '/:rest(.*)*', component: page },
+      ],
     })
-
-    expect(apiMock.call).toHaveBeenCalledWith(
-      'doco.workspaces.polizas_cierre.listar_polizas',
-      {},
+    await router.push(path)
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({ render: () => h(PolizasCierre) })
+    app.config.globalProperties.__ = globalThis.__
+    app.use(router)
+    app.mount(host)
+    await settle()
+  }
+  const $ = (selector) => host.querySelector(selector)
+  const row = (name) => $(`[data-poliza-row="${name}"]`)
+  const tap = async (el) => {
+    el.click()
+    await settle()
+  }
+  const appears = (selector) =>
+    vi.waitFor(() => {
+      const el = $(selector)
+      expect(el, selector).toBeTruthy()
+      return el
+    })
+  async function type(selector, value) {
+    const el = $(selector)
+    expect(el, `missing ${selector}`).toBeTruthy()
+    el.value = value
+    el.dispatchEvent(
+      new Event(el.tagName === 'SELECT' ? 'change' : 'input', {
+        bubbles: true,
+      }),
     )
-    expect(
-      el.querySelector('[data-poliza-row="ACC-JV-2026-0001"]'),
-    ).toBeTruthy()
-    expect(
-      el.querySelector('[data-poliza-revert="ACC-JV-2026-0001"]'),
-    ).toBeTruthy()
-    expect(
-      el.querySelector('[data-poliza-row="ACC-JV-2026-0002"]'),
-    ).toBeTruthy()
-    expect(
-      el.querySelector('[data-poliza-revert="ACC-JV-2026-0002"]'),
-    ).toBeNull()
-  })
-
-  it('disables submit until Cargo and Abono balance to $0.00 and submits balanced multi-line JE', async () => {
-    apiMock.call
-      .mockResolvedValueOnce(SAMPLE_POLIZAS)
-      .mockResolvedValueOnce({
-        name: 'ACC-JV-2026-0099',
-        docstatus: 1,
-        total_debit: 150,
-        total_credit: 150,
-      })
-      .mockResolvedValueOnce(SAMPLE_POLIZAS)
-
-    const { el } = await mountAt('/bancos/polizas')
-    await vi.waitFor(() => {
-      expect(el.querySelector('[data-polizas-new]')).toBeTruthy()
-    })
-
-    el.querySelector('[data-polizas-new]').click()
     await nextTick()
+  }
+  const sent = (method) =>
+    api.call.mock.calls.find(([name]) => name === `${SERVICE}.${method}`)?.[1]
 
-    const submitBtn = () => el.querySelector('[data-poliza-submit]')
-    expect(submitBtn().disabled).toBe(true)
-
-    // Line 0: Rent Debit 150.00
-    await setControlValue(
-      el,
-      'select[data-line-account="0"]',
-      '5110 - Rent - DC',
-    )
-    await setControlValue(el, 'input[data-line-debit="0"]', '150.00')
-
-    // Line 1: Bank Credit 100.00 -> still unbalanced by 50.00
-    await setControlValue(
-      el,
-      'select[data-line-account="1"]',
-      '1110 - Bank - DC',
-    )
-    await setControlValue(el, 'input[data-line-credit="1"]', '100.00')
-
-    expect(
-      el.querySelector('[data-composer-balance-text]').textContent,
-    ).toContain('Falta cuadrar')
-    expect(submitBtn().disabled).toBe(true)
-
-    // Add 3rd line: Payable Credit 50.00 -> balanced to $0.00!
-    el.querySelector('[data-composer-add-line]').click()
-    await nextTick()
-    await setControlValue(
-      el,
-      'select[data-line-account="2"]',
-      '2110 - Payable - DC',
-    )
-    await setControlValue(el, 'input[data-line-credit="2"]', '50.00')
-
-    expect(
-      el.querySelector('[data-composer-balance-text]').textContent,
-    ).toContain('Cuadra al centavo')
-    expect(submitBtn().disabled).toBe(false)
-
-    submitBtn().click()
-    await vi.waitFor(() => {
-      expect(apiMock.call).toHaveBeenCalledWith(
-        'doco.workspaces.polizas_cierre.crear_poliza',
-        expect.objectContaining({
-          company: 'Demo Co',
-          voucher_type: 'Journal Entry',
-          submit: 1,
-          request_id: expect.stringMatching(/^je-/),
-        }),
-      )
-    })
-
-    const createCall = apiMock.call.mock.calls.find(
-      ([method]) => method === 'doco.workspaces.polizas_cierre.crear_poliza',
-    )
-    const sentAccounts = JSON.parse(createCall[1].accounts)
-    expect(sentAccounts).toHaveLength(3)
-    expect(sentAccounts[0]).toMatchObject({
-      account: '5110 - Rent - DC',
-      debit: 150,
-      credit: 0,
-    })
-    expect(sentAccounts[2]).toMatchObject({
-      account: '2110 - Payable - DC',
-      debit: 0,
-      credit: 50,
-    })
-  })
-
-  it('reverses a submitted journal entry via 1-tap Revertir confirmation sheet', async () => {
-    apiMock.call
-      .mockResolvedValueOnce(SAMPLE_POLIZAS)
-      .mockResolvedValueOnce({
-        name: 'ACC-JV-2026-0100',
-        original: 'ACC-JV-2026-0001',
-        docstatus: 1,
-      })
-      .mockResolvedValueOnce(SAMPLE_POLIZAS)
-
-    const { el } = await mountAt('/bancos/polizas')
-    await vi.waitFor(() => {
+  describe('the journal', () => {
+    it('names each entry by what it was for and marks only the ones that are not posted', async () => {
+      await open('/bancos/polizas')
+      expect(api.call).toHaveBeenCalledWith(`${SERVICE}.listar_polizas`, {})
+      expect(row('ACC-JV-2026-0001').textContent).toContain('Renta abril')
       expect(
-        el.querySelector('[data-poliza-revert="ACC-JV-2026-0001"]'),
-      ).toBeTruthy()
+        row('ACC-JV-2026-0001').querySelector('[data-ui-status]'),
+      ).toBeNull()
+      expect(
+        row('ACC-JV-2026-0002').querySelector('[data-ui-status]').textContent,
+      ).toContain('Borrador')
     })
 
-    el.querySelector('[data-poliza-revert="ACC-JV-2026-0001"]').click()
-    await nextTick()
-    expect(el.querySelector('[data-revert-sheet]')).toBeTruthy()
-
-    el.querySelector('[data-revert-confirm]').click()
-    await vi.waitFor(() => {
-      expect(apiMock.call).toHaveBeenCalledWith(
-        'doco.workspaces.polizas_cierre.revertir_poliza',
-        expect.objectContaining({
-          company: 'Demo Co',
-          name: 'ACC-JV-2026-0001',
-          request_id: expect.stringMatching(/^rev-/),
-        }),
+    it('shows an entry’s lines in place, with reversing only where it can be reversed', async () => {
+      await open('/bancos/polizas')
+      await tap(row('ACC-JV-2026-0001').querySelector('[data-poliza-abrir]'))
+      expect($('[data-poliza-lines]').textContent).toContain('5110 - Rent - DC')
+      expect($('[data-poliza-revert="ACC-JV-2026-0001"]')).toBeTruthy()
+      await tap(row('ACC-JV-2026-0002').querySelector('[data-poliza-abrir]'))
+      expect($('[data-poliza-revert]')).toBeNull()
+      // A draft is posted on its own record.
+      expect($('[data-poliza-documento]').textContent).toContain(
+        'Open to post it',
+      )
+      await tap($('[data-poliza-documento]'))
+      expect(router.currentRoute.value.fullPath).toBe(
+        '/documentos/tipo/Journal%20Entry/ACC-JV-2026-0002',
       )
     })
 
-    await vi.waitFor(() => {
-      expect(el.querySelector('[data-polizas-banner]')?.textContent).toContain(
+    it('opens the folio another page linked', async () => {
+      answers.listar_polizas = ({ query }) => ({
+        ...SAMPLE_POLIZAS,
+        polizas: SAMPLE_POLIZAS.polizas.filter((p) => p.name === query),
+      })
+      await open('/bancos/polizas?buscar=ACC-JV-2026-0001')
+      expect(sent('listar_polizas')).toEqual({ query: 'ACC-JV-2026-0001' })
+      expect($('[data-poliza-lines]')).toBeTruthy()
+    })
+
+    it('still reaches a linked folio older than the ones the server searches', async () => {
+      answers.listar_polizas = () => ({ ...SAMPLE_POLIZAS, polizas: [] })
+      await open('/bancos/polizas?buscar=ACC-JV-2024-0009')
+      const way = $('[data-pane-state="empty"] button')
+      expect(way.textContent).toContain('ACC-JV-2024-0009')
+      await tap(way)
+      expect(router.currentRoute.value.fullPath).toBe(
+        '/documentos/tipo/Journal%20Entry/ACC-JV-2024-0009',
+      )
+    })
+
+    it('keeps the chosen state in the address', async () => {
+      await open('/bancos/polizas')
+      await tap($('[data-chip="draft"]'))
+      expect(router.currentRoute.value.query).toEqual({ estado: 'draft' })
+      expect(api.call.mock.lastCall[1]).toEqual({ estado: 'draft' })
+    })
+
+    it('keeps the list on screen when refreshing it fails', async () => {
+      await open('/bancos/polizas')
+      answers.listar_polizas = () => {
+        throw new Error('Sin conexión')
+      }
+      window.dispatchEvent(new Event('focus'))
+      await settle()
+      expect(api.call).toHaveBeenCalledTimes(2)
+      expect(row('ACC-JV-2026-0001')).toBeTruthy()
+      // Another list has nothing to keep: it says why.
+      await tap($('[data-chip="draft"]'))
+      expect($('[data-polizas-error]').textContent).toContain('Sin conexión')
+    })
+
+    it('posts an entry only once its debits and credits balance', async () => {
+      answers.crear_poliza = () => ({ name: 'ACC-JV-2026-0099', docstatus: 1 })
+      await open('/bancos/polizas')
+      await tap($('[data-polizas-new]'))
+      await appears('[data-poliza-composer]')
+      const submit = () => $('[data-poliza-submit]')
+      expect(submit().disabled).toBe(true)
+
+      await type('select[data-line-account="0"]', '5110 - Rent - DC')
+      await type('input[data-line-debit="0"]', '150.00')
+      await type('select[data-line-account="1"]', '1110 - Bank - DC')
+      await type('input[data-line-credit="1"]', '100.00')
+      expect($('[data-composer-balance-text]').textContent).toContain('50.00')
+      expect(submit().disabled).toBe(true)
+
+      await tap($('[data-composer-add-line]'))
+      await type('input[data-line-credit="2"]', '50.00')
+      // It balances, but a line has no account yet: the foot says what is left.
+      expect($('[data-composer-balance-text]').textContent).toContain(
+        'needs its account',
+      )
+      expect(submit().disabled).toBe(true)
+      await type('select[data-line-account="2"]', '2110 - Payable - DC')
+      expect(submit().disabled).toBe(false)
+
+      await tap(submit())
+      const args = sent('crear_poliza')
+      expect(args).toMatchObject({
+        company: 'Demo Co',
+        posting_date: '2026-05-12',
+        voucher_type: 'Journal Entry',
+        submit: 1,
+        request_id: expect.stringMatching(/^je-/),
+      })
+      expect(JSON.parse(args.accounts)).toEqual([
+        { account: '5110 - Rent - DC', debit: 150, credit: 0 },
+        { account: '1110 - Bank - DC', debit: 0, credit: 100 },
+        { account: '2110 - Payable - DC', debit: 0, credit: 50 },
+      ])
+      expect($('[data-polizas-banner]').textContent).toContain(
+        'ACC-JV-2026-0099',
+      )
+    })
+
+    it('keeps what was typed when the server refuses the entry', async () => {
+      answers.crear_poliza = () => {
+        throw new Error('El periodo está bloqueado.')
+      }
+      await open('/bancos/polizas')
+      await tap($('[data-polizas-new]'))
+      await appears('[data-poliza-composer]')
+      await type('select[data-line-account="0"]', '5110 - Rent - DC')
+      await type('input[data-line-debit="0"]', '10')
+      await type('select[data-line-account="1"]', '1110 - Bank - DC')
+      await type('input[data-line-credit="1"]', '10')
+      await tap($('[data-poliza-submit]'))
+      expect($('[data-composer-error]').textContent).toContain('bloqueado')
+      expect($('input[data-line-debit="0"]').value).toBe('10')
+    })
+
+    it('reverses an entry with the opposite one', async () => {
+      answers.revertir_poliza = () => ({ name: 'ACC-JV-2026-0100' })
+      await open('/bancos/polizas')
+      await tap(row('ACC-JV-2026-0001').querySelector('[data-poliza-abrir]'))
+      await tap($('[data-poliza-revert]'))
+      await appears('[data-revert-sheet]')
+      expect(sent('revertir_poliza')).toBeUndefined()
+      await tap($('[data-revert-confirm]'))
+      expect(sent('revertir_poliza')).toMatchObject({
+        company: 'Demo Co',
+        name: 'ACC-JV-2026-0001',
+        posting_date: '2026-05-12',
+        request_id: expect.stringMatching(/^rev-/),
+      })
+      expect($('[data-polizas-banner]').textContent).toContain(
         'ACC-JV-2026-0100',
       )
     })
   })
 
-  it('renders country-neutral Cierre checklist without SAT section when emc is absent, and locks period on 1-tap confirm', async () => {
-    apiMock.call
-      .mockResolvedValueOnce(SAMPLE_CIERRE)
-      .mockResolvedValueOnce({
-        company: 'Demo Co',
-        acc_frozen_upto: '2026-04-30',
-        previous_upto: '2026-03-31',
-        locked_by: 'contador@example.com',
+  describe('the close', () => {
+    it('opens on the last month that ended, with what is left to do first', async () => {
+      await open('/bancos/cierre')
+      expect(sent('cierre_estado')).toEqual({ year: 2026, month: 4 })
+      expect($('[data-cierre-titulo]').textContent).toContain('1 thing left')
+      const order = [...host.querySelectorAll('[data-cierre-check]')].map(
+        (el) => el.dataset.cierreCheck,
+      )
+      expect(order[0]).toBe('bancos_sin_conciliar')
+      expect(
+        $('[data-cierre-check="bancos_sin_conciliar"] a').getAttribute('href'),
+      ).toBe('/bancos')
+      // Nothing left to do there: no door.
+      expect($('[data-cierre-check="por_explicar"] a')).toBeNull()
+      expect($('[data-cierre-sat]')).toBeNull()
+    })
+
+    it('follows the month in the address', async () => {
+      await open('/bancos/cierre?mes=2026-02')
+      expect(sent('cierre_estado')).toEqual({ year: 2026, month: 2 })
+      await tap($('[data-periodo-prev]'))
+      expect(router.currentRoute.value.query).toEqual({ mes: '2026-01' })
+      expect(api.call.mock.lastCall[1]).toEqual({ year: 2026, month: 1 })
+    })
+
+    it('takes each kind of draft to the list where it is finished', async () => {
+      const drafts = (counts) => () => ({
+        ...SAMPLE_CIERRE,
+        checks: SAMPLE_CIERRE.checks.map((c) =>
+          c.key === 'documentos_borrador'
+            ? { ...c, estado: 'warn', count: 3 }
+            : c,
+        ),
+        drafts: { ...SAMPLE_CIERRE.drafts, ...counts },
       })
-      .mockResolvedValueOnce({
+      answers.cierre_estado = drafts({ sales_invoices: 2, payment_entries: 1 })
+      await open('/bancos/cierre')
+      const links = [...host.querySelectorAll('[data-cierre-borrador]')]
+      expect(links.map((a) => a.textContent.trim())).toEqual([
+        '2 sales invoices',
+        '1 payment',
+      ])
+      const to = new URL(links[0].getAttribute('href'), 'http://x')
+      expect(decodeURIComponent(to.pathname)).toBe(
+        '/documentos/tipo/Sales Invoice',
+      )
+      expect(JSON.parse(to.searchParams.get('de'))).toEqual([
+        ['docstatus', '=', 0],
+        ['posting_date', 'between', ['2026-04-01', '2026-04-30']],
+        ['company', '=', 'Demo Co'],
+      ])
+      app.unmount()
+      host.remove()
+      answers.cierre_estado = drafts({ journal_entries: 3 })
+      await open('/bancos/cierre')
+      expect(
+        $('[data-cierre-check="documentos_borrador"] a').getAttribute('href'),
+      ).toBe('/bancos/polizas?estado=draft')
+    })
+
+    it('locks the month only after the sheet confirms it', async () => {
+      answers.bloquear_periodo = () => ({ acc_frozen_upto: '2026-04-30' })
+      await open('/bancos/cierre')
+      await tap($('[data-cierre-lock-open]'))
+      await appears('[data-lock-sheet]')
+      expect(sent('bloquear_periodo')).toBeUndefined()
+      answers.cierre_estado = () => ({
         ...SAMPLE_CIERRE,
         freeze: {
           acc_frozen_upto: '2026-04-30',
@@ -413,76 +492,80 @@ describe('PolizasCierre.vue', () => {
           period_closing_voucher: null,
         },
       })
-
-    const { el } = await mountAt('/bancos/cierre')
-    await vi.waitFor(() => {
-      expect(el.querySelector('[data-cierre-checklist]')).toBeTruthy()
+      await tap($('[data-lock-confirm]'))
+      expect(sent('bloquear_periodo')).toMatchObject({
+        company: 'Demo Co',
+        upto_date: '2026-04-30',
+        request_id: expect.stringMatching(/^lock-/),
+      })
+      expect($('[data-cierre-titulo]').textContent).toContain('closed')
+      expect($('[data-cierre-lock-chip]').textContent).toContain('2026')
     })
 
-    expect(
-      el.querySelector('[data-cierre-check="bancos_sin_conciliar"]'),
-    ).toBeTruthy()
-    expect(
-      el.querySelector('[data-cierre-check="balanza_cuadrada"]'),
-    ).toBeTruthy()
-    // Country-neutral: no SAT section when sat_installed is false
-    expect(el.querySelector('[data-cierre-sat]')).toBeNull()
+    it('warns before locking a day that has not passed, and still lets them', async () => {
+      answers.cierre_estado = () => ({
+        ...SAMPLE_CIERRE,
+        period: {
+          year: 2026,
+          month: 5,
+          start: '2026-05-01',
+          end: '2026-05-31',
+        },
+      })
+      await open('/bancos/cierre?mes=2026-05')
+      await tap($('[data-cierre-lock-open]'))
+      await appears('[data-lock-sheet]')
+      const said = [...host.querySelectorAll('[data-lock-warning]')].map((p) =>
+        p.textContent.trim(),
+      )
+      expect(said.join(' ')).toContain('That day has not passed')
+      expect($('[data-lock-confirm]').disabled).toBe(false)
+    })
 
-    el.querySelector('[data-cierre-lock-open]').click()
-    await nextTick()
-    expect(el.querySelector('[data-lock-sheet]')).toBeTruthy()
-
-    el.querySelector('[data-lock-confirm]').click()
-    await vi.waitFor(() => {
-      expect(apiMock.call).toHaveBeenCalledWith(
-        'doco.workspaces.polizas_cierre.bloquear_periodo',
-        expect.objectContaining({
-          company: 'Demo Co',
-          upto_date: '2026-04-30',
-          request_id: expect.stringMatching(/^lock-/),
-        }),
+    it('says who can lock the month to someone who cannot', async () => {
+      answers.cierre_estado = () => ({ ...SAMPLE_CIERRE, can_lock: false })
+      await open('/bancos/cierre')
+      expect($('[data-cierre-lock-open]')).toBeNull()
+      expect($('[data-cierre-hero]').textContent).toContain(
+        'An accounts manager locks the month',
       )
     })
 
-    await vi.waitFor(() => {
-      expect(
-        el.querySelector('[data-cierre-lock-chip]')?.textContent,
-      ).toContain('Bloqueado hasta 2026-04-30')
+    it('puts the month’s taxes beside the books where the tax app is installed', async () => {
+      answers.cierre_estado = () => ({
+        ...SAMPLE_CIERRE,
+        sat_installed: true,
+        sat_cierre: {
+          semaforo: 'amarillo',
+          checks: [
+            {
+              key: 'descarga',
+              label: 'Descarga SAT',
+              estado: 'ok',
+              detail: '24 CFDIs emitidos sincronizados',
+              accion: { ruta: '/credenciales' },
+            },
+            {
+              key: 'efos',
+              label: 'Proveedores 69-B',
+              titulo: 'Revisar proveedores',
+              estado: 'bad',
+              detail: '1 emisor en el listado 69-B',
+              accion: { ruta: '/cfdis?f=69b' },
+            },
+          ],
+        },
+      })
+      await open('/bancos/cierre')
+      expect($('[data-cierre-contador]').getAttribute('href')).toBe(
+        '/contador/impuestos?tab=cierre',
+      )
+      const first = $('[data-cierre-sat-check]')
+      expect(first.dataset.cierreSatCheck).toBe('efos')
+      expect(first.querySelector('a').getAttribute('href')).toBe(
+        '/contador/cfdis?f=69b',
+      )
+      expect($('[data-cierre-sat-check="descarga"] a')).toBeNull()
     })
-  })
-
-  it('automatically displays nested SAT fiscal checks when erpnext_mexico_compliance is installed', async () => {
-    apiMock.call.mockResolvedValueOnce({
-      ...SAMPLE_CIERRE,
-      sat_installed: true,
-      sat_cierre: {
-        semaforo: 'amarillo',
-        checks: [
-          {
-            key: 'descarga',
-            label: 'Descarga SAT',
-            estado: 'ok',
-            detail: '24 CFDIs emitidos sincronizados',
-          },
-          {
-            key: 'efos',
-            label: 'Proveedores 69-B',
-            estado: 'bad',
-            detail: '1 emisor en el listado 69-B',
-          },
-        ],
-      },
-    })
-
-    const { el } = await mountAt('/bancos/cierre')
-    await vi.waitFor(() => {
-      expect(el.querySelector('[data-cierre-sat]')).toBeTruthy()
-    })
-
-    expect(
-      el.querySelector('[data-cierre-contador]').getAttribute('href'),
-    ).toBe('/contador/impuestos?tab=cierre')
-    expect(el.querySelector('[data-cierre-sat-check="descarga"]')).toBeTruthy()
-    expect(el.querySelector('[data-cierre-sat-check="efos"]')).toBeTruthy()
   })
 })

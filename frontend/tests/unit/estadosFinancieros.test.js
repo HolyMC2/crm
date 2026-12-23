@@ -1,170 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick, reactive } from 'vue'
+import { createApp, h, nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import EstadosFinancieros from '@/pages/EstadosFinancieros.vue'
+import { deltaText, deltaTone } from '@/components/bancos/contables/contable'
 
-const mocks = vi.hoisted(() => ({
-  call: vi.fn(),
-  push: vi.fn(),
-  replace: vi.fn(),
-  route: null,
-}))
-
-vi.mock('frappe-ui', () => ({
-  call: (...args) => mocks.call(...args),
-}))
-
-vi.mock('vue-router', () => ({
-  useRoute: () => mocks.route,
-  useRouter: () => ({
-    push: mocks.push,
-    replace: (loc) => {
-      mocks.replace(loc)
-      if (loc && 'query' in loc) {
-        mocks.route.query = { ...(loc.query || {}) }
-      }
-    },
-  }),
-  RouterLink: {
-    props: ['to'],
-    setup:
-      (props, { slots }) =>
-      () =>
-        h('a', { 'data-to': JSON.stringify(props.to) }, slots.default?.()),
-  },
-}))
-
-vi.mock('@/components/ui', async () => {
+const api = vi.hoisted(() => ({ call: vi.fn() }))
+vi.mock('frappe-ui', () => ({ call: (...args) => api.call(...args) }))
+// The sheet in place, so a spec reads its fields without following a Teleport.
+vi.mock('@/components/ui/BottomSheet.vue', async () => {
   const { h } = await import('vue')
   return {
-    AppBar: {
-      props: ['title', 'context', 'back', 'scopes', 'scope', 'loading'],
-      emits: ['update:scope'],
+    __esModule: true,
+    default: {
+      props: ['open', 'title', 'subtitle', 'dismissible', 'flush'],
+      emits: ['update:open'],
       setup:
-        (props, { slots, emit }) =>
+        (props, { slots }) =>
         () =>
-          h('header', { 'data-testid': 'appbar' }, [
-            h('h1', props.title),
-            props.scopes?.length
-              ? h(
-                  'select',
-                  {
-                    'data-testid': 'appbar-company',
-                    value: props.scope,
-                    onChange: (e) => emit('update:scope', e.target.value),
-                  },
-                  props.scopes.map((s) =>
-                    h('option', { value: s.value }, s.label),
-                  ),
-                )
-              : null,
-            slots.actions?.(),
-          ]),
-    },
-    EmptyState: {
-      props: ['title', 'message', 'state', 'action'],
-      emits: ['action'],
-      setup:
-        (props, { emit }) =>
-        () =>
-          h('div', { 'data-testid': `empty-${props.state || 'empty'}` }, [
-            h('p', props.title),
-            props.message ? h('p', props.message) : null,
-            props.action
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    'data-testid': 'empty-action',
-                    onClick: () => emit('action'),
-                  },
-                  props.action,
-                )
-              : null,
-          ]),
-    },
-    FilterChips: {
-      props: ['modelValue', 'chips', 'label'],
-      emits: ['update:modelValue'],
-      setup:
-        (props, { emit }) =>
-        () =>
-          h(
-            'div',
-            { 'data-testid': 'period-chips' },
-            (props.chips || []).map((chip) =>
-              h(
-                'button',
-                {
-                  type: 'button',
-                  'data-period': chip.value,
-                  'aria-pressed': String(chip.value === props.modelValue),
-                  onClick: () => emit('update:modelValue', chip.value),
-                },
-                chip.label,
-              ),
-            ),
-          ),
-    },
-    KpiGrid: {
-      setup:
-        (_props, { slots }) =>
-        () =>
-          h('div', { 'data-ui-kpi-grid': '' }, slots.default?.()),
-    },
-    KpiTile: {
-      props: ['label', 'value', 'hint', 'tone'],
-      setup: (props) => () =>
-        h(
-          'div',
-          { 'data-ui-kpi': props.label, 'data-tone': props.tone || 'neutral' },
-          [
-            h('span', props.label),
-            h('strong', props.value),
-            props.hint ? h('small', props.hint) : null,
-          ],
-        ),
-    },
-    Segmented: {
-      props: ['modelValue', 'options', 'label'],
-      emits: ['update:modelValue'],
-      setup:
-        (props, { emit }) =>
-        () =>
-          h(
-            'div',
-            { role: 'radiogroup', 'aria-label': props.label },
-            (props.options || []).map((opt) =>
-              h(
-                'button',
-                {
-                  type: 'button',
-                  role: 'radio',
-                  'data-segment': opt.value,
-                  'aria-checked': String(opt.value === props.modelValue),
-                  onClick: () => emit('update:modelValue', opt.value),
-                },
-                opt.label,
-              ),
-            ),
-          ),
-    },
-    Switch: {
-      props: ['modelValue', 'label'],
-      emits: ['update:modelValue'],
-      setup:
-        (props, { emit }) =>
-        () =>
-          h(
-            'button',
-            {
-              type: 'button',
-              role: 'switch',
-              'aria-checked': String(Boolean(props.modelValue)),
-              'data-testid': 'ver-detalle-switch',
-              onClick: () => emit('update:modelValue', !props.modelValue),
-            },
-            props.label,
-          ),
+          props.open
+            ? h('div', { role: 'dialog', 'aria-label': props.title }, [
+                props.subtitle,
+                slots.header?.(),
+                slots.default?.(),
+                slots.actions?.(),
+              ])
+            : null,
     },
   }
 })
@@ -608,188 +468,319 @@ const ANTIGUEDAD_RESPONSE = {
   },
 }
 
-async function flush() {
-  await Promise.resolve()
-  await nextTick()
-  await Promise.resolve()
-  await nextTick()
+const SERVICE = 'doco.workspaces.estados_financieros'
+const ANSWERS = {
+  estado_resultados: PNL_RESPONSE,
+  balance_general: BALANCE_RESPONSE,
+  flujo_efectivo: FLUJO_RESPONSE,
+  antiguedad: ANTIGUEDAD_RESPONSE,
 }
+const answer = (method) => ANSWERS[method.split('.').pop()]
 
 describe('EstadosFinancieros.vue', () => {
-  let host
   let app
-
-  function mount(query = {}) {
-    mocks.route = reactive({ query: { ...query } })
-    host = document.createElement('div')
-    document.body.appendChild(host)
-    app = createApp({ render: () => h(EstadosFinancieros) })
-    app.mount(host)
-    return host
-  }
+  let host
+  let router
 
   beforeEach(() => {
-    mocks.call.mockReset()
-    mocks.push.mockReset()
-    mocks.replace.mockReset()
-    mocks.call.mockImplementation((method) => {
-      if (method.endsWith('.estado_resultados'))
-        return Promise.resolve(PNL_RESPONSE)
-      if (method.endsWith('.balance_general'))
-        return Promise.resolve(BALANCE_RESPONSE)
-      if (method.endsWith('.flujo_efectivo'))
-        return Promise.resolve(FLUJO_RESPONSE)
-      if (method.endsWith('.antiguedad'))
-        return Promise.resolve(ANTIGUEDAD_RESPONSE)
-      return Promise.resolve(PNL_RESPONSE)
-    })
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T12:00:00') })
+    api.call.mockReset()
+    api.call.mockImplementation((method) => Promise.resolve(answer(method)))
   })
-
   afterEach(() => {
     app?.unmount()
     host?.remove()
+    vi.useRealTimers()
   })
 
-  it('loads P&L, renders KPIs, expands tree via chevron or Ver detalle, and drills to ledger', async () => {
-    mount()
-    await flush()
-
-    expect(mocks.call).toHaveBeenCalledWith(
-      'doco.workspaces.estados_financieros.estado_resultados',
-      { period: 'mes', detail: 0 },
-    )
-    expect(host.querySelectorAll('[data-ui-kpi]').length).toBe(5)
-    expect(host.textContent).toContain('Utilidad neta')
-
-    // Starter mode: children are collapsed initially
-    expect(host.textContent).toContain('Ventas')
-    expect(host.textContent).not.toContain('Ventas mostrador')
-
-    // Expand group chevron
-    host.querySelector('[data-testid="estados-row-toggle"]').click()
-    await flush()
-    expect(host.textContent).toContain('Ventas mostrador')
-    expect(host.textContent).toContain('Ventas en línea')
-
-    // Click account row to drill into CatalogoCuenta
-    const links = host.querySelectorAll('[data-testid="estados-row-link"]')
-    links[1].click()
-    expect(mocks.push).toHaveBeenCalledWith({
-      name: 'CatalogoCuenta',
-      params: { cuenta: '4110 - Ventas mostrador - GD' },
-      query: { periodo: 'mes' },
+  async function open(query = '') {
+    const page = { render: () => null }
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/bancos', name: 'Bancos', component: page },
+        {
+          path: '/bancos/estados',
+          name: 'EstadosFinancieros',
+          component: EstadosFinancieros,
+        },
+        {
+          path: '/bancos/auxiliar',
+          name: 'AuxiliarContable',
+          component: page,
+        },
+        {
+          path: '/cobranza/cliente/:customer',
+          name: 'CobranzaCliente',
+          component: page,
+        },
+      ],
     })
-
-    // Toggle Ver detalle (Accountant mode)
-    host.querySelector('[data-testid="ver-detalle-switch"]').click()
-    await flush()
-    expect(mocks.call).toHaveBeenLastCalledWith(
-      'doco.workspaces.estados_financieros.estado_resultados',
-      { period: 'mes', detail: 1 },
+    await router.push(`/bancos/estados${query}`)
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({ render: () => h(EstadosFinancieros) })
+    app.config.globalProperties.__ = globalThis.__
+    app.use(router)
+    app.mount(host)
+    await settle()
+  }
+  async function settle() {
+    for (let i = 0; i < 6; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
+  }
+  const $ = (id) => host.querySelector(`[data-testid="${id}"]`)
+  const row = (words) =>
+    [...host.querySelectorAll('[data-row] > button')].find((el) =>
+      el.textContent.includes(words),
     )
+  const tap = async (el) => {
+    el.click()
+    await settle()
+  }
+  const tab = (words) =>
+    [...$('estados-tabs').querySelectorAll('button')].find((el) =>
+      el.textContent.includes(words),
+    )
+  const chip = (value) => host.querySelector(`[data-chip="${value}"]`)
+
+  it('answers with the net profit, then the statement once, each result where the sum reaches it', async () => {
+    await open()
+    expect(api.call).toHaveBeenCalledWith(`${SERVICE}.estado_resultados`, {
+      period: 'mes',
+      detail: 0,
+    })
+    expect($('estados-hero').textContent).toContain('Net profit')
+    expect($('estados-cifra').textContent).toContain('45,000')
+    expect($('estados-nota').textContent).toContain('+50.0%')
+    expect($('estados-nota').textContent).toContain('still running')
+    const order = [...host.querySelectorAll('[data-row]')].map(
+      (el) => el.dataset.row,
+    )
+    expect(order).toEqual([
+      'ingresos',
+      'ingresos:Ventas - GD',
+      'utilidad_bruta',
+      'utilidad_neta',
+    ])
+  })
+
+  it('opens a group in place and an account in its ledger, on the same days and company', async () => {
+    await open()
+    expect(host.textContent).not.toContain('Ventas mostrador')
+    expect(row('4100').getAttribute('aria-expanded')).toBe('false')
+    await tap(row('4100'))
+    expect(row('4100').getAttribute('aria-expanded')).toBe('true')
     expect(host.textContent).toContain('Ventas mostrador')
+    await tap(row('Ventas mostrador'))
+    expect(router.currentRoute.value.name).toBe('AuxiliarContable')
+    expect(router.currentRoute.value.query).toEqual({
+      account: '4110 - Ventas mostrador - GD',
+      from_date: '2026-12-01',
+      to_date: '2026-12-31',
+      company: 'Grupo Doco',
+    })
   })
 
-  it('switches across Balance General, Flujo de Efectivo, and Antigüedad (AR/AP)', async () => {
-    mount()
-    await flush()
+  it('opens every account at once and asks for the detailed file with it', async () => {
+    await open()
+    await tap($('estados-detalle'))
+    expect(host.textContent).toContain('Ventas en línea')
+    expect(api.call).toHaveBeenLastCalledWith(`${SERVICE}.estado_resultados`, {
+      period: 'mes',
+      detail: 1,
+    })
+  })
 
-    // Balance
-    host.querySelector('[data-segment="balance_general"]').click()
-    await flush()
-    expect(mocks.call).toHaveBeenLastCalledWith(
-      'doco.workspaces.estados_financieros.balance_general',
-      { period: 'mes', detail: 0 },
-    )
-    expect(
-      host.querySelector('[data-testid="estados-balance-check"]').textContent,
-    ).toContain('Cuadra')
+  it('reaches last month in one tap and comes back to the running one with no dates in the address', async () => {
+    await open()
+    await tap(host.querySelector('[data-periodo-prev]'))
+    expect(api.call).toHaveBeenLastCalledWith(`${SERVICE}.estado_resultados`, {
+      period: 'mes',
+      detail: 0,
+      from_date: '2026-11-01',
+      to_date: '2026-11-30',
+    })
+    expect($('estados-nota').textContent).not.toContain('still running')
+    await tap(host.querySelector('[data-periodo-next]'))
+    expect(router.currentRoute.value.query).toEqual({})
+  })
 
-    // Cash Flow
-    host.querySelector('[data-segment="flujo_efectivo"]').click()
-    await flush()
-    expect(mocks.call).toHaveBeenLastCalledWith(
-      'doco.workspaces.estados_financieros.flujo_efectivo',
-      { period: 'mes', detail: 0 },
+  it('jumps to any month of any year from the period’s name', async () => {
+    await open()
+    await tap(host.querySelector('[data-periodo-abrir]'))
+    await vi.waitFor(() =>
+      expect(host.querySelector('[data-periodo-anio-prev]')).toBeTruthy(),
     )
-    const recon = host.querySelector(
-      '[data-testid="estados-cash-reconciliation"]',
-    ).textContent
-    expect(recon).toContain('Efectivo inicial')
-    expect(recon).toContain('Conciliado')
+    await tap(host.querySelector('[data-periodo-anio-prev]'))
+    await tap(host.querySelector('[data-periodo-opcion="2025-02-01"]'))
+    expect(api.call.mock.lastCall[1]).toMatchObject({
+      from_date: '2025-02-01',
+      to_date: '2025-02-28',
+    })
+    // The year that holds that month, not the running one.
+    await tap(chip('anio'))
+    expect(api.call.mock.lastCall[1]).toMatchObject({
+      period: 'anio',
+      from_date: '2025-01-01',
+      to_date: '2025-12-31',
+    })
+  })
 
-    // Aging (AR -> AP)
-    host.querySelector('[data-segment="antiguedad"]').click()
-    await flush()
-    expect(mocks.call).toHaveBeenLastCalledWith(
-      'doco.workspaces.estados_financieros.antiguedad',
-      {},
+  it('says whether the books balance and by how much they do not', async () => {
+    await open('?vista=balance')
+    expect($('estados-hero').textContent).toContain('What is yours')
+    expect($('estados-balance-check').textContent).toContain(
+      'The books balance',
     )
+    app.unmount()
+    host.remove()
+    api.call.mockResolvedValue({
+      ...BALANCE_RESPONSE,
+      totals: { ...BALANCE_RESPONSE.totals, balanced: false, difference: 500 },
+    })
+    await open('?vista=balance')
+    expect($('estados-balance-check').getAttribute('role')).toBe('alert')
+    expect($('estados-balance-check').textContent).toContain('500.00')
+  })
+
+  it('tells the cash story: what it started with, what came in, and that it matches', async () => {
+    await open('?vista=flujo')
+    expect($('estados-cifra').textContent).toContain('130,000')
+    expect($('estados-nota').textContent).toContain('50,000')
+    expect($('estados-nota').textContent).toContain('came in')
+    expect($('estados-balance-check').textContent).toContain('Matches')
+  })
+
+  it('never says that nobody owes while the debts are still being read', async () => {
+    let arrive
+    await open()
+    api.call.mockImplementationOnce(
+      () => new Promise((resolve) => (arrive = resolve)),
+    )
+    await tap(tab('Debts'))
+    expect(host.textContent).not.toContain('Nobody owes you')
+    expect(host.querySelector('[data-pane-state="loading"]')).toBeTruthy()
+    arrive(ANTIGUEDAD_RESPONSE)
+    await settle()
     expect(host.textContent).toContain('Cliente Moroso SA')
-
-    host.querySelector('[data-segment="ap"]').click()
-    await flush()
-    expect(host.textContent).toContain('Proveedor Mayorista')
+    // Back on a tab already read: it is there before the server answers.
+    api.call.mockImplementationOnce(() => new Promise(() => {}))
+    await tap(tab('Results'))
+    expect($('estados-cifra').textContent).toContain('45,000')
   })
 
-  it('changes period, cost center, and store filters', async () => {
-    mount()
-    await flush()
-
-    host.querySelector('[data-period="trimestre"]').click()
-    await flush()
-    expect(mocks.call).toHaveBeenLastCalledWith(
-      'doco.workspaces.estados_financieros.estado_resultados',
-      { period: 'trimestre', detail: 0 },
-    )
-
-    const ccSelect = host.querySelector('[data-testid="estados-cost-center"]')
-    ccSelect.value = 'Centro - GD'
-    ccSelect.dispatchEvent(new Event('change'))
-    await flush()
-    expect(mocks.call).toHaveBeenLastCalledWith(
-      'doco.workspaces.estados_financieros.estado_resultados',
-      { period: 'trimestre', detail: 0, cost_center: 'Centro - GD' },
-    )
-
-    const storeSelect = host.querySelector('[data-testid="estados-store"]')
-    storeSelect.value = 'Tienda Centro - GD'
-    storeSelect.dispatchEvent(new Event('change'))
-    await flush()
-    expect(mocks.call).toHaveBeenLastCalledWith(
-      'doco.workspaces.estados_financieros.estado_resultados',
-      { period: 'trimestre', detail: 0, store: 'Tienda Centro - GD' },
-    )
+  it('narrows the debts by how late they are and opens a customer where they are collected', async () => {
+    await open('?vista=antiguedad')
+    await tap(chip('d30'))
+    expect($('estados-aging-row')).toBeNull()
+    await tap(chip('d90_plus'))
+    await tap($('estados-aging-row'))
+    expect(router.currentRoute.value.name).toBe('CobranzaCliente')
+    expect(router.currentRoute.value.params.customer).toBe('C1')
   })
 
-  it('downloads CSV export and handles API errors gracefully', async () => {
-    const createUrl = vi
-      .spyOn(URL, 'createObjectURL')
-      .mockReturnValue('blob:estados')
-    const revokeUrl = vi
-      .spyOn(URL, 'revokeObjectURL')
-      .mockImplementation(() => {})
-    const clickSpy = vi
+  it('opens a supplier’s entries since their oldest open bill', async () => {
+    api.call.mockResolvedValue({
+      ...ANTIGUEDAD_RESPONSE,
+      ap: {
+        ...ANTIGUEDAD_RESPONSE.ap,
+        top_parties: [
+          {
+            ...ANTIGUEDAD_RESPONSE.ap.top_parties[0],
+            oldest_due_date: '2025-10-31',
+          },
+        ],
+      },
+    })
+    await open('?vista=antiguedad')
+    await tap(
+      host.querySelectorAll('[data-testid="estados-aging-side"] button')[1],
+    )
+    await tap($('estados-aging-row'))
+    expect(router.currentRoute.value.query).toMatchObject({
+      account: '2110 - Proveedores - GD',
+      party_type: 'Supplier',
+      party: 'P1',
+      from_date: '2025-01-01',
+      to_date: '2026-12-22',
+    })
+  })
+
+  it('offers a filter only where the shop has something to choose', async () => {
+    await open()
+    expect(host.querySelector('[data-ui-filters-chip]')).toBeNull()
+    app.unmount()
+    host.remove()
+    api.call.mockResolvedValue({
+      ...PNL_RESPONSE,
+      filters: {
+        ...FILTERS,
+        cost_centers: [
+          ...FILTERS.cost_centers,
+          { value: 'Norte - GD', label: 'Norte', is_group: false },
+        ],
+      },
+    })
+    await open()
+    await tap(host.querySelector('[data-ui-filters-chip]'))
+    const select = host.querySelector('select')
+    select.value = 'Norte - GD'
+    select.dispatchEvent(new Event('change'))
+    await settle()
+    expect(api.call.mock.lastCall[1]).toMatchObject({
+      cost_center: 'Norte - GD',
+    })
+  })
+
+  it('downloads the server’s file', async () => {
+    const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const click = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {})
+    await open()
+    await tap($('estados-export-csv'))
+    expect(url).toHaveBeenCalledTimes(1)
+    expect(click).toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
+  })
 
-    mount()
-    await flush()
-    host.querySelector('[data-testid="estados-export-csv"]').click()
-    expect(createUrl).toHaveBeenCalledTimes(1)
-    expect(clickSpy).toHaveBeenCalledTimes(1)
-    expect(revokeUrl).toHaveBeenCalledWith('blob:estados')
+  it('offers to try again after a failure, and not after a refusal', async () => {
+    api.call.mockRejectedValueOnce(new Error('Se cayó la conexión.'))
+    await open()
+    expect($('estados-problema').dataset.paneState).toBe('error')
+    await tap($('estados-problema').querySelector('button'))
+    expect($('estados-cifra').textContent).toContain('45,000')
+    app.unmount()
+    host.remove()
+    api.call.mockRejectedValueOnce(
+      Object.assign(new Error('x'), {
+        exc_type: 'PermissionError',
+        messages: ['Pide acceso de contabilidad.'],
+      }),
+    )
+    await open()
+    expect($('estados-problema').dataset.paneState).toBe('denied')
+    expect($('estados-problema').textContent).toContain(
+      'Pide acceso de contabilidad.',
+    )
+    expect($('estados-problema').querySelector('button')).toBeNull()
+  })
+})
 
-    createUrl.mockRestore()
-    revokeUrl.mockRestore()
-    clickSpy.mockRestore()
-
-    // Error state
-    mocks.call.mockRejectedValueOnce(new Error('Sin permiso de contabilidad.'))
-    host.querySelector('[data-testid="estados-refresh"]').click()
-    await flush()
-    expect(
-      host.querySelector('[data-testid="empty-error"]').textContent,
-    ).toContain('Sin permiso de contabilidad.')
+describe('a change on a statement', () => {
+  it('is good or bad by what the figure is, never by its sign', () => {
+    expect(deltaTone(-20, -1)).toBe(deltaTone(20, 1))
+    expect(deltaTone(20, -1)).toBe(deltaTone(-20, 1))
+    expect(deltaTone(20, -1)).not.toBe(deltaTone(20, 1))
+    expect(deltaTone(20)).toBe(deltaTone(-20))
+  })
+  it('stops counting where a percentage says nothing', () => {
+    expect(deltaText(212784.5)).toBe('>+999%')
+    expect(deltaText(-8)).toBe('−8.0%')
+    expect(deltaText(null)).toBe('')
   })
 })

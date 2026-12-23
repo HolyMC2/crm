@@ -249,6 +249,7 @@ function mountPanel(Component, props = {}) {
         onBanner: (msg) => banners.push(msg),
       }),
   })
+  app.config.globalProperties.__ = globalThis.__
   app.mount(host)
   return { el: host, banners }
 }
@@ -290,7 +291,7 @@ describe('PolizasRecurrentesPanel.vue', () => {
 
     expect(
       el.querySelector('[data-recurrentes-nunca-solo]')?.textContent,
-    ).toContain('Siempre en borrador')
+    ).toContain('Always as drafts')
     expect(el.querySelector('[data-plantilla-row="tpl_seguro"]')).toBeTruthy()
     expect(el.querySelector('[data-plantilla-row="tpl_susc"]')).toBeTruthy()
 
@@ -416,7 +417,7 @@ describe('ReglasBancoPanel.vue', () => {
     })
 
     expect(el.querySelector('[data-reglas-nunca-solo]')?.textContent).toContain(
-      'Solo borrador',
+      'drafts only',
     )
     const check1 = el.querySelector('[data-preview-check="ACC-BT-0001"]')
     const check2 = el.querySelector('[data-preview-check="ACC-BT-0002"]')

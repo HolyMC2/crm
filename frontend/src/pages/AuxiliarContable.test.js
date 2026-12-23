@@ -1,117 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick, reactive } from 'vue'
+import { createApp, h, nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import AuxiliarContable from '@/pages/AuxiliarContable.vue'
 
-const mocks = vi.hoisted(() => ({
-  call: vi.fn(),
-  replace: vi.fn(),
-  route: null,
-}))
-
-vi.mock('frappe-ui', () => ({
-  call: (...args) => mocks.call(...args),
-}))
-
-vi.mock('vue-router', () => ({
-  useRoute: () => mocks.route,
-  useRouter: () => ({ replace: (...args) => mocks.replace(...args) }),
-  RouterLink: {
-    props: ['to'],
-    setup:
-      (props, { slots, attrs }) =>
-      () =>
-        h(
-          'a',
-          {
-            ...attrs,
-            href:
-              typeof props.to === 'string'
-                ? props.to
-                : props.to?.path || '#route',
-          },
-          slots.default?.(),
-        ),
-  },
-}))
-
-vi.mock('@/components/ui', () => {
-  const AppBar = {
-    props: [
-      'title',
-      'context',
-      'back',
-      'backLabel',
-      'scopes',
-      'scope',
-      'loading',
-    ],
-    emits: ['update:scope'],
-    setup:
-      (props, { slots }) =>
-      () =>
-        h('header', { 'data-appbar': true }, [
-          h('h1', props.title),
-          slots.actions?.(),
-        ]),
-  }
-  const EmptyState = {
-    props: ['title', 'message', 'action', 'state'],
-    emits: ['action'],
-    setup:
-      (props, { emit, attrs }) =>
-      () =>
-        h('div', { ...attrs, 'data-empty-state': props.state || 'empty' }, [
-          h('p', props.title),
-          props.message ? h('p', props.message) : null,
-          props.action
-            ? h(
-                'button',
-                { type: 'button', onClick: () => emit('action') },
-                props.action,
-              )
+const api = vi.hoisted(() => ({ call: vi.fn() }))
+vi.mock('frappe-ui', () => ({ call: (...args) => api.call(...args) }))
+// The sheet in place, so a spec reads its fields without following a Teleport.
+vi.mock('@/components/ui/BottomSheet.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    __esModule: true,
+    default: {
+      props: ['open', 'title', 'subtitle', 'dismissible', 'flush'],
+      emits: ['update:open'],
+      setup:
+        (props, { slots }) =>
+        () =>
+          props.open
+            ? h('div', { role: 'dialog', 'aria-label': props.title }, [
+                props.subtitle,
+                slots.header?.(),
+                slots.default?.(),
+                slots.actions?.(),
+              ])
             : null,
-        ]),
+    },
   }
-  const KpiGrid = {
-    setup:
-      (_, { slots, attrs }) =>
-      () =>
-        h('div', attrs, slots.default?.()),
-  }
-  const KpiTile = {
-    props: ['label', 'value', 'hint', 'tone'],
-    setup:
-      (props, { attrs }) =>
-      () =>
-        h('div', { ...attrs, 'data-kpi-tone': props.tone || 'neutral' }, [
-          h('span', props.label),
-          h('strong', props.value),
-          props.hint ? h('small', props.hint) : null,
-        ]),
-  }
-  const Segmented = {
-    props: ['modelValue', 'options', 'label'],
-    emits: ['update:modelValue'],
-    setup:
-      (props, { emit, attrs }) =>
-      () =>
-        h(
-          'div',
-          attrs,
-          (props.options || []).map((opt) =>
-            h(
-              'button',
-              {
-                type: 'button',
-                'data-segment': opt.value,
-                onClick: () => emit('update:modelValue', opt.value),
-              },
-              opt.label,
-            ),
-          ),
-        ),
-  }
-  return { AppBar, EmptyState, KpiGrid, KpiTile, Segmented }
 })
 
 function samplePayload(overrides = {}) {
@@ -222,6 +136,13 @@ function samplePayload(overrides = {}) {
           is_group: false,
         },
         {
+          value: '4000 - Ingresos - GD',
+          label: 'Ingresos',
+          display: '4000 · Ingresos',
+          root_type: 'Income',
+          is_group: true,
+        },
+        {
           value: '4110 - Ventas - GD',
           label: 'Ventas',
           display: '4110 · Ventas',
@@ -244,140 +165,184 @@ function samplePayload(overrides = {}) {
   }
 }
 
-async function flush() {
-  for (let i = 0; i < 4; i += 1) {
-    await nextTick()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-}
+const METHOD = 'doco.workspaces.auxiliar_contable.listar_auxiliar_contable'
 
 describe('AuxiliarContable.vue', () => {
   let app
   let host
+  let router
 
   beforeEach(() => {
-    mocks.call.mockReset()
-    mocks.replace.mockReset()
-    window.sysdefaults = { currency: 'COP' }
-    window.country_code = 'CO'
-    host = document.createElement('div')
-    document.body.appendChild(host)
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-22T12:00:00') })
+    api.call.mockReset()
+    api.call.mockImplementation(() => Promise.resolve(samplePayload()))
   })
-
   afterEach(() => {
     app?.unmount()
     host?.remove()
+    vi.useRealTimers()
   })
 
-  async function mountPage(query = {}) {
-    mocks.route = reactive({
-      name: 'AuxiliarContable',
-      path: '/bancos/auxiliar',
-      query: { ...query },
-    })
-    app = createApp({ render: () => h(AuxiliarContable) })
-    app.mount(host)
-    await flush()
+  async function settle() {
+    for (let i = 0; i < 6; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await nextTick()
+    }
   }
+  async function open(query = {}) {
+    const page = { render: () => null }
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: '/bancos/estados',
+          name: 'EstadosFinancieros',
+          component: page,
+        },
+        {
+          path: '/bancos/auxiliar',
+          name: 'AuxiliarContable',
+          component: AuxiliarContable,
+        },
+        {
+          path: '/bancos/catalogo/:cuenta',
+          name: 'CatalogoCuenta',
+          component: page,
+        },
+        { path: '/:rest(.*)*', component: page },
+      ],
+    })
+    await router.push({ path: '/bancos/auxiliar', query })
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({ render: () => h(AuxiliarContable) })
+    app.config.globalProperties.__ = globalThis.__
+    app.use(router)
+    app.mount(host)
+    await settle()
+  }
+  const $ = (id) => host.querySelector(`[data-testid="${id}"]`)
+  const $$ = (id) => host.querySelectorAll(`[data-testid="${id}"]`)
+  const tap = async (el) => {
+    el.click()
+    await settle()
+  }
+  const query = () => router.currentRoute.value.query
+  const asked = () => api.call.mock.lastCall[1]
 
-  it('auto-populates from query params and renders KPIs, budget bar, comparison, and ledger rows', async () => {
-    mocks.call.mockResolvedValueOnce(samplePayload())
-    await mountPage({
+  it('reads what the address asks and shows the sum, the budget and the movements', async () => {
+    await open({
       account: '1110 - Bancos - GD',
       from_date: '2026-06-01',
       to_date: '2026-06-30',
       company: 'Grupo Demo',
     })
-
-    expect(mocks.call).toHaveBeenCalledWith(
-      'doco.workspaces.auxiliar_contable.listar_auxiliar_contable',
-      {
-        compare_mode: 'monthly',
-        account: '1110 - Bancos - GD',
-        company: 'Grupo Demo',
-        from_date: '2026-06-01',
-        to_date: '2026-06-30',
-      },
+    expect(api.call).toHaveBeenCalledWith(METHOD, {
+      compare_mode: 'monthly',
+      account: '1110 - Bancos - GD',
+      from_date: '2026-06-01',
+      to_date: '2026-06-30',
+      company: 'Grupo Demo',
+    })
+    expect(host.querySelector('[data-appbar-title]').textContent).toContain(
+      '1110 · Bancos',
     )
+    expect($('kpi-saldo-inicial').textContent).toContain('10,000')
+    expect($('kpi-saldo-final').textContent).toContain('13,750')
+    expect($('auxiliar-budget-pct').textContent).toContain('75.0%')
+    expect($('auxiliar-budget-pct').textContent).toContain('left')
+    expect($$('auxiliar-ledger-row')).toHaveLength(2)
+  })
 
-    expect(
-      host.querySelector('[data-testid="kpi-saldo-inicial"]').textContent,
-    ).toContain('Saldo inicial')
-    expect(
-      host.querySelector('[data-testid="kpi-saldo-final"]').textContent,
-    ).toContain('Saldo final')
-    expect(
-      host.querySelector('[data-testid="auxiliar-budget-bar"]').textContent,
-    ).toContain('75.0% ejercido')
-    expect(
-      host.querySelectorAll('[data-testid="auxiliar-comparison-row"]'),
-    ).toHaveLength(2)
-    expect(
-      host.querySelectorAll('[data-testid="auxiliar-ledger-row"]'),
-    ).toHaveLength(2)
-
-    const voucherLinks = host.querySelectorAll(
-      '[data-testid="auxiliar-voucher-link"]',
-    )
-    expect(voucherLinks[0].getAttribute('href')).toBe(
+  it('opens a document from its folio and unfolds the rest of a line in place', async () => {
+    await open()
+    expect($('auxiliar-voucher-link').getAttribute('href')).toBe(
       '/documentos/tipo/Payment%20Entry/ACC-PAY-2026-0001',
     )
-    expect(voucherLinks[1].getAttribute('href')).toBe(
-      '/bancos/polizas?buscar=ACC-JV-2026-0009',
-    )
-
-    // Inline preview drawer toggles cleanly
-    host.querySelector('[data-testid="auxiliar-row-preview"]').click()
-    await nextTick()
-    expect(
-      host.querySelector('[data-testid="auxiliar-row-detail"]').textContent,
-    ).toContain('Cobro factura 101')
+    await tap($('auxiliar-row-preview'))
+    expect($('auxiliar-row-detail').textContent).toContain('Cobro factura 101')
+    expect($('auxiliar-row-detail').textContent).toContain('Matriz')
+    // The second line has no party: the fact is left out, not said to be empty.
+    await tap($$('auxiliar-row-preview')[1])
+    expect($$('auxiliar-row-detail')).toHaveLength(1)
+    expect($('auxiliar-row-detail').textContent).not.toContain('Party')
   })
 
-  it('switches comparison mode, exports CSV, and triggers print', async () => {
-    mocks.call.mockResolvedValueOnce(samplePayload())
-    await mountPage()
+  it('goes to another account by typing part of its name', async () => {
+    await open()
+    await tap(host.querySelector('[data-appbar-title]').closest('button'))
+    await vi.waitFor(() =>
+      expect(host.querySelector('[data-cuenta]')).toBeTruthy(),
+    )
+    const field = $('cuenta-buscar').matches('input')
+      ? $('cuenta-buscar')
+      : $('cuenta-buscar').querySelector('input')
+    field.value = 'vent 41'
+    field.dispatchEvent(new Event('input'))
+    await settle()
+    const found = host.querySelectorAll('[data-cuenta]')
+    expect(found).toHaveLength(1)
+    await tap(found[0])
+    expect(query().account).toBe('4110 - Ventas - GD')
+  })
 
-    host.querySelector('[data-segment="quarterly"]').click()
-    expect(mocks.replace).toHaveBeenCalledWith({
-      query: { compare_mode: 'quarterly' },
+  it('walks from account to account past the ones that only group', async () => {
+    await open({ account: '1110 - Bancos - GD' })
+    expect($('auxiliar-account-prev').disabled).toBe(true)
+    await tap($('auxiliar-account-next'))
+    expect(query().account).toBe('4110 - Ventas - GD')
+    expect($('auxiliar-account-next').disabled).toBe(true)
+  })
+
+  it('leads to the same account in the chart of accounts', async () => {
+    await open({ account: '1110 - Bancos - GD' })
+    await tap($('auxiliar-catalogo'))
+    expect(router.currentRoute.value.params.cuenta).toBe('1110 - Bancos - GD')
+  })
+
+  it('compares quarters while a year is on screen and opens a period from its bar', async () => {
+    await open()
+    await tap(host.querySelector('[data-chip="anio"]'))
+    expect(asked()).toMatchObject({
+      to_period: 'anio',
+      compare_mode: 'quarterly',
     })
-
-    const createUrl = vi
-      .spyOn(URL, 'createObjectURL')
-      .mockReturnValue('blob:auxiliar')
-    const revokeUrl = vi
-      .spyOn(URL, 'revokeObjectURL')
-      .mockImplementation(() => {})
-    const clickSpy = vi
-      .spyOn(HTMLAnchorElement.prototype, 'click')
-      .mockImplementation(() => {})
-    const origPrint = window.print
-    const printSpy = vi.fn()
-    window.print = printSpy
-
-    host.querySelector('[data-testid="auxiliar-export-csv"]').click()
-    expect(createUrl).toHaveBeenCalledTimes(1)
-    expect(clickSpy).toHaveBeenCalledTimes(1)
-    expect(revokeUrl).toHaveBeenCalledWith('blob:auxiliar')
-
-    host.querySelector('[data-testid="auxiliar-print"]').click()
-    expect(printSpy).toHaveBeenCalledTimes(1)
-
-    createUrl.mockRestore()
-    revokeUrl.mockRestore()
-    clickSpy.mockRestore()
-    window.print = origPrint
+    await tap($$('auxiliar-comparison-row')[0])
+    expect(query()).toEqual({ from_date: '2026-05-01', to_date: '2026-05-31' })
+    expect(asked().compare_mode).toBe('monthly')
   })
 
-  it('shows a clean plain-Spanish error state when the backend call fails', async () => {
-    mocks.call.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    await mountPage()
+  it('keeps the two days in order when one passes the other', async () => {
+    await open({ from_date: '2026-06-01', to_date: '2026-06-30' })
+    await tap(host.querySelector('[data-ui-filters-chip]'))
+    const from = $('auxiliar-from-date').querySelector('input')
+    from.value = '10/07/2026'
+    from.dispatchEvent(new Event('input'))
+    from.dispatchEvent(new Event('change'))
+    await settle()
+    expect(query()).toEqual({ from_date: '2026-07-10', to_date: '2026-07-10' })
+  })
 
-    const empty = host.querySelector('[data-empty-state="error"]')
-    expect(empty).not.toBeNull()
-    expect(empty.textContent).toContain(
-      'No pudimos cargar el auxiliar contable',
-    )
+  it('downloads the file and prints', async () => {
+    const url = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const print = window.print
+    window.print = vi.fn()
+    await open()
+    await tap($('auxiliar-export-csv'))
+    expect(url).toHaveBeenCalledTimes(1)
+    await tap($('auxiliar-print'))
+    expect(window.print).toHaveBeenCalledTimes(1)
+    window.print = print
+    vi.restoreAllMocks()
+  })
+
+  it('says it could not be read and reads it again', async () => {
+    api.call.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await open()
+    expect($('auxiliar-problema').dataset.paneState).toBe('error')
+    await tap($('auxiliar-problema').querySelector('button'))
+    expect($$('auxiliar-ledger-row')).toHaveLength(2)
   })
 })

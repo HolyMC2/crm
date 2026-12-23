@@ -1,6 +1,6 @@
 <template>
   <div
-    class="mx-auto w-full max-w-3xl flex-none space-y-4 px-4 pb-24 pt-3 lg:pb-10"
+    class="mx-auto w-full max-w-4xl flex-none space-y-4 px-4 pb-24 pt-3 lg:pb-10"
     data-polizas-recurrentes-panel
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -15,7 +15,7 @@
       <Button
         v-if="data?.can_manage"
         variant="solid"
-        size="sm"
+        size="lg"
         icon-left="lucide-plus"
         label="Nueva plantilla"
         data-plantillas-new
@@ -47,20 +47,11 @@
 
     <template v-else>
       <section
-        class="space-y-3 rounded-7 border border-outline-gray-2 bg-surface-base p-4"
+        class="space-y-3 rounded-7 bg-surface-gray-1 p-4"
         aria-label="Generador de borradores"
         data-recurrentes-batch
       >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-semibold text-ink-gray-9">
-              Generar borradores del período
-            </h2>
-            <p class="mt-0.5 text-xs text-ink-gray-7">
-              Crea en un toque las pólizas recurrentes y amortizaciones vencidas
-              hasta la fecha elegida.
-            </p>
-          </div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
           <StatusChip
             :label="
               data.due_count
@@ -70,15 +61,16 @@
             :tone="data.due_count ? 'warning' : 'success'"
             data-recurrentes-due-chip
           />
+          <p class="text-base text-ink-gray-7" data-recurrentes-nunca-solo>
+            {{
+              __(
+                'Always as drafts, once per period. You post them.',
+                null,
+                'Contabilidad',
+              )
+            }}
+          </p>
         </div>
-
-        <p
-          class="rounded-6 bg-surface-amber-1 px-3 py-2 text-xs font-medium text-ink-amber-8"
-          data-recurrentes-nunca-solo
-        >
-          Siempre en borrador: nunca contabiliza sola ni duplica períodos ya
-          generados. Revisa y aprueba cada borrador en la pestaña Pólizas.
-        </p>
 
         <p
           v-if="batchError"
@@ -99,9 +91,7 @@
           />
           <Button
             v-if="data.can_create_draft"
-            variant="solid"
-            theme="green"
-            size="md"
+            size="lg"
             icon-left="lucide-layers"
             :disabled="!activeTemplatesCount || batchSaving"
             :loading="batchSaving"
@@ -113,25 +103,15 @@
       </section>
 
       <section aria-label="Plantillas configuradas">
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <h2 class="text-base font-semibold text-ink-gray-9">
-            Plantillas y calendarios ({{ filteredTemplates.length }})
-          </h2>
-        </div>
-
         <EmptyState
           v-if="!filteredTemplates.length"
-          class="rounded-7 border border-outline-gray-2 bg-surface-base py-8"
+          class="py-8"
           state="empty"
           title="Sin plantillas todavía"
           message="Crea una plantilla para rentas mensuales, provisiones o gastos e ingresos diferidos."
         />
 
-        <ul
-          v-else
-          class="divide-y divide-outline-gray-1 overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
-          data-plantillas-list
-        >
+        <ul v-else class="divide-y divide-outline-gray-1" data-plantillas-list>
           <li
             v-for="tpl in filteredTemplates"
             :key="tpl.id"
@@ -248,7 +228,6 @@
       :title="
         editor.id ? 'Editar plantilla de póliza' : 'Nueva plantilla de póliza'
       "
-      subtitle="Configura pólizas recurrentes o amortizaciones de gastos e ingresos diferidos."
       :dismissible="!editorSaving"
     >
       <div class="space-y-3" data-plantilla-editor>
@@ -408,7 +387,6 @@
       <template #actions>
         <Button
           variant="solid"
-          theme="green"
           size="lg"
           :disabled="!canSaveEditor || editorSaving"
           :loading="editorSaving"

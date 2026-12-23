@@ -1,923 +1,523 @@
 <template>
-  <!-- Bancos > Auxiliar contable (/crm/bancos/auxiliar): Libro mayor interactivo
-       con saldo inicial, saldo acumulado, comparativo multi-periodo y presupuesto. -->
+  <!-- Bancos › Auxiliar contable: one account's ledger. Its name is the way to
+       the next account; its movements come first, with what it opened and
+       closed with over them. Server: doco.workspaces.auxiliar_contable. -->
   <div
     class="relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-base"
     data-testid="auxiliar-contable"
   >
     <AppBar
-      title="Auxiliar contable"
-      :context="barContext"
+      :title="accountTitle"
+      :context="__('Account ledger', null, 'Contabilidad')"
       :back="backTo"
-      back-label="Volver a Estados"
-      :scopes="companyScopes"
-      :scope="activeCompany"
-      scope-title="Empresa"
+      :back-label="__('Back to the statements', null, 'Contabilidad')"
+      :picker="accounts.length > 0"
+      :picker-open="accountOpen"
       :loading="loading && !!data"
-      @update:scope="setCompany"
+      @pick="openAccounts"
     >
       <template #actions>
+        <RouterLink
+          v-if="account"
+          :to="{
+            name: 'CatalogoCuenta',
+            params: { cuenta: account },
+            query: { periodo: kind === 'anio' ? 'anio' : 'mes' },
+          }"
+          :class="ICON"
+          :aria-label="
+            __('See it in the chart of accounts', null, 'Contabilidad')
+          "
+          :title="__('See it in the chart of accounts', null, 'Contabilidad')"
+          data-testid="auxiliar-catalogo"
+        >
+          <span class="lucide-list-tree size-6" aria-hidden="true" />
+        </RouterLink>
         <button
           type="button"
-          class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-2 [@media(hover:hover)]:hover:bg-surface-gray-2 disabled:opacity-40"
-          aria-label="Exportar CSV"
-          title="Exportar CSV"
-          :disabled="!canExport"
+          :class="ICON"
+          :aria-label="__('Download CSV', null, 'Contabilidad')"
+          :title="__('Download CSV', null, 'Contabilidad')"
+          :disabled="!data?.export?.csv"
           data-testid="auxiliar-export-csv"
-          @click="downloadCsv"
+          @click="downloadCsv(data?.export, 'auxiliar-contable.csv')"
         >
-          <span class="lucide-download size-5" aria-hidden="true" />
+          <span class="lucide-download size-6" aria-hidden="true" />
         </button>
         <button
           type="button"
-          class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-2 [@media(hover:hover)]:hover:bg-surface-gray-2 print:hidden"
-          aria-label="Imprimir auxiliar"
-          title="Imprimir"
+          :class="ICON"
+          :aria-label="__('Print', null, 'Contabilidad')"
+          :title="__('Print', null, 'Contabilidad')"
           data-testid="auxiliar-print"
           @click="printLedger"
         >
-          <span class="lucide-printer size-5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-2 [@media(hover:hover)]:hover:bg-surface-gray-2 print:hidden"
-          aria-label="Actualizar"
-          title="Actualizar"
-          data-testid="auxiliar-refresh"
-          @click="load"
-        >
-          <span class="lucide-refresh-cw size-5" aria-hidden="true" />
+          <span class="lucide-printer size-6" aria-hidden="true" />
         </button>
       </template>
     </AppBar>
 
     <div class="min-h-0 flex-1 overflow-y-auto pb-24 lg:pb-12">
-      <div class="mx-auto w-full max-w-6xl space-y-4 px-4 pt-3 sm:px-6">
-        <!-- Filters panel -->
-        <section
-          aria-label="Filtros del auxiliar contable"
-          class="space-y-3 rounded-7 border border-outline-gray-2 bg-surface-gray-1 p-3.5 print:hidden"
-          data-testid="auxiliar-filters"
-        >
-          <div class="grid grid-cols-1 gap-2.5 md:grid-cols-12">
-            <label class="flex flex-col gap-1 md:col-span-5">
-              <span class="text-xs font-medium text-ink-gray-7">Cuenta</span>
-              <select
-                class="min-h-10 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm text-ink-gray-9"
-                :value="selectedAccount"
-                aria-label="Cuenta contable"
-                data-testid="auxiliar-account"
-                @change="setFilter({ account: $event.target.value })"
-              >
-                <option value="">Cuenta con actividad reciente</option>
-                <option
-                  v-for="acc in accountOptions"
-                  :key="acc.value"
-                  :value="acc.value"
-                >
-                  {{ acc.is_group ? `▸ ${acc.display}` : acc.display }}
-                </option>
-              </select>
-            </label>
-
-            <label class="flex flex-col gap-1 md:col-span-2">
-              <span class="text-xs font-medium text-ink-gray-7">Desde</span>
-              <input
-                type="date"
-                class="min-h-10 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm tabular-nums text-ink-gray-9"
-                :value="fromDate"
-                aria-label="Fecha inicial"
-                data-testid="auxiliar-from-date"
-                @change="
-                  setFilter({ from_date: $event.target.value, to_period: '' })
-                "
-              />
-            </label>
-
-            <label class="flex flex-col gap-1 md:col-span-2">
-              <span class="text-xs font-medium text-ink-gray-7">Hasta</span>
-              <input
-                type="date"
-                class="min-h-10 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm tabular-nums text-ink-gray-9"
-                :value="toDate"
-                aria-label="Fecha final"
-                data-testid="auxiliar-to-date"
-                @change="
-                  setFilter({ to_date: $event.target.value, to_period: '' })
-                "
-              />
-            </label>
-
-            <label class="flex flex-col gap-1 md:col-span-3">
-              <span class="text-xs font-medium text-ink-gray-7"
-                >Centro de costo</span
-              >
-              <select
-                class="min-h-10 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm text-ink-gray-9"
-                :value="selectedCostCenter"
-                aria-label="Centro de costo"
-                data-testid="auxiliar-cost-center"
-                @change="setFilter({ cost_center: $event.target.value })"
-              >
-                <option value="">Todos los centros</option>
-                <option
-                  v-for="cc in costCenters"
-                  :key="cc.value"
-                  :value="cc.value"
-                >
-                  {{ cc.label }}
-                </option>
-              </select>
-            </label>
-          </div>
-
-          <div
-            class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end"
+      <div class="mx-auto w-full max-w-5xl px-4">
+        <div class="print:hidden md:flex md:items-center">
+          <FilterChips
+            class="-mx-4 md:mx-0"
+            :model-value="kind"
+            :chips="periodChips"
+            :deselectable="false"
+            :label="__('Period', null, 'Contabilidad')"
+            :filters-count="filtersOn"
+            data-testid="auxiliar-periodo"
+            @update:model-value="(next) => next && setKind(next)"
+            @clear-filters="clearFilters"
           >
-            <label
-              v-if="partyTypes.length || selectedPartyType"
-              class="flex flex-col gap-1 sm:w-44"
-            >
-              <span class="text-xs font-medium text-ink-gray-7"
-                >Tipo de tercero</span
-              >
-              <select
-                class="min-h-10 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm text-ink-gray-9"
-                :value="selectedPartyType"
-                aria-label="Tipo de tercero"
-                data-testid="auxiliar-party-type"
-                @change="
-                  setFilter({ party_type: $event.target.value, party: '' })
-                "
-              >
-                <option value="">Todos los terceros</option>
-                <option v-for="pt in partyTypes" :key="pt" :value="pt">
-                  {{ partyTypeLabel(pt) }}
-                </option>
-              </select>
-            </label>
-
-            <label
-              v-if="filteredParties.length || selectedParty"
-              class="flex flex-col gap-1 sm:w-60"
-            >
-              <span class="text-xs font-medium text-ink-gray-7">Tercero</span>
-              <select
-                class="min-h-10 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm text-ink-gray-9"
-                :value="selectedParty"
-                aria-label="Tercero"
-                data-testid="auxiliar-party"
-                @change="setFilter({ party: $event.target.value })"
-              >
-                <option value="">Todos</option>
-                <option
-                  v-for="item in filteredParties"
-                  :key="`${item.party_type}:${item.party}`"
-                  :value="item.party"
-                >
-                  {{ item.party }}
-                </option>
-              </select>
-            </label>
-
-            <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
-              <button
-                type="button"
-                class="press inline-flex min-h-9 items-center gap-1.5 rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-xs font-medium text-ink-gray-8 hover:bg-surface-gray-2"
-                data-testid="auxiliar-preset-mes"
-                @click="applyPeriodPreset('mes')"
-              >
-                Este mes
-              </button>
-              <button
-                type="button"
-                class="press inline-flex min-h-9 items-center gap-1.5 rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-xs font-medium text-ink-gray-8 hover:bg-surface-gray-2"
-                data-testid="auxiliar-preset-trimestre"
-                @click="applyPeriodPreset('trimestre')"
-              >
-                Trimestre
-              </button>
-              <button
-                type="button"
-                class="press inline-flex min-h-9 items-center gap-1.5 rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-xs font-medium text-ink-gray-8 hover:bg-surface-gray-2"
-                data-testid="auxiliar-preset-anio"
-                @click="applyPeriodPreset('anio')"
-              >
-                Año
-              </button>
-              <button
-                v-if="hasExtraFilters"
-                type="button"
-                class="press inline-flex min-h-9 items-center gap-1 rounded-6 px-2.5 py-1.5 text-xs font-medium text-ink-gray-7 hover:bg-surface-gray-2"
-                data-testid="auxiliar-clear-filters"
-                @click="clearExtraFilters"
-              >
-                Limpiar filtros
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Error state -->
-        <EmptyState
-          v-if="error"
-          role="alert"
-          state="error"
-          title="No pudimos cargar el auxiliar contable"
-          :message="error"
-          action="Reintentar"
-          @action="load"
-        />
-
-        <!-- Initial loading skeleton -->
-        <div
-          v-else-if="loading && !data"
-          role="status"
-          aria-label="Cargando auxiliar contable…"
-          class="space-y-3"
-          data-testid="auxiliar-loading"
-        >
-          <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
-            <div
-              v-for="n in 4"
-              :key="n"
-              class="h-24 animate-pulse rounded-7 bg-surface-gray-2"
-            />
-          </div>
-          <div
-            v-for="n in 5"
-            :key="n"
-            class="h-14 animate-pulse rounded-6 bg-surface-gray-2"
+            <template #filters>
+              <div class="space-y-3" data-testid="auxiliar-filters">
+                <Field
+                  v-if="companies.length > 1"
+                  :model-value="activeCompany"
+                  type="select"
+                  :label="__('Company', null, 'Contabilidad')"
+                  :options="companies"
+                  data-testid="auxiliar-company"
+                  @update:model-value="setCompany"
+                />
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <p class="mb-1 text-sm text-ink-gray-6">
+                      {{ __('From', null, 'Contabilidad') }}
+                    </p>
+                    <DateField
+                      :model-value="fromDate"
+                      required
+                      mode="date"
+                      :label="__('From', null, 'Contabilidad')"
+                      data-testid="auxiliar-from-date"
+                      @update:model-value="
+                        (day) => day && setDates({ from_date: day })
+                      "
+                    />
+                  </div>
+                  <div>
+                    <p class="mb-1 text-sm text-ink-gray-6">
+                      {{ __('To', null, 'Contabilidad') }}
+                    </p>
+                    <DateField
+                      :model-value="toDate"
+                      required
+                      mode="date"
+                      :label="__('To', null, 'Contabilidad')"
+                      data-testid="auxiliar-to-date"
+                      @update:model-value="
+                        (day) => day && setDates({ to_date: day })
+                      "
+                    />
+                  </div>
+                </div>
+                <Field
+                  v-if="costCenters.length"
+                  :model-value="costCenter"
+                  type="select"
+                  :label="__('Cost center', null, 'Contabilidad')"
+                  :options="[
+                    {
+                      value: '',
+                      label: __('All cost centers', null, 'Contabilidad'),
+                    },
+                    ...costCenters,
+                  ]"
+                  data-testid="auxiliar-cost-center"
+                  @update:model-value="
+                    (value) => updateQuery({ cost_center: value })
+                  "
+                />
+                <Field
+                  v-if="partyTypes.length || partyType"
+                  :model-value="partyType"
+                  type="select"
+                  :label="__('Kind of party', null, 'Contabilidad')"
+                  :options="partyTypeOptions"
+                  data-testid="auxiliar-party-type"
+                  @update:model-value="
+                    (value) => updateQuery({ party_type: value, party: '' })
+                  "
+                />
+                <Field
+                  v-if="parties.length || party"
+                  :model-value="party"
+                  type="select"
+                  :label="__('Party', null, 'Contabilidad')"
+                  :options="partyOptions"
+                  data-testid="auxiliar-party"
+                  @update:model-value="(value) => updateQuery({ party: value })"
+                />
+              </div>
+            </template>
+          </FilterChips>
+          <PeriodoPaso
+            :from="fromDate"
+            :to="toDate"
+            :kind="kind || 'mes'"
+            @change="setRange"
           />
+          <div class="ml-auto hidden flex-none md:flex">
+            <button
+              v-for="move in STEPS"
+              :key="move.by"
+              type="button"
+              :class="ICON"
+              :aria-label="move.label()"
+              :title="move.label()"
+              :disabled="!neighbour(move.by)"
+              :data-testid="move.id"
+              @click="updateQuery({ account: neighbour(move.by) })"
+            >
+              <span :class="[move.icon, 'size-6']" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <template v-else-if="data">
-          <!-- Selected account summary strip -->
-          <div
-            class="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-gray-7"
-            data-testid="auxiliar-header-meta"
-          >
-            <div class="flex flex-wrap items-center gap-2">
-              <strong class="font-semibold text-ink-gray-9">
-                {{ accountHeading }}
-              </strong>
-              <span
-                v-if="data.is_group"
-                class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-xs font-medium text-ink-gray-8"
-              >
-                Cuenta agrupadora
-              </span>
-              <span class="tabular-nums">
-                {{ formatWindowDate(data.from_date) }} a
-                {{ formatWindowDate(data.to_date) }}
-              </span>
-            </div>
-            <div class="hidden items-center gap-2 md:flex print:hidden">
-              <button
-                v-if="canExport"
-                type="button"
-                class="press inline-flex items-center gap-1.5 rounded-full bg-surface-gray-1 px-3 py-1 text-xs font-medium text-ink-gray-8 hover:bg-surface-gray-2"
-                @click="downloadCsv"
-              >
-                <span class="lucide-download size-3.5" aria-hidden="true" />
-                Exportar CSV
-              </button>
-              <button
-                type="button"
-                class="press inline-flex items-center gap-1.5 rounded-full bg-surface-gray-1 px-3 py-1 text-xs font-medium text-ink-gray-8 hover:bg-surface-gray-2"
-                @click="printLedger"
-              >
-                <span class="lucide-printer size-3.5" aria-hidden="true" />
-                Imprimir
-              </button>
-            </div>
-          </div>
-
-          <!-- KPI Summary Strip -->
-          <KpiGrid data-testid="auxiliar-kpis">
-            <KpiTile
-              label="Saldo inicial"
-              :value="money(data.opening_balance)"
-              :hint="`Al ${formatWindowDate(data.from_date)}`"
-              data-testid="kpi-saldo-inicial"
-            />
-            <KpiTile
-              label="Total cargos"
-              :value="money(data.total_debit)"
-              :hint="`${data.total_entries} ${data.total_entries === 1 ? 'movimiento' : 'movimientos'}`"
-              data-testid="kpi-cargos"
-            />
-            <KpiTile
-              label="Total abonos"
-              :value="money(data.total_credit)"
-              :hint="`Neto ${money(data.period_net)}`"
-              data-testid="kpi-abonos"
-            />
-            <KpiTile
-              label="Saldo final"
-              :value="money(data.closing_balance)"
-              :hint="`Al ${formatWindowDate(data.to_date)}`"
-              :tone="
-                data.closing_balance > 0
-                  ? 'success'
-                  : data.closing_balance < 0
-                    ? 'danger'
-                    : 'neutral'
+        <EmptyState
+          v-if="problem"
+          :state="problem.state"
+          :title="
+            problem.state === 'denied'
+              ? __('You cannot see this ledger', null, 'Contabilidad')
+              : __('The ledger could not be read', null, 'Contabilidad')
+          "
+          :message="problem.message"
+          :action="
+            problem.state === 'denied' ? '' : __('Retry', null, 'Contabilidad')
+          "
+          data-testid="auxiliar-problema"
+          @action="load"
+        />
+        <EmptyState
+          v-else-if="!data"
+          state="loading"
+          :title="__('Reading the books…', null, 'Contabilidad')"
+        />
+        <div
+          v-else
+          class="space-y-3"
+          :class="stale ? 'opacity-40' : ''"
+          :aria-busy="stale || undefined"
+        >
+          <div class="grid gap-3 md:grid-cols-2">
+            <!-- Opening, what came and went, closing: one sum, left to right. -->
+            <dl
+              class="grid grid-cols-2 gap-x-4 gap-y-3 self-stretch rounded-7 bg-surface-gray-1 px-4 py-3 sm:grid-cols-4 md:grid-cols-2"
+              data-testid="auxiliar-kpis"
+            >
+              <div v-for="cell in sum" :key="cell.key" class="min-w-0">
+                <dt class="text-sm text-ink-gray-6">{{ cell.label }}</dt>
+                <dd
+                  class="num whitespace-nowrap text-xl font-semibold leading-tight text-ink-gray-9"
+                  :data-testid="`kpi-${cell.key}`"
+                >
+                  {{ money(cell.value, currency) }}
+                </dd>
+              </div>
+            </dl>
+            <PeriodosBarras
+              v-if="data.comparison?.length > 1"
+              class="print:hidden"
+              :buckets="data.comparison"
+              :currency="currency"
+              :from="fromDate"
+              :to="toDate"
+              @pick="
+                (bar) => setRange({ from: bar.from_date, to: bar.to_date })
               "
-              data-testid="kpi-saldo-final"
             />
-          </KpiGrid>
-
-          <!-- Budget vs Actual Summary Bar -->
-          <section
+          </div>
+          <p
             v-if="data.budget?.available"
-            aria-labelledby="auxiliar-presupuesto-titulo"
-            class="space-y-2.5 rounded-7 border border-outline-gray-2 bg-surface-gray-1 p-4"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-base text-ink-gray-7"
             data-testid="auxiliar-budget-bar"
           >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span
-                  class="lucide-target size-4 flex-none text-ink-gray-7"
-                  aria-hidden="true"
-                />
-                <h2
-                  id="auxiliar-presupuesto-titulo"
-                  class="text-base font-semibold text-ink-gray-9"
-                >
-                  Presupuesto vs real ({{ data.budget.fiscal_year }})
-                </h2>
-              </div>
-              <span
-                class="rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums"
-                :class="budgetBadgeClass"
-                data-testid="auxiliar-budget-pct"
-              >
-                {{
-                  data.budget.execution_pct !== null
-                    ? `${data.budget.execution_pct.toFixed(1)}% ejercido`
-                    : 'Sin referencia'
-                }}
-              </span>
-            </div>
-
-            <div
-              class="h-2.5 w-full overflow-hidden rounded-full bg-surface-gray-2"
+            <span
+              class="h-2.5 min-w-32 flex-1 overflow-hidden rounded-full bg-surface-gray-3"
               role="progressbar"
-              :aria-valuenow="Math.min(100, Math.max(0, budgetProgress))"
+              :aria-label="__('Budget used', null, 'Contabilidad')"
+              :aria-valuenow="budget.width"
               aria-valuemin="0"
               aria-valuemax="100"
             >
-              <div
-                class="h-full rounded-full transition-all"
-                :class="budgetBarClass"
-                :style="{
-                  width: `${Math.min(100, Math.max(0, budgetProgress))}%`,
-                }"
+              <span
+                class="block h-full rounded-full"
+                :class="budget.fill"
+                :style="{ width: `${budget.width}%` }"
               />
-            </div>
-
-            <div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
-              <div>
-                <p class="text-xs text-ink-gray-7">Presupuesto del periodo</p>
-                <p class="font-semibold tabular-nums text-ink-gray-9">
-                  {{ money(data.budget.budget_period) }}
-                </p>
-              </div>
-              <div>
-                <p class="text-xs text-ink-gray-7">Real del periodo</p>
-                <p class="font-semibold tabular-nums text-ink-gray-9">
-                  {{ money(data.budget.actual_period) }}
-                </p>
-              </div>
-              <div>
-                <p class="text-xs text-ink-gray-7">Variación disponible</p>
-                <p
-                  class="font-semibold tabular-nums"
-                  :class="
-                    data.budget.variance >= 0
-                      ? 'text-ink-green-7'
-                      : 'text-ink-red-7'
-                  "
-                >
-                  {{ money(data.budget.variance) }}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <!-- Multi-period Comparison (Monthly / Quarterly) -->
-          <section
-            v-if="data.comparison?.length"
-            aria-labelledby="auxiliar-comparativo-titulo"
-            class="overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
-            data-testid="auxiliar-comparison"
-          >
-            <header
-              class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-gray-2 bg-surface-gray-1 px-4 py-2.5"
+            </span>
+            <span data-testid="auxiliar-budget-pct"
+              ><span class="num font-semibold text-ink-gray-9">{{
+                budget.used
+              }}</span>
+              {{ budget.text }}</span
             >
-              <h2
-                id="auxiliar-comparativo-titulo"
-                class="text-base font-semibold text-ink-gray-9"
-              >
-                Comparativo por periodo
-              </h2>
-              <Segmented
-                :model-value="compareMode"
-                :options="COMPARE_OPTIONS"
-                label="Frecuencia de comparación"
-                fit="content"
-                data-testid="auxiliar-compare-mode"
-                @update:model-value="setCompareMode"
-              />
-            </header>
+          </p>
 
-            <div
-              class="hidden grid-cols-12 gap-2 border-b border-outline-gray-1 px-4 py-2 text-xs font-medium text-ink-gray-7 md:grid"
-            >
-              <span class="col-span-3">Periodo</span>
-              <span class="col-span-2 text-right">Cargos</span>
-              <span class="col-span-2 text-right">Abonos</span>
-              <span class="col-span-3 text-right">Movimiento neto</span>
-              <span class="col-span-2 text-right">Var. %</span>
-            </div>
-
-            <ul class="divide-y divide-outline-gray-1">
-              <li
-                v-for="bucket in data.comparison"
-                :key="bucket.key"
-                class="transition-colors hover:bg-surface-gray-1"
-                data-testid="auxiliar-comparison-row"
-              >
-                <button
-                  type="button"
-                  class="grid w-full grid-cols-12 items-center gap-2 px-4 py-2.5 text-left text-sm"
-                  :class="
-                    isActiveBucket(bucket)
-                      ? 'bg-surface-gray-1 font-semibold'
-                      : ''
-                  "
-                  @click="jumpToBucket(bucket)"
-                >
-                  <span
-                    class="col-span-6 capitalize text-ink-gray-9 md:col-span-3"
-                  >
-                    {{ bucket.label }}
-                  </span>
-                  <span
-                    class="hidden text-right tabular-nums text-ink-gray-7 md:col-span-2 md:block"
-                  >
-                    {{ money(bucket.debit) }}
-                  </span>
-                  <span
-                    class="hidden text-right tabular-nums text-ink-gray-7 md:col-span-2 md:block"
-                  >
-                    {{ money(bucket.credit) }}
-                  </span>
-                  <span
-                    class="col-span-4 text-right font-medium tabular-nums text-ink-gray-9 md:col-span-3"
-                  >
-                    {{ money(bucket.net) }}
-                  </span>
-                  <span
-                    class="col-span-2 text-right text-xs font-medium tabular-nums"
-                    :class="deltaClass(bucket.delta_pct)"
-                  >
-                    {{ formatDelta(bucket.delta_pct) }}
-                  </span>
-                </button>
-              </li>
-            </ul>
-          </section>
-
-          <!-- Running Balance General Ledger Table -->
-          <section
-            aria-labelledby="auxiliar-movimientos-titulo"
-            class="overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
-            data-testid="auxiliar-ledger-table"
-          >
-            <header
-              class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-gray-2 bg-surface-gray-1 px-4 py-2.5"
-            >
-              <h2
-                id="auxiliar-movimientos-titulo"
-                class="text-base font-semibold text-ink-gray-9"
-              >
-                Movimientos del periodo
-              </h2>
-              <span class="text-xs font-medium tabular-nums text-ink-gray-7">
-                {{ data.rows.length }} de {{ data.total_entries }}
-                {{ data.total_entries === 1 ? 'asiento' : 'asientos' }}
-              </span>
-            </header>
-
-            <!-- Opening balance row -->
-            <div
-              class="flex items-center justify-between border-b border-outline-gray-1 bg-surface-gray-1 px-4 py-2.5 text-sm"
-              data-testid="auxiliar-opening-row"
-            >
-              <span class="font-medium text-ink-gray-8">
-                Saldo inicial al {{ formatWindowDate(data.from_date) }}
-              </span>
-              <span class="font-semibold tabular-nums text-ink-gray-9">
-                {{ money(data.opening_balance) }}
-              </span>
-            </div>
-
-            <EmptyState
-              v-if="!data.rows.length"
-              class="py-10"
-              state="empty"
-              title="Sin movimientos en este rango"
-              message="Prueba ampliar las fechas, seleccionar otra cuenta o limpiar el filtro de centro de costo."
-            />
-
-            <template v-else>
-              <div
-                class="hidden grid-cols-12 gap-2 border-b border-outline-gray-1 px-4 py-2 text-xs font-medium text-ink-gray-7 md:grid"
-              >
-                <span class="col-span-2">Fecha</span>
-                <span class="col-span-3">Comprobante</span>
-                <span class="col-span-3">Contra-cuenta / concepto</span>
-                <span class="col-span-1 text-right">Cargo</span>
-                <span class="col-span-1 text-right">Abono</span>
-                <span class="col-span-2 text-right">Saldo</span>
-              </div>
-
-              <ul class="divide-y divide-outline-gray-1">
-                <li
-                  v-for="row in data.rows"
-                  :key="
-                    row.name ||
-                    `${row.posting_date}-${row.voucher_no}-${row.balance}`
-                  "
-                  class="px-4 py-3 transition-colors hover:bg-surface-gray-1"
-                  data-testid="auxiliar-ledger-row"
-                >
-                  <!-- Mobile stacked row -->
-                  <div class="space-y-1.5 md:hidden">
-                    <div class="flex items-start justify-between gap-2">
-                      <div class="min-w-0 flex-1">
-                        <p class="text-xs tabular-nums text-ink-gray-7">
-                          {{ formatWindowDate(row.posting_date) }} ·
-                          {{ row.voucher_type_label }}
-                        </p>
-                        <RouterLink
-                          v-if="row.voucher_route"
-                          :to="row.voucher_route"
-                          class="block truncate text-sm font-medium text-ink-blue-7 hover:underline"
-                          data-testid="auxiliar-voucher-link-mobile"
-                        >
-                          {{ row.voucher_no }}
-                        </RouterLink>
-                        <p
-                          v-else
-                          class="truncate text-sm font-medium text-ink-gray-9"
-                        >
-                          {{ row.voucher_no || 'Asiento' }}
-                        </p>
-                      </div>
-                      <div class="flex flex-none flex-col items-end">
-                        <span
-                          class="text-sm font-semibold tabular-nums text-ink-gray-9"
-                        >
-                          {{ money(row.balance) }}
-                        </span>
-                        <span
-                          class="text-xs tabular-nums"
-                          :class="
-                            row.debit > 0
-                              ? 'text-ink-gray-8'
-                              : 'text-ink-green-7'
-                          "
-                        >
-                          {{
-                            row.debit > 0
-                              ? `Cargo ${money(row.debit)}`
-                              : `Abono ${money(row.credit)}`
-                          }}
-                        </span>
-                      </div>
-                    </div>
-                    <p
-                      v-if="row.against || row.remarks"
-                      class="truncate text-xs text-ink-gray-7"
-                    >
-                      {{ row.against || row.remarks }}
-                    </p>
-                  </div>
-
-                  <!-- Desktop table row -->
-                  <div
-                    class="hidden grid-cols-12 items-start gap-2 text-sm md:grid"
-                  >
-                    <span class="col-span-2 tabular-nums text-ink-gray-8">
-                      {{ formatWindowDate(row.posting_date) }}
-                    </span>
-                    <div class="col-span-3 min-w-0">
-                      <div class="flex items-center gap-1.5">
-                        <RouterLink
-                          v-if="row.voucher_route"
-                          :to="row.voucher_route"
-                          class="truncate font-medium text-ink-blue-7 hover:underline"
-                          data-testid="auxiliar-voucher-link"
-                        >
-                          {{ row.voucher_no }}
-                        </RouterLink>
-                        <span
-                          v-else
-                          class="truncate font-medium text-ink-gray-9"
-                        >
-                          {{ row.voucher_no || 'Asiento' }}
-                        </span>
-                        <button
-                          type="button"
-                          class="press inline-flex size-6 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2 print:hidden"
-                          :aria-expanded="String(expandedRow === row.name)"
-                          aria-label="Ver detalle del asiento"
-                          data-testid="auxiliar-row-preview"
-                          @click="togglePreview(row.name)"
-                        >
-                          <span
-                            :class="
-                              expandedRow === row.name
-                                ? 'lucide-chevron-up'
-                                : 'lucide-chevron-down'
-                            "
-                            class="size-3.5"
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </div>
-                      <p class="truncate text-xs text-ink-gray-7">
-                        {{ row.voucher_type_label }}
-                        <span v-if="row.party"> · {{ row.party }}</span>
-                      </p>
-                    </div>
-                    <div class="col-span-3 min-w-0">
-                      <p class="truncate text-ink-gray-9">
-                        {{ row.against || '—' }}
-                      </p>
-                      <p
-                        v-if="row.remarks"
-                        class="truncate text-xs text-ink-gray-7"
-                      >
-                        {{ row.remarks }}
-                      </p>
-                    </div>
-                    <span
-                      class="col-span-1 text-right tabular-nums text-ink-gray-8"
-                    >
-                      {{ row.debit > 0 ? money(row.debit) : '—' }}
-                    </span>
-                    <span
-                      class="col-span-1 text-right tabular-nums text-ink-gray-8"
-                    >
-                      {{ row.credit > 0 ? money(row.credit) : '—' }}
-                    </span>
-                    <span
-                      class="col-span-2 text-right font-semibold tabular-nums text-ink-gray-9"
-                    >
-                      {{ money(row.balance) }}
-                    </span>
-                  </div>
-
-                  <!-- Inline voucher preview drawer -->
-                  <div
-                    v-if="expandedRow === row.name"
-                    class="mt-2.5 grid grid-cols-1 gap-2 rounded-6 border border-outline-gray-1 bg-surface-gray-1 p-3 text-xs text-ink-gray-8 sm:grid-cols-3"
-                    data-testid="auxiliar-row-detail"
-                  >
-                    <div>
-                      <span class="font-semibold">Cuenta:</span>
-                      {{ row.account_label }}
-                    </div>
-                    <div>
-                      <span class="font-semibold">Centro de costo:</span>
-                      {{ row.cost_center || 'Sin centro asignado' }}
-                    </div>
-                    <div>
-                      <span class="font-semibold">Tercero:</span>
-                      {{ row.party || 'Sin tercero' }}
-                    </div>
-                    <div v-if="row.remarks" class="sm:col-span-3">
-                      <span class="font-semibold">Concepto:</span>
-                      {{ row.remarks }}
-                    </div>
-                  </div>
-                </li>
-              </ul>
-            </template>
-
-            <!-- Closing balance footer -->
-            <div
-              class="flex flex-wrap items-center justify-between gap-2 border-t border-outline-gray-2 bg-surface-gray-1 px-4 py-3 text-sm"
-              data-testid="auxiliar-closing-row"
-            >
-              <span class="font-semibold text-ink-gray-9">
-                Saldo final al {{ formatWindowDate(data.to_date) }}
-              </span>
-              <div class="flex items-center gap-4 tabular-nums">
-                <span class="hidden text-ink-gray-7 sm:inline">
-                  Cargos: {{ money(data.total_debit) }}
-                </span>
-                <span class="hidden text-ink-gray-7 sm:inline">
-                  Abonos: {{ money(data.total_credit) }}
-                </span>
-                <strong class="font-semibold text-ink-gray-9">
-                  {{ money(data.closing_balance) }}
-                </strong>
-              </div>
-            </div>
-
-            <p
-              v-if="data.truncated"
-              role="status"
-              class="border-t border-outline-gray-1 px-4 py-2 text-xs text-ink-gray-7"
-              data-testid="auxiliar-truncated"
-            >
-              Se muestran los primeros {{ data.rows.length }} movimientos de
-              {{ data.total_entries }}. Ajusta las fechas o exporta CSV para
-              revisar el detalle completo.
-            </p>
-          </section>
-        </template>
+          <AuxiliarMovimientos :data="data" :currency="currency" />
+        </div>
       </div>
     </div>
+
+    <CuentaSheet
+      v-if="accountUsed"
+      v-model:open="accountOpen"
+      :accounts="accounts"
+      :selected="account"
+      @pick="(value) => updateQuery({ account: value })"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  ref,
+  shallowReactive,
+  shallowRef,
+  watch,
+} from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { call } from 'frappe-ui'
 import {
   AppBar,
+  DateField,
   EmptyState,
-  KpiGrid,
-  KpiTile,
-  Segmented,
+  Field,
+  FilterChips,
 } from '@/components/ui'
-import { errorText } from '@/utils/errorText'
+import { money } from '@/components/bancos/bancos'
+import AuxiliarMovimientos from '@/components/bancos/contables/AuxiliarMovimientos.vue'
+import PeriodoPaso from '@/components/bancos/contables/PeriodoPaso.vue'
+import PeriodosBarras from '@/components/bancos/contables/PeriodosBarras.vue'
 import {
-  formatCurrency,
-  formatLocaleDate,
-  tenantCurrency,
-} from '@/utils/tenantFormat'
+  downloadCsv,
+  readProblem,
+} from '@/components/bancos/contables/contable'
+import {
+  isRunning,
+  kindOf,
+  periodOf,
+  todayIso,
+} from '@/components/bancos/contables/periodos'
+import { useReloadOnReturn } from '@/composables/reloadOnReturn'
+import { tenantCurrency } from '@/utils/tenantFormat'
+
+const CuentaSheet = defineAsyncComponent(
+  () => import('@/components/bancos/contables/CuentaSheet.vue'),
+)
 
 const ENDPOINT = 'doco.workspaces.auxiliar_contable.listar_auxiliar_contable'
-
-const COMPARE_OPTIONS = [
-  { value: 'monthly', label: 'Mensual' },
-  { value: 'quarterly', label: 'Trimestral' },
+const ICON =
+  'press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7 disabled:opacity-40 print:hidden'
+const STEPS = [
+  {
+    by: -1,
+    id: 'auxiliar-account-prev',
+    icon: 'lucide-chevron-up',
+    label: () => __('Previous account', null, 'Contabilidad'),
+  },
+  {
+    by: 1,
+    id: 'auxiliar-account-next',
+    icon: 'lucide-chevron-down',
+    label: () => __('Next account', null, 'Contabilidad'),
+  },
 ]
-
-const PARTY_TYPE_LABELS = {
-  Customer: 'Cliente',
-  Supplier: 'Proveedor',
-  Employee: 'Empleado',
-  Shareholder: 'Socio',
-}
 
 const route = useRoute()
 const router = useRouter()
+const text = (key) => String(route.query[key] || '')
 
-const data = ref(null)
+// Each reading stays by what was asked, so going back to an account shows it
+// at once; the last one keeps the lists while the next is read.
+const readings = shallowReactive({})
+const last = shallowRef(null)
 const loading = ref(false)
-const error = ref('')
-const expandedRow = ref('')
+const problem = ref(null)
 
-const selectedAccount = computed(() =>
-  String(route.query.account || data.value?.account || ''),
-)
-const activeCompany = computed(() =>
-  String(
-    route.query.company || route.query.empresa || data.value?.company || '',
-  ),
-)
-const fromDate = computed(() =>
-  String(route.query.from_date || data.value?.from_date || ''),
-)
-const toDate = computed(() =>
-  String(route.query.to_date || data.value?.to_date || ''),
-)
-const toPeriod = computed(() => String(route.query.to_period || ''))
-const selectedCostCenter = computed(() => String(route.query.cost_center || ''))
-const selectedPartyType = computed(() => String(route.query.party_type || ''))
-const selectedParty = computed(() => String(route.query.party || ''))
-const compareMode = computed(() => {
-  const raw = String(route.query.compare_mode || 'monthly').toLowerCase()
-  return raw === 'quarterly' ? 'quarterly' : 'monthly'
+const request = computed(() => {
+  // Quarters side by side while a quarter or a year is on screen, else months.
+  const params = {
+    compare_mode:
+      text('compare_mode') ||
+      (['trimestre', 'anio'].includes(kind.value) ? 'quarterly' : 'monthly'),
+  }
+  const company = text('company') || text('empresa')
+  if (company) params.company = company
+  for (const key of [
+    'account',
+    'from_date',
+    'to_date',
+    'to_period',
+    'cost_center',
+    'party_type',
+    'party',
+  ])
+    if (text(key)) params[key] = text(key)
+  return params
 })
+const keyOf = (params) => JSON.stringify(params)
+const current = computed(() => readings[keyOf(request.value)] || null)
+const stale = computed(() => !current.value && Boolean(last.value))
+const data = computed(() => current.value || last.value)
 
 const currency = computed(() => data.value?.currency || tenantCurrency())
+const activeCompany = computed(
+  () => text('company') || text('empresa') || String(data.value?.company || ''),
+)
+const account = computed(
+  () => text('account') || String(data.value?.account || ''),
+)
 
-const companyScopes = computed(() => {
-  const list = data.value?.filters?.companies || []
-  return list.length > 1 ? list.map((c) => ({ value: c, label: c })) : []
+// The two days on screen, by the server's own rules for an address that names
+// only one of them, a kind of period or a month.
+const dates = computed(() => {
+  const from = text('from_date')
+  const to = text('to_date')
+  if (from) return { from, to: to || [from, todayIso()].sort()[1] }
+  if (to) return { from: `${to.slice(0, 7)}-01`, to }
+  const named = text('to_period')
+  if (/^\d{4}-\d{2}$/u.test(named)) return periodOf('mes', `${named}-01`)
+  return periodOf(named)
 })
+const fromDate = computed(() => dates.value.from)
+const toDate = computed(() => dates.value.to)
+const kind = computed(() => kindOf(fromDate.value, toDate.value))
 
-const accountOptions = computed(() => data.value?.filters?.accounts || [])
-const costCenters = computed(() => data.value?.filters?.cost_centers || [])
-const partyTypes = computed(() => data.value?.filters?.party_types || [])
-const filteredParties = computed(() => {
-  const all = data.value?.filters?.parties || []
-  if (!selectedPartyType.value) return all
-  return all.filter((item) => item.party_type === selectedPartyType.value)
+const filters = computed(() => last.value?.filters || {})
+const accounts = computed(() => filters.value.accounts || [])
+const companies = computed(() =>
+  (filters.value.companies || []).map((c) => ({ value: c, label: c })),
+)
+const costCenter = computed(() => text('cost_center'))
+const partyType = computed(() => text('party_type'))
+const party = computed(() => text('party'))
+const costCenters = computed(() => {
+  const all = filters.value.cost_centers || []
+  return all.filter((c) => !c.is_group).length > 1 || costCenter.value
+    ? all
+    : []
 })
-
-const hasExtraFilters = computed(() =>
-  Boolean(
-    selectedCostCenter.value || selectedPartyType.value || selectedParty.value,
+const partyTypes = computed(() => filters.value.party_types || [])
+const parties = computed(() =>
+  (filters.value.parties || []).filter(
+    (item) => !partyType.value || item.party_type === partyType.value,
   ),
 )
-
-const accountHeading = computed(() => {
-  if (!data.value?.account_label) return 'Cuenta contable'
-  return data.value.account_number
-    ? `${data.value.account_number} · ${data.value.account_label}`
-    : data.value.account_label
-})
-
-const barContext = computed(() =>
-  data.value?.account_label
-    ? `Libro mayor · ${data.value.account_label}`
-    : 'Contabilidad · Libro mayor',
+const partyWord = (type) =>
+  ({
+    Customer: __('Customer', null, 'Contabilidad'),
+    Supplier: __('Supplier', null, 'Contabilidad'),
+    Employee: __('Employee', null, 'Contabilidad'),
+    Shareholder: __('Partner', null, 'Contabilidad'),
+  })[type] || type
+const partyTypeOptions = computed(() => [
+  { value: '', label: __('Everyone', null, 'Contabilidad') },
+  ...partyTypes.value.map((type) => ({ value: type, label: partyWord(type) })),
+])
+const partyOptions = computed(() => [
+  { value: '', label: __('Everyone', null, 'Contabilidad') },
+  ...parties.value.map((item) => ({ value: item.party, label: item.party })),
+])
+const filtersOn = computed(
+  () =>
+    [costCenter.value, partyType.value || party.value, !kind.value].filter(
+      Boolean,
+    ).length,
 )
+const periodChips = computed(() => [
+  { value: 'mes', label: __('Month', null, 'Contabilidad') },
+  { value: 'trimestre', label: __('Quarter', null, 'Contabilidad') },
+  { value: 'anio', label: __('Year', null, 'Contabilidad') },
+])
+
+const accountTitle = computed(() => {
+  const chosen = accounts.value.find((a) => a.value === account.value)
+  if (chosen) return chosen.display || chosen.label
+  if (!data.value?.account_label)
+    return __('Account ledger', null, 'Contabilidad')
+  return [data.value.account_number, data.value.account_label]
+    .filter(Boolean)
+    .join(' · ')
+})
+const accountOpen = ref(false)
+const accountUsed = ref(false)
+function openAccounts() {
+  accountUsed.value = true
+  accountOpen.value = true
+}
+// Account by account, the way a period is reviewed: only the ones that carry
+// entries of their own.
+const leaves = computed(() => accounts.value.filter((a) => !a.is_group))
+function neighbour(by) {
+  const at = leaves.value.findIndex((a) => a.value === account.value)
+  if (at >= 0) return leaves.value[at + by]?.value || ''
+  return by > 0 ? leaves.value[0]?.value || '' : ''
+}
+
+const sum = computed(() => [
+  {
+    key: 'saldo-inicial',
+    label: __('Opening balance', null, 'Contabilidad'),
+    value: data.value.opening_balance,
+  },
+  {
+    key: 'cargos',
+    label: __('Debits', null, 'Contabilidad'),
+    value: data.value.total_debit,
+  },
+  {
+    key: 'abonos',
+    label: __('Credits', null, 'Contabilidad'),
+    value: data.value.total_credit,
+  },
+  {
+    key: 'saldo-final',
+    label: __('Closing balance', null, 'Contabilidad'),
+    value: data.value.closing_balance,
+  },
+])
+
+const budget = computed(() => {
+  const plan = data.value.budget
+  const pct = Number(plan.execution_pct)
+  const known = plan.execution_pct !== null && Number.isFinite(pct)
+  const amounts = [
+    money(plan.actual_period, currency.value),
+    money(plan.budget_period, currency.value),
+    money(Math.abs(plan.variance), currency.value),
+  ]
+  return {
+    width: known ? Math.min(100, Math.max(0, pct)) : 0,
+    used: known ? `${pct.toFixed(1)}%` : '',
+    fill:
+      { over: 'bg-surface-red-7', warning: 'bg-surface-amber-5' }[
+        plan.status
+      ] || 'bg-surface-green-5',
+    text:
+      plan.variance < 0
+        ? __('of the budget: {0} of {1}, {2} over', amounts, 'Contabilidad')
+        : __('of the budget: {0} of {1}, {2} left', amounts, 'Contabilidad'),
+  }
+})
 
 const backTo = computed(() => ({
   name: 'EstadosFinancieros',
   query: activeCompany.value ? { empresa: activeCompany.value } : {},
 }))
 
-const canExport = computed(() => Boolean(data.value?.export?.csv))
-
-const budgetProgress = computed(() => {
-  const pct = Number(data.value?.budget?.execution_pct ?? 0)
-  return Number.isFinite(pct) ? pct : 0
-})
-
-const budgetBadgeClass = computed(() => {
-  const status = data.value?.budget?.status
-  if (status === 'over') return 'bg-surface-red-1 text-ink-red-7'
-  if (status === 'warning') return 'bg-surface-amber-1 text-ink-amber-8'
-  return 'bg-surface-green-1 text-ink-green-8'
-})
-
-const budgetBarClass = computed(() => {
-  const status = data.value?.budget?.status
-  if (status === 'over') return 'bg-ink-red-7'
-  if (status === 'warning') return 'bg-ink-amber-7'
-  return 'bg-ink-green-7'
-})
-
-function money(value) {
-  return formatCurrency(Number(value || 0), currency.value)
-}
-
-function formatWindowDate(iso) {
-  if (!iso) return '—'
-  const text = String(iso).slice(0, 10)
-  return (
-    formatLocaleDate(`${text}T12:00:00`, {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }) || text
-  )
-}
-
-function partyTypeLabel(type) {
-  return PARTY_TYPE_LABELS[type] || type
-}
-
-function formatDelta(pct) {
-  if (pct === null || pct === undefined) return '—'
-  const n = Number(pct)
-  if (!Number.isFinite(n)) return '—'
-  return n > 0 ? `+${n.toFixed(1)}%` : `${n.toFixed(1)}%`
-}
-
-function deltaClass(pct) {
-  if (pct === null || pct === undefined) return 'text-ink-gray-7'
-  const n = Number(pct)
-  if (n > 0) return 'text-ink-green-7'
-  if (n < 0) return 'text-ink-red-7'
-  return 'text-ink-gray-7'
-}
-
 function updateQuery(patch) {
   const next = { ...route.query, ...patch }
-  for (const [k, v] of Object.entries(next)) {
-    if (v === '' || v === null || v === undefined) delete next[k]
-  }
+  for (const [key, value] of Object.entries(next))
+    if (value === '' || value === null || value === undefined) delete next[key]
   router.replace({ query: next })
 }
-
-function setFilter(patch) {
-  updateQuery(patch)
-}
-
 function setCompany(next) {
   updateQuery({
     company: next,
@@ -928,54 +528,45 @@ function setCompany(next) {
     party: '',
   })
 }
-
-function setCompareMode(next) {
-  updateQuery({ compare_mode: next })
+function setRange({ from, to }) {
+  const next = kindOf(from, to)
+  const running = next && isRunning(from, to)
+  updateQuery({
+    from_date: running ? '' : from,
+    to_date: running ? '' : to,
+    to_period: running && next !== 'mes' ? next : '',
+  })
 }
-
-function applyPeriodPreset(preset) {
-  updateQuery({ from_date: '', to_date: '', to_period: preset })
-}
-
-function clearExtraFilters() {
-  updateQuery({ cost_center: '', party_type: '', party: '' })
-}
-
-function isActiveBucket(bucket) {
-  return (
-    bucket.from_date === data.value?.from_date &&
-    bucket.to_date === data.value?.to_date
+function setKind(next) {
+  setRange(
+    periodOf(
+      next,
+      isRunning(fromDate.value, toDate.value) ? todayIso() : toDate.value,
+    ),
   )
 }
-
-function jumpToBucket(bucket) {
-  updateQuery({
-    from_date: bucket.from_date,
-    to_date: bucket.to_date,
+// One end moves; the other follows when it would fall on the wrong side.
+function setDates(patch) {
+  const next = {
+    from_date: fromDate.value,
+    to_date: toDate.value,
     to_period: '',
+    ...patch,
+  }
+  if (next.from_date > next.to_date) {
+    if (patch.from_date) next.to_date = patch.from_date
+    else next.from_date = patch.to_date
+  }
+  updateQuery(next)
+}
+function clearFilters() {
+  updateQuery({
+    cost_center: '',
+    party_type: '',
+    party: '',
+    ...(kind.value ? {} : { from_date: '', to_date: '', to_period: '' }),
   })
 }
-
-function togglePreview(name) {
-  expandedRow.value = expandedRow.value === name ? '' : name
-}
-
-function downloadCsv() {
-  const exp = data.value?.export
-  if (!exp?.csv) return
-  const blob = new Blob([`\uFEFF${exp.csv}`], {
-    type: 'text/csv;charset=utf-8;',
-  })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = exp.filename || 'auxiliar-contable.csv'
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  URL.revokeObjectURL(url)
-}
-
 function printLedger() {
   window.print?.()
 }
@@ -983,55 +574,21 @@ function printLedger() {
 let sequence = 0
 async function load() {
   const mine = ++sequence
+  const asked = request.value
   loading.value = true
-  error.value = ''
+  problem.value = null
   try {
-    const params = {
-      compare_mode: compareMode.value,
-    }
-    if (route.query.account) params.account = String(route.query.account)
-    if (route.query.company || route.query.empresa) {
-      params.company = String(route.query.company || route.query.empresa)
-    }
-    if (route.query.from_date) params.from_date = String(route.query.from_date)
-    if (route.query.to_date) params.to_date = String(route.query.to_date)
-    if (toPeriod.value) params.to_period = toPeriod.value
-    if (selectedCostCenter.value) params.cost_center = selectedCostCenter.value
-    if (selectedPartyType.value) params.party_type = selectedPartyType.value
-    if (selectedParty.value) params.party = selectedParty.value
-
-    const result = await call(ENDPOINT, params)
-    if (mine === sequence) {
-      data.value = result
-      expandedRow.value = ''
-    }
-  } catch (err) {
-    if (mine === sequence) {
-      error.value = errorText(
-        err,
-        'No pudimos cargar el auxiliar contable. Intenta de nuevo.',
-      )
-    }
+    const answer = await call(ENDPOINT, asked)
+    readings[keyOf(asked)] = answer
+    if (mine === sequence) last.value = answer
+  } catch (error) {
+    // A reading already on screen stays there; its next refresh may work.
+    if (mine === sequence && !readings[keyOf(asked)])
+      problem.value = readProblem(error)
   } finally {
     if (mine === sequence) loading.value = false
   }
 }
-
-watch(
-  () =>
-    [
-      route.query.account,
-      route.query.company,
-      route.query.empresa,
-      route.query.from_date,
-      route.query.to_date,
-      route.query.to_period,
-      route.query.cost_center,
-      route.query.party_type,
-      route.query.party,
-      compareMode.value,
-    ].join('|'),
-  load,
-  { immediate: true },
-)
+watch(() => keyOf(request.value), load, { immediate: true })
+useReloadOnReturn(load, { minIntervalMs: 30000 })
 </script>

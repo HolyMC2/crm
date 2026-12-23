@@ -69,6 +69,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change (the answer aloud):** the newest answer has a speaker: doco's voice for the shop's region, else the device's nearest one (Mexican, then its neighbours, Spain last). Ajustes › Asistente: the voice's language and accent for the shop, and «contestar en voz alta cuando le hablo» for this device, off at first.
 - **Needs:** doco lane voz-muelle (`voice_api.say`, `voice_api.speak`, `voice` in `shell_api.status`). Without it the button is a plain button.
 - **Tests:** `tests/unit/voiceNote.test.js`, `tests/unit/assistantVoice.test.js`; seen with Chromium's fake microphone at 412, 305 and 1280, light and dark.
+## 2026-12-22 — Statements, ledger, pólizas and close answer first and then let you work (lane pulir-estados-contables; not deployed)
+
+- **Why:** built 12-20 and 12-21, never looked at. On a phone the net profit was the fifth tile, the ledger showed 54 words of filters and no movement, and «Cierre» sat past the edge; last month, the one an accountant closes, could not be reached in Estados financieros.
+- **Change (Estados financieros):** one figure answers (what is left, what is yours, the cash at the end, who owes), with what it is made of drawn to scale, then the statement once, each result where the sum reaches it. Any month, quarter or year, one tap back at a time or from the period's name. A cost that falls no longer reads red. An account opens its ledger on the same days; a customer who owes opens in Cobranza. The cost center and store filters show only where there is a choice.
+- **Change (Auxiliar contable):** the account's name chooses the account by any part of its name, and two arrows walk from one to the next. The movements start on the first screen; each unfolds on the phone too. The last periods are bars that open their period.
+- **Change (Pólizas):** each entry is named by what it was for, by day. The folio the ledger links (`?buscar=`) now opens; one older than the 100 the server searches opens its record. A draft has the way to where it is posted.
+- **Change (Cierre):** opens on the last month that ended. What is left comes first and each thing is a door; drafts go to the list of their kind (they all went to Pólizas). Locking does what it did; its sheet now warns when that day has not passed.
+- **Tests:** `estadosFinancieros.test.js`, `polizasCierre.test.js`, `AuxiliarContable.test.js`.
 
 ## 2026-12-22 — A price says which list it belongs to, and a user's last sign-in reads as a date (lane fichas-detalle; not deployed)
 

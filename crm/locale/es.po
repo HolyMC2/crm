@@ -69633,3 +69633,1112 @@ msgstr "La abre el dueño o un administrador: pídele acceso."
 msgctxt "Conexiones"
 msgid "The owner or an administrator connects other systems: ask them."
 msgstr "El dueño o un administrador conecta otros sistemas: pídeselo."
+#: frontend/src/components/bancos/PolizasRecurrentesPanel.vue
+msgctxt "Contabilidad"
+msgid "Always as drafts, once per period. You post them."
+msgstr "Siempre en borrador, una vez por periodo. Los contabilizas tú."
+
+#: frontend/src/components/bancos/ReglasBancoPanel.vue
+msgctxt "Contabilidad"
+msgid "What the rules find becomes drafts only. You post them."
+msgstr "Solo borradores: lo que encuentran las reglas lo contabilizas tú."
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "How late"
+msgstr "Qué tan vencido"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "Nobody owes you"
+msgstr "Nadie te debe"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "You owe nobody"
+msgstr "No le debes a nadie"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Customer"
+msgstr "Cliente"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Supplier"
+msgstr "Proveedor"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "Total"
+msgstr "Total"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "all overdue"
+msgstr "todo vencido"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "{0} overdue"
+msgstr "{0} vencido"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "Not due yet"
+msgstr "Sin vencer"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "1–30 days"
+msgstr "1–30 días"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "31–60 days"
+msgstr "31–60 días"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "61–90 days"
+msgstr "61–90 días"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "Over 90 days"
+msgstr "Más de 90"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue frontend/src/components/bancos/contables/PolizasLista.vue frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "All"
+msgstr "Todas"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "1 invoice"
+msgstr "1 factura"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "{0} invoices"
+msgstr "{0} facturas"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "1 day late"
+msgstr "1 día vencida"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "{0} days late"
+msgstr "{0} días vencida"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue
+msgctxt "Contabilidad"
+msgid "Movements"
+msgstr "Movimientos"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue
+msgctxt "Contabilidad"
+msgid "Date"
+msgstr "Fecha"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue
+msgctxt "Contabilidad"
+msgid "Entry"
+msgstr "Documento"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue
+msgctxt "Contabilidad"
+msgid "Other account"
+msgstr "Contracuenta"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue frontend/src/components/bancos/contables/PolizaNuevaSheet.vue frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Debit"
+msgstr "Cargo"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue frontend/src/components/bancos/contables/PolizaNuevaSheet.vue frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Credit"
+msgstr "Abono"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue
+msgctxt "Contabilidad"
+msgid "Balance"
+msgstr "Saldo"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue
+msgctxt "Contabilidad"
+msgid "Nothing moved in this period"
+msgstr "Nada se movió en este periodo"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue
+msgctxt "Contabilidad"
+msgid "These are the first {0} of {1} movements. Choose fewer days to see the rest."
+msgstr "Son los primeros {0} de {1} movimientos. Elige menos días para ver el resto."
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue frontend/src/components/bancos/contables/CuentaSheet.vue frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Account"
+msgstr "Cuenta"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Cost center"
+msgstr "Centro de costo"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Party"
+msgstr "Tercero"
+
+#: frontend/src/components/bancos/contables/AuxiliarMovimientos.vue frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Concept"
+msgstr "Concepto"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "You cannot see the close"
+msgstr "No puedes ver el cierre"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "The close could not be read"
+msgstr "No pudimos leer el cierre"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue frontend/src/components/bancos/contables/PolizasLista.vue frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Reviewing the month…"
+msgstr "Revisando el mes…"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Controls of the month"
+msgstr "Controles del mes"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Year closed with {0}"
+msgstr "Año cerrado con {0}"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Change the lock date"
+msgstr "Cambiar la fecha de bloqueo"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Lock up to {0}"
+msgstr "Bloquear hasta el {0}"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "An accounts manager locks the month."
+msgstr "El mes lo bloquea un gerente de contabilidad."
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Close the taxes in Contador"
+msgstr "Cierre fiscal en Contador"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Lock the books"
+msgstr "Bloquear la contabilidad"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Nobody will add or change entries dated on or before that day."
+msgstr "Nadie podrá agregar ni cambiar movimientos de ese día o anteriores."
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Lock up to"
+msgstr "Bloquear hasta"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Drafts of the month"
+msgstr "Borradores del mes"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "1 journal entry"
+msgstr "1 póliza"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "{0} journal entries"
+msgstr "{0} pólizas"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "1 sales invoice"
+msgstr "1 factura de venta"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "{0} sales invoices"
+msgstr "{0} facturas de venta"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "1 supplier bill"
+msgstr "1 factura de compra"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "{0} supplier bills"
+msgstr "{0} facturas de compra"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "1 payment"
+msgstr "1 pago"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "{0} payments"
+msgstr "{0} pagos"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "The bank matches the books"
+msgstr "El banco está conciliado"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "1 bank movement to match"
+msgstr "1 movimiento del banco sin conciliar"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "{0} bank movements to match"
+msgstr "{0} movimientos del banco sin conciliar"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "No drafts left"
+msgstr "Sin borradores"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "1 draft to finish"
+msgstr "1 borrador por terminar"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "{0} drafts to finish"
+msgstr "{0} borradores por terminar"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Every movement is explained"
+msgstr "Todo está explicado"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "1 movement to explain"
+msgstr "1 movimiento por explicar"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "{0} movements to explain"
+msgstr "{0} movimientos por explicar"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Debits and credits match"
+msgstr "La balanza cuadra"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Debits and credits are off by {0}"
+msgstr "La balanza no cuadra por {0}"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "{0} in debits, {1} in credits"
+msgstr "{0} de cargos, {1} de abonos"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "This month is closed"
+msgstr "Este mes está cerrado"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "The books do not balance"
+msgstr "La balanza no cuadra"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "1 thing left before closing"
+msgstr "Falta 1 cosa para cerrar"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "{0} things left before closing"
+msgstr "Faltan {0} cosas para cerrar"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "In order so far"
+msgstr "Va en orden"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Ready to close"
+msgstr "Listo para cerrar"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Locked up to {0}"
+msgstr "Bloqueado hasta el {0}"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Open. Last lock: {0}"
+msgstr "Abierto. Último bloqueo: {0}"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Open. It has never been locked."
+msgstr "Abierto. Nunca se ha bloqueado."
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Taxes"
+msgstr "Impuestos"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Taxes in order"
+msgstr "Impuestos en orden"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "1 tax step left"
+msgstr "Falta 1 paso de impuestos"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "{0} tax steps left"
+msgstr "Faltan {0} pasos de impuestos"
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "The month’s debits and credits do not match. Review them before locking."
+msgstr "Los cargos y abonos del mes no cuadran. Revísalos antes de bloquear."
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "There are things left to review in this month."
+msgstr "Quedan cosas por revisar en este mes."
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "That day has not passed: today’s sales and payments could not be recorded."
+msgstr "Ese día no ha pasado: no se podrían registrar las ventas ni los pagos de hoy."
+
+#: frontend/src/components/bancos/contables/CierrePanel.vue
+msgctxt "Contabilidad"
+msgid "Books locked up to {0}."
+msgstr "Contabilidad bloqueada hasta el {0}."
+
+#: frontend/src/components/bancos/contables/CuentaSheet.vue
+msgctxt "Contabilidad"
+msgid "Name or number"
+msgstr "Nombre o número"
+
+#: frontend/src/components/bancos/contables/CuentaSheet.vue
+msgctxt "Contabilidad"
+msgid "No account matches"
+msgstr "Ninguna cuenta coincide"
+
+#: frontend/src/components/bancos/contables/EstadoTabla.vue
+msgctxt "Contabilidad"
+msgid "Fold accounts"
+msgstr "Cerrar cuentas"
+
+#: frontend/src/components/bancos/contables/EstadoTabla.vue
+msgctxt "Contabilidad"
+msgid "Open every account"
+msgstr "Abrir cuentas"
+
+#: frontend/src/components/bancos/contables/EstadoTabla.vue
+msgctxt "Contabilidad"
+msgid "Change"
+msgstr "Cambio"
+
+#: frontend/src/components/bancos/contables/EstadoTabla.vue
+msgctxt "Contabilidad"
+msgid "{0}% of sales"
+msgstr "{0}% de las ventas"
+
+#: frontend/src/components/bancos/contables/EstadoTabla.vue
+msgctxt "Contabilidad"
+msgid "Ledger of {0}"
+msgstr "Auxiliar de {0}"
+
+#: frontend/src/components/bancos/contables/PeriodoPaso.vue frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Period"
+msgstr "Periodo"
+
+#: frontend/src/components/bancos/contables/PeriodoPaso.vue
+msgctxt "Contabilidad"
+msgid "Previous period"
+msgstr "Periodo anterior"
+
+#: frontend/src/components/bancos/contables/PeriodoPaso.vue
+msgctxt "Contabilidad"
+msgid "Next period"
+msgstr "Periodo siguiente"
+
+#: frontend/src/components/bancos/contables/PeriodoPaso.vue
+msgctxt "Contabilidad"
+msgid "Previous year"
+msgstr "Año anterior"
+
+#: frontend/src/components/bancos/contables/PeriodoPaso.vue
+msgctxt "Contabilidad"
+msgid "Next year"
+msgstr "Año siguiente"
+
+#: frontend/src/components/bancos/contables/PeriodoPaso.vue frontend/src/components/bancos/contables/periodos.js
+msgctxt "Contabilidad"
+msgid "Q{0} {1}"
+msgstr "T{0} {1}"
+
+#: frontend/src/components/bancos/contables/PeriodosBarras.vue
+msgctxt "Contabilidad"
+msgid "Movement per period"
+msgstr "Movimiento por periodo"
+
+#: frontend/src/components/bancos/contables/PeriodosBarras.vue
+msgctxt "Contabilidad"
+msgid "{0}: debits {1}, credits {2}"
+msgstr "{0}: cargos {1}, abonos {2}"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "New journal entry"
+msgstr "Nueva póliza"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Kind of entry"
+msgstr "Tipo de póliza"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Entry date"
+msgstr "Fecha de la póliza"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Account {0}"
+msgstr "Cuenta {0}"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Remove line {0}"
+msgstr "Quitar la línea {0}"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Note (optional)"
+msgstr "Nota (opcional)"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Add a line"
+msgstr "Agregar línea"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Post it when saving"
+msgstr "Contabilizar al guardar"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Debits"
+msgstr "Cargos"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Credits"
+msgstr "Abonos"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Post the entry"
+msgstr "Contabilizar póliza"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Save draft"
+msgstr "Guardar borrador"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "It balances"
+msgstr "Cuadra"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "It balances. Each line needs its account and one amount."
+msgstr "Cuadra. Falta la cuenta o el importe de alguna línea."
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "{0} left to balance"
+msgstr "Faltan {0} para cuadrar"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Write one debit and one credit"
+msgstr "Captura un cargo y un abono"
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Entry {0} posted."
+msgstr "Póliza {0} contabilizada."
+
+#: frontend/src/components/bancos/contables/PolizaNuevaSheet.vue
+msgctxt "Contabilidad"
+msgid "Draft {0} saved."
+msgstr "Borrador {0} guardado."
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Folio, concept or kind"
+msgstr "Folio, concepto o tipo"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Search entries"
+msgstr "Buscar pólizas"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "State"
+msgstr "Estado"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Closed up to {0}"
+msgstr "Cerrado hasta el {0}"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "You cannot see the journal"
+msgstr "No puedes ver las pólizas"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "The journal could not be read"
+msgstr "No pudimos leer las pólizas"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Reading the books…"
+msgstr "Leyendo los libros…"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "No entry says «{0}»"
+msgstr "Ninguna póliza dice «{0}»"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "No entries here"
+msgstr "No hay pólizas aquí"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "The search reads the newest {0} entries."
+msgstr "La búsqueda lee las {0} pólizas más nuevas."
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Open {0}"
+msgstr "Abrir {0}"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Reversed by {0}"
+msgstr "Revertida con {0}"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Reversal"
+msgstr "Reversión"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Open to post it"
+msgstr "Abrir para contabilizar"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Open the entry"
+msgstr "Abrir la póliza"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Reverse"
+msgstr "Revertir"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "These are the newest {0} entries."
+msgstr "Son las {0} pólizas más nuevas."
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Drafts"
+msgstr "Borradores"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Posted"
+msgstr "Contabilizadas"
+
+#: frontend/src/components/bancos/contables/PolizasLista.vue
+msgctxt "Contabilidad"
+msgid "Cancelled"
+msgstr "Canceladas"
+
+#: frontend/src/components/bancos/contables/RevertirSheet.vue
+msgctxt "Contabilidad"
+msgid "Reverse the entry"
+msgstr "Revertir la póliza"
+
+#: frontend/src/components/bancos/contables/RevertirSheet.vue
+msgctxt "Contabilidad"
+msgid "A new entry with its debits and credits swapped cancels {0}."
+msgstr "Una póliza nueva con los cargos y abonos al revés anula {0}."
+
+#: frontend/src/components/bancos/contables/RevertirSheet.vue
+msgctxt "Contabilidad"
+msgid "Date of the reversal"
+msgstr "Fecha de la reversión"
+
+#: frontend/src/components/bancos/contables/RevertirSheet.vue
+msgctxt "Contabilidad"
+msgid "Entry {0} reversed with {1}."
+msgstr "Póliza {0} revertida con {1}."
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Journal"
+msgstr "Diario"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Opening"
+msgstr "Apertura"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Depreciation"
+msgstr "Depreciación"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Write-off"
+msgstr "Castigo"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Bank"
+msgstr "Banco"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Cash"
+msgstr "Efectivo"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Credit card"
+msgstr "Tarjeta de crédito"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Debit note"
+msgstr "Nota de débito"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Credit note"
+msgstr "Nota de crédito"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Transfer between accounts"
+msgstr "Traspaso entre cuentas"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Deferred income"
+msgstr "Ingreso diferido"
+
+#: frontend/src/components/bancos/contables/poliza.js
+msgctxt "Contabilidad"
+msgid "Deferred expense"
+msgstr "Gasto diferido"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Financial statements"
+msgstr "Estados financieros"
+
+#: frontend/src/pages/EstadosFinancieros.vue frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Accounting"
+msgstr "Contabilidad"
+
+#: frontend/src/pages/EstadosFinancieros.vue frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Back to Bancos"
+msgstr "Volver a Bancos"
+
+#: frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Company"
+msgstr "Empresa"
+
+#: frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Account ledger"
+msgstr "Auxiliar contable"
+
+#: frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Download CSV"
+msgstr "Descargar CSV"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Statement"
+msgstr "Estado"
+
+#: frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "All cost centers"
+msgstr "Todos los centros"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Store"
+msgstr "Tienda"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "All stores"
+msgstr "Todas las tiendas"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "You cannot see these statements"
+msgstr "No puedes ver estos estados"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "The statement could not be read"
+msgstr "No pudimos leer el estado"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Who owes"
+msgstr "Quién debe"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "No entries in this period"
+msgstr "Sin movimientos en este periodo"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "See the whole year"
+msgstr "Ver todo el año"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Results"
+msgstr "Resultados"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Balance sheet"
+msgstr "Balance"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Cash flow"
+msgstr "Flujo"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Debts"
+msgstr "Deudas"
+
+#: frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Month"
+msgstr "Mes"
+
+#: frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Quarter"
+msgstr "Trimestre"
+
+#: frontend/src/pages/AuxiliarContable.vue frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Year"
+msgstr "Año"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Owed to you"
+msgstr "Te deben"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "You owe"
+msgstr "Debes"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "against all of {0}; this one is still running"
+msgstr "contra todo {0}; este aún no termina"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "against {0}"
+msgstr "contra {0}"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "What is yours"
+msgstr "Lo que es tuyo"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "{0} of it earned this year"
+msgstr "{0} es el resultado de este ejercicio"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Yours"
+msgstr "Es tuyo"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "The books balance"
+msgstr "Los libros cuadran"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "The books are off by {0}. Review the period’s entries with your accountant."
+msgstr "Los libros no cuadran por {0}. Revisa las pólizas del periodo con tu contador."
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Cash at the end"
+msgstr "Efectivo al final"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "It started with {0} and {1} went out"
+msgstr "Empezó con {0} y salieron {1}"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "It started with {0} and {1} came in"
+msgstr "Empezó con {0} y entraron {1}"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Matches the bank and cash accounts"
+msgstr "Coincide con las cuentas de banco y caja"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Your customers owe you"
+msgstr "Tus clientes te deben"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "You owe your suppliers"
+msgstr "Les debes a tus proveedores"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "{0} overdue. What you are owed less what you owe: {1}"
+msgstr "{0} vencido. Lo que te deben menos lo que debes: {1}"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Net profit"
+msgstr "Utilidad neta"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Cost"
+msgstr "Costo"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "Expenses"
+msgstr "Gastos"
+
+#: frontend/src/pages/EstadosFinancieros.vue
+msgctxt "Contabilidad"
+msgid "You keep"
+msgstr "Te queda"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Back to the statements"
+msgstr "Volver a los estados"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Print"
+msgstr "Imprimir"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "From"
+msgstr "Desde"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "To"
+msgstr "Hasta"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Kind of party"
+msgstr "Tipo de tercero"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "You cannot see this ledger"
+msgstr "No puedes ver este auxiliar"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "The ledger could not be read"
+msgstr "No pudimos leer el auxiliar"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Budget used"
+msgstr "Presupuesto ejercido"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Previous account"
+msgstr "Cuenta anterior"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Next account"
+msgstr "Cuenta siguiente"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Employee"
+msgstr "Empleado"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Partner"
+msgstr "Socio"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Opening balance"
+msgstr "Saldo inicial"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Closing balance"
+msgstr "Saldo final"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "of the budget: {0} of {1}, {2} over"
+msgstr "del presupuesto: {0} de {1}, te pasaste por {2}"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "of the budget: {0} of {1}, {2} left"
+msgstr "del presupuesto: {0} de {1}, quedan {2}"
+
+#: frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Accounting section"
+msgstr "Sección contable"
+
+#: frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Entries"
+msgstr "Pólizas"
+
+#: frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Rules"
+msgstr "Reglas"
+
+#: frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Recurring"
+msgstr "Recurrentes"
+
+#: frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Close"
+msgstr "Cierre"
+
+#: frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Journal entries"
+msgstr "Pólizas"
+
+#: frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Bank rules"
+msgstr "Reglas bancarias"
+
+#: frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Recurring entries"
+msgstr "Recurrentes y diferidos"
+
+#: frontend/src/pages/PolizasCierre.vue
+msgctxt "Contabilidad"
+msgid "Month close"
+msgstr "Cierre contable"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "See it in the chart of accounts"
+msgstr "Ver en el catálogo de cuentas"
+
+#: frontend/src/pages/AuxiliarContable.vue
+msgctxt "Contabilidad"
+msgid "Everyone"
+msgstr "Todos"
