@@ -169,8 +169,14 @@ async function mount() {
   await settle()
 }
 const card = () => root.querySelector('[data-testid="revisar-tarjeta"]')
-// a decision fades the card out first (reduced motion: the kit's 120 ms crossfade)
-const fade = () => new Promise((resolve) => setTimeout(resolve, 160))
+// A decision takes the card off first (the kit's swipe.js); a card on its way out says so in its style.
+const fade = async () => {
+  await nextTick()
+  await vi.waitFor(() => {
+    if (/will-change/.test(card()?.getAttribute('style') || ''))
+      throw new Error('the card is still leaving')
+  })
+}
 const click = async (id) => {
   root.querySelector(`[data-testid="${id}"]`).click()
   await fade()
