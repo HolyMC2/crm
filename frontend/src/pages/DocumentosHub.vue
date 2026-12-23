@@ -168,6 +168,7 @@ import {
   readableDoctypes,
 } from '@/documentos/registry'
 import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
+import { shopUses } from '@/utils/shopUses'
 import { hasApp } from '@/utils/crmCapabilities'
 import { formatMoney } from '@/utils/display'
 import InventarioMovimientos from './InventarioMovimientos.vue'
@@ -275,9 +276,25 @@ const groups = computed(() => {
         items.push({
           key: 'valuacion',
           icon: 'lucide-calculator',
-          label: 'Valuación y costos',
-          subtitle: 'Valor de existencias, antigüedad y lotes',
+          label: __('Inventory value', null, 'Inventario'),
+          subtitle: __(
+            'What stands still, to prepare and freight',
+            null,
+            'Inventario',
+          ),
           to: '/inventario/valuacion',
+        })
+      if (
+        group.key === 'inventario' &&
+        (readable.has('Quality Inspection') || readable.has('Batch')) &&
+        shopUses(shellBoot.value, 'lots', 'serials', 'quality')
+      )
+        items.push({
+          key: 'calidad',
+          icon: 'lucide-shield-check',
+          label: __('Quality', null, 'Inventario'),
+          subtitle: __('Expiry, inspections and lots', null, 'Inventario'),
+          to: '/inventario/calidad',
         })
       if (
         group.key === 'inventario' &&

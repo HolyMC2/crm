@@ -1,500 +1,345 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
-const state = vi.hoisted(() => ({
-  call: vi.fn(),
+const state = vi.hoisted(() => ({ answers: {}, calls: [], toasts: [] }))
+vi.mock('frappe-ui', async (original) => ({
+  ...(await original()),
+  call: (method, params) => {
+    const tail = method.split('.').pop()
+    state.calls.push([tail, params])
+    const answer = state.answers[tail]
+    return typeof answer === 'function'
+      ? answer(params)
+      : Promise.resolve(answer)
+  },
+  toast: {
+    success: (text) => state.toasts.push(text),
+    error: (text) => state.toasts.push(text),
+  },
+}))
+vi.mock('@/documentos/registry', () => ({
+  documentRoute: (doctype, name) => ({ path: `/doc/${doctype}/${name}` }),
+}))
+// The record picker reads the server as it opens; here it is its value.
+vi.mock('@/components/Controls/Link.vue', () => ({
+  default: {
+    props: ['modelValue', 'doctype', 'filters', 'label'],
+    emits: ['update:modelValue'],
+    setup:
+      (p, { emit }) =>
+      () =>
+        h('input', {
+          'data-link': p.doctype,
+          value: p.modelValue,
+          onInput: (event) => emit('update:modelValue', event.target.value),
+        }),
+  },
 }))
 
-vi.mock('frappe-ui', () => ({
-  call: (...args) => state.call(...args),
-}))
+import CalidadLotes from './CalidadLotes.vue'
+import { shellBoot } from '@/composables/muelleShell'
+import { scanClaim } from '@/components/escaneo/scanDoor'
 
-vi.mock('@/components/ui', async () => {
-  const { h } = await import('vue')
-  return {
-    AppBar: {
-      props: ['title', 'context', 'back', 'backLabel', 'loading'],
-      setup:
-        (p, { slots }) =>
-        () =>
-          h('header', [h('h1', p.title), slots.actions?.()]),
+const check = (over = {}) => ({
+  name: 'QA-1',
+  item_code: 'JAM',
+  item_name: 'Jamón',
+  inspection_type: 'Incoming',
+  status: 'Accepted',
+  es_borrador: false,
+  batch_no: 'L-1',
+  report_date: '2026-12-20',
+  ...over,
+})
+const CHECKS = {
+  can_create: true,
+  kpis: { total: 2, tasa_aprobacion: 50, lotes_alerta_codigos: ['L-2'] },
+  inspecciones: [
+    check({
+      name: 'QA-2',
+      item_name: 'Queso',
+      batch_no: 'L-2',
+      status: 'Rejected',
+    }),
+    check(),
+  ],
+}
+const lot = (over = {}) => ({
+  batch_no: 'L-9',
+  item_code: 'YOG',
+  item_name: 'Yogur',
+  warehouse: 'Norte - MT',
+  stock_uom: 'Nos',
+  expiry_date: '2026-12-25',
+  days_to_expiry: 3,
+  bucket: '30d',
+  qty: 6,
+  value_at_risk: 120,
+  ...over,
+})
+const RADAR = {
+  company: 'Mi Tienda',
+  can_quarantine: true,
+  kpis: { total_value_at_risk: 420 },
+  lotes: [
+    lot({
+      batch_no: 'L-8',
+      item_name: 'Crema',
+      days_to_expiry: -2,
+      bucket: 'vencidos',
+      value_at_risk: 300,
+    }),
+    lot(),
+  ],
+  warehouses: [{ value: 'Norte - MT', label: 'Norte' }],
+  quarantine_warehouses: [
+    { value: 'Cuarentena - MT', label: 'Cuarentena', recommended: true },
+    { value: 'Sur - MT', label: 'Sur' },
+  ],
+}
+const TRACE = {
+  found: true,
+  query: 'L-2',
+  resumen: { item_code: 'QUE', item_name: 'Queso', batch_no: 'L-2' },
+  origen: [
+    {
+      voucher_type: 'Purchase Receipt',
+      voucher_no: 'PRE-1',
+      fecha: '2026-12-04',
+      proveedor: 'Lácteos',
+      cantidad: 48,
     },
-    BottomSheet: {
-      props: ['open', 'title', 'subtitle'],
-      emits: ['update:open'],
-      setup:
-        (p, { slots, attrs }) =>
-        () =>
-          p.open
-            ? h('div', { ...attrs, role: 'dialog' }, [
-                h('h2', p.title),
-                slots.default?.(),
-                slots.actions?.(),
-              ])
-            : null,
-    },
-    Button: {
-      props: ['label', 'variant', 'size', 'loading', 'disabled'],
-      emits: ['click'],
-      setup:
-        (p, { emit, attrs }) =>
-        () =>
-          h(
-            'button',
-            {
-              ...attrs,
-              type: 'button',
-              disabled: p.disabled,
-              onClick: () => emit('click'),
-            },
-            p.label,
-          ),
-    },
-    EmptyState: {
-      props: ['title', 'message', 'state'],
-      setup:
-        (p, { attrs }) =>
-        () =>
-          h('div', { ...attrs, 'data-empty': '' }, [
-            h('p', p.title),
-            h('p', p.message),
-          ]),
-    },
-    FilterChips: {
-      props: ['modelValue', 'chips', 'label', 'deselectable', 'inline'],
-      emits: ['update:modelValue'],
-      setup:
-        (p, { emit, attrs }) =>
-        () =>
-          h(
-            'div',
-            { ...attrs, role: 'group' },
-            p.chips.map((chip) =>
-              h(
-                'button',
-                {
-                  type: 'button',
-                  'data-chip': chip.value,
-                  'aria-pressed': String(chip.value === p.modelValue),
-                  onClick: () => emit('update:modelValue', chip.value),
-                },
-                chip.label,
-              ),
-            ),
-          ),
-    },
-    KpiGrid: {
-      setup:
-        (_p, { slots, attrs }) =>
-        () =>
-          h('div', attrs, slots.default?.()),
-    },
-    KpiTile: {
-      props: ['label', 'value', 'hint', 'tone'],
-      setup: (p) => () =>
-        h('div', { 'data-kpi-tile': p.label, 'data-tone': p.tone }, [
-          h('span', p.label),
-          h('strong', p.value),
-          h('small', p.hint),
-        ]),
-    },
-    Segmented: {
-      props: ['modelValue', 'options', 'label'],
-      emits: ['update:modelValue'],
-      setup:
-        (p, { emit, attrs }) =>
-        () =>
-          h(
-            'div',
-            { ...attrs, role: 'radiogroup' },
-            p.options.map((opt) =>
-              h(
-                'button',
-                {
-                  type: 'button',
-                  role: 'radio',
-                  'aria-checked': String(opt.value === p.modelValue),
-                  'data-segment': opt.value,
-                  onClick: () => emit('update:modelValue', opt.value),
-                },
-                opt.label,
-              ),
-            ),
-          ),
-    },
-    StatusChip: {
-      props: ['label', 'tone'],
-      setup: (p) => () => h('span', { 'data-chip-tone': p.tone }, p.label),
-    },
+  ],
+  movimientos: [],
+  inspecciones: [check({ name: 'QA-2', status: 'Rejected' })],
+  clientes_afectados: [
+    { cliente_id: 'c1', cliente: 'Olga', cantidad: 2, fecha: '2026-12-12' },
+    { cliente_id: 'c1', cliente: 'Olga', cantidad: 1, fecha: '2026-12-16' },
+  ],
+  alerta_retiro: {
+    nivel_riesgo: 'alto',
+    requiere_retiro: true,
+    inspecciones_rechazadas: 1,
+    unidades_en_stock: 9,
+    unidades_entregadas: 3,
+  },
+}
+
+let app
+let root
+let router
+const all = (css) => [...document.querySelectorAll(css)]
+const one = (css) => document.querySelector(css)
+const words = () => document.body.textContent
+async function flush() {
+  for (let i = 0; i < 6; i += 1) {
+    await nextTick()
+    await new Promise((resolve) => setTimeout(resolve))
   }
+}
+const there = (css) => vi.waitFor(() => expect(one(css)).not.toBeNull())
+const press = async (css) => {
+  await there(css)
+  one(css).click()
+  await flush()
+}
+async function open(
+  path = '/',
+  uses = ['lots', 'serials', 'quality', 'makes'],
+) {
+  shellBoot.value = { uses }
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: { render: () => null } },
+      {
+        path: '/inventario',
+        name: 'Inventario',
+        component: { render: () => null },
+      },
+      { path: '/doc/:rest(.*)*', component: { render: () => null } },
+    ],
+  })
+  await router.push(path)
+  app = createApp({ render: () => h(CalidadLotes) })
+  app.config.globalProperties.__ = globalThis.__
+  app.use(router).mount(root)
+  await flush()
+}
+
+beforeEach(() => {
+  Object.assign(state, {
+    calls: [],
+    toasts: [],
+    answers: {
+      listar_inspecciones_calidad: CHECKS,
+      radar_caducidad_fefo: structuredClone(RADAR),
+      rastrear_lote_o_serie: TRACE,
+      get_value: { item_name: 'Jamón serrano' },
+    },
+  })
+  root = document.createElement('div')
+  document.body.appendChild(root)
+})
+afterEach(() => {
+  app?.unmount()
+  document.body.innerHTML = ''
+  shellBoot.value = null
 })
 
-import CalidadLotes from '@/pages/CalidadLotes.vue'
+describe('a shop without lots', () => {
+  it('sees its inspections only: no expiry, no lot to follow, no read of either', async () => {
+    await open('/', ['quality'])
+    expect(all('[data-inspection-row]')).toHaveLength(2)
+    expect(one('[data-calidad-tabs]')).toBeNull()
+    expect(words()).not.toContain('Follow a lot or serial')
+    expect(state.calls.map(([name]) => name)).toEqual([
+      'listar_inspecciones_calidad',
+    ])
+    expect(scanClaim()).toBeNull()
+    await press('[data-open-draft]')
+    await there('[data-submit-draft]')
+    expect(one('[data-link="Batch"]')).toBeNull()
+    expect(one('[data-testid="etapa-nueva-In Process"]')).toBeNull()
+  })
+})
 
-const flush = async () => {
-  for (let i = 0; i < 8; i += 1) {
-    await Promise.resolve()
-    await nextTick()
-  }
-}
-
-function sampleListResponse(extra = {}) {
-  return {
-    can_create: true,
-    kpis: {
-      total: 4,
-      aprobadas: 3,
-      rechazadas: 1,
-      borradores: 1,
-      tasa_aprobacion: 75,
-      lotes_con_alertas: 1,
-      lotes_alerta_codigos: ['LOTE-2026-01'],
-    },
-    inspecciones: [
-      {
-        name: 'MAT-QA-2026-0001',
-        item_code: 'SALSA-500',
-        item_name: 'Salsa Artesanal 500ml',
-        inspection_type: 'Incoming',
-        inspection_type_label: 'Entrada',
-        reference_type: 'Purchase Receipt',
-        reference_name: 'PR-2026-010',
-        batch_no: 'LOTE-2026-01',
-        item_serial_no: '',
-        status: 'Rejected',
-        status_label: 'Rechazada',
-        docstatus: 0,
-        es_borrador: true,
-        report_date: '2026-12-19',
-        remarks: 'Sello defectuoso',
-      },
-      {
-        name: 'MAT-QA-2026-0002',
-        item_code: 'CAFE-1KG',
-        item_name: 'Café Molido 1kg',
-        inspection_type: 'Outgoing',
-        inspection_type_label: 'Salida',
-        reference_type: 'Delivery Note',
-        reference_name: 'DN-2026-044',
-        batch_no: 'LOTE-2026-02',
-        item_serial_no: '',
-        status: 'Accepted',
-        status_label: 'Aprobada',
-        docstatus: 1,
-        es_borrador: false,
-        report_date: '2026-12-20',
-        remarks: '',
-      },
-    ],
-    ...extra,
-  }
-}
-
-function sampleTraceResponse(extra = {}) {
-  return {
-    found: true,
-    query: 'LOTE-2026-01',
-    tipo: 'batch',
-    codigo: 'LOTE-2026-01',
-    resumen: {
-      codigo: 'LOTE-2026-01',
-      tipo: 'batch',
-      item_code: 'SALSA-500',
-      item_name: 'Salsa Artesanal 500ml',
-      batch_no: 'LOTE-2026-01',
-      serial_no: '',
-      fecha_fabricacion: '2026-12-01',
-      fecha_caducidad: '2027-06-01',
-      unidades_en_stock: 40,
-    },
-    origen: [
-      {
-        voucher_type: 'Purchase Receipt',
-        voucher_no: 'PR-2026-010',
-        fecha: '2026-12-02',
-        proveedor: 'Productores del Valle',
-        bodega: 'Recepción - M',
-        cantidad: 100,
-      },
-    ],
-    movimientos: [
-      {
-        voucher_type: 'Stock Entry',
-        voucher_no: 'STE-2026-022',
-        fecha: '2026-12-04',
-        proposito: 'Manufacture',
-        orden_produccion: 'MFG-WO-2026-007',
-        bodega: 'Planta - M',
-        cantidad: 100,
-        direccion: 'entrada',
-      },
-    ],
-    inspecciones: [
-      {
-        name: 'MAT-QA-2026-0001',
-        inspection_type_label: 'Salida',
-        status: 'Rejected',
-        status_label: 'Rechazada',
-        report_date: '2026-12-09',
-        reference_name: 'DN-2026-044',
-        remarks: 'Sello defectuoso',
-      },
-    ],
-    clientes_afectados: [
-      {
-        voucher_type: 'Delivery Note',
-        voucher_no: 'DN-2026-044',
-        fecha: '2026-12-06',
-        cliente: 'Supermercado La Estrella',
-        bodega: 'Planta - M',
-        cantidad: 35,
-      },
-    ],
-    alerta_retiro: {
-      clientes_unicos: 1,
-      unidades_entregadas: 35,
-      unidades_en_stock: 40,
-      inspecciones_rechazadas: 1,
-      requiere_retiro: true,
-      nivel_riesgo: 'alto',
-    },
-    ...extra,
-  }
-}
-
-describe('CalidadLotes page', () => {
-  let root
-  let app
-
-  beforeEach(() => {
-    state.call.mockReset()
-    root = document.createElement('div')
-    document.body.appendChild(root)
+describe('expiry', () => {
+  it('leads with what is at risk and lists the first to expire first', async () => {
+    await open()
+    expect(one('[data-fefo-answer]').textContent).toContain('$420')
+    expect(all('[data-fefo-row]').map((el) => el.textContent)[0]).toContain(
+      '2 days ago',
+    )
+    await press('[data-chip="30d"]')
+    expect(all('[data-fefo-row]')).toHaveLength(1)
+    expect(one('[data-fefo-answer]').textContent).toContain('$120')
   })
 
-  afterEach(() => {
-    app?.unmount()
-    root?.remove()
+  it('shows pieces, never $0, to who the server keeps the cost from', async () => {
+    const { value_at_risk: _value, ...bare } = lot()
+    state.answers.radar_caducidad_fefo = { ...RADAR, kpis: {}, lotes: [bare] }
+    await open()
+    expect(one('[data-fefo-answer]').textContent).toContain('6 pzas')
+    expect(words()).not.toContain('$')
   })
 
-  async function mountPage() {
-    app = createApp({ render: () => h(CalidadLotes) })
-    app.mount(root)
-    await flush()
-  }
-
-  it('renders KPIs, filter chips starting with Todas, and inspection rows', async () => {
-    state.call.mockResolvedValueOnce(sampleListResponse())
-    await mountPage()
-
-    expect(state.call).toHaveBeenCalledWith(
-      'doco.workspaces.calidad_lotes.listar_inspecciones_calidad',
-      { limit: 50 },
-    )
-    expect(root.querySelectorAll('[data-kpi-tile]').length).toBe(4)
-    expect(
-      root.querySelector('[data-status-chips] button').textContent.trim(),
-    ).toBe('Todas')
-    expect(
-      root.querySelector('[data-type-chips] button').textContent.trim(),
-    ).toBe('Todas')
-    expect(root.textContent).toContain('Salsa Artesanal 500ml')
-    expect(root.textContent).toContain('75%')
-  })
-
-  it('re-queries backend when status and type filter chips change', async () => {
-    state.call
-      .mockResolvedValueOnce(sampleListResponse())
-      .mockResolvedValueOnce(
-        sampleListResponse({
-          inspecciones: [sampleListResponse().inspecciones[0]],
-        }),
-      )
-
-    await mountPage()
-
-    root.querySelector('[data-status-chips] [data-chip="Rejected"]').click()
-    await flush()
-
-    expect(state.call).toHaveBeenLastCalledWith(
-      'doco.workspaces.calidad_lotes.listar_inspecciones_calidad',
-      { limit: 50, status: 'Rejected' },
-    )
-  })
-
-  it('opens draft inspection drawer and creates a draft inspection', async () => {
-    state.call
-      .mockResolvedValueOnce(sampleListResponse())
-      .mockResolvedValueOnce({
-        name: 'MAT-QA-2026-0009',
-        docstatus: 0,
-        item_code: 'CAFE-1KG',
-        status: 'Rejected',
-        status_label: 'Rechazada',
-      })
-      .mockResolvedValueOnce(sampleListResponse())
-
-    await mountPage()
-
-    root.querySelector('[data-open-draft-modal]').click()
-    await flush()
-
-    const itemInput = root.querySelector('[data-draft-item]')
-    itemInput.value = 'CAFE-1KG'
-    itemInput.dispatchEvent(new Event('input'))
-
-    const statusSelect = root.querySelector('[data-draft-status]')
-    statusSelect.value = 'Rejected'
-    statusSelect.dispatchEvent(new Event('change'))
-
-    const batchInput = root.querySelector('[data-draft-batch]')
-    batchInput.value = 'LOTE-2026-01'
-    batchInput.dispatchEvent(new Event('input'))
-
-    const remarksInput = root.querySelector('[data-draft-remarks]')
-    remarksInput.value = 'Empaque dañado'
-    remarksInput.dispatchEvent(new Event('input'))
-    await flush()
-
-    root.querySelector('[data-submit-draft]').click()
-    await flush()
-
-    expect(state.call).toHaveBeenCalledWith(
-      'doco.workspaces.calidad_lotes.registrar_inspeccion_borrador',
+  it('sets a lot aside at the tap in the quarantine of the shop, and undoes it when refused', async () => {
+    await open()
+    await press('[data-fefo-row]')
+    await there('[data-submit-quarantine]')
+    state.answers.crear_borrador_cuarentena_lote = { name: 'MAT-STE-1' }
+    await press('[data-submit-quarantine]')
+    expect(state.calls.at(-1)).toEqual([
+      'crear_borrador_cuarentena_lote',
       {
-        item_code: 'CAFE-1KG',
-        inspection_type: 'Incoming',
-        reference_type: 'Purchase Receipt',
-        reference_name: '',
-        batch_no: 'LOTE-2026-01',
-        status: 'Rejected',
-        remarks: 'Empaque dañado',
+        item_code: 'YOG',
+        batch_no: 'L-8',
+        source_warehouse: 'Norte - MT',
+        quarantine_warehouse: 'Cuarentena - MT',
+        qty: 6,
+        company: 'Mi Tienda',
       },
+    ])
+    expect(all('[data-fefo-row]')[0].textContent).toContain(
+      'Set aside, in draft',
     )
-    expect(root.querySelector('[data-draft-success]').textContent).toContain(
-      'MAT-QA-2026-0009',
+
+    state.answers.crear_borrador_cuarentena_lote = () =>
+      Promise.reject({ messages: ['El lote ya salió.'] })
+    all('[data-fefo-row]')[1].click()
+    await flush()
+    await press('[data-submit-quarantine]')
+    await there('[data-quarantine-error]')
+    expect(one('[data-quarantine-error]').textContent).toContain(
+      'El lote ya salió.',
     )
+    expect(all('[data-fefo-row]')[1].textContent).toContain('In 3 days')
+  })
+})
+
+describe('following a lot', () => {
+  it('says what to do first, gives each customer one row, and Back returns to the list', async () => {
+    await open('/?vista=inspecciones')
+    await press('[data-trace-from-row="L-2"]')
+    await there('[data-recall-banner]')
+    expect(router.currentRoute.value.query.lote).toBe('L-2')
+    expect(one('[data-recall-banner]').textContent).toContain(
+      'Take it back: 1 customer has it',
+    )
+    expect(all('[data-stage-clientes] li')).toHaveLength(1)
+    expect(one('[data-stage-clientes] li').textContent).toContain('3 pzas')
+    expect(all('[data-recall-timeline] li')).toHaveLength(2)
+    router.back()
+    await vi.waitFor(() => expect(all('[data-inspection-row]')).toHaveLength(2))
   })
 
-  it('traces a batch end to end across all four recall stages', async () => {
-    state.call
-      .mockResolvedValueOnce(sampleListResponse())
-      .mockResolvedValueOnce(sampleTraceResponse())
-
-    await mountPage()
-
-    root.querySelector('[data-trace-from-row="LOTE-2026-01"]').click()
-    await flush()
-
-    expect(state.call).toHaveBeenLastCalledWith(
-      'doco.workspaces.calidad_lotes.rastrear_lote_o_serie',
-      { query: 'LOTE-2026-01' },
-    )
-    expect(root.querySelector('[data-recall-banner]').textContent).toContain(
-      'Alerta de retiro: 1 cliente(s) afectados',
-    )
-    expect(root.querySelector('[data-stage-origen]').textContent).toContain(
-      'Productores del Valle',
-    )
-    expect(
-      root.querySelector('[data-stage-movimientos]').textContent,
-    ).toContain('MFG-WO-2026-007')
-    expect(
-      root.querySelector('[data-stage-inspecciones]').textContent,
-    ).toContain('MAT-QA-2026-0001')
-    expect(root.querySelector('[data-stage-clientes]').textContent).toContain(
-      'Supermercado La Estrella',
-    )
+  it('takes a code read by the shell scanner', async () => {
+    await open()
+    scanClaim()('L-2')
+    await there('[data-recall-banner]')
+    expect(state.calls.at(-1)).toEqual([
+      'rastrear_lote_o_serie',
+      { query: 'L-2' },
+    ])
   })
 
-  it('shows clean Spanish error and empty state on invalid or missing trace', async () => {
-    state.call
-      .mockResolvedValueOnce(sampleListResponse())
-      .mockResolvedValueOnce({
-        found: false,
-        query: 'LOTE-X',
-        mensaje:
-          'No encontramos ningún lote o número de serie con el código LOTE-X.',
-      })
+  it('names the code it did not find', async () => {
+    state.answers.rastrear_lote_o_serie = { found: false, query: 'XX-1' }
+    await open('/?lote=XX-1')
+    await there('[data-trace-not-found]')
+    expect(one('[data-trace-not-found]').textContent).toContain('XX-1')
+  })
+})
 
-    await mountPage()
-    root.querySelector('[data-segment="rastreo"]').click()
-    await flush()
-
-    // Empty submit shows inline validation without hitting API.
-    root.querySelector('[data-trace-submit]').click()
-    await flush()
-    expect(root.querySelector('[data-trace-error]').textContent).toContain(
-      'Escribe un código de lote o número de serie',
-    )
-
-    const input = root.querySelector('[data-trace-input]')
-    input.value = 'LOTE-X'
+describe('a new inspection', () => {
+  const put = async (css, value) => {
+    const input = one(css)
+    input.value = value
     input.dispatchEvent(new Event('input'))
     await flush()
+  }
 
-    root.querySelector('[data-trace-submit]').click()
-    await flush()
-
-    expect(root.querySelector('[data-trace-not-found]').textContent).toContain(
-      'No encontramos ningún lote o número de serie con el código LOTE-X.',
+  it('asks for the document, which the server needs, before it can be saved', async () => {
+    await open('/?vista=inspecciones')
+    await press('[data-open-draft]')
+    await there('[data-submit-draft]')
+    expect(one('[data-submit-draft]').textContent).toContain(
+      'Choose the product',
     )
+    await put('[data-link="Item"]', 'JAM')
+    expect(one('[data-submit-draft]').textContent).toContain(
+      'Choose the document',
+    )
+    expect(one('[data-submit-draft]').disabled).toBe(true)
+    // The stage brings its own document.
+    await press('[data-testid="etapa-nueva-Outgoing"]')
+    expect(one('[data-link="Delivery Note"]')).not.toBeNull()
   })
 
-  it('switches to Caducidad FEFO tab and loads FEFO expiry radar', async () => {
-    state.call
-      .mockResolvedValueOnce(sampleListResponse())
-      .mockResolvedValueOnce({
-        as_of_date: '2026-12-21',
-        horizon_days: 90,
-        company: 'Muelle Demo',
-        currency: '',
-        can_quarantine: true,
-        warehouses: [],
-        quarantine_warehouses: [],
-        kpis: {
-          total_batches: 1,
-          total_qty: 12,
-          total_value_at_risk: 600,
-          vencidos: 1,
-          vencidos_valor: 600,
-          en_30d: 0,
-          en_30d_valor: 0,
-          en_60d: 0,
-          en_60d_valor: 0,
-          en_90d: 0,
-          en_90d_valor: 0,
-        },
-        lotes: [
-          {
-            batch_no: 'LOTE-FEFO-1',
-            item_code: 'SALSA-500',
-            item_name: 'Salsa Artesanal 500ml',
-            warehouse: 'Bodega - M',
-            stock_uom: 'pza',
-            expiry_date: '2026-12-19',
-            days_to_expiry: -2,
-            bucket: 'vencidos',
-            bucket_label: 'Vencidos',
-            qty: 12,
-            valuation_rate: 50,
-            value_at_risk: 600,
-            is_expired: true,
-          },
-        ],
-      })
-
-    await mountPage()
-
-    root.querySelector('[data-segment="fefo"]').click()
+  it('is the first row at the tap, by its name, and leaves when refused', async () => {
+    await open('/?vista=inspecciones')
+    await press('[data-open-draft]')
+    await there('[data-submit-draft]')
+    await put('[data-link="Item"]', 'JAM')
+    await put('[data-link="Purchase Receipt"]', 'PRE-1')
+    let refuse
+    state.answers.registrar_inspeccion_borrador = () =>
+      new Promise((_, reject) => (refuse = reject))
+    await press('[data-submit-draft]')
+    expect(state.calls.at(-1)[1]).toMatchObject({
+      item_code: 'JAM',
+      reference_type: 'Purchase Receipt',
+      reference_name: 'PRE-1',
+      status: 'Accepted',
+    })
+    expect(all('[data-inspection-row]')).toHaveLength(3)
+    expect(one('[data-inspection-row]').textContent).toContain('Jamón serrano')
+    refuse({ messages: ['Ese producto no está en la recepción.'] })
     await flush()
-
-    expect(state.call).toHaveBeenLastCalledWith(
-      'doco.workspaces.inventario_profundidad.radar_caducidad_fefo',
-      { warehouse: '', horizon_days: 90, company: '' },
-    )
-    expect(root.querySelector('[data-fefo-radar-panel]').textContent).toContain(
-      'LOTE-FEFO-1',
-    )
+    await there('[data-draft-error]')
+    expect(all('[data-inspection-row]')).toHaveLength(2)
+    expect(one('[data-link="Purchase Receipt"]').value).toBe('PRE-1')
   })
 })

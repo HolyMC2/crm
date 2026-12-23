@@ -198,7 +198,7 @@ describe('Inventario hub', () => {
       ...root.querySelectorAll('[data-testid="documentos-hub-row"]'),
     ]
     const valuacion = rows.find((el) =>
-      el.textContent.includes('Valuación y costos'),
+      el.textContent.includes('Inventory value'),
     )
     const piso = rows.find((el) =>
       el.textContent.includes('Piso de producción'),

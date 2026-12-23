@@ -2,6 +2,16 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — Inventario › Valor and Calidad are worked from the row (lane pulir-inventario-profundo; not deployed)
+
+- **Why:** on a phone the first still product sat two screens down, under tabs, filters, four tiles and a chart, and a shop with 2,000 products drew 69,000 nodes. A transfer defaulted to the first warehouse of the alphabet, the reorder form opened at 0 over the saved level, a queue row with a draft offered to make another one, and every inspection without a document was refused by ERPNext although the form called it optional.
+- **Valor** (`/inventario/valuacion`): «Quieto» leads with the money that stands still and how old it is, then the products, forty at a time; a tap on one moves it, clears it or stops ordering it. «Surtir» prepares an order or a transfer from its row and opens the draft it already has. «Flete» ticks receipts and shows each product's new cost before it is posted.
+- **Calidad** (`/inventario/calidad`): expiry and inspections; the search follows any lot or serial (`?lote=`, the shell's scanner too) and says first what to do about it. An inspection picks or scans its product and asks for its document.
+- **A shop without lots** sees neither expiry nor the lot search. The boot says what the shop works with (`uses`: `crm.api.shop_uses`, read from its records, kept ten minutes) and the search and the Inventario hub follow it; when it cannot be read nothing is hidden.
+- **Writes** answer at the tap and undo themselves with the server's reason. A cost the server keeps from someone is missing, never $0.
+- **Needs** doco lane pulir-inventario-profundo-doco for the draft's name on a queue row and the lighter aging answer; the pages read the older answers too.
+- **Migration:** none. **Rollback:** revert.
+
 ## 2026-12-22 — A price says which list it belongs to, and a user's last sign-in reads as a date (lane fichas-detalle; not deployed)
 
 - **Why:** the last look at the records of lane fichas-resto. An Item Price showed product, currency and amount and never whether it was the counter's price or the supplier's; «Último ingreso» read `2026-12-07 02:55:15.193121`.

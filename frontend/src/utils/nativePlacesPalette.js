@@ -5,6 +5,7 @@ import {
 } from '@/vendor/muelle-shell/contracts'
 import { hasApp } from '@/utils/crmCapabilities'
 import { FISCAL_MX_APP } from '@/utils/shellLayout'
+import { shopUses } from '@/utils/shopUses'
 
 /** Whether this user can open owner/admin business configuration screens. */
 export function canManageBusiness(boot) {
@@ -151,6 +152,7 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     href: '/inventario/calidad',
     icon: 'lucide-shield-check',
     module: 'inventario',
+    uses: ['lots', 'serials', 'quality'],
     keywords:
       'calidad inspeccion lotes series trazabilidad caducidad vencimientos quality inspection batch',
   }),
@@ -374,6 +376,7 @@ export function nativePlaceAllowed(entry, boot) {
     }
   }
   if (entry.app && !hasApp(entry.app)) return false
+  if (entry.uses && !shopUses(boot, ...entry.uses)) return false
   if (entry.adminOnly && boot?.user?.is_admin !== true) return false
   if (entry.businessAdmin && !canManageBusiness(boot)) return false
   return true

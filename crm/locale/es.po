@@ -64179,3 +64179,1053 @@ msgstr "{0} permisos más"
 msgctxt "Proyectos"
 msgid "More actions"
 msgstr "Más acciones"
+
+#: frontend/src/pages/InventarioValuacion.vue
+msgctxt "Inventario"
+msgid "Inventory value"
+msgstr "Valor del inventario"
+
+#: frontend/src/pages/InventarioValuacion.vue
+msgctxt "Inventario"
+msgid "Back to Inventory"
+msgstr "Volver a Inventario"
+
+#: frontend/src/pages/InventarioValuacion.vue
+msgctxt "Inventario"
+msgid "Still"
+msgstr "Quieto"
+
+#: frontend/src/pages/InventarioValuacion.vue
+msgctxt "Inventario"
+msgid "To prepare"
+msgstr "Por surtir"
+
+#: frontend/src/pages/InventarioValuacion.vue
+msgctxt "Inventario"
+msgid "Freight"
+msgstr "Flete"
+
+#: frontend/src/pages/InventarioValuacion.vue
+msgctxt "Inventario"
+msgid "Try again in a moment."
+msgstr "Intenta de nuevo en un momento."
+
+#: frontend/src/pages/CalidadLotes.vue
+msgctxt "Inventario"
+msgid "Quality"
+msgstr "Calidad"
+
+#: frontend/src/pages/CalidadLotes.vue
+msgctxt "Inventario"
+msgid "Follow a lot or serial"
+msgstr "Rastrear lote o serie"
+
+#: frontend/src/pages/CalidadLotes.vue
+msgctxt "Inventario"
+msgid "Rejected lots"
+msgstr "Lotes rechazados"
+
+#: frontend/src/pages/CalidadLotes.vue
+msgctxt "Inventario"
+msgid "Stop following {0}"
+msgstr "Dejar de rastrear {0}"
+
+#: frontend/src/pages/CalidadLotes.vue
+msgctxt "Inventario"
+msgid "New inspection"
+msgstr "Nueva inspección"
+
+#: frontend/src/pages/CalidadLotes.vue
+msgctxt "Inventario"
+msgid "Expiry"
+msgstr "Caducidad"
+
+#: frontend/src/pages/CalidadLotes.vue
+msgctxt "Inventario"
+msgid "Inspections"
+msgstr "Inspecciones"
+
+#: frontend/src/pages/DocumentosHub.vue
+msgctxt "Inventario"
+msgid "What stands still, to prepare and freight"
+msgstr "Lo quieto, lo que hay que surtir y el flete"
+
+#: frontend/src/pages/DocumentosHub.vue
+msgctxt "Inventario"
+msgid "Expiry, inspections and lots"
+msgstr "Caducidad, inspecciones y lotes"
+
+#: frontend/src/components/inventario/profundo.js
+msgctxt "Inventario"
+msgid "Code"
+msgstr "Código"
+
+#: frontend/src/components/inventario/profundo.js
+msgctxt "Inventario"
+msgid "Still pieces"
+msgstr "Piezas quietas"
+
+#: frontend/src/components/inventario/profundo.js
+msgctxt "Inventario"
+msgid "Days without moving"
+msgstr "Días sin moverse"
+
+#: frontend/src/components/inventario/profundo.js
+msgctxt "Inventario"
+msgid "Money tied up"
+msgstr "Dinero detenido"
+
+#: frontend/src/components/inventario/profundo.js
+msgctxt "Inventario"
+msgid "Last movement"
+msgstr "Último movimiento"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "On arrival"
+msgstr "Al llegar"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "While making it"
+msgstr "Al fabricarlo"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "On its way out"
+msgstr "Al salir"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Purchase receipt"
+msgstr "Recepción de compra"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Purchase bill"
+msgstr "Factura de compra"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Stock movement"
+msgstr "Movimiento de inventario"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Job card"
+msgstr "Tarjeta de trabajo"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Delivery"
+msgstr "Nota de entrega"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Sale"
+msgstr "Venta"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Moved between stores"
+msgstr "Se movió de tienda"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Taken out"
+msgstr "Salió"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Put in"
+msgstr "Entró"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Sent to be made"
+msgstr "Se mandó a producción"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Used to make"
+msgstr "Se usó para fabricar"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Made"
+msgstr "Se fabricó"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Repacked"
+msgstr "Se reempacó"
+
+#: frontend/src/components/inventario/calidad.js
+msgctxt "Inventario"
+msgid "Counted"
+msgstr "Se contó"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Remove filter {0}"
+msgstr "Quitar filtro {0}"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "{0} days"
+msgstr "{0} días"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Still for more than"
+msgstr "Quieto más de"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Download the list"
+msgstr "Descargar la lista"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "This is not in your access"
+msgstr "No tienes acceso a esto"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "The inventory did not load"
+msgstr "No cargó el inventario"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Adding up the inventory…"
+msgstr "Sumando el inventario…"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "No still product by that name"
+msgstr "Nada quieto con ese nombre"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Everything here is moving"
+msgstr "Todo se está moviendo"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Nothing has been still for more than {0} days."
+msgstr "Nada lleva más de {0} días quieto."
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Clear the search"
+msgstr "Limpiar la búsqueda"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Show {0} more of {1}"
+msgstr "Ver {0} más de {1}"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "0 to 30 days"
+msgstr "0 a 30 días"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "31 to 60 days"
+msgstr "31 a 60 días"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "61 to 90 days"
+msgstr "61 a 90 días"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "More than 90 days"
+msgstr "Más de 90 días"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "still for more than {0} days, of {1}"
+msgstr "quietas más de {0} días, de {1}"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "still for more than {0} days, {1} of {2}"
+msgstr "quietos más de {0} días, {1} de {2}"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Slow, more than 60 days"
+msgstr "Lento, más de 60 días"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Average age"
+msgstr "Edad promedio"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "Products in stock"
+msgstr "Productos con existencia"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "No cost"
+msgstr "Sin costo"
+
+#: frontend/src/components/inventario/QuietoLista.vue
+msgctxt "Inventario"
+msgid "still-inventory"
+msgstr "inventario-quieto"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "What to do with it"
+msgstr "Qué hacer con él"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Send to"
+msgstr "Mandar a"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Choose the store"
+msgstr "Elige la tienda"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "There is no other store to send it to."
+msgstr "No hay otra tienda a donde mandarlo."
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "How many, of {0}"
+msgstr "Cuántas, de {0}"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Discount"
+msgstr "Descuento"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Another discount, %"
+msgstr "Otro descuento, %"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "You lose {0} on each one: it cost {1}."
+msgstr "Pierdes {0} en cada una: costó {1}."
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "You make {0} on each one: it cost {1}."
+msgstr "Ganas {0} en cada una: costó {1}."
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "This product has no selling price yet."
+msgstr "Este producto aún no tiene precio de venta."
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Ask whoever sets the prices to save the clearance."
+msgstr "Pide a quien pone los precios que guarde la liquidación."
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Order below"
+msgstr "Pedir al bajar de"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Pieces to order"
+msgstr "Cuántas pedir"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "How many?"
+msgstr "¿Cuántas?"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Move"
+msgstr "Mover"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Clear"
+msgstr "Liquidar"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Reorder"
+msgstr "Reorden"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "{0} days still in {1}"
+msgstr "{0} días quieto en {1}"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "There are only {0}."
+msgstr "Solo hay {0}."
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "The price did not load."
+msgstr "No cargó el precio."
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "The saved levels did not load."
+msgstr "No cargaron los niveles guardados."
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Save the transfer as a draft"
+msgstr "Guardar traslado en borrador"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Choose where it goes"
+msgstr "Elige a dónde va"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Save the clearance, switched off"
+msgstr "Guardar liquidación, apagada"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Save the reorder level"
+msgstr "Guardar nivel de reorden"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Stop ordering it"
+msgstr "Dejar de pedirlo"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Transfer in draft"
+msgstr "Traslado en borrador"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Clearance saved"
+msgstr "Liquidación guardada"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Level saved"
+msgstr "Nivel guardado"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "No longer ordered"
+msgstr "Ya no se pide"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "Open"
+msgstr "Abrir"
+
+#: frontend/src/components/inventario/QuietoSheet.vue
+msgctxt "Inventario"
+msgid "It was not saved."
+msgstr "No se guardó."
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Search a customer, store or number"
+msgstr "Buscar cliente, tienda o folio"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "The queue did not load"
+msgstr "No cargó lo que hay que surtir"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Looking for what to prepare…"
+msgstr "Buscando qué surtir…"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "What to prepare"
+msgstr "Qué surtir"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Nothing here with that"
+msgstr "Nada aquí con eso"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Nothing left to prepare"
+msgstr "No queda nada por surtir"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "See everything"
+msgstr "Ver todo"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Open draft"
+msgstr "Abrir borrador"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "In draft"
+msgstr "En borrador"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Prepare"
+msgstr "Preparar"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Leaves the transfer in draft"
+msgstr "Deja el traslado en borrador"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Leaves the delivery in draft"
+msgstr "Deja la entrega en borrador"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "To {0}"
+msgstr "Para {0}"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Was for {0}"
+msgstr "Era para {0}"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "For {0}"
+msgstr "Para {0}"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "{0} products"
+msgstr "{0} productos"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Late"
+msgstr "Atrasados"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Partly out"
+msgstr "Salió una parte"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Delivery in draft"
+msgstr "Entrega en borrador"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Search a supplier or receipt"
+msgstr "Buscar proveedor o recepción"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "The receipts did not load"
+msgstr "No cargaron las recepciones"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Looking for your receipts…"
+msgstr "Buscando tus recepciones…"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "No receipt by that name"
+msgstr "Ninguna recepción con ese nombre"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Nothing received yet"
+msgstr "Aún no has recibido nada"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Confirm a purchase receipt to add its freight."
+msgstr "Confirma una recepción de compra para sumarle su flete."
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Share a cost over {0}"
+msgstr "Repartir gasto entre {0}"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Freight and other costs"
+msgstr "Flete y otros gastos"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "What for"
+msgstr "Concepto"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Amount"
+msgstr "Monto"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Expense account"
+msgstr "Cuenta de gasto"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Remove {0}"
+msgstr "Quitar {0}"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "By what it cost"
+msgstr "Por lo que costó"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "By pieces"
+msgstr "Por piezas"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "How to share it"
+msgstr "Cómo repartirlo"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "The goods go from {0} to {1}."
+msgstr "La mercancía pasa de {0} a {1}."
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "{0}, {1} more"
+msgstr "{0}, {1} más"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Show {0} more products"
+msgstr "Ver {0} productos más"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "You can see how it would be shared. Whoever runs the inventory or the accounts saves it."
+msgstr "Puedes ver cómo se repartiría. Lo guarda quien lleva el inventario o la contabilidad."
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Add {0} to the cost"
+msgstr "Sumar {0} al costo"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Write the amount"
+msgstr "Escribe el monto"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Customs"
+msgstr "Aduana"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Insurance"
+msgstr "Seguro"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Handling"
+msgstr "Maniobras"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "1 product"
+msgstr "1 producto"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "{0} added to the cost"
+msgstr "Se sumaron {0} al costo"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "The lots did not load"
+msgstr "No cargaron los lotes"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "Looking at your lots…"
+msgstr "Revisando tus lotes…"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "No lot is about to expire"
+msgstr "Ningún lote está por caducar"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "Nothing expires in the next 90 days."
+msgstr "Nada caduca en los próximos 90 días."
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "When it expires"
+msgstr "Cuándo caduca"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "No lot here with that"
+msgstr "Ningún lote aquí con eso"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "See where it went"
+msgstr "Ver a dónde fue"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "Set it aside in"
+msgstr "Apartarlo en"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "Expired"
+msgstr "Caducados"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "30 days"
+msgstr "30 días"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "60 days"
+msgstr "60 días"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "90 days"
+msgstr "90 días"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "at risk in {0} lots"
+msgstr "en riesgo en {0} lotes"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "already expired, in {0} lots"
+msgstr "ya caducado, en {0} lotes"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "about to expire, in {0} lots"
+msgstr "por caducar, en {0} lotes"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "in {0}"
+msgstr "en {0}"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "with no store"
+msgstr "sin tienda"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "lot {0}"
+msgstr "lote {0}"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "Expired yesterday"
+msgstr "Caducó ayer"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "Expires today"
+msgstr "Caduca hoy"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "Expires tomorrow"
+msgstr "Caduca mañana"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "In {0} days"
+msgstr "En {0} días"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "expires {0}"
+msgstr "caduca {0}"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "Set aside, in draft"
+msgstr "Apartado, en borrador"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "The inspections did not load"
+msgstr "No cargaron las inspecciones"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "Looking for the inspections…"
+msgstr "Buscando las inspecciones…"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "Nothing inspected yet"
+msgstr "Aún no hay inspecciones"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "Record how something arrived, was made or left, and it stays on its lot."
+msgstr "Anota cómo llegó, se hizo o salió algo, y queda en su lote."
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "Result"
+msgstr "Resultado"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "Stage"
+msgstr "Etapa"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "No inspection here with that"
+msgstr "Ninguna inspección aquí con eso"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "Rejected"
+msgstr "Rechazada"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "Draft"
+msgstr "Borrador"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "Follow lot {0}"
+msgstr "Rastrear lote {0}"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "Drafts"
+msgstr "Borradores"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "Approved"
+msgstr "Aprobada"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "{0} of {1} inspections passed"
+msgstr "Pasó el {0} de {1} inspecciones"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "Scan the product"
+msgstr "Escanear el producto"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "What is wrong with it"
+msgstr "Qué tiene mal"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "Notes"
+msgstr "Notas"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "When it was checked"
+msgstr "Cuándo se revisó"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "Against which document"
+msgstr "Contra qué documento"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "Its number"
+msgstr "Su folio"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "Lot, if it has one"
+msgstr "Lote, si tiene"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "Save as a draft"
+msgstr "Guardar en borrador"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "Choose the product"
+msgstr "Elige el producto"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "Choose the document"
+msgstr "Elige el documento"
+
+#: frontend/src/components/inventario/InspeccionSheet.vue
+msgctxt "Inventario"
+msgid "Inspection in draft"
+msgstr "Inspección en borrador"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "It could not be followed"
+msgstr "No se pudo rastrear"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "Following the lot…"
+msgstr "Rastreando el lote…"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "No lot or serial «{0}»"
+msgstr "No hay lote ni serie «{0}»"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "Check the label: it has to be the whole code."
+msgstr "Revisa la etiqueta: tiene que ser el código completo."
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "Inspect it"
+msgstr "Inspeccionarlo"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "Who has it"
+msgstr "Quién lo tiene"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "Counter sale"
+msgstr "Venta de mostrador"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "How it got here"
+msgstr "Cómo llegó aquí"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "Take it back: 1 customer has it"
+msgstr "Retíralo: lo tiene 1 cliente"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "Take it back: {0} customers have it"
+msgstr "Retíralo: lo tienen {0} clientes"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "Rejected, and still in your stores"
+msgstr "Rechazado, y sigue en tus tiendas"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "Nothing wrong with it"
+msgstr "Sin problemas"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "{0} in stock"
+msgstr "{0} en existencia"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "{0} delivered"
+msgstr "{0} entregadas"
+
+#: frontend/src/components/inventario/RastroLote.vue
+msgctxt "Inventario"
+msgid "Where it came from"
+msgstr "De dónde vino"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "All rejected"
+msgstr "Rechazadas"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "All approved"
+msgstr "Aprobadas"
+
+#: frontend/src/components/inventario/CampoRegistro.vue
+msgctxt "Inventario"
+msgid "Choose"
+msgstr "Elegir"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "All of them"
+msgstr "Todas"
+
+#: frontend/src/components/inventario/InspeccionesLista.vue
+msgctxt "Inventario"
+msgid "serial {0}"
+msgstr "serie {0}"
+
+#: frontend/src/components/inventario/GastosCompra.vue
+msgctxt "Inventario"
+msgid "Add its freight"
+msgstr "Sumarle su flete"
+
+#: frontend/src/components/inventario/CaducidadLista.vue
+msgctxt "Inventario"
+msgid "{0} days ago"
+msgstr "Hace {0} días"
+
+#: frontend/src/components/inventario/SurtirCola.vue
+msgctxt "Inventario"
+msgid "Open the draft {0}"
+msgstr "Abrir el borrador {0}"
+
+#: frontend/src/pages/InventarioValuacion.vue
+msgctxt "Inventario"
+msgid "Fulfil"
+msgstr "Surtir"

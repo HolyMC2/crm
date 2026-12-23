@@ -454,6 +454,22 @@ describe('nativePlacesPalette', () => {
     }
   })
 
+  it('offers Calidad only to a shop with lots, serials or inspections', () => {
+    const entry = NATIVE_PALETTE_PLACES.find(
+      (place) => place.id === 'inventario.calidad',
+    )
+    const boot = (uses) => ({
+      modules: { inventario: { enabled: true } },
+      ...(uses ? { uses } : {}),
+    })
+    expect(nativePlaceAllowed(entry, boot([]))).toBe(false)
+    expect(nativePlaceAllowed(entry, boot(['makes']))).toBe(false)
+    for (const trait of ['lots', 'serials', 'quality'])
+      expect(nativePlaceAllowed(entry, boot([trait]))).toBe(true)
+    // A boot kept from before the server said it hides nothing.
+    expect(nativePlaceAllowed(entry, boot())).toBe(true)
+  })
+
   it('offers Contador only where its app is installed', () => {
     const found = () =>
       searchNativePlaces('diot', fullOwnerBoot()).map((item) => item.title)
