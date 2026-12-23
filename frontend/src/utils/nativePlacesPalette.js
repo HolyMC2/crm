@@ -134,6 +134,7 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     href: '/compras/comparar',
     icon: 'lucide-git-compare-arrows',
     module: 'compras',
+    uses: ['quotes'],
     keywords:
       'comparar cotizaciones proveedores rfq cotejo 3 vias orden compra factura recepcion',
   }),
@@ -198,6 +199,7 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     href: '/manufactura/piso',
     icon: 'lucide-factory',
     module: 'inventario',
+    uses: ['makes'],
     keywords:
       'manufactura produccion piso ordenes trabajo fabricacion bom taller planta manufacturing',
   }),

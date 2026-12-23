@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — The shop floor and the quotes work in the hand and with bad supplier data (lane pulir-manufactura-comparar; not deployed)
+
+- **Why:** the first order to make sat under a filter, four tiles and three tabs; every table scrolled sideways on a phone. A quote in dollars won by its bare number, a missing price read as $0 and nothing said that a cheap total covered 2 of 5 products.
+- **Piso de producción** (`/manufactura/piso`): what to make now, the started orders with their material first; a tap on one counts the pieces between a minus and a plus and the order moves at once. «Falta» asks for all the missing material, «Calcular» answers how many can be made as the recipe or the amount change, «Rinde» shows yield, waste and time per piece.
+- **Cotizaciones** (`/compras/comparar`): each supplier with how much of the request it covers, what came without a price and where it is cheapest; every product with its prices per piece in the shop's currency and what the supplier wrote under it, as a table at a desk. The order in draft is made from the whole quote, which its sheet shows line by line. «Cotejar» and «Proveedores» are lists with their detail in a sheet; a supplier nobody measured is not a D, and agreements show only where there are some.
+- **Who sees them:** the search and the Inventario hub offer the shop floor to a shop with recipes or work orders and the comparison to one with requests or quotes (`crm.api.shop_uses`). The addresses still open.
+- **Needs** doco lane pulir-inventario-profundo-doco for ranking in the shop's currency; the page reads the older answer too.
+- **Migration:** none. **Rollback:** revert.
+
 ## 2026-12-22 — Inventario › Valor and Calidad are worked from the row (lane pulir-inventario-profundo; not deployed)
 
 - **Why:** on a phone the first still product sat two screens down, under tabs, filters, four tiles and a chart, and a shop with 2,000 products drew 69,000 nodes. A transfer defaulted to the first warehouse of the alphabet, the reorder form opened at 0 over the saved level, a queue row with a draft offered to make another one, and every inspection without a document was refused by ERPNext although the form called it optional.

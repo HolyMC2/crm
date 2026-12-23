@@ -205,6 +205,18 @@ describe('a shop without lots', () => {
   })
 })
 
+describe('a refusal the server gives without a sentence', () => {
+  it('says who to ask, and does not offer to try again', async () => {
+    state.answers.radar_caducidad_fefo = () =>
+      Promise.reject({ httpStatus: 403, exc_type: 'PermissionError' })
+    await open()
+    const pane = one('[data-pane-state="denied"]').textContent
+    expect(pane).toContain('Ask whoever runs the business for access.')
+    expect(words()).not.toContain('Try again')
+    expect(words()).not.toContain('Retry')
+  })
+})
+
 describe('expiry', () => {
   it('leads with what is at risk and lists the first to expire first', async () => {
     await open()

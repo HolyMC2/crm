@@ -477,6 +477,24 @@ describe('nativePlacesPalette', () => {
     expect(nativePlaceAllowed(entry, boot())).toBe(true)
   })
 
+  it('offers the shop floor to who makes things and the comparison to who asks for quotes', () => {
+    const allowed = (id, uses) =>
+      nativePlaceAllowed(
+        NATIVE_PALETTE_PLACES.find((place) => place.id === id),
+        {
+          modules: {
+            inventario: { enabled: true },
+            compras: { enabled: true },
+          },
+          uses,
+        },
+      )
+    expect(allowed('manufactura.piso', ['makes'])).toBe(true)
+    expect(allowed('manufactura.piso', ['quotes'])).toBe(false)
+    expect(allowed('compras.comparar', ['quotes'])).toBe(true)
+    expect(allowed('compras.comparar', [])).toBe(false)
+  })
+
   it('offers Contador only where its app is installed', () => {
     const found = () =>
       searchNativePlaces('diot', fullOwnerBoot()).map((item) => item.title)

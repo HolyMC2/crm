@@ -298,7 +298,8 @@ const groups = computed(() => {
         })
       if (
         group.key === 'inventario' &&
-        (readable.has('Work Order') || readable.has('Stock Entry'))
+        (readable.has('Work Order') || readable.has('Stock Entry')) &&
+        shopUses(shellBoot.value, 'makes')
       )
         items.push({
           key: 'manufactura-piso',

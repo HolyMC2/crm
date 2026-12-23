@@ -70742,3 +70742,918 @@ msgstr "Ver en el catálogo de cuentas"
 msgctxt "Contabilidad"
 msgid "Everyone"
 msgstr "Todos"
+
+#: frontend/src/pages/ManufacturaPiso.vue
+msgctxt "Produccion"
+msgid "Shop floor"
+msgstr "Piso de producción"
+
+#: frontend/src/pages/ManufacturaPiso.vue
+msgctxt "Produccion"
+msgid "The shop floor did not load"
+msgstr "No cargó el piso de producción"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/pages/ManufacturaPiso.vue
+msgctxt "Produccion"
+msgid "Looking for the open orders…"
+msgstr "Buscando las órdenes abiertas…"
+
+#: frontend/src/pages/ManufacturaPiso.vue
+msgctxt "Produccion"
+msgid "Make"
+msgstr "Hacer"
+
+#: frontend/src/pages/ManufacturaPiso.vue
+msgctxt "Produccion"
+msgid "Missing"
+msgstr "Falta"
+
+#: frontend/src/pages/ManufacturaPiso.vue
+msgctxt "Produccion"
+msgid "Work out"
+msgstr "Calcular"
+
+#: frontend/src/pages/ManufacturaPiso.vue
+msgctxt "Produccion"
+msgid "Yield"
+msgstr "Rinde"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Try again in a moment."
+msgstr "Intenta de nuevo en un momento."
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "One less"
+msgstr "Una menos"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "Came out right"
+msgstr "Salieron bien"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "There are only {0} left to make."
+msgstr "Solo faltan {0} por hacer."
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "One more"
+msgstr "Una más"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "All that is left, {0}"
+msgstr "Todo lo que falta, {0}"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "Went to waste"
+msgstr "Se fueron a merma"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "Ask whoever runs the inventory for access to record what you make."
+msgstr "Pide a quien lleva el inventario permiso para registrar lo que haces."
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "{0} of {1} in {2}"
+msgstr "{0} de {1} en {2}"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "no store"
+msgstr "sin tienda"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "Missing {0}"
+msgstr "Faltan {0}"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "See the order"
+msgstr "Ver la orden"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "Say how many came out"
+msgstr "Di cuántas salieron"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "Save {0}"
+msgstr "Guardar {0}"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "{0} to go"
+msgstr "faltan {0}"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "{0} saved as a draft for review"
+msgstr "{0} en borrador, por revisar"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "Recorded: {0}"
+msgstr "Registrado: {0}"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "It was not saved."
+msgstr "No se guardó."
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "The recipes did not load"
+msgstr "No cargaron las recetas"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Looking for your recipes…"
+msgstr "Buscando tus recetas…"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "No recipe yet"
+msgstr "Aún no hay recetas"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "A list of materials says what each product takes; with one, this works out the rest."
+msgstr "Una lista de materiales dice qué lleva cada producto; con ella, aquí sale lo demás."
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "What to make"
+msgstr "Qué hacer"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "How many"
+msgstr "Cuántas"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "With the material of"
+msgstr "Con el material de"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Every store"
+msgstr "Todas las tiendas"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "It could not be worked out"
+msgstr "No se pudo calcular"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Working it out…"
+msgstr "Calculando…"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Each costs {0}, the lot {1}."
+msgstr "Cada una cuesta {0}, el lote {1}."
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "This recipe uses itself somewhere inside; the count stops there. Fix the list of materials."
+msgstr "Esta receta se usa a sí misma en algún nivel; la cuenta para ahí. Corrige la lista de materiales."
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Materials"
+msgstr "Materiales"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Recipe"
+msgstr "Receta"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "What it takes"
+msgstr "Qué lleva"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Purchase request in draft"
+msgstr "Solicitud de compra en borrador"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Saving…"
+msgstr "Guardando…"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Ask for what is missing, about {0}"
+msgstr "Pedir lo que falta, unos {0}"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Ask for what is missing"
+msgstr "Pedir lo que falta"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "Uses itself"
+msgstr "Se usa a sí misma"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "There is material for the {0}."
+msgstr "Hay material para las {0}."
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "can be made today of {0}: {1} runs out first"
+msgstr "se pueden hacer hoy de {0}: primero se acaba {1}"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "can be made today of {0}"
+msgstr "se pueden hacer hoy de {0}"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "{0} of {1}"
+msgstr "{0} de {1}"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "{0} set aside"
+msgstr "apartado {0}"
+
+#: frontend/src/components/manufactura/CalcularLote.vue
+msgctxt "Produccion"
+msgid "{0} on order"
+msgstr "{0} en camino"
+
+#: frontend/src/components/manufactura/FaltanLista.vue
+msgctxt "Produccion"
+msgid "No material is missing"
+msgstr "No falta material"
+
+#: frontend/src/components/manufactura/FaltanLista.vue
+msgctxt "Produccion"
+msgid "What you have covers the orders that are open."
+msgstr "Lo que tienes alcanza para las órdenes abiertas."
+
+#: frontend/src/components/manufactura/FaltanLista.vue
+msgctxt "Produccion"
+msgid "for {0} orders"
+msgstr "para {0} órdenes"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "Search a product or order"
+msgstr "Buscar producto u orden"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "Which orders"
+msgstr "Qué órdenes"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "No order here with that"
+msgstr "Ninguna orden aquí con eso"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "Nothing finished yet"
+msgstr "Aún no hay terminadas"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "Nothing to make"
+msgstr "Nada por hacer"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "See what is left to make"
+msgstr "Ver lo que falta por hacer"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "Progress"
+msgstr "Avance"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "To make"
+msgstr "Por hacer"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "Started"
+msgstr "Empezadas"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "With its material"
+msgstr "Con su material"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "Missing material"
+msgstr "Falta material"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "Finished"
+msgstr "Terminadas"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "Was for {0}"
+msgstr "Era para {0}"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "For {0}"
+msgstr "Para {0}"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "finished"
+msgstr "terminada"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "{0} made today, the open orders are at {1}"
+msgstr "Hoy van {0}; las órdenes abiertas están al {1}"
+
+#: frontend/src/components/manufactura/RindeLista.vue
+msgctxt "Produccion"
+msgid "The yields did not load"
+msgstr "No cargó el rendimiento"
+
+#: frontend/src/components/manufactura/RindeLista.vue
+msgctxt "Produccion"
+msgid "Adding up what came out…"
+msgstr "Sumando lo que salió…"
+
+#: frontend/src/components/manufactura/RindeLista.vue
+msgctxt "Produccion"
+msgid "Nothing made to measure yet"
+msgstr "Aún no hay nada que medir"
+
+#: frontend/src/components/manufactura/RindeLista.vue
+msgctxt "Produccion"
+msgid "Record what comes out and its yield shows here."
+msgstr "Registra lo que sale y aquí verás cuánto rinde."
+
+#: frontend/src/components/manufactura/RindeLista.vue
+msgctxt "Produccion"
+msgid "{0} to waste, {1}"
+msgstr "{0} a merma, {1}"
+
+#: frontend/src/components/manufactura/RindeLista.vue
+msgctxt "Produccion"
+msgid "{0} min each"
+msgstr "{0} min cada una"
+
+#: frontend/src/components/manufactura/RindeLista.vue
+msgctxt "Produccion"
+msgid "came out right of {0} made"
+msgstr "salió bien de {0} hechas"
+
+#: frontend/src/components/manufactura/RindeLista.vue
+msgctxt "Produccion"
+msgid "{0} in all"
+msgstr "{0} en total"
+
+#: frontend/src/components/manufactura/OrdenesPiso.vue
+msgctxt "Produccion"
+msgid "order {0}"
+msgstr "orden {0}"
+
+#: frontend/src/components/manufactura/AvanceSheet.vue
+msgctxt "Produccion"
+msgid "Recorded: {0}, at {1} each"
+msgstr "Registrado: {0}, a {1} cada una"
+
+#: frontend/src/pages/ComprasComparar.vue
+msgctxt "Cotizaciones"
+msgid "Quotes"
+msgstr "Cotizaciones"
+
+#: frontend/src/pages/ComprasComparar.vue
+msgctxt "Cotizaciones"
+msgid "Purchases"
+msgstr "Compras"
+
+#: frontend/src/pages/ComprasComparar.vue
+msgctxt "Cotizaciones"
+msgid "Back to Purchases"
+msgstr "Volver a Compras"
+
+#: frontend/src/pages/ComprasComparar.vue
+msgctxt "Cotizaciones"
+msgid "Compare"
+msgstr "Comparar"
+
+#: frontend/src/pages/ComprasComparar.vue
+msgctxt "Cotizaciones"
+msgid "Match"
+msgstr "Cotejar"
+
+#: frontend/src/pages/ComprasComparar.vue
+msgctxt "Cotizaciones"
+msgid "Suppliers"
+msgstr "Proveedores"
+
+#: frontend/src/pages/ComprasComparar.vue
+msgctxt "Cotizaciones"
+msgid "Try again in a moment."
+msgstr "Intenta de nuevo en un momento."
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Search a product or supplier"
+msgstr "Buscar producto o proveedor"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "The quotes did not load"
+msgstr "No cargaron las cotizaciones"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Lining up the quotes…"
+msgstr "Acomodando las cotizaciones…"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "No quotes to compare"
+msgstr "No hay cotizaciones que comparar"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Ask several suppliers for a price; what they answer lines up here."
+msgstr "Pide precio a varios proveedores; lo que contesten se compara aquí."
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Request {0}"
+msgstr "Solicitud {0}"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Without a request"
+msgstr "Sin solicitud"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Which request"
+msgstr "Qué solicitud"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "between the dearest and the cheapest of each product"
+msgstr "entre lo más caro y lo más barato de cada producto"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Order in draft"
+msgstr "Orden en borrador"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Expired"
+msgstr "Vencida"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "No product here with that"
+msgstr "Ningún producto aquí con eso"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Product"
+msgstr "Producto"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "Did not quote it"
+msgstr "No lo cotizó"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} more suppliers are in the list above."
+msgstr "Hay {0} proveedores más en la lista de arriba."
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "same day"
+msgstr "el mismo día"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "in 1 day"
+msgstr "en 1 día"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "in {0} days"
+msgstr "en {0} días"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "expired"
+msgstr "vencida"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "did not say when"
+msgstr "no dijo cuándo"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "only {0} of {1} products"
+msgstr "solo {0} de {1} productos"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} without a price"
+msgstr "{0} sin precio"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "cheapest in {0}"
+msgstr "más barato en {0}"
+
+#: frontend/src/components/compras/comparar/CompararLista.vue
+msgctxt "Cotizaciones"
+msgid "good until {0}"
+msgstr "vale hasta {0}"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Search a supplier or order"
+msgstr "Buscar proveedor u orden"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Up to {0} % off"
+msgstr "Hasta {0} % de diferencia"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Let pass a difference of"
+msgstr "Dejar pasar una diferencia de"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Another percentage"
+msgstr "Otro porcentaje"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "The orders did not load"
+msgstr "No cargaron las órdenes"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Checking orders, receipts and bills…"
+msgstr "Revisando órdenes, recepciones y facturas…"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "What is off"
+msgstr "Qué no cuadra"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "No order here with that"
+msgstr "Ninguna orden aquí con eso"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "No orders to check yet"
+msgstr "Aún no hay órdenes que revisar"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Look for {0} in every order"
+msgstr "Buscar {0} en todas las órdenes"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "See the order"
+msgstr "Ver la orden"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "It adds up"
+msgstr "Cuadra"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Pieces"
+msgstr "Dif. de piezas"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Price"
+msgstr "Dif. de precio"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Not arrived"
+msgstr "No ha llegado"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Not billed"
+msgstr "Sin factura"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} ordered"
+msgstr "{0} pedidas"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} arrived"
+msgstr "{0} llegaron"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} billed"
+msgstr "{0} facturadas"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "price {0}"
+msgstr "precio {0}"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Order {0}"
+msgstr "Orden {0}"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Ordered"
+msgstr "Pedido"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Arrived"
+msgstr "Llegó"
+
+#: frontend/src/components/compras/comparar/CotejoLista.vue
+msgctxt "Cotizaciones"
+msgid "Billed"
+msgstr "Facturado"
+
+#: frontend/src/components/compras/comparar/CotizacionSheet.vue
+msgctxt "Cotizaciones"
+msgid "See the quote"
+msgstr "Ver la cotización"
+
+#: frontend/src/components/compras/comparar/CotizacionSheet.vue
+msgctxt "Cotizaciones"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/components/compras/comparar/CotizacionSheet.vue
+msgctxt "Cotizaciones"
+msgid "Order it, in draft"
+msgstr "Pedirlo, en borrador"
+
+#: frontend/src/components/compras/comparar/CotizacionSheet.vue
+msgctxt "Cotizaciones"
+msgid "Order these {0}, in draft"
+msgstr "Pedir estos {0}, en borrador"
+
+#: frontend/src/components/compras/comparar/CotizacionSheet.vue
+msgctxt "Cotizaciones"
+msgid "This quote expired. Ask the supplier for a new one to order from it."
+msgstr "Esta cotización venció. Pide una nueva al proveedor para ordenar con ella."
+
+#: frontend/src/components/compras/comparar/CotizacionSheet.vue
+msgctxt "Cotizaciones"
+msgid "Ask whoever buys to make the order."
+msgstr "Pide a quien compra que haga la orden."
+
+#: frontend/src/components/compras/comparar/CotizacionSheet.vue
+msgctxt "Cotizaciones"
+msgid "It was not saved."
+msgstr "No se guardó."
+
+#: frontend/src/components/compras/comparar/PrecioOferta.vue
+msgctxt "Cotizaciones"
+msgid "The cheapest"
+msgstr "El más barato"
+
+#: frontend/src/components/compras/comparar/PrecioOferta.vue
+msgctxt "Cotizaciones"
+msgid "No price"
+msgstr "Sin precio"
+
+#: frontend/src/components/compras/comparar/PrecioOferta.vue
+msgctxt "Cotizaciones"
+msgid "without an exchange rate"
+msgstr "sin tipo de cambio"
+
+#: frontend/src/components/compras/comparar/PrecioOferta.vue
+msgctxt "Cotizaciones"
+msgid "The only one"
+msgstr "El único"
+
+#: frontend/src/components/compras/comparar/PrecioOferta.vue
+msgctxt "Cotizaciones"
+msgid "{0} per {1} of {2}"
+msgstr "{0} por {1} de {2}"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Search a supplier"
+msgstr "Buscar proveedor"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} months"
+msgstr "{0} meses"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "What they did in the last"
+msgstr "Lo que hicieron en los últimos"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "First, the ones with"
+msgstr "Primero, los de"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "The suppliers did not load"
+msgstr "No cargaron los proveedores"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Going over your suppliers…"
+msgstr "Repasando a tus proveedores…"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Mark"
+msgstr "Calificación"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "No supplier here with that"
+msgstr "Ningún proveedor aquí con eso"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "No orders in these months"
+msgstr "Sin órdenes en estos meses"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Nothing to go by"
+msgstr "Sin datos"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "The agreements did not load"
+msgstr "No cargaron los acuerdos"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Agreements with suppliers"
+msgstr "Acuerdos con proveedores"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Used of the agreement"
+msgstr "Usado del acuerdo"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "The best mark"
+msgstr "Mejor calificación"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "More on time"
+msgstr "Más puntuales"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Steadier prices"
+msgstr "Precio más estable"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Better quality"
+msgstr "Mejor calidad"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "More bought"
+msgstr "Más comprado"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "More orders"
+msgstr "Más órdenes"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} of {1} on time"
+msgstr "{0} de {1} a tiempo"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "no deliveries"
+msgstr "sin entregas"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "price as agreed"
+msgstr "precio como se acordó"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} passed quality"
+msgstr "{0} pasó calidad"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "1 order"
+msgstr "1 orden"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} orders"
+msgstr "{0} órdenes"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} of {1} used"
+msgstr "{0} de {1} usadas"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "{0} of {1}"
+msgstr "{0} de {1}"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "until {0}"
+msgstr "hasta {0}"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Ended"
+msgstr "Terminó"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Ends today"
+msgstr "Termina hoy"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Ends tomorrow"
+msgstr "Termina mañana"
+
+#: frontend/src/components/compras/comparar/ProveedoresLista.vue
+msgctxt "Cotizaciones"
+msgid "Ends in {0} days"
+msgstr "Termina en {0} días"
+
+#: frontend/src/components/inventario/useRead.js
+msgctxt "Inventario"
+msgid "Ask whoever runs the business for access."
+msgstr "Pide acceso a quien lleva el negocio."

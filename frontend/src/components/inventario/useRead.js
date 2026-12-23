@@ -25,7 +25,17 @@ export function useRead(ask, fallback) {
       } catch (failure) {
         if (mine !== ticket) return
         read.refused = httpStatus(failure) === 403
-        read.error = errorText(failure, fallback())
+        // A refusal is not solved by trying again: it says who to ask.
+        read.error = errorText(
+          failure,
+          read.refused
+            ? __(
+                'Ask whoever runs the business for access.',
+                null,
+                'Inventario',
+              )
+            : fallback(),
+        )
       } finally {
         if (mine === ticket) read.loading = false
       }

@@ -12,7 +12,7 @@
       :back-label="__('Back to Inventory', null, CTX)"
       :loading="[aging, queue, receipts].some((read) => read.loading)"
     />
-    <div class="mx-auto w-full max-w-3xl flex-1 px-4 pb-24 sm:px-6">
+    <div class="isolate mx-auto w-full max-w-3xl flex-1 px-4 pb-24 sm:px-6">
       <Segmented
         :model-value="tab"
         :options="TABS"

@@ -9,6 +9,10 @@ RECORDS = {
 	"lots": (("Item", {"has_batch_no": 1, "disabled": 0}),),
 	"serials": (("Item", {"has_serial_no": 1, "disabled": 0}),),
 	"quality": (("Quality Inspection", {"docstatus": ["<", 2]}),),
+	"quotes": (
+		("Request for Quotation", {"docstatus": ["<", 2]}),
+		("Supplier Quotation", {"docstatus": ["<", 2]}),
+	),
 	"makes": (("BOM", {"docstatus": ["<", 2]}), ("Work Order", {"docstatus": ["<", 2]})),
 }
 

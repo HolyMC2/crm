@@ -1229,7 +1229,7 @@ def _build_boot(scope: str) -> dict:
 		# Progressive disclosure: tenant operational tier + per-user Accountant Lens.
 		"operation_tier": _operation_tier(preloaded=stored_layouts),
 		"accountant_lens": _accountant_lens(roles, preloaded=stored_layouts),
-		# What the shop works with (lots, serials, quality, making things): pages for
+		# What the shop works with (lots, serials, quality, quotes, making things): pages for
 		# the rest stay out of the search and the hubs.
 		"uses": _uses(),
 		# Where Muelle opens for me (Más > Configuración); the client shows

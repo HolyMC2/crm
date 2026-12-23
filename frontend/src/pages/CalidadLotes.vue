@@ -14,7 +14,7 @@
       :loading="[radar, checks, trace].some((read) => read.loading)"
     />
     <div
-      class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3 px-4 pb-24 sm:px-6"
+      class="isolate mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3 px-4 pb-24 sm:px-6"
     >
       <SearchPanel
         v-if="traces"
