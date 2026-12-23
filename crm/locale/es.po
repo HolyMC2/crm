@@ -71662,3 +71662,13 @@ msgstr "Pide acceso a quien lleva el negocio."
 msgctxt "Planeación"
 msgid "{0} drafts for {1} are waiting for review"
 msgstr "{0} borradores por {1} esperan revisión"
+
+#: frontend/src/components/equipo/semana.js
+msgctxt "Equipo"
+msgid "Did not come"
+msgstr "Faltó"
+
+#: frontend/src/components/bancos/contables/AntiguedadLista.vue
+msgctxt "Contabilidad"
+msgid "{0} more in the file you download"
+msgstr "{0} más en el archivo que descargas"

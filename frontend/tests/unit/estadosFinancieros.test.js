@@ -366,7 +366,7 @@ const ANTIGUEDAD_RESPONSE = {
     party_type: 'Customer',
     total: 40000,
     overdue: 35000,
-    party_count: 2,
+    party_count: 30,
     buckets: { corriente: 5000, d30: 8000, d60: 7000, d90: 0, d90_plus: 20000 },
     kpis: [
       {
@@ -674,6 +674,8 @@ describe('EstadosFinancieros.vue', () => {
 
   it('narrows the debts by how late they are and opens a customer where they are collected', async () => {
     await open('?vista=antiguedad')
+    // the largest are listed; the page says where the other 29 are
+    expect($('estados-aging-more').textContent).toContain('29 more')
     await tap(chip('d30'))
     expect($('estados-aging-row')).toBeNull()
     await tap(chip('d90_plus'))

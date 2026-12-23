@@ -88,6 +88,9 @@ describe('the week in words', () => {
       facts: ['Day off'],
       needsShift: false,
     })
+    // absent on a day without a shift: they did not come, it was not a day off
+    const absent = day('2026-12-21', { status: 'falto', plan: null })
+    expect(dayFacts(absent, w).facts).toEqual(['Did not come'])
     // a past day with no shift is history, not a task
     const past = day('2026-12-21', { status: 'sin_confirmar', plan: null })
     expect(dayFacts(past, w).needsShift).toBe(false)

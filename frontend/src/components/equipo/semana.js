@@ -126,6 +126,7 @@ export function dayFacts(day, { today }) {
   const facts = []
   if (day.holiday) facts.push(day.holiday)
   if (day.status === 'descansa') facts.push(t('Day off'))
+  if (day.status === 'falto') facts.push(t('Did not come'))
   if (day.status === 'ausente') facts.push(t('Away with leave'))
   if (day.plan)
     facts.push(t('Shift {0} to {1}', [clock(day.plan[0]), clock(day.plan[1])]))

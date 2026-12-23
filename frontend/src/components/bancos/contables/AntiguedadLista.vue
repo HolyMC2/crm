@@ -88,6 +88,13 @@
           </button>
         </li>
       </ul>
+      <p
+        v-if="more > 0"
+        class="py-2 text-sm text-ink-gray-6"
+        data-testid="estados-aging-more"
+      >
+        {{ __('{0} more in the file you download', [more], 'Contabilidad') }}
+      </p>
     </div>
   </div>
 </template>
@@ -141,6 +148,10 @@ const parts = computed(() =>
     label: bucketLabel(b.key),
     value: Math.max(0, Number(props.side.buckets?.[b.key]) || 0),
   })),
+)
+// The list holds the largest; the file holds everyone.
+const more = computed(
+  () => (props.side.party_count || 0) - (props.side.top_parties || []).length,
 )
 const chips = computed(() => [
   { value: '', label: __('All', null, 'Contabilidad') },
