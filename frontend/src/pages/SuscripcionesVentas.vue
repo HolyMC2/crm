@@ -203,7 +203,7 @@ import { useLiveList } from '@/composables/liveList'
 import { isMobile as phone } from '@/composables/breakpoint'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { formatMoney } from '@/utils/display'
-import { errorText } from '@/utils/errorText'
+import { errorText, isDenied } from '@/utils/errorText'
 import { formatCurrencyCompact } from '@/utils/tenantFormat'
 import { matchTokens } from '@/vendor/muelle-shell/contracts'
 
@@ -347,7 +347,10 @@ async function load({ quiet = false } = {}) {
     kept.summary = summary.value = got
     company.value = got?.company || company.value
   } catch (error) {
-    if (mine !== ticket || quiet) return
+    if (mine !== ticket) return
+    // Who may no longer see it keeps nothing of it on screen.
+    if (isDenied(error)) kept.summary = summary.value = null
+    else if (quiet) return
     problem.value = errorText(
       error,
       __('The server did not answer.', null, 'Ventas recurrentes'),

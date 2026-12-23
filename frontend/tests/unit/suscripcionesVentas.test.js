@@ -321,4 +321,18 @@ describe('Suscripciones', () => {
     await chip('Try again')
     expect(rows()).toHaveLength(3)
   })
+
+  it('coming back paints what it had, and a refusal takes it off the screen', async () => {
+    await open()
+    page.end()
+    const answer = pending()
+    answers.resumen_suscripciones_ventas = () => answer.promise
+    await open()
+    expect(rows()).toHaveLength(3)
+    answer.reject({ exc_type: 'PermissionError', messages: ['Pide permiso.'] })
+    await flush()
+    expect(rows()).toHaveLength(0)
+    expect(text('[role="alert"]')).toContain('Pide permiso.')
+    expect(kept.summary).toBeNull()
+  })
 })

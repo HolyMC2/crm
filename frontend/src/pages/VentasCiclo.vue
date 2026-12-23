@@ -139,7 +139,7 @@ import { useLiveList } from '@/composables/liveList'
 import { shellBoot } from '@/composables/muelleShell'
 import { documentRoute } from '@/documentos/registry'
 import { formatDate, formatMoney } from '@/utils/display'
-import { errorText } from '@/utils/errorText'
+import { errorText, isDenied } from '@/utils/errorText'
 import { formatCurrencyCompact } from '@/utils/tenantFormat'
 import { matchTokens } from '@/vendor/muelle-shell/contracts'
 
@@ -240,7 +240,10 @@ async function load({ quiet = false, all = false } = {}) {
     const got = await call(API, { limit: limit.value })
     if (mine === ticket) kept.data = data.value = got
   } catch (error) {
-    if (mine !== ticket || quiet) return
+    if (mine !== ticket) return
+    // Who may no longer see it keeps nothing of it on screen.
+    if (isDenied(error)) kept.data = data.value = null
+    else if (quiet) return
     problem.value = errorText(
       error,
       __('The server did not answer.', null, 'Ventas recurrentes'),

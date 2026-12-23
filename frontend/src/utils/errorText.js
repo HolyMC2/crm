@@ -50,6 +50,11 @@ export function errorText(error, fallback = '', separator = ' ') {
   return fallback
 }
 
+/** The server said this person may not see it. */
+export function isDenied(error) {
+  return error?.exc_type === 'PermissionError' || httpStatus(error) === 403
+}
+
 /** The HTTP status a failed call carries, 0 when no answer came back. */
 export function httpStatus(error) {
   return Number(
