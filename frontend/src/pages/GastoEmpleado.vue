@@ -98,6 +98,9 @@
             <p class="flex flex-wrap gap-x-3 text-base text-ink-gray-7">
               <span v-if="doc.type_label">{{ doc.type_label }}</span>
               <span v-if="doc.date">{{ formatDay(doc.date) }}</span>
+              <span v-if="doc.filed_by" data-filed-by>{{
+                filedByLine(doc)
+              }}</span>
             </p>
             <PresupuestoChip
               v-if="budgetOn && doc.name"
@@ -316,10 +319,14 @@
                     line.type_label
                   }}</span>
                   <span
-                    v-if="line.date || line.description"
+                    v-if="line.date || line.description || line.receipt_no"
                     class="break-words text-sm text-ink-gray-6"
                     >{{
-                      [line.date && formatDay(line.date), line.description]
+                      [
+                        line.date && formatDay(line.date),
+                        line.receipt_no && __('Receipt {0}', [line.receipt_no]),
+                        line.description,
+                      ]
                         .filter(Boolean)
                         .join(' · ')
                     }}</span
@@ -621,6 +628,7 @@ import {
   claimSaving,
   claimsApi,
   decidingLine,
+  filedByLine,
   forgetOperation,
   markDone,
   money,
@@ -792,6 +800,17 @@ const steps = computed(() => {
         icon: 'lucide-pencil',
         run: () => (sheetOpen.value = true),
       })
+    // Two taps in place: the second one, where the first was, discards it.
+    else if (action.key === 'discard' && action.allowed)
+      out.push({
+        key: 'discard',
+        label: discarding.value
+          ? __('Yes, discard it')
+          : __('Discard', null, 'Gastos'),
+        icon: 'lucide-trash-2',
+        testid: 'claim-discard',
+        run: () => (discarding.value ? discard() : (discarding.value = true)),
+      })
     else if (!action.allowed && action.fallback)
       out.push({
         key: `ask-${action.key}`,
@@ -878,6 +897,10 @@ const advanceLine = computed(() =>
 )
 const explanation = computed(() => {
   const d = doc.value
+  if (d.state === 'draft' && d.can_edit === false)
+    return __('{0} has not sent it for approval yet.', [
+      d.filed_by || d.employee_name,
+    ])
   return (
     {
       draft: __('Draft: add the receipt photo and send it for approval.'),
@@ -1159,6 +1182,33 @@ async function reimburse({ form, options, resumed = false }) {
   )
 }
 
+const discarding = ref(false)
+// An expense nobody was asked to approve leaves the lists; nothing is deleted.
+async function discard() {
+  const name = props.name
+  const key = `discard:${name}`
+  discarding.value = false
+  problem.value = null
+  refusal.value = null
+  const operation = claimOperation(key, { name, modified: doc.value.modified })
+  const answer = await queueClaimWrite(name, { kind: 'discard' }, () =>
+    askClaims(() => sendOperation(claimsApi, 'discard', key, operation)),
+  )
+  const result = answer.result
+  if (answer.status === 'done' && result?.ok) {
+    toast.success(result.message)
+    return here(name) ? goBack() : undefined
+  }
+  if (!here(name))
+    return toldElsewhere(
+      name,
+      __('The expense was not discarded. {0}', [whyNot(answer)]),
+    )
+  if (answer.status === 'done') refusal.value = result
+  else problem.value = answer.problem
+  if (result?.code === 'already_decided') load()
+}
+
 // A refused decision or reimbursement opens its sheet again as typed, with
 // why; while another sheet is open, the page says why instead.
 function reopen(sheet, typed, why) {
@@ -1266,6 +1316,7 @@ watch(
     kept.reimburse = null
     refusal.value = null
     problem.value = null
+    discarding.value = false
     data.value = {}
     load()
   },

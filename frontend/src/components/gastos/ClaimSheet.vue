@@ -3,7 +3,7 @@
        the actions full width at the thumb, «Enviar» last. -->
   <BottomSheet
     :open="open"
-    :title="name ? __('Your expense') : __('New expense')"
+    :title="title"
     :subtitle="employeeLine"
     @update:open="(value) => (value ? (open = true) : close())"
   >
@@ -23,7 +23,7 @@
         </p>
         <template v-else-if="options">
           <ClaimGuard
-            v-if="options.guard && !options.employee"
+            v-if="options.guard && !options.employee && !people.length"
             :guard="options.guard"
           />
           <!-- Nothing can be filed while no expense type has its account: say it
@@ -51,37 +51,36 @@
               }}
             </p>
 
+            <!-- Whose expense it is, for whoever may write one down for others. -->
+            <ClaimPicker
+              v-if="people.length"
+              :model-value="form.employee"
+              field="employee"
+              :label="__('Who paid', null, 'Gastos')"
+              :placeholder="__('Choose a person')"
+              :search-label="__('Search person', null, 'Gastos')"
+              :options="peopleOptions"
+              @update:model-value="choosePerson"
+            />
+
             <!-- The receipt: the camera on a phone, a file on a computer. -->
             <section
-              class="rounded-7 border border-outline-gray-2 p-3"
+              class="rounded-7 bg-surface-gray-2 p-3"
               :aria-label="__('Receipt photo')"
               data-field="photo"
             >
-              <div class="flex items-center gap-3">
-                <span
-                  class="flex size-11 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-7"
-                  aria-hidden="true"
-                >
-                  <LucideCamera class="h-5 w-5" />
-                </span>
-                <div class="min-w-0 flex-1">
-                  <p class="text-sm font-semibold text-ink-gray-9">
-                    {{ __('Receipt photo') }}
-                  </p>
-                  <p class="truncate text-sm text-ink-gray-6">
-                    {{ photoLine }}
-                  </p>
-                </div>
-              </div>
+              <p class="truncate px-1 text-sm text-ink-gray-7">
+                {{ photoLine }}
+              </p>
               <img
                 v-if="preview"
                 :src="preview"
                 :alt="__('Receipt photo')"
-                class="mt-3 h-40 w-full rounded-6 border border-outline-gray-2 object-cover"
+                class="mt-2 h-40 w-full rounded-6 object-cover"
               />
-              <div class="mt-3 flex flex-wrap gap-2">
+              <div class="mt-2 flex flex-wrap gap-2">
                 <label
-                  class="relative inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-6 bg-surface-gray-7 px-3 text-base-medium text-ink-base focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-outline-gray-4"
+                  class="press relative inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-base-medium text-[var(--muelle-on-secondary-container)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-outline-gray-4"
                 >
                   <LucideCamera class="h-4 w-4" />{{
                     form.photo || photos
@@ -98,7 +97,7 @@
                   />
                 </label>
                 <label
-                  class="relative inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-6 border border-outline-gray-2 px-3 text-base text-ink-gray-8 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-outline-gray-4"
+                  class="press relative inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-base text-ink-gray-8 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-outline-gray-4"
                 >
                   <LucideUpload class="h-4 w-4" />{{ __('Choose a file') }}
                   <input
@@ -112,59 +111,62 @@
               <p
                 v-if="tried && missing.includes('photo')"
                 role="alert"
-                class="mt-2 text-sm text-ink-red-7"
+                class="mt-2 px-1 text-sm text-ink-red-7"
               >
                 {{ __('Take the photo of the receipt to send it.') }}
               </p>
             </section>
 
             <section class="space-y-3" :aria-label="__('The expense')">
-              <div>
-                <ClaimPicker
-                  v-model="form.expense_type"
-                  field="expense_type"
-                  :label="__('Type of expense')"
-                  :placeholder="__('Choose a type')"
-                  :options="typeOptions"
-                />
-                <ClaimGuard
-                  v-if="typesToSetUp.length"
-                  :guard="typesSetupGuard"
-                />
-              </div>
+              <ClaimPicker
+                v-model="form.expense_type"
+                field="expense_type"
+                :label="__('Type of expense')"
+                :placeholder="__('Choose a type')"
+                :options="typeOptions"
+              />
+              <ClaimGuard v-if="typesToSetUp.length" :guard="typesSetupGuard" />
               <div class="grid grid-cols-2 gap-3">
-                <FormControl
+                <Field
                   v-model="form.amount"
-                  type="number"
-                  inputmode="decimal"
+                  type="money"
                   data-field="amount"
                   :label="__('Amount ({0})', [options.currency])"
-                  :min="0"
-                  :step="0.01"
+                  :currency="options.currency"
                 />
-                <FormControl
+                <Field
                   v-model="form.expense_date"
                   type="date"
                   data-field="expense_date"
                   :label="__('Date', null, 'Gastos')"
                 />
               </div>
-              <FormControl
-                v-model="form.description"
-                type="text"
-                data-field="description"
-                :label="__('Note (optional)')"
-                :placeholder="__('E.g. taxi to the bank with the deposit')"
+              <Field
+                v-if="options.receipt_no"
+                v-model="form.receipt_no"
+                data-field="receipt_no"
+                maxlength="120"
+                autocomplete="off"
+                :label="__('Receipt number (optional)')"
               />
+              <Field
+                v-model="form.description"
+                data-field="description"
+                maxlength="1000"
+                :label="__('Note (optional)')"
+              />
+              <p v-if="others.length" class="px-4 text-sm text-ink-gray-7">
+                {{
+                  __('And {0} more lines for {1}', [
+                    others.length,
+                    money(othersTotal, options.currency),
+                  ])
+                }}
+              </p>
             </section>
 
-            <section class="space-y-2" :aria-label="__('Who approves it')">
-              <template v-if="options.guard">
-                <h3 class="text-sm font-semibold text-ink-gray-9">
-                  {{ __('Who approves it') }}
-                </h3>
-                <ClaimGuard :guard="options.guard" />
-              </template>
+            <template v-if="options.employee">
+              <ClaimGuard v-if="options.guard" :guard="options.guard" />
               <ClaimPicker
                 v-else
                 v-model="form.approver"
@@ -173,14 +175,14 @@
                 :placeholder="__('Choose a person')"
                 :options="approverOptions"
                 :hint="
-                  options.approvers.length === 1
+                  own && options.approvers.length === 1
                     ? __('Only {0} can approve your expenses.', [
                         approverOptions[0]?.label,
                       ])
                     : ''
                 "
               />
-            </section>
+            </template>
 
             <p
               v-if="options.advance"
@@ -188,17 +190,7 @@
             >
               <LucideWallet class="mt-0.5 h-4 w-4 flex-none text-ink-gray-6" />
               <span>
-                {{
-                  __(
-                    'You have an advance of {0} to settle: it is discounted from this expense when approved.',
-                    [
-                      money(
-                        options.advance.remaining,
-                        options.advance.currency,
-                      ),
-                    ],
-                  )
-                }}
+                {{ advanceLine }}
               </span>
             </p>
             <p
@@ -233,12 +225,14 @@
 </template>
 <script setup>
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
-import { Button, FormControl, toast } from 'frappe-ui'
-import { BottomSheet } from '@/components/ui'
+import { useRouter } from 'vue-router'
+import { Button, toast } from 'frappe-ui'
+import { BottomSheet, Field } from '@/components/ui'
 import ClaimGuard from '@/components/gastos/ClaimGuard.vue'
 import ClaimPicker from '@/components/gastos/ClaimPicker.vue'
 import FilesUploadHandler from '@/components/FilesUploader/filesUploaderHandler'
 import { OPEN_LAYER } from '@/composables/shellKeyboard'
+import { amountIn } from '@/utils/reparto'
 import {
   CLAIM,
   claimApproverOptions,
@@ -270,6 +264,7 @@ const props = defineProps({
   claim: { type: Object, default: null },
 })
 const emit = defineEmits(['saved', 'sent'])
+const router = useRouter()
 const open = defineModel({ type: Boolean, default: false })
 const panel = ref(null)
 const camera = ref(null)
@@ -288,20 +283,70 @@ let opener = null
 let gone = false
 onBeforeUnmount(() => (gone = true))
 const form = reactive({
+  employee: '',
   expense_type: '',
   amount: '',
   expense_date: '',
+  receipt_no: '',
   description: '',
   approver: '',
   photo: null,
 })
 
+// The people an expense may be written down for; none for whoever files only
+// their own, and none once the expense exists: its person does not change.
+const people = computed(() => options.value?.people || [])
+const companies = computed(() => new Set(people.value.map((p) => p.company)))
+const peopleOptions = computed(() =>
+  people.value.map((p) => ({
+    value: p.name,
+    label: p.mine
+      ? __('{0} (me)', [p.employee_name], 'Gastos')
+      : p.employee_name,
+    meta: companies.value.size > 1 ? p.company : '',
+  })),
+)
+const own = computed(() =>
+  props.name
+    ? Boolean(props.claim?.document?.mine)
+    : options.value?.employee?.mine !== false,
+)
+const title = computed(() => {
+  if (!props.name) return __('New expense')
+  return own.value
+    ? __('Your expense')
+    : __('Expense of {0}', [props.claim?.document?.employee_name || ''])
+})
 const employeeLine = computed(() => {
   const employee = options.value?.employee
-  return employee
-    ? [employee.employee_name, employee.company].filter(Boolean).join(' · ')
-    : ''
+  if (!employee || people.value.length) return ''
+  return [
+    props.name && !own.value ? '' : employee.employee_name,
+    employee.company,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 })
+const advanceLine = computed(() => {
+  const { remaining, currency } = options.value.advance
+  return own.value
+    ? __(
+        'You have an advance of {0} to settle: it is discounted from this expense when approved.',
+        [money(remaining, currency)],
+      )
+    : __(
+        '{0} has an advance of {1} to settle: it is discounted from this expense when approved.',
+        [
+          options.value.employee?.employee_name || '',
+          money(remaining, currency),
+        ],
+      )
+})
+// An expense with several lines keeps the ones this sheet does not show.
+const others = computed(() => props.claim?.expenses?.slice(1) || [])
+const othersTotal = computed(() =>
+  others.value.reduce((sum, line) => sum + Number(line.amount || 0), 0),
+)
 // No expense type has its account yet: the sheet stops at the setup guard.
 const setupBlocked = computed(() => Boolean(options.value?.types_guard))
 const typeOptions = computed(() => claimTypeOptions(options.value?.types))
@@ -327,18 +372,24 @@ const canAct = computed(
     !loading.value &&
     Boolean(options.value) &&
     !setupBlocked.value &&
-    (Boolean(options.value.employee) || !options.value.guard),
+    (Boolean(options.value.employee || people.value.length) ||
+      !options.value.guard),
 )
-const missing = computed(() =>
-  claimMissing(form, { photos: photos.value, sending: true }),
-)
+const blocking = (sending) =>
+  claimMissing(form, {
+    photos: photos.value,
+    sending,
+    person: people.value.length > 0,
+  })
+const missing = computed(() => blocking(true))
 const photoLine = computed(() => {
   if (form.photo) return form.photo.name
   if (photos.value)
     return __('Receipt photos on this expense: {0}', [photos.value])
-  return __('It goes with the expense and stays private.')
+  return __('No receipt photo yet')
 })
 const LABELS = {
+  employee: 'who paid',
   expense_type: 'type of expense',
   amount: 'amount',
   expense_date: 'date',
@@ -354,6 +405,10 @@ let key = ''
 // A refused send of a new expense opening the sheet again: its key.
 let reopening = ''
 let openSeq = 0
+// «Es otro comprobante»: the receipt looks like one already written down and
+// the person said it is another one; and what the refused tap was doing.
+let another = false
+let wasSending = true
 watch(
   open,
   async (value) => {
@@ -376,6 +431,8 @@ watch(
     modified.value =
       back?.progress.modified || props.claim?.document?.modified || ''
     photos.value = back?.progress.photos ?? (props.claim?.photos?.length || 0)
+    another = back?.another || false
+    wasSending = back?.sending ?? true
     const line = props.claim?.expenses?.[0]
     // Only a save whose answer was lost and that is out of the queue is checked again.
     const pending = pendingOperation(`save:${claimName.value || key}`)
@@ -384,9 +441,11 @@ watch(
     Object.assign(
       form,
       back?.form || {
+        employee: pending?.data?.employee || '',
         expense_type: kept?.expense_type || line?.type || '',
         amount: kept?.amount ?? line?.amount ?? '',
         expense_date: kept?.expense_date || line?.date || '',
+        receipt_no: kept?.receipt_no ?? line?.receipt_no ?? '',
         description: kept?.description ?? line?.description ?? '',
         approver: props.claim?.document?.approver || '',
         photo: null,
@@ -396,9 +455,16 @@ watch(
     options.value = null
     loading.value = true
     try {
-      const loaded = await claimsApi('form_options', { name: props.name })
+      const loaded = await claimsApi('form_options', {
+        name: claimName.value,
+        ...(form.employee && !claimName.value
+          ? { employee: form.employee }
+          : {}),
+      })
       if (mine !== openSeq) return
       options.value = loaded
+      if (!form.employee && people.value.length)
+        form.employee = loaded.employee?.name || ''
       if (!form.expense_date) form.expense_date = options.value.today || ''
       if (!form.approver) form.approver = options.value.approver || ''
     } catch (error) {
@@ -411,6 +477,26 @@ watch(
   },
   { immediate: true },
 )
+
+// Another person: who approves it, the types of their company and their
+// advance are read again; what was typed stays.
+async function choosePerson(value) {
+  if (value === form.employee) return
+  form.employee = value
+  form.approver = ''
+  const mine = ++openSeq
+  problem.value = null
+  try {
+    const loaded = await claimsApi('form_options', { employee: value })
+    if (mine !== openSeq) return
+    options.value = loaded
+    form.approver ||= loaded.approver || ''
+    if (!typeOptions.value.some((t) => t.value === form.expense_type))
+      form.expense_type = ''
+  } catch (error) {
+    if (mine === openSeq) problem.value = claimProblem(error)
+  }
+}
 
 function setPreview(file) {
   if (preview.value) URL.revokeObjectURL(preview.value)
@@ -444,7 +530,25 @@ function focusField(key) {
 function onAction(action) {
   if (action.key === 'take_photo') camera.value?.click()
   else if (action.key === 'next') close()
+  else if (action.key === 'another') {
+    another = true
+    submit(wasSending)
+  } else if (action.key === 'open_claim') {
+    // «Nuevo gasto» goes on with this one, as typed.
+    keepClaim(key, {
+      form: { ...form },
+      progress: progressNow(),
+      sending: wasSending,
+    })
+    router.push({ name: 'GastoEmpleado', params: { name: action.name } })
+  }
 }
+const progressNow = () => ({
+  claimName: claimName.value,
+  modified: modified.value,
+  uploaded: uploaded.value,
+  photos: photos.value,
+})
 
 async function upload(name, file) {
   const handler = new FilesUploadHandler()
@@ -469,27 +573,31 @@ function submit(sending) {
   tried.value = true
   refusal.value = null
   problem.value = null
-  const blocking = claimMissing(form, { photos: photos.value, sending })
-  if (blocking.length) return focusField(blocking[0])
+  const first = blocking(sending)[0]
+  if (first) return focusField(first)
+  wasSending = sending
   const sent = key
   const typed = { ...form }
-  const progress = {
-    claimName: claimName.value,
-    modified: modified.value,
-    uploaded: uploaded.value,
-    photos: photos.value,
-  }
+  const progress = progressNow()
+  const other = another
   const type = typeOptions.value.find((t) => t.value === typed.expense_type)
+  const person =
+    people.value.find((p) => p.name === typed.employee) ||
+    options.value?.employee
   const shown = {
     kind: sending ? 'send' : 'save',
     type_label: type?.label || typed.expense_type,
-    amount: Number(typed.amount),
+    amount: amountIn(typed.amount),
     currency: options.value?.currency || '',
+    employee_name: person?.employee_name || '',
+    mine: person?.mine !== false,
     date: typed.expense_date,
     note: String(typed.description || '').trim(),
   }
   const outcome = sendClaim(sent, {
-    rows: claimRows(typed),
+    rows: claimRows(typed, others.value),
+    employee: people.value.length ? typed.employee : '',
+    another: other,
     approver: typed.approver,
     photo: typed.photo,
     upload: (name) => upload(name, typed.photo),
@@ -507,6 +615,8 @@ function submit(sending) {
     keepClaim(sent, {
       form: typed,
       progress,
+      sending,
+      another: other,
       refusal: answer.status === 'done' ? result : null,
       problem: answer.status === 'done' ? null : answer.problem,
     })

@@ -4,6 +4,7 @@ import { comprasApi, money, outcomeUnknown, requestId } from './useCompras'
 import { resendLost } from './useGastos'
 import { useTapWrites } from './useTapWrites'
 import { errorKind } from '@/utils/contactos'
+import { amountIn } from '@/utils/reparto'
 import { safeReturn } from '@/vendor/muelle-shell/contracts'
 
 // Gastos «De empleados»: money an employee spent for the shop — its receipt,
@@ -37,7 +38,10 @@ export function claimsApi(method, args = {}) {
 }
 
 export const CLAIM_CHIPS = Object.freeze([
+  // «Todos», masculine as its rows are: the bills' «Todas» is another word.
+  { value: 'todos', label: 'All', context: CLAIM_CTX },
   { value: 'mios', label: 'Mine' },
+  { value: 'por-enviar', label: 'To send' },
   { value: 'por-aprobar', label: 'To approve' },
   { value: 'por-reembolsar', label: 'To reimburse' },
   { value: 'adelantos', label: 'Advances' },
@@ -46,6 +50,15 @@ export const CLAIM_CHIPS = Object.freeze([
 export const SCOPES = Object.freeze([
   { value: 'mine', label: 'Asked of you' },
   { value: 'all', label: 'Everyone' },
+])
+// What «Todos» narrows to, in the order an expense goes through them.
+export const CLAIM_STATES = Object.freeze([
+  { value: '', label: 'All' },
+  { value: 'draft', label: 'Draft' },
+  { value: 'to_approve', label: 'To approve' },
+  { value: 'to_reimburse', label: 'To reimburse' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'rejected', label: 'Rejected' },
 ])
 // The states a chip works: «Siguiente» opens the next one still waiting.
 const WORK_STATES = Object.freeze({
@@ -59,11 +72,8 @@ export function claimChips(claims) {
   return CLAIM_CHIPS.filter((chip) => allowed.has(chip.value))
 }
 export function chipLabel(value) {
-  return tr(
-    CLAIM_CHIPS.find((chip) => chip.value === value)?.label || 'Mine',
-    null,
-    CTX,
-  )
+  const chip = CLAIM_CHIPS.find((c) => c.value === value) || CLAIM_CHIPS[1]
+  return tr(chip.label, null, chip.context || CTX)
 }
 /** A chip from the URL, or '' (the server opens the first with work for me). */
 export function normalizeClaimChip(value, claims) {
@@ -73,6 +83,24 @@ export function normalizeScope(chip, value) {
   return chip === 'por-aprobar' && SCOPES.some((s) => s.value === value)
     ? value
     : ''
+}
+export function normalizeClaimState(chip, value) {
+  return chip === 'todos' && CLAIM_STATES.some((s) => s.value === value)
+    ? value
+    : ''
+}
+
+/** Who may write an expense down: their own, or a colleague's. */
+export function canFileClaim(claims) {
+  return Boolean(claims?.file || claims?.file_for)
+}
+
+/** «Lo anotó Ana», when it was not the employee; '' otherwise. */
+export function filedByLine(row) {
+  if (!row?.filed_by) return ''
+  return row.filed_by_me
+    ? tr('You wrote it down')
+    : tr('{0} wrote it down', [row.filed_by])
 }
 
 /** «De empleados» shows where claims work, or where its guard explains why not. */
@@ -244,10 +272,14 @@ export async function nextClaim(api, listPath, current) {
 }
 
 /** What still blocks «Enviar a aprobar», as field keys, so the form points at them. */
-export function claimMissing(form, { photos = 0, sending = false } = {}) {
+export function claimMissing(
+  form,
+  { photos = 0, sending = false, person = false } = {},
+) {
   const missing = []
+  if (person && !form.employee) missing.push('employee')
   if (!form.expense_type) missing.push('expense_type')
-  if (!(Number(form.amount) > 0)) missing.push('amount')
+  if (!(amountIn(form.amount) > 0)) missing.push('amount')
   if (!form.expense_date) missing.push('expense_date')
   if (sending && !form.approver) missing.push('approver')
   if (sending && !photos && !form.photo) missing.push('photo')
@@ -294,15 +326,28 @@ export function claimApproverOptions(approvers) {
     }))
 }
 
-/** One expense line as `save_claim` takes it: the numbers the sheet typed. */
-export function claimRows(form) {
+/** The lines `save_claim` takes: the one the sheet typed, and the expense's `others` as they were. */
+export function claimRows(form, others = []) {
+  const line = (expense_type, amount, expense_date, description, number) => ({
+    expense_type,
+    amount,
+    expense_date,
+    description: String(description || '').trim(),
+    ...(String(number || '').trim()
+      ? { receipt_no: String(number).trim() }
+      : {}),
+  })
   return [
-    {
-      expense_type: form.expense_type,
-      amount: Number(form.amount),
-      expense_date: form.expense_date,
-      description: String(form.description || '').trim(),
-    },
+    line(
+      form.expense_type,
+      amountIn(form.amount),
+      form.expense_date,
+      form.description,
+      form.receipt_no,
+    ),
+    ...others.map((o) =>
+      line(o.type, Number(o.amount), o.date, o.description, o.receipt_no),
+    ),
   ]
 }
 
@@ -436,6 +481,7 @@ export function savingLabel(shown) {
   if (!shown) return ''
   if (shown.kind === 'reimburse') return tr('Reimbursing…')
   if (shown.kind === 'send') return tr('Sending…')
+  if (shown.kind === 'discard') return tr('Discarding…')
   return tr('Saving…')
 }
 
@@ -485,16 +531,28 @@ export function resumeNewClaim() {
   return { key: newClaimKey() }
 }
 
-/** «Guardar» or «Enviar a aprobar» of the claim sheet at the tap: the save, the photo and the send run one after the other in the queue. `key` is the claim's name or the opening's new-expense key; `progress` ({ claimName, modified, uploaded, photos }) moves on with each step, so a retry continues where it stopped; resolves to the last step's answer with its `step`. */
+/** «Guardar» or «Enviar a aprobar» of the claim sheet at the tap (for `employee`, whose expense it is; `another` says a receipt like one already written down is a different one): the save, the photo and the send run one after the other in the queue. `key` is the claim's name or the opening's new-expense key; `progress` ({ claimName, modified, uploaded, photos }) moves on with each step, so a retry continues where it stopped; resolves to the last step's answer with its `step`. */
 export function sendClaim(
   key,
-  { rows, approver, photo, upload, sending, progress, shown },
+  {
+    rows,
+    employee = '',
+    another = false,
+    approver,
+    photo,
+    upload,
+    sending,
+    progress,
+    shown,
+  },
 ) {
   const saveKey = `save:${progress.claimName || key}`
   const saving = claimOperation(saveKey, {
     name: progress.claimName,
     modified: progress.modified,
     rows,
+    ...(employee && !progress.claimName ? { employee } : {}),
+    ...(another ? { another: 1 } : {}),
   })
   return queueClaimWrite(key, shown, async () => {
     const saved = await askClaims(() =>

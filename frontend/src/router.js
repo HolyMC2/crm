@@ -1067,6 +1067,13 @@ const routes = [
     path: '/equipo/asistencia',
     name: 'EquipoAsistencia',
     component: () => import('@/pages/Asistencia.vue'),
+    // What the team paid lives in Gastos › De empleados.
+    beforeEnter: (to) =>
+      to.query.vista !== 'gastos' || {
+        path: '/gastos',
+        query: { segment: 'empleados', chip: 'todos' },
+        replace: true,
+      },
     meta: {
       app: 'equipo',
       title: 'Asistencia',

@@ -9,7 +9,7 @@
     <div
       ref="scrollerEl"
       class="min-h-0 flex-1 overflow-y-auto"
-      :class="claims.file && isPhone ? 'pb-24' : 'pb-6'"
+      :class="canFile && isPhone ? 'pb-24' : 'pb-6'"
       data-claims-scroller
       @scroll.passive="rememberScroll"
     >
@@ -19,7 +19,7 @@
         :subtitle="subtitle"
         :level="1"
       >
-        <template v-if="claims.file" #actions>
+        <template v-if="canFile" #actions>
           <Button
             variant="solid"
             icon-left="lucide-camera"
@@ -42,14 +42,25 @@
         />
       </div>
       <template v-else>
-        <!-- The lists, and for approvals whose they are: one chip row each. -->
+        <!-- What the shop owes its people, over the lists it comes from. -->
+        <p
+          v-if="owed"
+          class="title-face flex min-h-11 items-center px-4 text-2xl font-semibold leading-tight text-ink-gray-9 sm:px-6"
+          data-titular
+        >
+          {{ owed }}
+        </p>
+        <!-- The lists, and under two of them what narrows them: one chip row
+             each. -->
         <FilterChips
           v-if="chipChoices.length"
           :model-value="chip"
           :chips="chipChoices"
           :deselectable="false"
           :label="__('Lists of employee expenses')"
-          @update:model-value="(value) => update({ chip: value, scope: '' })"
+          @update:model-value="
+            (value) => update({ chip: value, scope: '', estado: '' })
+          "
         />
         <FilterChips
           v-if="chip === 'por-aprobar'"
@@ -58,6 +69,14 @@
           :deselectable="false"
           :label="__('Whose approvals')"
           @update:model-value="(value) => update({ scope: value })"
+        />
+        <FilterChips
+          v-else-if="chip === 'todos' && stateChoices.length > 1"
+          :model-value="estado"
+          :chips="stateChoices"
+          :deselectable="false"
+          :label="__('State', null, 'Gastos')"
+          @update:model-value="(value) => update({ estado: value })"
         />
         <div class="flex flex-wrap items-center gap-2 px-4 pb-3 pt-2 sm:px-6">
           <TextInput
@@ -109,7 +128,9 @@
           "
           :message="loading && !rows.length ? '' : emptyBody"
           :action="
-            !isPhone && chip === 'mios' && claims.file ? __('New expense') : ''
+            !isPhone && ['mios', 'todos'].includes(chip) && canFile
+              ? __('New expense')
+              : ''
           "
           @action="update({ nuevo: '1' })"
         />
@@ -118,9 +139,19 @@
                answer, then the list's own row. -->
           <li v-for="entry in filing" :key="entry.key" data-claim-filing>
             <ListRow
-              :avatar="claims.employee?.employee_name || ''"
-              :title="entry.type_label"
-              :subtitle="[entry.note, entry.date].filter(Boolean).join(' · ')"
+              :avatar="
+                entry.employee_name || claims.employee?.employee_name || ''
+              "
+              :title="entry.mine ? entry.type_label : entry.employee_name"
+              :subtitle="
+                [
+                  entry.mine ? '' : entry.type_label,
+                  entry.note,
+                  formatDate(entry.date),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              "
               :subtitle-lines="2"
               :meta="money(entry.amount, entry.currency)"
             >
@@ -140,11 +171,26 @@
               }"
               :avatar="row.employee_name || ''"
               :title="claimTitle(row)"
-              :subtitle="claimSubtitle(row)"
-              :subtitle-lines="2"
               :meta="money(rowAmount(row), row.currency)"
               @click="rememberScroll"
             >
+              <template #subtitle>
+                <span class="block truncate">{{ claimSubtitle(row) }}</span>
+                <span
+                  v-if="unproved(row) || row.receipt_no || row.filed_by"
+                  class="flex flex-wrap gap-x-2 whitespace-normal"
+                >
+                  <span v-if="unproved(row)" class="text-ink-amber-8">{{
+                    __('No receipt photo yet')
+                  }}</span>
+                  <span v-if="row.receipt_no">{{
+                    __('Receipt {0}', [row.receipt_no])
+                  }}</span>
+                  <span v-if="row.filed_by" data-filed-by>{{
+                    filedByLine(row)
+                  }}</span>
+                </span>
+              </template>
               <template #trailing>
                 <StatusChip
                   :label="stateLabel(row)"
@@ -212,7 +258,7 @@
     </div>
     <ClaimSheet v-model="sheetOpen" @sent="sent" @saved="saved" />
     <Fab
-      v-if="isPhone && claims.file"
+      v-if="isPhone && canFile"
       :label="__('New expense')"
       icon="lucide-camera"
       @click="update({ nuevo: '1' })"
@@ -234,17 +280,23 @@ import {
 import ClaimGuard from '@/components/gastos/ClaimGuard.vue'
 import ClaimSheet from '@/components/gastos/ClaimSheet.vue'
 import { isMobile as isPhone } from '@/composables/breakpoint'
+import { formatDate } from '@/utils/display'
 import { createListCache } from '@/utils/listCache'
 import {
   CLAIM,
+  CLAIM_CTX,
+  CLAIM_STATES,
   SCOPES,
+  canFileClaim,
   chipLabel,
   claimChips,
   claimProblem,
   claimsApi,
+  filedByLine,
   money,
   newClaimsSaving,
   normalizeClaimChip,
+  normalizeClaimState,
   normalizeScope,
   rowAmount,
   savingLabel,
@@ -252,8 +304,9 @@ import {
   stateLabel,
 } from '@/composables/useGastosEmpleados'
 
-// «De empleados»: one chip at a time (mine, to approve, to reimburse,
-// advances, the register's week). Opening a claim keeps this list as `list`,
+// «De empleados»: one chip at a time (the whole team's by state, mine, the ones
+// I wrote down and have to send, to approve, to reimburse, advances, the
+// register's week). Opening a claim keeps this list as `list`,
 // so the record returns here and «Siguiente» follows the same chip.
 const props = defineProps({ boot: { type: Object, required: true } })
 const emit = defineEmits(['segment'])
@@ -277,22 +330,43 @@ let searchTimer = 0
 
 const CHIP_ICONS = {
   mios: 'lucide-receipt',
+  'por-enviar': 'lucide-send',
   'por-aprobar': 'lucide-check',
   'por-reembolsar': 'lucide-banknote',
   adelantos: 'lucide-wallet',
   caja: 'lucide-shopping-bag',
 }
 const claims = computed(() => props.boot.claims || {})
-const chips = computed(() => claimChips(claims.value))
+const canFile = computed(() => canFileClaim(claims.value))
 const askedChip = computed(() =>
   normalizeClaimChip(route.query.chip, claims.value),
 )
 // The server opens the first chip with work for me when the URL names none.
 const chip = computed(() => askedChip.value || answeredChip.value)
-// The new expenses the sheet is saving or sending, shown on «Míos» until each answers.
-const filing = computed(() => (chip.value === 'mios' ? newClaimsSaving() : []))
+// «Por enviar» shows while it holds something: it is where a colleague's
+// expense waits for whoever wrote it down.
+const chips = computed(() =>
+  claimChips(claims.value).filter(
+    (c) =>
+      c.value !== 'por-enviar' ||
+      c.value === chip.value ||
+      counts.value?.['por-enviar'],
+  ),
+)
+// The new expenses the sheet is saving or sending, shown until each answers:
+// mine on «Míos», and everyone's on «Todos».
+const filing = computed(
+  () =>
+    ({
+      mios: () => newClaimsSaving().filter((entry) => entry.mine !== false),
+      todos: () => newClaimsSaving(),
+    })[chip.value]?.() || [],
+)
 const scope = computed(
   () => normalizeScope(chip.value, route.query.scope) || answeredScope.value,
+)
+const estado = computed(() =>
+  normalizeClaimState(chip.value, route.query.estado),
 )
 const employee = computed(() =>
   typeof route.query.employee === 'string' ? route.query.employee : '',
@@ -332,16 +406,27 @@ const scopeChoices = computed(() =>
   })),
 )
 
+const states = ref(null)
+// A state with nothing in it is not a choice.
+const stateChoices = computed(() =>
+  CLAIM_STATES.filter(
+    (s) => !s.value || s.value === estado.value || states.value?.[s.value],
+  ).map((s) => ({
+    value: s.value,
+    label: __(s.label, null, CLAIM_CTX),
+    count: states.value?.[s.value] || undefined,
+  })),
+)
+// What «Reembolsar» would pay: approved and still owed, per currency.
+const owed = computed(() => {
+  if (!['todos', 'por-reembolsar'].includes(chip.value)) return ''
+  const totals = (counts.value?.totals || [])
+    .map((t) => money(t.amount, t.currency))
+    .join(' + ')
+  return totals ? __('{0} to reimburse', [totals]) : ''
+})
 const subtitle = computed(() => {
   if (!claims.value.enabled) return ''
-  if (chip.value === 'por-reembolsar') {
-    const totals = (counts.value?.totals || [])
-      .map((t) => money(t.amount, t.currency))
-      .join(' + ')
-    return totals
-      ? __('Approved expenses still owed to the team: {0}', [totals])
-      : __('Approved expenses still owed to the team.')
-  }
   return (
     {
       mios: __(
@@ -359,7 +444,9 @@ const emptyTitle = computed(() => {
   if (search.value) return __('No expenses match')
   return (
     {
+      todos: __('No team expenses yet', null, 'Gastos'),
       mios: __('You have no expenses yet'),
+      'por-enviar': __('Nothing to send'),
       'por-aprobar': __('Nothing to approve'),
       'por-reembolsar': __('Nothing to reimburse'),
       adelantos: __('No advances to discount'),
@@ -390,17 +477,30 @@ const emptyBody = computed(() => {
   )
 })
 
+// On «Míos» every row is the reader's: there the type tells them apart.
+const byType = (row) => row.mine && chip.value === 'mios'
 /** The row's first line: who or what, the one fact that tells claims apart. */
 function claimTitle(row) {
-  if (row.mine) return row.type_label || row.name
+  if (byType(row)) return row.type_label || row.name
   return row.employee_name || row.name
 }
-/** Its one useful second line: the type of another's claim, the note, the day. */
+const severalCompanies = computed(
+  () => new Set(rows.value.map((row) => row.company).filter(Boolean)).size > 1,
+)
+/** Its second line: the type, the day of the receipt, across companies whose it is, and the note, which may be cut. */
 function claimSubtitle(row) {
-  return [row.mine ? '' : row.type_label, row.note, row.date]
+  return [
+    byType(row) ? '' : row.type_label,
+    formatDate(row.receipt_date || row.date),
+    severalCompanies.value ? row.company : '',
+    row.note,
+  ]
     .filter(Boolean)
     .join(' · ')
 }
+/** Nobody can approve it before it has its photo. */
+const unproved = (row) =>
+  ['draft', 'to_fix'].includes(row.state) && row.has_receipt === false
 function advanceLine(row) {
   return [row.date, row.purpose].filter(Boolean).join(' · ')
 }
@@ -418,10 +518,16 @@ function movementSubtitle(row) {
 const listCache = createListCache('gastos-empleados', () =>
   search.value.trim()
     ? null
-    : [askedChip.value, String(route.query.scope || ''), employee.value],
+    : [
+        askedChip.value,
+        String(route.query.scope || ''),
+        String(route.query.estado || ''),
+        employee.value,
+      ],
 )
 function showPage(page) {
   counts.value = page.counts
+  states.value = page.states || null
   answeredChip.value = page.chip
   answeredScope.value = page.scope || ''
   employeeName.value = page.employee_name || ''
@@ -447,6 +553,7 @@ async function load(more = false) {
     const page = await claimsApi('queue', {
       chip: askedChip.value,
       scope: normalizeScope(askedChip.value, route.query.scope),
+      estado: normalizeClaimState(askedChip.value, route.query.estado),
       employee: employee.value,
       search: search.value.trim(),
       start: more ? rows.value.length : 0,
@@ -499,10 +606,14 @@ function restoreScroll() {
   })
 }
 
-// A new expense closed at the tap: «Míos» shows it while it saves.
+// A new expense closed at the tap: «Míos» shows mine while it saves, «Todos» a
+// colleague's.
 function closeSheet() {
-  const mine = newClaimsSaving().length ? { chip: 'mios', scope: '' } : {}
-  if (route.query.nuevo || mine.chip) update({ nuevo: '', ...mine })
+  const [last] = newClaimsSaving()
+  const there = last
+    ? { chip: last.mine === false ? 'todos' : 'mios', scope: '', estado: '' }
+    : {}
+  if (route.query.nuevo || there.chip) update({ nuevo: '', ...there })
 }
 function sent(result) {
   toast.success(result.message || __('Sent for approval'))
@@ -526,7 +637,7 @@ watch(sheetOpen, (value) => {
 })
 watch(
   () => route.query.nuevo,
-  (value) => (sheetOpen.value = value === '1' && Boolean(claims.value.file)),
+  (value) => (sheetOpen.value = value === '1' && canFile.value),
 )
 watch(search, (value) => {
   window.clearTimeout(searchTimer)
@@ -536,6 +647,7 @@ watch(
   () => [
     route.query.chip,
     route.query.scope,
+    route.query.estado,
     route.query.employee,
     route.query.q,
   ],
@@ -550,6 +662,6 @@ onMounted(() => {
     paintCached()
     load()
   }
-  sheetOpen.value = route.query.nuevo === '1' && Boolean(claims.value.file)
+  sheetOpen.value = route.query.nuevo === '1' && canFile.value
 })
 </script>

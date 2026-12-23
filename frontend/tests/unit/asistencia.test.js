@@ -132,8 +132,6 @@ beforeEach(() => {
     exportar_asistencia_csv: () => ({ filename: 'a.csv', csv: 'x' }),
     listar_turnos_semana: () => WEEK(),
     asignar_turno_empleado: () => ({ message: 'Turno guardado en borrador.' }),
-    listar_gastos_reembolso: () => EXPENSES,
-    crear_borrador_gasto_empleado: () => ({ message: 'ok' }),
   }
   mocks.api.mockImplementation(async (method, args) =>
     answers[method.split('.').pop()](args),
@@ -185,26 +183,6 @@ const WEEK = () => ({
     },
   ],
 })
-const EXPENSES = {
-  can_create: true,
-  currency: 'MXN',
-  company: 'Tienda Uno',
-  kpis: { monto_pendiente: 180 },
-  categories: ['Transporte'],
-  employees: [{ name: 'E-1', employee_name: 'Ana López' }],
-  items: [
-    {
-      name: 'G-1',
-      doctype: 'Expense Claim',
-      employee_name: 'Ana López',
-      category: 'Transporte',
-      amount: 180,
-      estado: 'pendiente',
-      expense_date: DAY,
-      has_receipt: false,
-    },
-  ],
-}
 
 describe('the board', () => {
   it('puts who is missing first and says where each one is as their own page does', async () => {
@@ -376,7 +354,7 @@ describe('the clock', () => {
   })
 })
 
-describe('shifts, hours and expenses', () => {
+describe('shifts and hours', () => {
   it('gives a day its shift from its cell; a refusal takes it off and opens the form again', async () => {
     answers.asignar_turno_empleado = () =>
       Promise.reject({ messages: ['Se cruza con otro turno.'] })
@@ -406,26 +384,6 @@ describe('shifts, hours and expenses', () => {
       'The team today',
       'Time clock',
       'Shifts',
-      'Team expenses',
     ])
-  })
-
-  it('writes an expense down at the tap', async () => {
-    const slow = pending()
-    answers.crear_borrador_gasto_empleado = () => slow.promise
-    await open('gastos')
-    await until(() => $('[data-nuevo]'))
-    expect(text('[data-titular]')).toBe('$180.00 to pay back')
-    await tap('[data-nuevo]')
-    await type('[data-testid="gasto-amount"]', '95')
-    await tap('[data-testid="gasto-submit"]')
-    expect(text('[data-gasto-name="nuevo"]')).toContain('$95.00')
-    expect(calls('crear_borrador_gasto_empleado')[0]).toMatchObject({
-      employee: 'E-1',
-      category: 'Transporte',
-      amount: 95,
-      expense_date: DAY,
-    })
-    slow.resolve({ message: 'ok' })
   })
 })

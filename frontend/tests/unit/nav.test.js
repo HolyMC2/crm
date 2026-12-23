@@ -596,6 +596,18 @@ describe('routerAutomations', async () => {
     expect(query).toEqual({ empresa: 'Tienda Sur', dias: '90' })
   })
 
+  // What the team paid has one home, Gastos: Asistencia's old view leads there.
+  it('Asistencia’s old expenses address lands on Gastos › De empleados', async () => {
+    await router.push('/equipo/asistencia?vista=gastos')
+    const { name, query } = router.currentRoute.value
+    expect(name).toBe('Gastos')
+    expect(query).toEqual({ segment: 'empleados', chip: 'todos' })
+    await router.push('/equipo/asistencia?vista=turnos')
+    expect(router.currentRoute.value.fullPath).toBe(
+      '/equipo/asistencia?vista=turnos',
+    )
+  })
+
   describe('the Automatizaciones row', () => {
     it('opens the workspace in one tap, coming back to where the worker was', async () => {
       state.call.mockResolvedValue({

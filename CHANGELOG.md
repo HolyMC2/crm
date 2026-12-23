@@ -20,6 +20,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Month:** its bars are packed by the same helper as the week's (`agendaGrid.js` `packBars`), which now takes a hidden weekend anywhere in the row.
 - **Goes with** taller lane agenda-mover (its calendar reads the technicians once); neither needs the other.
 - **Tests:** `agendaReads.test.js`, `agenda.test.js`, `agendaPage.test.js`. **Settings and own shops:** none. **Migration:** none. **Rollback:** revert.
+## 2026-12-23 — What the team paid has one screen, Gastos › De empleados (lane gastos-de-otro-empleado; not deployed)
+
+- **Nuevo gasto** asks who paid when you may write down a colleague's expense (whoever approves or reimburses); the approver, the types and the advance follow the person. It also takes the receipt number, and says when that receipt is already written down.
+- **«Todos»**, first in the row: the team's expenses by state, with what is approved and still owed over them. **«Por enviar»** shows while there is something you wrote down for someone and have not sent.
+- **The row and the record** say who wrote the expense down when it was not the employee, the receipt number, the day of the receipt and whether its photo is missing. A draft can be discarded, in two taps in place.
+- **An expense of several lines** keeps the ones the sheet does not show; saving it used to leave only the first.
+- **Retired:** `GastosEquipo.vue`, the expenses view of Asistencia. `/equipo/asistencia?vista=gastos` lands on Gastos › De empleados.
+- **Needs** doco lane gastos-de-otro-empleado. With the older doco nobody is offered a person, and nothing else changes.
+- **Tests:** `gastos.test.js` («a colleague's expense»), `nav.test.js`, `asistencia.test.js`, `crm/tests/test_shell_boot.py`. **Rollback:** revert this and the doco lane together.
 
 ## 2026-12-22 — A list no longer shows the pattern of its names (lane clave-en-lista; not deployed)
 

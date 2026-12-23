@@ -246,7 +246,7 @@ def _gastos():
 			"submit": bills and bool(capabilities.get("submit")),
 			"pay": bills and bool(capabilities.get("pay")),
 			"claims": expenses,
-			"claim": expenses and bool(claims.get("file")),
+			"claim": expenses and bool(claims.get("file") or claims.get("file_for")),
 			"decide": expenses and bool(claims.get("decide")),
 			"reimburse": expenses and bool(claims.get("reimburse")),
 			# The month's budget (Gastos > Presupuesto): Presupuesto's own rights decide.

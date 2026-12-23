@@ -657,6 +657,17 @@ class TestShellBoot(TestCase):
 		# No supplier bills for her: Hoy's «Facturas por pagar» and the bill links stay off.
 		self.assertEqual(gastos["capabilities"], self._gastos_caps(claims=True, claim=True))
 
+	def test_whoever_files_only_for_colleagues_has_the_door_to_a_new_expense(self):
+		self._skip_without_payables()
+		answer = {
+			"enabled": True,
+			"capabilities": {"read": False},
+			"claims": {"enabled": True, "file": False, "file_for": True, "decide": True},
+		}
+		with patch("doco.workspaces.payables.bootstrap", return_value=answer):
+			gastos = shell.boot()["modules"]["gastos"]
+		self.assertEqual(gastos["capabilities"], self._gastos_caps(claims=True, claim=True, decide=True))
+
 	def test_gastos_without_hrms_keeps_bills_and_says_why_for_claim_only(self):
 		self._skip_without_payables()
 		reason = "Los gastos de empleados usan el módulo de personal, que este sistema no tiene."

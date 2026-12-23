@@ -522,10 +522,10 @@ describe('gastosSheetStrings', () => {
       ['Choose a file', 'Elegir archivo'],
       ['The expense', 'El gasto'],
       ['Save as draft', 'Guardar borrador'],
-      [
-        'It goes with the expense and stays private.',
-        'Va con el gasto y es privado.',
-      ],
+      ['No receipt photo yet', 'Sin foto del ticket'],
+      ['{0} wrote it down', 'Lo anotó {0}'],
+      ['Receipt number (optional)', 'Folio del comprobante (opcional)'],
+      ['{0} to reimburse', '{0} por reembolsar'],
       [
         'When your accountant sets up the expense types, this screen fills in as usual.',
         'Cuando tu contador configure los tipos de gasto, esta pantalla se llena como siempre.',
@@ -2285,6 +2285,289 @@ describe('gastosEmpleados', () => {
       expect(toasts).toHaveLength(2)
       expect(toasts[0]).toMatch(/^Expense saved: Taxi \S*100\.00\. /)
       expect(toasts[1]).toMatch(/^Expense saved: Taxi \S*55\.00\. /)
+    })
+
+    describe("a colleague's expense", () => {
+      const people = [
+        { name: 'E-1', employee_name: 'Ana', company: 'Doco', mine: true },
+        { name: 'E-2', employee_name: 'Luis', company: 'Doco', mine: false },
+        { name: 'E-3', employee_name: 'Karla', company: 'Doco', mine: false },
+      ]
+      const page = (chip, rows = [], extra = {}) => ({
+        chip,
+        scope: null,
+        rows,
+        has_more: false,
+        counts: { capped: false, totals: [] },
+        guard: null,
+        ...extra,
+      })
+      const forPerson = (person, approver) =>
+        formOptions({
+          employee: { ...person },
+          people,
+          receipt_no: true,
+          approver,
+          approvers: [
+            { user: 'ana@example.test', full_name: 'Ana' },
+            { user: 'raul@example.test', full_name: 'Raúl' },
+          ],
+        })
+      const field = (key) =>
+        sheet('claim-sheet').querySelector(`[data-field="${key}"]`)
+      const choose = async (key, label) => {
+        field(key).click()
+        await flush()
+        ;[...document.body.querySelectorAll('[role="option"]')]
+          .find((b) => b.textContent.trim() === label)
+          .click()
+        await flush()
+      }
+      const write = async (key, value) => {
+        field(key).value = value
+        field(key).dispatchEvent(new Event('input'))
+        await flush()
+      }
+      const manager = (extra = {}) =>
+        claimsOn({
+          file_for: true,
+          decide: true,
+          chips: ['todos', 'mios', 'por-enviar', 'por-aprobar'],
+          ...extra,
+        })
+      const filing = () => root.querySelector('[data-claim-filing]')
+
+      it('a manager chooses who paid, and the approver and what is sent are that person’s', async () => {
+        answers.get_capabilities.claims = manager()
+        answers.queue = page('todos')
+        answers.form_options = forPerson(people[0], 'raul@example.test')
+        await mountAt('/gastos?segment=empleados&chip=todos&nuevo=1')
+        expect(field('employee').textContent).toContain('Ana (me)')
+        expect(field('approver').textContent).toContain('Raúl')
+        await choose('expense_type', 'Taxi')
+        await write('amount', '1,250.50')
+        await write('receipt_no', ' A-1182 ')
+        answers.form_options = forPerson(people[1], 'ana@example.test')
+        await choose('employee', 'Luis')
+        expect(calls.filter(([m]) => m === 'form_options').at(-1)[1]).toEqual({
+          employee: 'E-2',
+        })
+        // What was typed stays; who approves it is asked again.
+        expect(field('approver').textContent).toContain('Ana')
+        expect(field('amount').value).toBe('1,250.50')
+        const writes = hold('save_claim')
+        answers.queue = page('todos', [claim({ employee_name: 'Beto' })])
+        sheet('claim-save').click()
+        await flush()
+        expect(writes.sent('save_claim')[0].body).toMatchObject({
+          employee: 'E-2',
+          rows: [
+            { expense_type: 'Taxi', amount: 1250.5, receipt_no: 'A-1182' },
+          ],
+        })
+        // It shows with the team's while it saves, by the person's name.
+        expect(filing().textContent).toContain('Luis')
+      })
+
+      it('without a record of their own nobody is chosen for them, and the sheet asks', async () => {
+        answers.get_capabilities.claims = manager({
+          file: false,
+          employee: null,
+        })
+        answers.queue = page('todos')
+        answers.form_options = {
+          ...forPerson(people[1], null),
+          employee: null,
+          approvers: [],
+          people: people.slice(1),
+        }
+        await mountAt('/gastos?segment=empleados&chip=todos&nuevo=1')
+        expect(field('employee').textContent).toContain('Choose a person')
+        expect(field('approver')).toBeNull()
+        await choose('expense_type', 'Taxi')
+        await write('amount', '80')
+        const writes = hold('save_claim')
+        sheet('claim-save').click()
+        await flush()
+        expect(writes.sent('save_claim')).toHaveLength(0)
+        expect(sheet('claim-sheet').textContent).toContain('who paid')
+      })
+
+      it('whoever files only their own sees no person and sends none', async () => {
+        answers.queue = page('mios')
+        answers.form_options = formOptions({
+          approver: 'ana@example.test',
+          people: [],
+        })
+        await mountAt('/gastos?segment=empleados&chip=mios&nuevo=1')
+        expect(field('employee')).toBeNull()
+        await choose('expense_type', 'Taxi')
+        await write('amount', '80')
+        const writes = hold('save_claim')
+        sheet('claim-save').click()
+        await flush()
+        expect(writes.sent('save_claim')[0].body).not.toHaveProperty('employee')
+      })
+
+      it('a receipt that looks written down already comes back as typed, and «It is another receipt» saves it', async () => {
+        answers.get_capabilities.claims = manager()
+        answers.queue = page('todos')
+        answers.form_options = forPerson(people[1], 'ana@example.test')
+        await mountAt('/gastos?segment=empleados&chip=todos&nuevo=1')
+        await choose('expense_type', 'Taxi')
+        await write('amount', '95')
+        const writes = hold('save_claim')
+        sheet('claim-save').click()
+        await flush()
+        writes.answer('save_claim', {
+          ok: false,
+          code: 'duplicate',
+          message: 'Luis already has an expense of $95.00 for that day.',
+          actions: [
+            { key: 'open_claim', label: 'See that expense', name: 'HR-EXP-7' },
+            { key: 'another', label: 'It is another receipt' },
+          ],
+        })
+        await flush()
+        expect(sheet('claim-sheet').textContent).toContain('already has')
+        expect(field('amount').value).toBe('95')
+        await click('It is another receipt')
+        const [first, second] = writes.sent('save_claim')
+        expect(first.body).not.toHaveProperty('another')
+        expect(second.body).toMatchObject({ another: 1, employee: 'E-2' })
+        expect(second.body.request_id).not.toBe(first.body.request_id)
+        writes.answer('save_claim', { ok: true, name: 'HR-EXP-8' })
+        await flush()
+      })
+
+      it('an expense of several lines keeps the ones the sheet does not show', async () => {
+        const several = record(
+          { name: 'HR-EXP-60', state: 'draft', approver: '', can_edit: true },
+          [{ key: 'edit', allowed: true }],
+        )
+        several.expenses.push({
+          type: 'Food',
+          type_label: 'Food',
+          date: '2026-10-12',
+          description: 'Comida',
+          receipt_no: 'B-2',
+          amount: 40,
+          sanctioned: 40,
+        })
+        answers.claim = several
+        answers.form_options = formOptions({ approver: 'ana@example.test' })
+        await mountAt('/gastos/gasto/HR-EXP-60')
+        await click('Edit')
+        const writes = hold('save_claim')
+        sheet('claim-save').click()
+        await flush()
+        expect(writes.sent('save_claim')[0].body.rows).toEqual([
+          expect.objectContaining({ expense_type: 'Taxi', amount: 300 }),
+          {
+            expense_type: 'Food',
+            amount: 40,
+            expense_date: '2026-10-12',
+            description: 'Comida',
+            receipt_no: 'B-2',
+          },
+        ])
+      })
+
+      it('the row and the record say who wrote it down; «Por enviar» shows while it holds something', async () => {
+        const theirs = {
+          name: 'HR-EXP-61',
+          employee_name: 'Luis',
+          state: 'draft',
+          approver: '',
+          has_receipt: false,
+          receipt_no: 'A-1',
+          filed_by: 'Ana',
+          filed_by_me: true,
+          can_edit: true,
+        }
+        const chips = () =>
+          [...root.querySelectorAll('[data-chip]')].map((c) => c.dataset.chip)
+        answers.get_capabilities.claims = manager()
+        answers.queue = page(
+          'todos',
+          [claim(theirs), claim({ name: 'HR-EXP-62', filed_by: 'Sofía' })],
+          {
+            states: { '': 2, draft: 1, to_approve: 1, paid: 0 },
+            counts: {
+              capped: false,
+              totals: [{ currency: 'MXN', amount: 600 }],
+              'por-enviar': 1,
+            },
+          },
+        )
+        await mountAt('/gastos?segment=empleados&chip=todos')
+        const said = [...root.querySelectorAll('[data-filed-by]')]
+        expect(said.map((s) => s.textContent)).toEqual([
+          'You wrote it down',
+          'Sofía wrote it down',
+        ])
+        expect(root.textContent).toContain('No receipt photo yet')
+        expect(root.querySelector('[data-titular]').textContent).toMatch(
+          /600\.00 to reimburse/,
+        )
+        expect(chips()).toEqual([
+          'todos',
+          'mios',
+          'por-enviar',
+          'por-aprobar',
+          '',
+          'draft',
+          'to_approve',
+        ])
+        root.querySelector('[data-chip="draft"]').click()
+        await flush()
+        expect(calls.filter(([m]) => m === 'queue').at(-1)[1]).toMatchObject({
+          chip: 'todos',
+          estado: 'draft',
+        })
+        app.unmount()
+        root.remove()
+        answers.queue = page('todos')
+        await mountAt('/gastos?segment=empleados&chip=todos')
+        expect(chips()).not.toContain('por-enviar')
+        app.unmount()
+        root.remove()
+        answers.claim = record({
+          ...theirs,
+          filed_by: 'Sofía',
+          filed_by_me: false,
+          can_edit: false,
+        })
+        await mountAt('/gastos/gasto/HR-EXP-61')
+        expect(hero().textContent).toContain('Sofía wrote it down')
+        expect(hero().textContent).toContain(
+          'Sofía has not sent it for approval yet.',
+        )
+      })
+
+      it('«Descartar» takes two taps in place, and its answer goes back to the list', async () => {
+        answers.queue = page('todos')
+        answers.claim = record(
+          { name: 'HR-EXP-63', state: 'draft', approver: '', filed_by: 'Ana' },
+          [{ key: 'discard', allowed: true }],
+        )
+        const writes = hold('discard')
+        const router = await mountAt(
+          `/gastos/gasto/HR-EXP-63${fromList('todos')}`,
+        )
+        await click('Discard')
+        expect(writes.sent('discard')).toHaveLength(0)
+        await click('Yes, discard it')
+        expect(writes.sent('discard')[0].body).toMatchObject({
+          name: 'HR-EXP-63',
+          modified: '2026-10-13 10:00:00',
+        })
+        expect(chip().textContent).toContain('Discarding…')
+        writes.answer('discard', { ok: true, message: 'Expense discarded' })
+        await flush()
+        expect(toast.success).toHaveBeenCalledWith('Expense discarded')
+        expect(router.currentRoute.value.name).toBe('Gastos')
+      })
     })
 
     it('a claim opened again while its decision saves reads «Guardando…», never «no answer», and sends it once', async () => {

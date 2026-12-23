@@ -21184,12 +21184,6 @@ msgstr "Aprobar menos"
 msgid "Approve {0}"
 msgstr "Aprobar {0}"
 
-msgid "Approved expenses still owed to the team."
-msgstr "Gastos aprobados que todavía se le deben al equipo."
-
-msgid "Approved expenses still owed to the team: {0}"
-msgstr "Gastos aprobados que todavía se le deben al equipo: {0}"
-
 msgid "Approved expenses waiting for their money appear here."
 msgstr "Aquí aparecen los gastos aprobados que esperan su dinero."
 
@@ -30404,10 +30398,6 @@ msgstr "El gasto"
 #: frontend/src/components/gastos/ClaimSheet.vue
 msgid "Save as draft"
 msgstr "Guardar borrador"
-
-#: frontend/src/components/gastos/ClaimSheet.vue
-msgid "It goes with the expense and stays private."
-msgstr "Va con el gasto y es privado."
 
 #: frontend/src/components/gastos/ClaimSheet.vue
 msgid "When your accountant sets up the expense types, this screen fills in as usual."
@@ -68670,11 +68660,6 @@ msgctxt "Asistencia"
 msgid "Adding up the hours…"
 msgstr "Sumando las horas…"
 
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "All"
-msgstr "Todos"
-
 #: frontend/src/components/equipo/asistencia/EquipoHoy.vue
 msgctxt "Asistencia"
 msgid "All branches"
@@ -68684,11 +68669,6 @@ msgstr "Todas las sucursales"
 msgctxt "Asistencia"
 msgid "An exit with no entry"
 msgstr "salida sin entrada"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Approved"
-msgstr "Aprobado"
 
 #: frontend/src/pages/Asistencia.vue
 msgctxt "Asistencia"
@@ -68730,11 +68710,6 @@ msgctxt "Asistencia"
 msgid "Day"
 msgstr "Día"
 
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Day of the receipt"
-msgstr "Día del comprobante"
-
 #: frontend/src/components/equipo/asistencia/equipoHoy.js
 msgctxt "Asistencia"
 msgid "Did not come"
@@ -68744,16 +68719,6 @@ msgstr "No vinieron"
 msgctxt "Asistencia"
 msgid "Double hours in a week, at most"
 msgstr "Tope de horas dobles por semana"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Draft"
-msgstr "Borrador"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Draft ready for Contabilidad"
-msgstr "Borrador listo para Contabilidad"
 
 #: frontend/src/components/equipo/asistencia/EquipoHoy.vue
 msgctxt "Asistencia"
@@ -68805,11 +68770,6 @@ msgctxt "Asistencia"
 msgid "Hours of the period"
 msgstr "Horas del periodo"
 
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "How much"
-msgstr "Cuánto"
-
 #: frontend/src/components/equipo/asistencia/MarcasPendientes.vue
 msgctxt "Asistencia"
 msgid "I have read it"
@@ -68839,11 +68799,6 @@ msgstr "Salida registrada a las {0}"
 msgctxt "Asistencia"
 msgid "Loading attendance…"
 msgstr "Cargando asistencia…"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Loading expenses…"
-msgstr "Cargando gastos…"
 
 #: frontend/src/components/equipo/asistencia/TurnosSemana.vue
 msgctxt "Asistencia"
@@ -68875,11 +68830,6 @@ msgctxt "Asistencia"
 msgid "Minutes late that do not count"
 msgstr "Minutos de tolerancia"
 
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "New expense"
-msgstr "Nuevo gasto"
-
 #: frontend/src/components/equipo/asistencia/EquipoHoy.vue
 msgctxt "Asistencia"
 msgid "Next day"
@@ -68900,20 +68850,10 @@ msgctxt "Asistencia"
 msgid "No marks"
 msgstr "Sin checadas"
 
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "No receipt"
-msgstr "Sin comprobante"
-
 #: frontend/src/components/equipo/asistencia/equipoHoy.js
 msgctxt "Asistencia"
 msgid "No shift today"
 msgstr "Hoy sin turno"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "No team expenses yet"
-msgstr "Aún no hay gastos del equipo"
 
 #: frontend/src/components/equipo/asistencia/EquipoHoy.vue
 msgctxt "Asistencia"
@@ -68924,11 +68864,6 @@ msgstr "Nadie por aquí"
 msgctxt "Asistencia"
 msgid "Nobody is in now"
 msgstr "Ahora no hay nadie"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Nobody is owed anything"
-msgstr "No se le debe a nadie"
 
 #: frontend/src/components/equipo/asistencia/equipoHoy.js
 msgctxt "Asistencia"
@@ -68955,16 +68890,6 @@ msgctxt "Asistencia"
 msgid "Not saved. {0}"
 msgstr "No se guardó. {0}"
 
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Note"
-msgstr "Nota"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Nothing here"
-msgstr "Nada por aquí"
-
 #: frontend/src/components/equipo/asistencia/equipoHoy.js
 msgctxt "Asistencia"
 msgid "Off"
@@ -68985,35 +68910,15 @@ msgctxt "Asistencia"
 msgid "Previous day"
 msgstr "Día anterior"
 
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Receipt number"
-msgstr "Folio del comprobante"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Refused"
-msgstr "Rechazado"
-
 #: frontend/src/components/equipo/asistencia/TurnosSemana.vue
 msgctxt "Asistencia"
 msgid "Save as a draft"
 msgstr "Guardar en borrador"
 
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Saving…"
-msgstr "Guardando…"
-
 #: frontend/src/pages/Asistencia.vue
 msgctxt "Asistencia"
 msgid "Search person"
 msgstr "Buscar persona"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "See all"
-msgstr "Ver todos"
 
 #: frontend/src/components/equipo/asistencia/EquipoHoy.vue
 msgctxt "Asistencia"
@@ -69024,11 +68929,6 @@ msgstr "Ver a todos"
 msgctxt "Asistencia"
 msgid "Send now"
 msgstr "Mandar ya"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Send to Contabilidad as a draft"
-msgstr "Mandar a Contabilidad en borrador"
 
 #: frontend/src/components/equipo/asistencia/TurnosSemana.vue
 msgctxt "Asistencia"
@@ -69054,16 +68954,6 @@ msgstr "Turnos"
 msgctxt "Asistencia"
 msgid "Team expenses"
 msgstr "Gastos de equipo"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "The expense was not saved. Try again."
-msgstr "No se guardó el gasto. Vuelve a intentar."
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "The expenses did not load"
-msgstr "No cargaron los gastos"
 
 #: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
 msgctxt "Asistencia"
@@ -69135,40 +69025,10 @@ msgctxt "Asistencia"
 msgid "Until the day"
 msgstr "Hasta el día"
 
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Waiting"
-msgstr "Pendiente"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "What for"
-msgstr "Para qué"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "What someone pays with their own money goes here."
-msgstr "Aquí va lo que alguien paga con su dinero."
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Who paid"
-msgstr "Quién pagó"
-
 #: frontend/src/components/equipo/asistencia/EquipoHoy.vue
 msgctxt "Asistencia"
 msgid "Whoever you add in Equipo shows here."
 msgstr "Aquí aparece a quien agregues en Equipo."
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "With receipt"
-msgstr "Con comprobante"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "Write one down"
-msgstr "Anotar uno"
 
 #: frontend/src/components/equipo/asistencia/TurnosSemana.vue
 msgctxt "Asistencia"
@@ -69254,11 +69114,6 @@ msgstr "{0} ordinarias"
 msgctxt "Asistencia"
 msgid "{0} people on {1}"
 msgstr "{0} personas el {1}"
-
-#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
-msgctxt "Asistencia"
-msgid "{0} to pay back"
-msgstr "{0} por reembolsar"
 
 #: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
 msgctxt "Asistencia"
@@ -71878,3 +71733,127 @@ msgstr "1 retardo"
 msgctxt "Equipo"
 msgid "{0} late arrivals"
 msgstr "{0} retardos"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgctxt "Gastos"
+msgid "To send"
+msgstr "Por enviar"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgctxt "Gastos de empleados"
+msgid "All"
+msgstr "Todos"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgctxt "Gastos de empleados"
+msgid "Draft"
+msgstr "Borrador"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgctxt "Gastos de empleados"
+msgid "To approve"
+msgstr "Por aprobar"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgctxt "Gastos de empleados"
+msgid "To reimburse"
+msgstr "Por reembolsar"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgctxt "Gastos de empleados"
+msgid "Rejected"
+msgstr "Rechazado"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgid "You wrote it down"
+msgstr "Lo anotaste tú"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgid "{0} wrote it down"
+msgstr "Lo anotó {0}"
+
+#: frontend/src/composables/useGastosEmpleados.js
+msgid "Discarding…"
+msgstr "Descartando…"
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgctxt "Gastos"
+msgid "Who paid"
+msgstr "Quién pagó"
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgctxt "Gastos"
+msgid "Search person"
+msgstr "Buscar persona"
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgctxt "Gastos"
+msgid "{0} (me)"
+msgstr "{0} (yo)"
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgid "Expense of {0}"
+msgstr "Gasto de {0}"
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgid "Receipt number (optional)"
+msgstr "Folio del comprobante (opcional)"
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgid "And {0} more lines for {1}"
+msgstr "Y {0} renglones más por {1}"
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgid "{0} has an advance of {1} to settle: it is discounted from this expense when approved."
+msgstr "{0} tiene un adelanto de {1} por descontar: se descuenta de este gasto cuando lo aprueben."
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgid "No receipt photo yet"
+msgstr "Sin foto del ticket"
+
+#: frontend/src/components/gastos/ClaimSheet.vue
+msgid "who paid"
+msgstr "quién pagó"
+
+#: frontend/src/components/gastos/ClaimsQueue.vue
+msgid "Receipt {0}"
+msgstr "Folio {0}"
+
+#: frontend/src/components/gastos/ClaimsQueue.vue
+msgid "{0} to reimburse"
+msgstr "{0} por reembolsar"
+
+#: frontend/src/components/gastos/ClaimsQueue.vue
+msgctxt "Gastos"
+msgid "No team expenses yet"
+msgstr "El equipo todavía no tiene gastos"
+
+#: frontend/src/components/gastos/ClaimsQueue.vue
+msgid "Nothing to send"
+msgstr "Nada por enviar"
+
+#: frontend/src/components/gastos/ClaimsQueue.vue
+msgctxt "Gastos"
+msgid "State"
+msgstr "Estado"
+
+#: frontend/src/pages/GastoEmpleado.vue
+msgid "Yes, discard it"
+msgstr "Sí, descartarlo"
+
+#: frontend/src/pages/GastoEmpleado.vue
+msgctxt "Gastos"
+msgid "Discard"
+msgstr "Descartar"
+
+#: frontend/src/pages/GastoEmpleado.vue
+msgid "{0} has not sent it for approval yet."
+msgstr "{0} todavía no lo envía a aprobar."
+
+#: frontend/src/pages/GastoEmpleado.vue
+msgid "The expense was not discarded. {0}"
+msgstr "El gasto no se descartó. {0}"
+
+#: frontend/src/components/gastos/ClaimPicker.vue
+msgid "Nobody by that name in your list"
+msgstr "Nadie con ese nombre en tu lista"

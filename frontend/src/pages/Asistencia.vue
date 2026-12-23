@@ -1,9 +1,8 @@
 <template>
-  <!-- Equipo › Asistencia: the team's day, the shared clock by the door, the
-       week's shifts and what the team paid (the period's hours are
-       Pre-nómina's). The title
-       opens the others; each has its own address (?vista=), so a tablet can
-       open straight on the clock. -->
+  <!-- Equipo › Asistencia: the team's day, the shared clock by the door and
+       the week's shifts (the period's hours are Pre-nómina's, what the team
+       paid is in Gastos). The title opens the others; each has its own
+       address (?vista=), so a tablet can open straight on the clock. -->
   <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
     <AppBar
       v-model:search-open="searching"
@@ -104,15 +103,9 @@
           @team="router.push('/equipo')"
         />
         <TurnosSemana
-          v-else-if="view === 'turnos'"
-          :company="company"
-          :branch="branch"
-          :today="today"
-          :search="search"
-        />
-        <GastosEquipo
           v-else
           :company="company"
+          :branch="branch"
           :today="today"
           :search="search"
         />
@@ -153,16 +146,12 @@ const RelojChecador = defineAsyncComponent(
 const TurnosSemana = defineAsyncComponent(
   () => import('@/components/equipo/asistencia/TurnosSemana.vue'),
 )
-const GastosEquipo = defineAsyncComponent(
-  () => import('@/components/equipo/asistencia/GastosEquipo.vue'),
-)
 
 const API = 'doco.workspaces.asistencia.'
 const VISTAS = {
   '': () => __('The team today', null, 'Asistencia'),
   reloj: () => __('Time clock', null, 'Asistencia'),
   turnos: () => __('Shifts', null, 'Asistencia'),
-  gastos: () => __('Team expenses', null, 'Asistencia'),
 }
 const route = useRoute()
 const router = useRouter()
