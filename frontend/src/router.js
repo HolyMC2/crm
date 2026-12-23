@@ -860,11 +860,12 @@ const routes = [
   {
     path: '/bancos/fiscal-mx',
     name: 'BancosFiscalMx',
-    // The Mexican tax work is Contador's; without that app there is none.
+    // The Mexican tax work is Contador's; without that app there is none. Its
+    // panel says what is due and what blocks the month.
     beforeEnter: async (to, from) => {
       await loadCapabilities()
       return hasApp(FISCAL_MX_APP)
-        ? toDesk('/contador/contabilidad?tab=anexo24', !from.matched.length)
+        ? toDesk('/contador', !from.matched.length)
         : { name: 'Bancos', replace: true }
     },
     component: { render: () => null },

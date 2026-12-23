@@ -11,8 +11,11 @@ from urllib.parse import urlencode
 try:
 	import frappe
 	from frappe import _
+
+	from crm.api import money
 except ImportError:
 	frappe = None
+	money = None
 
 	def _(text: str) -> str:
 		return text
@@ -30,6 +33,8 @@ URGENT_SUBSCRIPTION_STATES = frozenset({"suspended", "past_due", "overdue", "unp
 ATTENTION_SUBSCRIPTION_STATES = frozenset({"trial", "grace", "expiring"})
 STATUS_PRIORITY = {"urgente": 0, "atencion": 1, "al_dia": 2}
 VALID_ESTADOS = frozenset({"urgente", "atencion", "al_dia"})
+# The day the books are locked up to: on Company since ERPNext 16, on Accounts Settings before.
+LOCK_FIELDS = ("accounts_frozen_till_date", "acc_frozen_upto")
 
 
 def _whitelist(fn):
@@ -198,7 +203,7 @@ def _normalize_company_row(row: Any, *, source: str, as_of: date | None) -> dict
 	company = str(_field(row, "company") or _field(row, "name") or _field(row, "tenant") or "").strip()
 	company_name = str(_field(row, "company_name") or company).strip()
 	rfc = str(_field(row, "rfc") or _field(row, "tax_id") or "").strip().upper()
-	currency = str(_field(row, "currency") or _field(row, "default_currency") or "MXN").strip().upper()
+	currency = str(_field(row, "currency") or _field(row, "default_currency") or "").strip().upper()
 	tenant = str(_field(row, "tenant") or _field(row, "site") or "").strip()
 	tenant_url = str(_field(row, "tenant_url") or "").strip()
 	if not tenant_url and source == "boat" and tenant:
@@ -353,6 +358,8 @@ def _require_cartera_role() -> None:
 			_("You need accountant permissions to view the client portfolio."),
 			frappe.PermissionError,
 		)
+	if money is not None and money.hidden(user):
+		frappe.throw(money.reason(), frappe.PermissionError)
 
 
 def _table_exists(doctype: str) -> bool:
@@ -407,8 +414,18 @@ def _count_unreconciled_bank(company: str) -> int:
 	return _non_negative_int(_field(rows[0], "total", 0))
 
 
+def _lock_field(doctype: str) -> str | None:
+	if not _table_exists(doctype):
+		return None
+	meta = frappe.get_meta(doctype)
+	return next((field for field in LOCK_FIELDS if meta.has_field(field)), None)
+
+
 def _company_lock_date(company: str, global_frozen_upto: Any) -> Any:
-	best = _parse_date(global_frozen_upto)
+	"""The latest day this company's books are closed up to: its own lock, else the site's, or a year closed later."""
+	field = _lock_field("Company")
+	own = frappe.db.get_value("Company", company, field) if field else None
+	best = _parse_date(own) or _parse_date(global_frozen_upto)
 	if _table_exists("Period Closing Voucher") and _can_read("Period Closing Voucher"):
 		rows = frappe.get_list(
 			"Period Closing Voucher",
@@ -425,9 +442,8 @@ def _company_lock_date(company: str, global_frozen_upto: Any) -> Any:
 
 
 def _global_frozen_upto() -> Any:
-	if not _table_exists("Accounts Settings"):
-		return None
-	return frappe.db.get_single_value("Accounts Settings", "accounts_frozen_upto")
+	field = _lock_field("Accounts Settings")
+	return frappe.db.get_single_value("Accounts Settings", field) if field else None
 
 
 def _load_company_metrics(company_row: Mapping[str, Any], global_frozen_upto: Any) -> dict[str, Any]:
@@ -438,7 +454,7 @@ def _load_company_metrics(company_row: Mapping[str, Any], global_frozen_upto: An
 		"company": company,
 		"company_name": company_row.get("company_name") or company,
 		"rfc": company_row.get("tax_id") or "",
-		"currency": company_row.get("default_currency") or "MXN",
+		"currency": company_row.get("default_currency") or "",
 		"unreconciled_bank_count": _count_unreconciled_bank(company),
 		"draft_sales_invoices": draft_sales,
 		"draft_purchase_invoices": draft_purchases,

@@ -677,7 +677,7 @@ describe('routerAutomations', async () => {
       window.installed_apps = apps
       vi.resetModules()
     })
-    const HREF = '/contador/contabilidad?tab=anexo24'
+    const HREF = '/contador'
 
     it('opens Contador, and leaves no entry behind on a first load', async () => {
       const own = await freshRouter([...apps, 'erpnext_mexico_compliance'])

@@ -8,7 +8,7 @@ import json
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 from unittest.mock import MagicMock, patch
 
 
@@ -26,6 +26,15 @@ def _load_cartera():
 
 
 cartera = _load_cartera()
+
+try:
+	import frappe
+	from frappe.tests import IntegrationTestCase
+
+	HAS_SITE = True
+except ImportError:  # bench-free run
+	HAS_SITE = False
+	IntegrationTestCase = TestCase
 
 
 class _StubPermissionError(Exception):
@@ -56,6 +65,8 @@ def _make_stub_frappe(user="contador@despacho.mx", roles=("Contador",), perms=No
 		get_roles=MagicMock(return_value=list(roles)),
 		has_permission=MagicMock(side_effect=lambda dt, ptype="read", doc=None: perms.get(dt, True)),
 		get_list=MagicMock(return_value=[]),
+		get_hooks=MagicMock(return_value=[]),
+		get_meta=MagicMock(return_value=SimpleNamespace(has_field=lambda field: field == "acc_frozen_upto")),
 		db=SimpleNamespace(
 			exists=MagicMock(side_effect=lambda _dt, name: exists.get(name, True)),
 			get_single_value=MagicMock(return_value=None),
@@ -221,6 +232,24 @@ class TestCarteraEndpoints(TestCase):
 			with self.assertRaises(_StubPermissionError):
 				cartera.resumen_cartera()
 
+	def test_refuses_an_accountant_the_owner_keeps_the_money_from(self):
+		stub = _make_stub_frappe(user="cp@despacho.mx", roles=("Accounts Manager",))
+		rule = SimpleNamespace(hidden=MagicMock(return_value=True), reason=lambda: "no")
+		with patch.object(cartera, "frappe", stub), patch.object(cartera, "money", rule):
+			with self.assertRaises(_StubPermissionError):
+				cartera.resumen_cartera()
+			with self.assertRaises(_StubPermissionError):
+				cartera.detalle_empresa_cartera("Empresa Uno")
+		stub.get_list.assert_not_called()
+
+	def test_a_company_s_own_lock_wins_over_the_site_s(self):
+		stub = _make_stub_frappe(user="cp@despacho.mx", roles=("Accounts Manager",))
+		stub.db.get_value = MagicMock(return_value=date(2026, 4, 30))
+		with patch.object(cartera, "frappe", stub):
+			self.assertEqual(cartera._company_lock_date("Empresa Uno", "2026-01-31"), "2026-04-30")
+			stub.db.get_value = MagicMock(return_value=None)
+			self.assertEqual(cartera._company_lock_date("Empresa Uno", "2026-01-31"), "2026-01-31")
+
 	def test_accepts_all_configured_accountant_roles(self):
 		for role in ("Contador", "Contador Externo", "Despacho", "Accounts Manager", "System Manager"):
 			stub = _make_stub_frappe(user="cp@despacho.mx", roles=(role,))
@@ -335,3 +364,45 @@ class TestCarteraEndpoints(TestCase):
 		with patch.object(cartera, "frappe", stub):
 			with self.assertRaises(_StubPermissionError):
 				cartera.detalle_empresa_cartera("Privada SA")
+
+
+@skipUnless(HAS_SITE, "needs a site")
+class TestCarteraOnASite(IntegrationTestCase):
+	"""The real tables: a field a stub accepts and the site does not have closes the whole page."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		if not frappe.db.exists("DocType", "Accounts Settings"):
+			self.skipTest("ERPNext is not installed")
+		self.company = frappe.db.get_value("Company", {}, "name")
+		if not self.company:
+			self.skipTest("No company on this site")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def _row(self):
+		return next(r for r in cartera.resumen_cartera()["empresas"] if r["company"] == self.company)
+
+	def test_answers_with_the_companies_of_the_site(self):
+		row = self._row()
+		self.assertEqual(row["currency"], frappe.db.get_value("Company", self.company, "default_currency"))
+		self.assertEqual(cartera.detalle_empresa_cartera(self.company)["company"], self.company)
+
+	def test_reads_the_lock_where_the_close_writes_it(self):
+		field = cartera._lock_field("Company")
+		if field:
+			frappe.db.set_value("Company", self.company, field, "2098-11-30", update_modified=False)
+		else:
+			frappe.db.set_single_value(
+				"Accounts Settings", cartera._lock_field("Accounts Settings"), "2098-11-30"
+			)
+		self.assertEqual(self._row()["accounts_frozen_upto"], "2098-11-30")
+
+	def test_refuses_whoever_the_owner_keeps_the_money_from(self):
+		with patch.object(cartera.money, "hidden", return_value=True):
+			with self.assertRaises(frappe.PermissionError):
+				cartera.resumen_cartera()
+			with self.assertRaises(frappe.PermissionError):
+				cartera.detalle_empresa_cartera(self.company)

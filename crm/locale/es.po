@@ -65229,3 +65229,262 @@ msgstr "Abrir el borrador {0}"
 msgctxt "Inventario"
 msgid "Fulfil"
 msgstr "Surtir"
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Companies"
+msgstr "Cartera de empresas"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Accounting"
+msgstr "Contabilidad"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Back to Bancos"
+msgstr "Volver a Bancos"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "You cannot see the companies"
+msgstr "No puedes ver la cartera"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "The companies could not be read"
+msgstr "No pudimos leer la cartera"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Reviewing the companies…"
+msgstr "Revisando las empresas…"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "No company yet"
+msgstr "Todavía no hay empresas"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "A company shows here when its administrator gives you access."
+msgstr "Una empresa aparece aquí cuando quien la administra te da acceso."
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Company or tax ID"
+msgstr "Empresa o RFC"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Search companies"
+msgstr "Buscar empresas"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "State"
+msgstr "Estado"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "No company matches"
+msgstr "Ninguna empresa coincide"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "See them all"
+msgstr "Ver todas"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Company"
+msgstr "Empresa"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Waiting"
+msgstr "Pendiente"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Owed to it"
+msgstr "Por cobrar"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "It owes"
+msgstr "Por pagar"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Last close"
+msgstr "Último cierre"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "No tax ID"
+msgstr "Sin RFC"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Urgent"
+msgstr "Urgente"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Up to date"
+msgstr "Al día"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Banks"
+msgstr "Bancos"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Statements"
+msgstr "Estados"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Close"
+msgstr "Cierre"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Journal entries"
+msgstr "Pólizas"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "All"
+msgstr "Todas"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Your company is up to date"
+msgstr "Tu empresa está al día"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Every company is up to date"
+msgstr "Todas las empresas están al día"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Your company needs you"
+msgstr "Tu empresa te necesita"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "{0} of {1} companies need you"
+msgstr "{0} de {1} empresas te necesitan"
+
+#: frontend/src/components/bancos/carteraPendientes.js frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "1 movement to explain"
+msgstr "1 movimiento por explicar"
+
+#: frontend/src/components/bancos/carteraPendientes.js frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "{0} movements to explain"
+msgstr "{0} movimientos por explicar"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "1 company to close"
+msgstr "1 empresa por cerrar"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "{0} companies to close"
+msgstr "{0} empresas por cerrar"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "Never"
+msgstr "Nunca"
+
+#: frontend/src/pages/Cartera.vue
+msgctxt "Cartera"
+msgid "{0} of {1}"
+msgstr "{0} de {1}"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "Drafts"
+msgstr "Borradores"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "1 overdue tax return"
+msgstr "1 declaración vencida"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "{0} overdue tax returns"
+msgstr "{0} declaraciones vencidas"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "1 tax return to file"
+msgstr "1 declaración por presentar"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "{0} tax returns to file"
+msgstr "{0} declaraciones por presentar"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "1 draft sales invoice"
+msgstr "1 venta en borrador"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "{0} draft sales invoices"
+msgstr "{0} ventas en borrador"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "1 draft supplier bill"
+msgstr "1 compra en borrador"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "{0} draft supplier bills"
+msgstr "{0} compras en borrador"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "1 draft invoice"
+msgstr "1 factura en borrador"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "{0} draft invoices"
+msgstr "{0} facturas en borrador"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "Never closed"
+msgstr "Nunca se ha cerrado"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "{0} days without closing"
+msgstr "{0} días sin cerrar"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "Muelle plan unpaid"
+msgstr "Plan de Muelle sin pagar"
+
+#: frontend/src/components/bancos/carteraPendientes.js
+msgctxt "Cartera"
+msgid "Muelle plan about to end"
+msgstr "Plan de Muelle por vencer"

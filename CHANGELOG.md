@@ -11,6 +11,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Writes** answer at the tap and undo themselves with the server's reason. A cost the server keeps from someone is missing, never $0.
 - **Needs** doco lane pulir-inventario-profundo-doco for the draft's name on a queue row and the lighter aging answer; the pages read the older answers too.
 - **Migration:** none. **Rollback:** revert.
+## 2026-12-22 — Cartera de empresas opens, and what waits in each company is the way to settle it (lane pulir-fiscal-cartera; not deployed)
+
+- **Why:** on ERPNext 16 the page never opened: it asked Accounts Settings for `accounts_frozen_upto`, a field that does not exist, and everyone read that sentence. Behind it, each company was a card of six figures with four generic links, so «32 movimientos sin explicar» still had to be looked for.
+- **Fix (`crm/api/cartera.py`):** the last close is read where Cierre writes it (Company, else Accounts Settings, else a closed year). Someone the owner keeps the money from is refused, as in Bancos. A company with no currency no longer reads as pesos.
+- **Change (page):** «2 de 3 empresas te necesitan», then one row a company, the most pressing first. Each thing that waits (returns, movements, drafts, the close) opens the page that settles it, for that company and on its own site; the first is lit. On a desk the figures and the four pages stay in the row; on the phone a tap unfolds them. It reads again when the accountant comes back, so the refresh button is gone.
+- **Change (door):** «Contador» (`/bancos/fiscal-mx`) opens its Panel, which says what is due and what blocks the month, not the table that maps accounts to the SAT's codes.
+- **Tests:** `crm/tests/test_cartera.py` (`TestCarteraOnASite` runs on real tables), `frontend/tests/unit/cartera.test.js`.
 
 ## 2026-12-22 — A price says which list it belongs to, and a user's last sign-in reads as a date (lane fichas-detalle; not deployed)
 
