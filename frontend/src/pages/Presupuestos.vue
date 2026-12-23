@@ -355,8 +355,18 @@ function openEntries(row) {
     },
   })
 }
-function onSaved(next) {
-  toast.success(__('Budget saved', null, 'Planeación'))
+// The server may leave it as a draft: it compares, and warns or blocks only once
+// accounting approves it.
+function onSaved(next, draft) {
+  toast.success(
+    draft
+      ? __(
+          'Saved as a draft: it warns once accounting approves it',
+          null,
+          'Planeación',
+        )
+      : __('Budget saved', null, 'Planeación'),
+  )
   if (!next) return load()
   // The answer holds one branch: a shop with several is shown them all again.
   if (centers.value.length > 2 && !center.value) return load()

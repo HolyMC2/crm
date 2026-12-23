@@ -9,7 +9,7 @@
     data-testid="monedas"
   >
     <AppBar
-      :title="__('Other currencies', null, 'Planeación')"
+      :title="__('Currencies', null, 'Planeación')"
       :context="__('Banks', null, 'Planeación')"
       :back="{ name: 'Bancos' }"
       :back-label="__('Back to Banks', null, 'Planeación')"

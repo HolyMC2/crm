@@ -214,7 +214,7 @@ async function save() {
       request_id: requestId,
     })
     open.value = false
-    emit('saved', answer?.board || null)
+    emit('saved', answer?.board || null, answer?.docstatus === 0)
   } catch (error) {
     problem.value = why(error)
   } finally {

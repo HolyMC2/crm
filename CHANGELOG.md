@@ -18,6 +18,17 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change (page):** «2 de 3 empresas te necesitan», then one row a company, the most pressing first. Each thing that waits (returns, movements, drafts, the close) opens the page that settles it, for that company and on its own site; the first is lit. On a desk the figures and the four pages stay in the row; on the phone a tap unfolds them. It reads again when the accountant comes back, so the refresh button is gone.
 - **Change (door):** «Contador» (`/bancos/fiscal-mx`) opens its Panel, which says what is due and what blocks the month, not the table that maps accounts to the SAT's codes.
 - **Tests:** `crm/tests/test_cartera.py` (`TestCarteraOnASite` runs on real tables), `frontend/tests/unit/cartera.test.js`.
+## 2026-12-22 — Trades, the outside assistant and card terminals are switched on in a few taps, and a refused role reads whom to ask (lane pulir-negocio-conexiones; not deployed)
+
+- **Why:** a cashier who opened «Terminales de pago» read «System Manager, Accounts Manager, POS Manager» with a «Reintentar» that could not help and a live «Emparejar terminal». Pairing asked five fields; an outside app was named by its technical name; the terminals of a bank read «L1».
+- **Change (Terminales de pago):** one sentence says whether you can charge («Tus 2 terminales están listas para cobrar», «Una terminal no responde»). A shop with none picks the one it has. Pairing needs its serial, typed or scanned: the register (when there is one), the name and the way to pay are already set, and the new terminal is tested right away (the test charges nothing). An edit no longer offers the serial, because another serial registered another terminal. A maker whose account is not connected says so and opens help.
+- **Change (Módulos por giro):** the switch moves at the tap and goes back if the server refuses; two quick taps keep the last one. A trade that is on unfolds its documents. One whose app is off leads to Mi cuenta › Tienda. Six documents that showed a blank icon have one.
+- **Change (Integraciones):** the address to copy first, then what the assistant can look up and what it can only propose. The door to the webhooks says how many systems are told, never a key.
+- **Change (Bancos):** «Consolidación» and «Monedas» carry the name of the door that opens them. A budget the server leaves as a draft says it warns once accounting approves it.
+- **Code:** `utils/readFailure.js` is the one way a page says a read was refused or broke.
+- **Tests:** `terminalesPago`, `perfilesGiro`, `integracionesApi`, `presupuestos`; pictures at 305, 412, 768 and 1440 px, light and dark, Gris and Morado, with invented serials and addresses (qc-proof).
+- **Settings and own shops:** nothing to switch on; no migration; same server. Rollback: revert.
+
 ## 2026-12-22 — Cash, budget, companies, assets and currencies answer their question first (lane pulir-planeacion-financiera; not deployed)
 
 - **Why:** five accounting pages nobody had looked at on a phone opened with four figures of the same weight, a filter form or an idle panel, and left the owner to work out the answer. They showed companies, branches and currencies to shops with one of each, and scrolled sideways.

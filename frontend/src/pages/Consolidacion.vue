@@ -10,11 +10,7 @@
     data-testid="consolidacion"
   >
     <AppBar
-      :title="
-        data && !several
-          ? __('Result', null, 'Planeación')
-          : __('My companies', null, 'Planeación')
-      "
+      :title="__('Consolidation', null, 'Planeación')"
       :context="__('Banks', null, 'Planeación')"
       :back="{ name: 'Bancos' }"
       :back-label="__('Back to Banks', null, 'Planeación')"

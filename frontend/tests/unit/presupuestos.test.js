@@ -175,7 +175,7 @@ describe('Presupuesto anual', () => {
       [SAVE]: () =>
         refuse
           ? refusal('El año está cerrado.', { status: 417 })
-          : { board: next },
+          : { board: next, docstatus: 0 },
     })
     await click('btn-definir-presupuesto')
     await appears('budget-form')
@@ -206,7 +206,8 @@ describe('Presupuesto anual', () => {
     })
     // the second try is the same write, so the server keeps one
     expect(second.request_id).toBe(first.request_id)
-    expect(toast.success).toHaveBeenCalledWith('Budget saved')
+    // a draft neither warns nor blocks yet, so it is not called done
+    expect(toast.success.mock.calls[0][0]).toContain('Saved as a draft')
     expect(text(at('budget-respuesta'))).toContain('ahead of the year')
   })
 

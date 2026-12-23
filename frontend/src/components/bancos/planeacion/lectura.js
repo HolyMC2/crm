@@ -1,8 +1,8 @@
-// What the five planning pages share: one way to call the server, one way to
-// say that a read failed, and whole-money figures for a sentence.
+// What the five planning pages share: one way to call the server, and
+// whole-money figures for a sentence.
 import { call } from 'frappe-ui'
 import { formatDate } from '@/utils/display'
-import { errorText, httpStatus } from '@/utils/errorText'
+import { errorText } from '@/utils/errorText'
 import {
   formatCurrency,
   formatLocaleDate,
@@ -20,38 +20,14 @@ export function planApi(module) {
   }
 }
 
+export { readFailure } from '@/utils/readFailure'
+
 /** Why a write did not go through, in the server's words. */
 export function why(error) {
   return errorText(
     error,
     __('Check your connection and try again.', null, 'Planeación'),
   )
-}
-
-/** A failed first read as an EmptyState: a role that may not enter reads who to ask and gets no «Reintentar», which could not help. */
-export function readFailure(error) {
-  const denied =
-    error?.exc_type === 'PermissionError' || httpStatus(error) === 403
-  if (denied)
-    return {
-      state: 'denied',
-      title: __('Your role does not open this page', null, 'Planeación'),
-      message: errorText(
-        error,
-        __(
-          'Ask whoever manages the shop for accounting access.',
-          null,
-          'Planeación',
-        ),
-      ),
-      action: '',
-    }
-  return {
-    state: 'error',
-    title: __('This could not be loaded', null, 'Planeación'),
-    message: why(error),
-    action: __('Retry', null, 'Planeación'),
-  }
 }
 
 /** Money with a real minus and no cents: for a sentence, an axis or a table of weeks. */
