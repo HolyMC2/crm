@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (0fb64390ff11). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.1 (2ab5f319d15c). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- One KPI tile (Shell SPEC §2.2, MOBILE_REFERENCES pattern 7): a
        sentence-case label over a large value that wraps instead of clipping,

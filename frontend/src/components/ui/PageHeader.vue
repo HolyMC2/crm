@@ -1,14 +1,15 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.0 (0fb64390ff11). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.6.1 (2ab5f319d15c). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- A page's own heading block (Shell SPEC §2.2.2): the title on its own
        row, wrapping between words (never «T…»), one subtitle line, and the
-       actions under it on a phone (beside it on wide screens). On list pages
-       a phone shows the title in the AppBar instead, and create is a Fab. -->
+       actions under it on a phone. On wide screens the actions sit beside the
+       title while it keeps 12rem; past that they go under it and wrap. On list
+       pages a phone shows the title in the AppBar instead, and create is a Fab. -->
   <div
-    class="flex flex-col gap-3 px-4 pb-3 pt-4 sm:flex-row sm:items-start sm:gap-4"
+    class="flex flex-col gap-3 px-4 pb-3 pt-4 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-4"
     data-ui-page-header
   >
-    <div class="min-w-0 flex-1">
+    <div class="min-w-0 flex-1 sm:min-w-[min(12rem,100%)]">
       <component
         :is="`h${level}`"
         v-if="title"
@@ -32,7 +33,7 @@
     </div>
     <div
       v-if="$slots.actions"
-      class="flex flex-wrap items-center gap-2 sm:flex-none sm:justify-end"
+      class="flex min-w-0 flex-wrap items-center gap-2"
       data-ui-page-actions
     >
       <slot name="actions" />

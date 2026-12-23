@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-23 — Equipo and Productos keep their title when the buttons don't fit (lane encabezado-que-cede, with muelle; not deployed)
+
+- **Why:** the header's buttons never gave way. On a computer Equipo's title read one letter per line and its last buttons were off the screen; Productos did the same on a tablet.
+- **Now:** the title keeps at least 12rem. When the buttons don't fit beside it they go under it and wrap. Where they did fit, nothing moves.
+- **How:** `components/ui` is `@muelle/ui` 0.6.1; only `PageHeader.vue` changes.
+- **Tests:** `muelleUi.test.js` («many actions go under the title»). **Migration:** none. **Rollback:** revert.
+
 ## 2026-12-23 — Two switches let Muelle see how the assistant does (lane asistente-lectura, with doco)
 
 - **Mi perfil:** «Muelle puede leer lo que le pido al asistente», each person's own, off at first, with the date of the last reading. It shows only where the assistant is on and doco has `assistant/calidad`.

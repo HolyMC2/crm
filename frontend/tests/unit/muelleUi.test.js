@@ -1385,6 +1385,23 @@ describe('muelleUiKit', () => {
         root.querySelector('[data-ui-page-actions]').textContent,
       ).toContain('Dar de alta')
     })
+
+    // No layout runs here, so this holds the classes the browser needs to move
+    // the actions under the title instead of squeezing it to nothing.
+    it('PageHeader: many actions go under the title, which keeps its width', async () => {
+      await mount(
+        PageHeader,
+        { title: 'Hoy trabajan' },
+        { actions: () => Array.from({ length: 9 }, () => h('button', 'Ir')) },
+      )
+      const header = root.querySelector('[data-ui-page-header]')
+      const title = root.querySelector('[data-ui-page-title]').parentElement
+      const actions = root.querySelector('[data-ui-page-actions]')
+      expect(header.classList).toContain('sm:flex-wrap')
+      expect(title.className).toMatch(/(^| )sm:min-w-\[min\(\d+rem,100%\)\]/)
+      expect(actions.classList).toContain('flex-wrap')
+      expect(actions.className).not.toMatch(/flex-none|shrink-0/)
+    })
   })
 
   describe('BottomSheet without a visible title', () => {
