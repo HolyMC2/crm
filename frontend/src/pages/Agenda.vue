@@ -1639,6 +1639,7 @@ async function load({ quiet = false, only = null, again = false } = {}) {
 let prefetchTimer
 function prefetch() {
   clearTimeout(prefetchTimer)
+  if (left) return
   prefetchTimer = setTimeout(() => {
     for (const direction of [1, -1]) {
       // The phone list grows in place instead of paging.
@@ -1766,8 +1767,11 @@ const RESYNC_TOGETHER_MS = 300
 // The echo of this page's own write reads nothing: the read after its run brings it.
 const echo = useOwnEcho()
 const hub = hoyLive(socket)
+// The person left the Agenda: its last reads may still be on their way.
+let left = false
 /** Whether a change made now would reach this page. */
-const listening = () => Boolean(hub?.status().connected) && !document.hidden
+const listening = () =>
+  !left && Boolean(hub?.status().connected) && !document.hidden
 // A change names its record, never its days: that calendar's other weeks may be
 // stale, and the one on screen is read again.
 function onLive(source, batch) {
@@ -3511,6 +3515,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', outsideViewMenu, true)
   document.removeEventListener('visibilitychange', onHidden)
   // Nobody listens until the next visit: it paints what is kept and reads it again.
+  left = true
   stopReconnect?.()
   cache.stale()
   clearInterval(clock)

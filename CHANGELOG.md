@@ -12,6 +12,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Section lists** (Productos, Equipo, Cobranza, Garantías, Encuestas, Manual): the count is a figure at the row's end, a long name takes two lines.
 - **Initials** are the first and the last word everywhere (Juan Carlos Pérez is JP).
 - **Tests:** `muelleShell.test.js`, `shell.test.js`, `list.test.js`, `live.test.js`, `producto.test.js`, `nativePlacesPalette.test.js`. **Migration:** none.
+## 2026-12-23 — Moving something in the Agenda reads its own calendar, and the other weeks stay (lane agenda-mover; not deployed)
+
+- **Why:** a drag, or anything a teammate saved, dropped every week the Agenda had kept and read all the calendars again, the next and the previous week included.
+- **Agenda** (`/agenda`): a change reads its own calendar alone, for the days on screen. The other weeks stay and paint at once on the next swipe. One that may be old says it is loading and is read again in the calendars that may have changed; nothing old passes for new (`useAgenda.js` `isFresh`). A move to another week leaves the week it left and shows in the one it went to.
+- **Pendientes of a range** come in one request, open and done; two before. When a done one cannot be read, the open ones still show.
+- **Month:** its bars are packed by the same helper as the week's (`agendaGrid.js` `packBars`), which now takes a hidden weekend anywhere in the row.
+- **Goes with** taller lane agenda-mover (its calendar reads the technicians once); neither needs the other.
+- **Tests:** `agendaReads.test.js`, `agenda.test.js`, `agendaPage.test.js`. **Settings and own shops:** none. **Migration:** none. **Rollback:** revert.
 
 ## 2026-12-22 — A list no longer shows the pattern of its names (lane clave-en-lista; not deployed)
 

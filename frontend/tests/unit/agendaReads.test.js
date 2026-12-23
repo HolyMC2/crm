@@ -403,6 +403,34 @@ describe('a kept week', () => {
     expect(reads()).toEqual(['Event+Taller 10-05', 'tasks 10-05'])
   })
 
+  it('is read again on the next visit, also what was still being read when the person left', async () => {
+    await open()
+    const answers = []
+    const base = handler
+    handler = (method, args) =>
+      method.includes('.query')
+        ? new Promise((resolve) =>
+            answers.push(() => resolve(base(method, args))),
+          )
+        : base(method, args)
+    announce('Event', 'EV-9')
+    await flush()
+    app.unmount()
+    root.remove()
+    answers.forEach((answer) => answer())
+    await quiet()
+    // Nothing is warmed for a page nobody is on.
+    expect(reads()).toEqual(['Event 10-05'])
+    handler = base
+    // Someone saves while nobody listens.
+    server.Event = [event('EV-1', '08'), event('EV-2', '15')]
+    await open()
+    expect(columnOf('EV-1')).toBe(3)
+    await press('j')
+    expect(reads()).toEqual(['Event+Taller 10-12', 'tasks 10-12'])
+    expect(columnOf('EV-2')).toBe(3)
+  })
+
   it('always reads again a calendar whose changes are not all announced', async () => {
     server.sources = ['Event', 'Turno', 'Taller']
     await open('/agenda?view=week&date=2026-10-07&cal=Event,Turno,Taller,tasks')
