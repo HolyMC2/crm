@@ -54,7 +54,7 @@ class ClassifyTests(unittest.TestCase):
 		self.assertIn("fast path", reason)
 
 	def test_a_changed_translation_needs_server(self):
-		# test_pipeline and test_forms assert Spanish msgstr values; TranslationTests say which modules run.
+		# test_pipeline and test_documentos assert Spanish msgstr values; TranslationTests say which modules run.
 		server, _, _ = scope.classify([("frontend/src/App.vue", 1, 1), ("crm/locale/es.po", 1, 1)])
 		self.assertTrue(server)
 
