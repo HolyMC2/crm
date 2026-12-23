@@ -897,10 +897,8 @@ function countLabel(value) {
 const entries = computed(() =>
   visibleSegments(boot.value).map((s) => ({
     ...s,
-    label:
-      countLabel(s.value) !== undefined
-        ? `${segmentLabel(s.value)} · ${countLabel(s.value)}`
-        : segmentLabel(s.value),
+    label: segmentLabel(s.value),
+    count: countLabel(s.value),
   })),
 )
 const phoneEntries = computed(() =>
