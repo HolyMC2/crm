@@ -68371,3 +68371,837 @@ msgstr "{0}: suscripción cancelada"
 msgctxt "Ventas recurrentes"
 msgid "«{0}» saved. Turn it on when you are ready."
 msgstr "«{0}» guardado. Enciéndelo cuando quieras."
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "1 branch"
+msgstr "1 sucursal"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "2 branches"
+msgstr "2 sucursales"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "3 or more"
+msgstr "3 o más"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Almost ready"
+msgstr "Casi listo"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Back"
+msgstr "Atrás"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Back to Hoy"
+msgstr "Volver a Hoy"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Choose the country"
+msgstr "Elige el país"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Choose what your business does"
+msgstr "Elige a qué se dedica"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Continue"
+msgstr "Continuar"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Correct the {0} or leave it empty"
+msgstr "Corrige el {0} o déjalo vacío"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Country"
+msgstr "País"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Currency"
+msgstr "Moneda"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Go to Hoy"
+msgstr "Ir a Hoy"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "How many branches"
+msgstr "Cuántas sucursales"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "How many people work in it"
+msgstr "Cuántas personas trabajan ahí"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "It was not set up. Look at what you wrote and try again."
+msgstr "No se configuró. Revisa lo que escribiste y vuelve a intentar."
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Loading…"
+msgstr "Cargando…"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Look at it again: it is not well written."
+msgstr "Revísalo: no está bien escrito."
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Name of your business"
+msgstr "Nombre de tu negocio"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "No connection. What you wrote is kept: try again."
+msgstr "Sin conexión. Lo que escribiste sigue aquí: vuelve a intentar."
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Open the register"
+msgstr "Abrir punto de venta"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "See banks and cash"
+msgstr "Ver bancos y caja"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Set up your business"
+msgstr "Configura tu negocio"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Setting it up…"
+msgstr "Configurando…"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Start with {0}"
+msgstr "Empezar con {0}"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Step {0} of 2"
+msgstr "Paso {0} de 2"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Tax ID"
+msgstr "ID fiscal"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "The server did not answer."
+msgstr "El servidor no respondió."
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "The setup did not load"
+msgstr "No cargó la configuración"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Try again"
+msgstr "Reintentar"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "What your business does"
+msgstr "A qué se dedica tu negocio"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Write its name"
+msgstr "Escribe el nombre"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "You start at the level «{0}»."
+msgstr "Empiezas en el nivel «{0}»."
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "Your business is ready"
+msgstr "Tu negocio está listo"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "{0} is well written"
+msgstr "{0} está bien escrito"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "{0}, if you have it at hand"
+msgstr "{0}, si lo tienes a la mano"
+
+#: frontend/src/pages/Empezar.vue
+msgctxt "Empezar"
+msgid "{0}, {1}. You start at the level «{2}»."
+msgstr "{0}, {1}. Empiezas en el nivel «{2}»."
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "1 absence"
+msgstr "1 falta"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "1 day"
+msgstr "1 día"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "1 day with nobody"
+msgstr "1 día sin nadie"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "7 days without a rest"
+msgstr "7 días sin descanso"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "A day of that week"
+msgstr "Un día de esa semana"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "Absences"
+msgstr "Con faltas"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "Add up"
+msgstr "Calcular"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "Adding up the hours…"
+msgstr "Sumando las horas…"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "All"
+msgstr "Todos"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "All branches"
+msgstr "Todas las sucursales"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "An exit with no entry"
+msgstr "salida sin entrada"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Approved"
+msgstr "Aprobado"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Attendance"
+msgstr "Asistencia"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Back to Equipo"
+msgstr "Volver a Equipo"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Branch"
+msgstr "Sucursal"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "Came"
+msgstr "Vinieron"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Choose a day"
+msgstr "Elegir un día"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "Choose a week"
+msgstr "Elegir semana"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Day"
+msgstr "Día"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Day of the receipt"
+msgstr "Día del comprobante"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "Did not come"
+msgstr "No vinieron"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "Double hours in a week, at most"
+msgstr "Tope de horas dobles por semana"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Draft"
+msgstr "Borrador"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Draft ready for Contabilidad"
+msgstr "Borrador listo para Contabilidad"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Entry"
+msgstr "Entrada"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Exit"
+msgstr "Salida"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Export CSV"
+msgstr "Exportar CSV"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "Extra hours"
+msgstr "Con horas extra"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Find your name"
+msgstr "Busca tu nombre"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "From the day"
+msgstr "Desde el día"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Go to Equipo"
+msgstr "Ir a Equipo"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Hours and lateness"
+msgstr "Horas y retardos"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "Hours in a working day"
+msgstr "Horas de una jornada"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "Hours of the period"
+msgstr "Horas del periodo"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "How much"
+msgstr "Cuánto"
+
+#: frontend/src/components/equipo/asistencia/MarcasPendientes.vue
+msgctxt "Asistencia"
+msgid "I have read it"
+msgstr "Ya lo leí"
+
+#: frontend/src/components/equipo/asistencia/RelojChecador.vue
+msgctxt "Asistencia"
+msgid "In at {0}"
+msgstr "Entrada registrada a las {0}"
+
+#: frontend/src/components/equipo/asistencia/RelojChecador.vue
+msgctxt "Asistencia"
+msgid "It is not me"
+msgstr "No soy yo"
+
+#: frontend/src/components/equipo/asistencia/RelojChecador.vue
+msgctxt "Asistencia"
+msgid "It was already marked at {0}"
+msgstr "Ya estaba registrada a las {0}"
+
+#: frontend/src/components/equipo/asistencia/RelojChecador.vue
+msgctxt "Asistencia"
+msgid "Left at {0}"
+msgstr "Salida registrada a las {0}"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Loading attendance…"
+msgstr "Cargando asistencia…"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Loading expenses…"
+msgstr "Cargando gastos…"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "Loading shifts…"
+msgstr "Cargando turnos…"
+
+#: frontend/src/components/equipo/asistencia/RelojChecador.vue
+msgctxt "Asistencia"
+msgid "Mark entry"
+msgstr "Registrar entrada"
+
+#: frontend/src/components/equipo/asistencia/RelojChecador.vue
+msgctxt "Asistencia"
+msgid "Mark exit"
+msgstr "Registrar salida"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Mark the entry of {0}"
+msgstr "Registrar la entrada de {0}"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Mark the exit of {0}"
+msgstr "Registrar la salida de {0}"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "Minutes late that do not count"
+msgstr "Minutos de tolerancia"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "New expense"
+msgstr "Nuevo gasto"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Next day"
+msgstr "Día siguiente"
+
+#: frontend/src/components/equipo/asistencia/MarcasPendientes.vue
+msgctxt "Asistencia"
+msgid "No connection. 1 mark is kept here and goes by itself."
+msgstr "Sin conexión. 1 checada quedó aquí y se manda sola."
+
+#: frontend/src/components/equipo/asistencia/MarcasPendientes.vue
+msgctxt "Asistencia"
+msgid "No connection. {0} marks are kept here and go by themselves."
+msgstr "Sin conexión. {0} checadas quedaron aquí y se mandan solas."
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "No marks"
+msgstr "Sin checadas"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "No receipt"
+msgstr "Sin comprobante"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "No shift today"
+msgstr "Hoy sin turno"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "No team expenses yet"
+msgstr "Aún no hay gastos del equipo"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Nobody here"
+msgstr "Nadie por aquí"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "Nobody is in now"
+msgstr "Ahora no hay nadie"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Nobody is owed anything"
+msgstr "No se le debe a nadie"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "Nobody marked"
+msgstr "Nadie checó"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "Nobody on {0}"
+msgstr "Sin nadie: {0}"
+
+#: frontend/src/components/equipo/asistencia/RelojChecador.vue
+msgctxt "Asistencia"
+msgid "Nobody with that name"
+msgstr "Nadie con ese nombre"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Nobody works here yet"
+msgstr "Aún no hay nadie en el equipo"
+
+#: frontend/src/components/equipo/asistencia/RelojChecador.vue
+msgctxt "Asistencia"
+msgid "Not saved. {0}"
+msgstr "No se guardó. {0}"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Note"
+msgstr "Nota"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Nothing here"
+msgstr "Nada por aquí"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "Off"
+msgstr "Libres"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "Period and rules"
+msgstr "Periodo y reglas"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "Person"
+msgstr "Persona"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Previous day"
+msgstr "Día anterior"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Receipt number"
+msgstr "Folio del comprobante"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Refused"
+msgstr "Rechazado"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "Save as a draft"
+msgstr "Guardar en borrador"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Saving…"
+msgstr "Guardando…"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Search person"
+msgstr "Buscar persona"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "See all"
+msgstr "Ver todos"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "See everyone"
+msgstr "Ver a todos"
+
+#: frontend/src/components/equipo/asistencia/MarcasPendientes.vue
+msgctxt "Asistencia"
+msgid "Send now"
+msgstr "Mandar ya"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Send to Contabilidad as a draft"
+msgstr "Mandar a Contabilidad en borrador"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "Several days in a row"
+msgstr "Varios días seguidos"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "Shift"
+msgstr "Turno"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "Shift saved as a draft"
+msgstr "Turno guardado en borrador"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Shifts"
+msgstr "Turnos"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Team expenses"
+msgstr "Gastos de equipo"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "The expense was not saved. Try again."
+msgstr "No se guardó el gasto. Vuelve a intentar."
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "The expenses did not load"
+msgstr "No cargaron los gastos"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "The hours did not load"
+msgstr "No cargaron las horas"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "The server did not answer."
+msgstr "El servidor no respondió."
+
+#: frontend/src/components/equipo/asistencia/porMandar.js
+msgctxt "Asistencia"
+msgid "The server did not take it."
+msgstr "El servidor no la aceptó."
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "The shift was not saved. Try again."
+msgstr "No se guardó el turno. Vuelve a intentar."
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "The shifts did not load"
+msgstr "No cargaron los turnos"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "The team today"
+msgstr "Equipo hoy"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "The week is covered"
+msgstr "Semana cubierta"
+
+#: frontend/src/components/equipo/asistencia/RelojChecador.vue
+msgctxt "Asistencia"
+msgid "This account cannot mark. Ask whoever runs the team to sign in here."
+msgstr "Esta cuenta no puede checar. Pide a quien lleva el equipo que entre aquí."
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Time clock"
+msgstr "Reloj checador"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Today"
+msgstr "Hoy"
+
+#: frontend/src/pages/Asistencia.vue
+msgctxt "Asistencia"
+msgid "Try again"
+msgstr "Reintentar"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "Two entries in a row"
+msgstr "dos entradas seguidas"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "Two shifts at once"
+msgstr "Dos turnos a la vez"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "Until the day"
+msgstr "Hasta el día"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Waiting"
+msgstr "Pendiente"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "What for"
+msgstr "Para qué"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "What someone pays with their own money goes here."
+msgstr "Aquí va lo que alguien paga con su dinero."
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Who paid"
+msgstr "Quién pagó"
+
+#: frontend/src/components/equipo/asistencia/EquipoHoy.vue
+msgctxt "Asistencia"
+msgid "Whoever you add in Equipo shows here."
+msgstr "Aquí aparece a quien agregues en Equipo."
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "With receipt"
+msgstr "Con comprobante"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "Write one down"
+msgstr "Anotar uno"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "draft"
+msgstr "borrador"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "late {0} times, {1} min"
+msgstr "retardos: {0}, {1} min"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "no shift"
+msgstr "sin turno"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "paid as {0}"
+msgstr "se pagan como {0}"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "to"
+msgstr "a"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "{0} absences"
+msgstr "{0} faltas"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "{0} days"
+msgstr "{0} días"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "{0} days with nobody"
+msgstr "{0} días sin nadie"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "{0} double"
+msgstr "{0} dobles"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "{0} extra"
+msgstr "{0} extra"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "{0} h extra"
+msgstr "{0} h extra"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "{0} in, 1 missing"
+msgstr "{0} dentro, falta 1"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "{0} in, nobody missing"
+msgstr "{0} dentro, no falta nadie"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "{0} in, {1} missing"
+msgstr "{0} dentro, faltan {1}"
+
+#: frontend/src/components/equipo/asistencia/equipoHoy.js
+msgctxt "Asistencia"
+msgid "{0} of {1} came"
+msgstr "Vinieron {0} de {1}"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "{0} ordinary"
+msgstr "{0} ordinarias"
+
+#: frontend/src/components/equipo/asistencia/TurnosSemana.vue
+msgctxt "Asistencia"
+msgid "{0} people on {1}"
+msgstr "{0} personas el {1}"
+
+#: frontend/src/components/equipo/asistencia/GastosEquipo.vue
+msgctxt "Asistencia"
+msgid "{0} to pay back"
+msgstr "{0} por reembolsar"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "{0} triple"
+msgstr "{0} triples"
+
+#: frontend/src/components/equipo/asistencia/HorasPeriodo.vue
+msgctxt "Asistencia"
+msgid "{0} worked"
+msgstr "{0} trabajadas"
+
+#: frontend/src/components/equipo/asistencia/RelojChecador.vue
+msgctxt "Asistencia"
+msgid "{0}, no connection: it is kept here and goes by itself."
+msgstr "{0}, sin conexión: quedó guardada aquí y se manda sola."
+
+#: frontend/src/components/equipo/asistencia/MarcasPendientes.vue
+msgctxt "Asistencia"
+msgid "{0}: not saved. {1}"
+msgstr "{0}: no se guardó. {1}"

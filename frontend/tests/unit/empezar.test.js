@@ -1,503 +1,208 @@
+// The first setup: two steps, a button that says what is missing, and an end
+// that does not say «listo» when something is not.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick } from 'vue'
 import Empezar from '@/pages/Empezar.vue'
+import { $, $$, chip, flush, mountPage, tap, text, type } from './recurrentes'
 
-const server = vi.hoisted(() => ({
+const mocks = vi.hoisted(() => ({
   call: vi.fn(),
   loadShell: vi.fn(() => Promise.resolve()),
-  toast: { success: vi.fn(), error: vi.fn() },
+}))
+vi.mock('frappe-ui', async (importOriginal) => ({
+  ...(await importOriginal()),
+  call: (...args) => mocks.call(...args),
+}))
+vi.mock('@/composables/muelleShell', async (importOriginal) => ({
+  ...(await importOriginal()),
+  loadShell: mocks.loadShell,
 }))
 
-vi.mock('frappe-ui', async () => {
-  const { h } = await import('vue')
-  return {
-    call: (...args) => server.call(...args),
-    toast: server.toast,
-    Button: {
-      props: ['label'],
-      setup(props, { attrs }) {
-        return () => h('button', { type: 'button', ...attrs }, props.label)
-      },
-    },
-  }
-})
-
-vi.mock('vue-router', async () => {
-  const { h } = await import('vue')
-  return {
-    RouterLink: {
-      props: ['to'],
-      setup(props, { slots, attrs }) {
-        const href =
-          typeof props.to === 'string' ? props.to : props.to?.path || ''
-        return () => h('a', { ...attrs, 'data-to': href }, slots.default?.())
-      },
-    },
-  }
-})
-
-vi.mock('@/composables/breakpoint', async () => {
-  const { ref } = await import('vue')
-  return { isMobile: ref(false) }
-})
-
-vi.mock('@/composables/muelleShell', () => ({
-  loadShell: (...args) => server.loadShell(...args),
-}))
-
-vi.mock('@/components/ui', async () => {
-  const { h } = await import('vue')
-  return {
-    AppBar: { render: () => null },
-    StatusChip: {
-      props: ['label', 'tone'],
-      setup(props, { attrs }) {
-        return () =>
-          h('span', { ...attrs, 'data-tone': props.tone }, props.label)
-      },
-    },
-  }
-})
-
-const cleanups = []
-
-async function flush() {
-  for (let i = 0; i < 6; i++) {
-    await Promise.resolve()
-    await nextTick()
-  }
-}
-
-function sampleCatalog() {
-  return {
-    countries: [
-      {
-        code: 'CO',
-        name: 'Colombia',
-        frappe_country: 'Colombia',
-        currency: 'COP',
-        timezone: 'America/Bogota',
-        tax_id_label: 'NIT',
-        tax_id_hint: '900123456-8',
-        tax_label: 'IVA',
-        tax_rate: 19.0,
-      },
-      {
-        code: 'PE',
-        name: 'Perú',
-        frappe_country: 'Peru',
-        currency: 'PEN',
-        timezone: 'America/Lima',
-        tax_id_label: 'RUC',
-        tax_id_hint: '20100047218',
-        tax_label: 'IGV',
-        tax_rate: 18.0,
-      },
-      {
-        code: 'US',
-        name: 'Estados Unidos',
-        frappe_country: 'United States',
-        currency: 'USD',
-        timezone: 'America/New_York',
-        tax_id_label: 'EIN',
-        tax_id_hint: '12-3456789',
-        tax_label: 'Sales Tax',
-        tax_rate: 0.0,
-      },
-      {
-        code: 'GLOBAL',
-        name: 'Otro país',
-        frappe_country: 'Other',
-        currency: 'USD',
-        timezone: 'UTC',
-        tax_id_label: 'ID fiscal',
-        tax_id_hint: 'Opcional',
-        tax_label: 'Impuesto',
-        tax_rate: 0.0,
-      },
-    ],
-    currencies: ['COP', 'PEN', 'USD', 'EUR'],
-    verticals: [
-      {
-        code: 'retail',
-        label: 'Tienda o comercio',
-        description: 'Ventas en mostrador, inventario y lista de precios.',
-        icon: 'lucide-store',
-        industry_profiles: ['retail'],
-        recommended_route: '/pos',
-      },
-      {
-        code: 'services',
-        label: 'Servicios o agencia',
-        description: 'Cotizaciones, proyectos, cobros y seguimiento.',
-        icon: 'lucide-briefcase',
-        industry_profiles: ['services'],
-        recommended_route: '/hoy',
-      },
-      {
-        code: 'healthcare',
-        label: 'Clínica o consultorio',
-        description: 'Pacientes, citas, recepción y cobro en mostrador.',
-        icon: 'lucide-heart-pulse',
-        industry_profiles: ['healthcare'],
-        recommended_route: '/hoy',
-      },
-    ],
-    team_sizes: [
-      { code: '1-3', label: '1 a 3 personas', recommended_tier: 'starter' },
-      { code: '4-15', label: '4 a 15 personas', recommended_tier: 'growing' },
-      {
-        code: '16+',
-        label: 'Más de 15 personas',
-        recommended_tier: 'growing',
-      },
-    ],
-    tiers: {
-      starter: {
-        code: 'starter',
-        label: 'Empezar',
-        description: 'Operación ágil para arrancar hoy sin opciones de más.',
-      },
-      growing: {
-        code: 'growing',
-        label: 'En marcha',
-        description: 'Equipo en crecimiento con permisos claros.',
-      },
-      multi_branch: {
-        code: 'multi_branch',
-        label: 'Cadena',
-        description: 'Control por sucursal y traslados.',
-      },
-    },
-    current: {
-      company_name: '',
-      country: 'CO',
+const CATALOG = {
+  countries: [
+    {
+      code: 'CO',
+      name: 'Colombia',
       currency: 'COP',
-      tax_id: '',
-      wizard_state: 'pendiente',
+      tax_id_label: 'NIT',
+      tax_id_hint: '900123456-8',
     },
-  }
+    {
+      code: 'PE',
+      name: 'Perú',
+      currency: 'PEN',
+      tax_id_label: 'RUC',
+      tax_id_hint: '20100047218',
+    },
+  ],
+  currencies: ['COP', 'PEN', 'USD'],
+  verticals: [
+    { code: 'retail', label: 'Tienda', description: 'Mostrador.' },
+    {
+      code: 'healthcare',
+      label: 'Clínica',
+      description: 'Citas.',
+      icon: 'lucide-heart-pulse',
+    },
+  ],
+  team_sizes: [
+    { code: '1-3', label: '1 a 3 personas' },
+    { code: '4-15', label: '4 a 15 personas' },
+  ],
+  tiers: {
+    starter: { label: 'Empezar', description: 'Para arrancar.' },
+    growing: { label: 'En marcha', description: 'Con equipo.' },
+    multi_branch: { label: 'Cadena', description: 'Varias.' },
+  },
+  current: { company_name: '', country: 'CO', currency: 'COP', tax_id: '' },
+}
+const READY = {
+  company_name: 'Café Sol',
+  country_name: 'Perú',
+  currency: 'PEN',
+  operation_tier_label: 'En marcha',
+  readiness_warnings: [],
+  quick_links: [],
 }
 
-async function mountPage() {
-  const el = document.createElement('div')
-  document.body.append(el)
-  const app = createApp({ render: () => h(Empezar) })
-  app.mount(el)
-  cleanups.push(() => {
-    app.unmount()
-    el.remove()
-  })
-  await flush()
-  return el
+let page
+let answers
+const calls = (method) =>
+  mocks.call.mock.calls
+    .filter(([name]) => name.endsWith(method))
+    .map(([, args]) => args)
+const open = async () => {
+  page = await mountPage(Empezar, 'EmpezarNegocio', '/empezar')
 }
-
-function setInputValue(input, value) {
-  input.value = value
-  input.dispatchEvent(new Event('input', { bubbles: true }))
-}
+const button = () => text('[data-btn-next-1], [data-empezar-activar]')
 
 beforeEach(() => {
-  server.call.mockReset()
-  server.loadShell.mockReset()
-  server.loadShell.mockResolvedValue()
-  server.toast.success.mockReset()
-  server.toast.error.mockReset()
+  localStorage.clear()
+  mocks.call.mockReset()
+  mocks.loadShell.mockClear()
+  answers = {
+    obtener_catalogo_inicio: () => CATALOG,
+    validar_identificador_fiscal: ({ tax_id }) =>
+      tax_id === 'mal'
+        ? { valid: false, message: 'El RUC lleva 11 números.' }
+        : { valid: true, normalized: tax_id },
+    completar_inicio_rapido: () => READY,
+  }
+  mocks.call.mockImplementation(async (method, args) =>
+    answers[method.split('.').pop()](args),
+  )
 })
+afterEach(() => page?.end())
 
-afterEach(() => {
-  while (cleanups.length) cleanups.pop()()
-})
+async function toSecond() {
+  await type('[data-input-company]', 'Café Sol')
+  await tap('[data-btn-next-1]')
+}
 
-describe('Empezar.vue', () => {
-  it('switches country and currency automatically and validates tax IDs live', async () => {
-    server.call.mockImplementation(async (method, payload) => {
-      if (method === 'abordo.onboarding_spa.obtener_catalogo_inicio') {
-        return sampleCatalog()
-      }
-      if (method === 'abordo.onboarding_spa.validar_identificador_fiscal') {
-        if (payload.tax_id === '20100047218') {
-          return {
-            valid: true,
-            empty: false,
-            country: 'PE',
-            normalized: '20100047218',
-            label: 'RUC',
-            message: '',
-          }
-        }
-        return {
-          valid: false,
-          empty: false,
-          country: payload.country,
-          normalized: payload.tax_id,
-          label: 'RUC',
-          message: 'El dígito verificador del RUC no coincide.',
-        }
-      }
-      return null
-    })
-
-    const el = await mountPage()
-    const currencySelect = el.querySelector('[data-select-currency]')
-    expect(currencySelect.value).toBe('COP')
-
-    el.querySelector('[data-country-card="PE"]').click()
-    await flush()
-    expect(currencySelect.value).toBe('PEN')
-
-    const taxInput = el.querySelector('[data-input-tax-id]')
-    setInputValue(taxInput, '20100047219')
-    taxInput.dispatchEvent(new Event('blur'))
-    await flush()
-    expect(el.querySelector('[data-tax-invalid]').textContent).toContain(
-      'no coincide',
-    )
-
-    setInputValue(taxInput, '20100047218')
-    taxInput.dispatchEvent(new Event('blur'))
-    await flush()
-    expect(el.querySelector('[data-tax-valid]').textContent).toContain(
-      '20100047218',
-    )
-  })
-
-  it('completes the 3-step wizard, previews tiers and shows /hoy, /pos and /bancos links', async () => {
-    server.call.mockImplementation(async (method, payload) => {
-      if (method === 'abordo.onboarding_spa.obtener_catalogo_inicio') {
-        return sampleCatalog()
-      }
-      if (method === 'abordo.onboarding_spa.validar_identificador_fiscal') {
-        return {
-          valid: true,
-          empty: false,
-          country: payload.country,
-          normalized: '800197268-4',
-          label: 'NIT',
-          message: '',
-        }
-      }
-      if (method === 'abordo.onboarding_spa.completar_inicio_rapido') {
-        return {
-          ok: true,
-          company: payload.company_name,
-          company_name: payload.company_name,
-          country: payload.country,
-          country_name: 'Colombia',
-          currency: payload.currency,
-          operation_tier: 'multi_branch',
-          operation_tier_label: 'Cadena',
-          next_route: '/hoy',
-          quick_links: [
-            {
-              label: 'Ir a Hoy',
-              route: '/hoy',
-              description: 'Resumen diario y próximos pasos.',
-              external: false,
-            },
-            {
-              label: 'Abrir punto de venta',
-              route: '/pos',
-              description: 'Empieza a cobrar en mostrador.',
-              external: true,
-            },
-            {
-              label: 'Ver bancos y caja',
-              route: '/bancos',
-              description: 'Consulta tus saldos y movimientos.',
-              external: false,
-            },
-          ],
-        }
-      }
-      return null
-    })
-
-    const el = await mountPage()
-
-    // Step 1 requires business name before advancing.
-    el.querySelector('[data-btn-next-1]').click()
-    await flush()
-    expect(el.querySelector('[data-empezar-step-error]').textContent).toContain(
-      'nombre de tu negocio',
-    )
-
-    setInputValue(el.querySelector('[data-input-company]'), 'Bodega Bogotá')
-    setInputValue(el.querySelector('[data-input-tax-id]'), '800197268-4')
-    el.querySelector('[data-btn-next-1]').click()
-    await flush()
-
-    // Step 2: tier preview responds to team size and branch pills.
-    expect(el.querySelector('[data-empezar-paso-2]')).toBeTruthy()
-    expect(el.querySelector('[data-tier-badge]').textContent).toBe('Empezar')
-
-    el.querySelector('[data-team-size="4-15"]').click()
-    await flush()
-    expect(el.querySelector('[data-tier-badge]').textContent).toBe('En marcha')
-
-    el.querySelector('[data-branch-pill="2"]').click()
-    await flush()
-    expect(el.querySelector('[data-tier-badge]').textContent).toBe('Cadena')
-
-    el.querySelector('[data-vertical-card="services"]').click()
-    el.querySelector('[data-btn-next-2]').click()
-    await flush()
-
-    // Step 3: summary + opening cash + 1-tap activation.
-    expect(el.querySelector('[data-empezar-paso-3]')).toBeTruthy()
-    expect(el.querySelector('[data-empezar-resumen]').textContent).toContain(
-      'Bodega Bogotá',
-    )
-    setInputValue(el.querySelector('[data-input-opening-cash]'), '150000')
-    el.querySelector('[data-empezar-activar]').click()
-    await flush()
-
-    const submitCall = server.call.mock.calls.find(
-      ([method]) => method === 'abordo.onboarding_spa.completar_inicio_rapido',
-    )
-    expect(submitCall).toBeTruthy()
-    expect(submitCall[1]).toMatchObject({
-      company_name: 'Bodega Bogotá',
-      country: 'CO',
-      currency: 'COP',
-      vertical: 'services',
-      team_size: '4-15',
-      branches: 2,
-      tax_id: '800197268-4',
-      opening_cash: 150000,
-    })
-
-    expect(el.querySelector('[data-empezar-exito]')).toBeTruthy()
-    expect(el.querySelector('[data-quick-link="/hoy"]')).toBeTruthy()
-    expect(el.querySelector('[data-quick-link="/pos"]')).toBeTruthy()
-    expect(el.querySelector('[data-quick-link="/bancos"]')).toBeTruthy()
-    expect(server.loadShell).toHaveBeenCalledWith({ refresh: true })
-    expect(server.toast.success).toHaveBeenCalled()
-  })
-
-  it('uses /posapp/ in fallback quick links when server returns none', async () => {
-    server.call.mockImplementation(async (method, payload) => {
-      if (method === 'abordo.onboarding_spa.obtener_catalogo_inicio') {
-        return sampleCatalog()
-      }
-      if (method === 'abordo.onboarding_spa.completar_inicio_rapido') {
-        return {
-          ok: true,
-          company: payload.company_name,
-          company_name: payload.company_name,
-          country: payload.country,
-          country_name: 'Colombia',
-          currency: payload.currency,
-          operation_tier: 'starter',
-          operation_tier_label: 'Empezar',
-          quick_links: [],
-        }
-      }
-      return null
-    })
-
-    const el = await mountPage()
-    setInputValue(el.querySelector('[data-input-company]'), 'Café Central')
-    el.querySelector('[data-btn-next-1]').click()
-    await flush()
-    el.querySelector('[data-btn-next-2]').click()
-    await flush()
-    el.querySelector('[data-empezar-activar]').click()
-    await flush()
-
-    expect(server.loadShell).toHaveBeenCalledWith({ refresh: true })
-    expect(el.querySelector('[data-quick-link="/posapp/"]')).toBeTruthy()
-    expect(el.querySelector('[data-quick-link="/pos"]')).toBeNull()
-  })
-
-  it('recovers cleanly from catalog load and submission errors', async () => {
-    let attempts = 0
-    server.call.mockImplementation(async (method) => {
-      if (method === 'abordo.onboarding_spa.obtener_catalogo_inicio') {
-        attempts += 1
-        if (attempts === 1) {
-          throw Object.assign(new Error('load failed'), {
-            messages: ['No se pudo conectar con el servidor.'],
-          })
-        }
-        return sampleCatalog()
-      }
-      if (method === 'abordo.onboarding_spa.completar_inicio_rapido') {
-        throw Object.assign(new Error('save failed'), {
-          messages: ['No se pudo activar todavía. Intenta de nuevo.'],
-        })
-      }
-      return null
-    })
-
-    const el = await mountPage()
-    expect(el.querySelector('[data-empezar-load-error]').textContent).toContain(
-      'No se pudo conectar',
-    )
-
-    el.querySelector('[data-empezar-retry]').click()
-    await flush()
-    expect(el.querySelector('[data-empezar-paso-1]')).toBeTruthy()
-
-    setInputValue(el.querySelector('[data-input-company]'), 'Mi Tienda')
-    el.querySelector('[data-btn-next-1]').click()
-    await flush()
-    el.querySelector('[data-btn-next-2]').click()
-    await flush()
-    el.querySelector('[data-empezar-activar]').click()
-    await flush()
-
-    expect(el.querySelector('[data-empezar-step-error]').textContent).toContain(
-      'No se pudo activar todavía.',
-    )
-    expect(el.querySelector('[data-empezar-paso-3]')).toBeTruthy()
-    expect(server.toast.error).toHaveBeenCalled()
-  })
-
-  it('preserves state when navigating back and blocks negative opening cash', async () => {
-    server.call.mockImplementation(async (method) => {
-      if (method === 'abordo.onboarding_spa.obtener_catalogo_inicio') {
-        return sampleCatalog()
-      }
-      return null
-    })
-
-    const el = await mountPage()
-    el.querySelector('[data-country-card="GLOBAL"]').click()
-    await flush()
-
-    const currencySelect = el.querySelector('[data-select-currency]')
-    expect(currencySelect.value).toBe('USD')
-    currencySelect.value = 'EUR'
-    currencySelect.dispatchEvent(new Event('change', { bubbles: true }))
-    setInputValue(el.querySelector('[data-input-company]'), 'Studio Global')
-    el.querySelector('[data-btn-next-1]').click()
-    await flush()
-
-    el.querySelector('[data-vertical-card="healthcare"]').click()
-    el.querySelector('[data-btn-next-2]').click()
-    await flush()
-
-    setInputValue(el.querySelector('[data-input-opening-cash]'), '-10')
-    el.querySelector('[data-empezar-activar]').click()
-    await flush()
-    expect(el.querySelector('[data-empezar-step-error]').textContent).toContain(
-      'negativo',
-    )
+describe('Empezar', () => {
+  it('says on the button what is missing, and the country brings its currency and its tax id', async () => {
+    await open()
+    expect(button()).toBe('Write its name')
+    expect($('[data-btn-next-1]').disabled).toBe(true)
+    await type('[data-input-company]', 'Café Sol')
+    await type('[data-pais]', 'PE')
+    expect($('[data-select-currency]').value).toBe('PEN')
     expect(
-      server.call.mock.calls.filter(
-        ([method]) =>
-          method === 'abordo.onboarding_spa.completar_inicio_rapido',
-      ),
-    ).toHaveLength(0)
+      text('[data-input-tax-id]') ||
+        $('[data-input-tax-id]').closest('label').textContent,
+    ).toContain('RUC')
+    expect(button()).toBe('Continue')
+  })
 
-    el.querySelector('[data-btn-back-3]').click()
+  it('stops at a wrong tax id, but not at one nobody could check', async () => {
+    await open()
+    await type('[data-input-company]', 'Café Sol')
+    await type('[data-input-tax-id]', 'mal')
+    $('[data-input-tax-id]').dispatchEvent(new Event('blur'))
     await flush()
-    expect(el.querySelector('[data-empezar-paso-2]')).toBeTruthy()
+    expect(text()).toContain('El RUC lleva 11 números.')
+    expect($('[data-btn-next-1]').disabled).toBe(true)
+    answers.validar_identificador_fiscal = () =>
+      Promise.reject(new TypeError('Failed to fetch'))
+    await type('[data-input-tax-id]', '20100047218')
+    await tap('[data-btn-next-1]')
+    expect($('[data-empezar-paso-2]')).not.toBeNull()
+  })
 
-    el.querySelector('[data-btn-back-2]').click()
+  it('asks what the business does before it starts, and sends it once however many times it is tapped', async () => {
+    await open()
+    await toSecond()
+    expect(button()).toBe('Choose what your business does')
+    await tap('[data-vertical-card="healthcare"]')
+    await chip('4 a 15')
+    expect(text('[data-tier-preview]')).toContain('En marcha')
+    answers.completar_inicio_rapido = () =>
+      Promise.reject(new TypeError('Failed to fetch'))
+    await tap('[data-empezar-activar]')
+    expect(text('[data-empezar-step-error]')).toContain(
+      'What you wrote is kept',
+    )
+    answers.completar_inicio_rapido = () => READY
+    await tap('[data-empezar-activar]')
+    const [first, second] = calls('completar_inicio_rapido')
+    expect(second.request_id).toBe(first.request_id)
+    expect(second).toMatchObject({
+      company_name: 'Café Sol',
+      country: 'CO',
+      vertical: 'healthcare',
+      team_size: '4-15',
+      branches: 1,
+    })
+    expect(text('[data-empezar-titular]')).toBe('Your business is ready')
+    expect(mocks.loadShell).toHaveBeenCalledWith({ refresh: true })
+  })
+
+  it('does not say it is ready while something is missing', async () => {
+    answers.completar_inicio_rapido = () => ({
+      ...READY,
+      readiness_warnings: ['Falta la cuenta de caja.'],
+    })
+    await open()
+    await toSecond()
+    await tap('[data-vertical-card="retail"]')
+    await tap('[data-empezar-activar]')
+    expect(text('[data-empezar-titular]')).toBe('Almost ready')
+    expect(text('[data-empezar-falta]')).toBe('Falta la cuenta de caja.')
+    // The server sent no links: there is still somewhere to go.
+    expect($$('[data-quick-link]').map((a) => a.dataset.quickLink)).toEqual([
+      '/hoy',
+      '/posapp/',
+      '/bancos',
+    ])
+  })
+
+  it('keeps what was typed through a reload, until it is done', async () => {
+    await open()
+    await toSecond()
+    await tap('[data-vertical-card="retail"]')
+    page.end()
+    await open()
+    expect($('[data-empezar-paso-2]')).not.toBeNull()
+    expect(button()).toBe('Start with Café Sol')
+    await tap('[data-empezar-activar]')
+    expect(localStorage.getItem('muelle:empezar')).toBeNull()
+  })
+
+  it('goes back to the first step with everything in place', async () => {
+    await open()
+    await toSecond()
+    $('header button, header a')?.click()
     await flush()
-    expect(el.querySelector('[data-input-company]').value).toBe('Studio Global')
-    expect(el.querySelector('[data-select-currency]').value).toBe('EUR')
+    expect($('[data-empezar-paso-1]')).not.toBeNull()
+    expect($('[data-input-company]').value).toBe('Café Sol')
+  })
+
+  it('says why it did not load and tries again', async () => {
+    answers.obtener_catalogo_inicio = () =>
+      Promise.reject({ messages: ['Solo quien administra puede configurar.'] })
+    await open()
+    expect(text('[role="alert"]')).toContain('Solo quien administra')
+    answers.obtener_catalogo_inicio = () => CATALOG
+    await chip('Try again')
+    expect($('[data-empezar-paso-1]')).not.toBeNull()
   })
 })

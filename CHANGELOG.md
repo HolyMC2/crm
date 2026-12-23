@@ -40,6 +40,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Shared:** `FilterLink` wears the kit's field, hands over the name with the value and can say what a tap on the chosen one does.
 - **Tests:** `suscripcionesVentas`, `ventasCiclo`, `proyectosRentabilidad`, `preciosDescuentos`, `nativePlacesPalette`.
 - **Lands with** doco lane pulir-ventas-recurrentes-doco.
+## 2026-12-22 — The clock by the door answers at the tap, the team board speaks as each person's page, and the first setup takes two steps (lane pulir-asistencia-arranque; not deployed)
+
+- **Why:** pages built on 12-20 and 12-21 that nobody had looked at. The clock's one button, «Registrar entrada», was white on white (its colour class does not exist), it opened over the list, out of sight, and a dead network lost the mark. The board judged everyone against 9:00. The setup said «¡Tu negocio quedó listo!» with things missing, and asked for a cash balance that nothing reads.
+- **Change (clock, `/equipo/asistencia?vista=reloj`):** name, one big button at the thumb, and the answer over the list at once; the next person is already choosing theirs. A name left open closes by itself in 20 s. With no network (or no answer in 8 s) it says so, keeps the mark with its hour on the device, through a reload too, and sends the same one later, in order. What the server refuses stays in sight with its reason. The hour is the shop's, not the device's.
+- **Change (team):** who is missing first, each person in the words and states of Equipo › persona, which their name opens. A day off, a leave or no shift is not an absence, and nobody can mark «now» from another day's board.
+- **Change (shifts, hours, expenses):** each has its own address and opens from the title. The week is seven cells per person that take a shift on the tap; the period's hours read as sentences, with their rules in a sheet; an expense is one sheet. Nothing scrolls sideways.
+- **Change (`/empezar`):** two steps, each on one screen; the button says what is missing; what was typed survives a call or a reload; a tax id that could not be checked does not stop the owner. The end lists what is still missing.
+- **Tests:** `asistencia`, `empezar`, on the real kit.
+- **Lands with** doco, same lane.
 
 ## 2026-12-22 — A price says which list it belongs to, and a user's last sign-in reads as a date (lane fichas-detalle; not deployed)
 
