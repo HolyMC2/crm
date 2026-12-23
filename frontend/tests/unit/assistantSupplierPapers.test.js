@@ -33,8 +33,9 @@ vi.mock('frappe-ui', async () => {
   }
 })
 
-const { default: AssistantSupplierPapers } =
-  await import('@/components/Settings/AssistantSupplierPapers.vue')
+const { default: AssistantSupplierPapers } = await import(
+  '@/components/Settings/AssistantSupplierPapers.vue'
+)
 
 const row = (over) => ({
   name: 'p1',
