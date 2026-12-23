@@ -18,6 +18,18 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change (page):** «2 de 3 empresas te necesitan», then one row a company, the most pressing first. Each thing that waits (returns, movements, drafts, the close) opens the page that settles it, for that company and on its own site; the first is lit. On a desk the figures and the four pages stay in the row; on the phone a tap unfolds them. It reads again when the accountant comes back, so the refresh button is gone.
 - **Change (door):** «Contador» (`/bancos/fiscal-mx`) opens its Panel, which says what is due and what blocks the month, not the table that maps accounts to the SAT's codes.
 - **Tests:** `crm/tests/test_cartera.py` (`TestCarteraOnASite` runs on real tables), `frontend/tests/unit/cartera.test.js`.
+## 2026-12-22 — Cash, budget, companies, assets and currencies answer their question first (lane pulir-planeacion-financiera; not deployed)
+
+- **Why:** five accounting pages nobody had looked at on a phone opened with four figures of the same weight, a filter form or an idle panel, and left the owner to work out the answer. They showed companies, branches and currencies to shops with one of each, and scrolled sideways.
+- **Change (every page):** the answer is a sentence at the top. A company, year, branch or currency shows only where there is more than one. A role that may not enter reads whom to ask, without a «Reintentar» that could not help. The pages read again by themselves on return, so the refresh button is gone. Every string is in `es.po`.
+- **Change (Flujo a 13 semanas):** «El dinero no alcanza: faltan $9,500», the weeks drawn on one axis with the short ones under zero, a week's figures on a tap, and quiet weeks as one row. The cushion answers at once and this browser remembers it. What is overdue is a list of people; the reminder and the payment draft use the kit.
+- **Change (Presupuesto anual):** one bar per account with a mark where the year should be, the worst first; a tap opens its months. An income account is a goal, never «excedido». The form opens with what is already planned and adds it up.
+- **Change (Consolidación):** what the companies made together, each one beside the others, and one statement that narrows to the company tapped. Branches and the sales between companies load when opened. A currency without a rate says it was added one to one and opens its rate.
+- **Change (Activos fijos):** what they are worth against what they cost. One sheet per asset holds its value, its moves, its own depreciation calendar and what selling it would give. A new asset takes its category from its item and its life from one tap.
+- **Change (Monedas):** each currency once, with its rate and its accounts together; a rate older than a week or missing says so. A new rate shows at the tap and undoes itself if the server refuses it.
+- **Code:** `ConsolidacionPresupuestos.vue` and `ActivosMonedas.vue` are now a page each, with their parts in `components/bancos/planeacion/`.
+- **Tests:** `flujo13Semanas`, `presupuestos`, `consolidacion`, `activosFijos`, `monedas`, `CobranzaDunningDrawer`; pictures at 305, 412, 768 and 1440 px, light and dark, Gris and Morado (qc-proof).
+- **Settings and own shops:** nothing to switch on; no migration; same server. Rollback: revert.
 
 ## 2026-12-22 — A price says which list it belongs to, and a user's last sign-in reads as a date (lane fichas-detalle; not deployed)
 

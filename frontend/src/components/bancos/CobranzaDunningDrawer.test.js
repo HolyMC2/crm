@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import CobranzaDunningDrawer from '@/components/bancos/CobranzaDunningDrawer.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -9,25 +10,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('frappe-ui', () => ({
   call: (...args) => mocks.call(...args),
 }))
-
-vi.mock('@/components/ui', () => {
-  const BottomSheet = {
-    props: ['open', 'title', 'subtitle', 'dismissible', 'layer'],
-    emits: ['update:open'],
-    setup:
-      (props, { slots }) =>
-      () =>
-        props.open
-          ? h('div', { 'data-sheet-open': 'true' }, [
-              h('h2', props.title),
-              props.subtitle ? h('p', props.subtitle) : null,
-              slots.default?.(),
-              slots.actions?.(),
-            ])
-          : null,
-  }
-  return { BottomSheet }
-})
 
 function buildTercero(overrides = {}) {
   return {
@@ -93,6 +75,7 @@ describe('CobranzaDunningDrawer.vue', () => {
   afterEach(() => {
     app?.unmount()
     host?.remove()
+    document.body.innerHTML = ''
   })
 
   async function mountDrawer(props = {}, listeners = {}) {
@@ -109,6 +92,13 @@ describe('CobranzaDunningDrawer.vue', () => {
           ...listeners,
         }),
     })
+    app.config.globalProperties.__ = globalThis.__
+    app.use(
+      createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: '/:rest(.*)*', component: { render: () => null } }],
+      }),
+    )
     app.mount(host)
     await flush()
   }
@@ -150,27 +140,28 @@ describe('CobranzaDunningDrawer.vue', () => {
     await mountDrawer({}, { onReminderLogged })
 
     expect(
-      host.querySelector('[data-testid="drawer-nivel-badge"]').textContent,
+      document.querySelector('[data-testid="drawer-nivel-badge"]').textContent,
     ).toContain('Aviso formal (30d)')
     expect(
-      host.querySelector('[data-testid="drawer-reminder-history"]').textContent,
+      document.querySelector('[data-testid="drawer-reminder-history"]')
+        .textContent,
     ).toContain('WhatsApp')
     expect(
-      host
+      document
         .querySelector('[data-testid="drawer-open-link"]')
         .getAttribute('href'),
     ).toContain('https://wa.me/573001234567')
 
-    host.querySelector('[data-testid="drawer-canal-email"]').click()
+    document.querySelector('[data-testid="drawer-canal-email"]').click()
     await flush()
 
     expect(
-      host
+      document
         .querySelector('[data-testid="drawer-open-link"]')
         .getAttribute('href'),
     ).toContain('mailto:pagos%40norte.example')
 
-    host.querySelector('[data-testid="drawer-log-reminder-btn"]').click()
+    document.querySelector('[data-testid="drawer-log-reminder-btn"]').click()
     await flush()
 
     expect(mocks.call).toHaveBeenLastCalledWith(
@@ -183,8 +174,9 @@ describe('CobranzaDunningDrawer.vue', () => {
     )
     expect(onReminderLogged).toHaveBeenCalledTimes(1)
     expect(
-      host.querySelector('[data-testid="drawer-reminder-saved"]').textContent,
-    ).toContain('Aviso guardado')
+      document.querySelector('[data-testid="drawer-reminder-saved"]')
+        .textContent,
+    ).toContain('Saved in its history')
   })
 
   it('calculates live FIFO split and creates a draft Payment Entry without submitting', async () => {
@@ -225,24 +217,28 @@ describe('CobranzaDunningDrawer.vue', () => {
 
     await mountDrawer({}, { onPaymentCreated })
 
-    host.querySelector('[data-testid="drawer-tab-pago"]').click()
+    document
+      .querySelector('[data-testid="drawer-tabs"] button:nth-of-type(2)')
+      .click()
     await nextTick()
 
-    const paidInput = host.querySelector('[data-testid="drawer-paid-amount"]')
+    const paidInput = document.querySelector(
+      '[data-testid="drawer-paid-amount"]',
+    )
     paidInput.value = '1400'
     paidInput.dispatchEvent(new Event('input'))
     await nextTick()
 
     expect(
-      host.querySelector('[data-testid="drawer-fifo-alloc-SINV-101"]')
+      document.querySelector('[data-testid="drawer-fifo-alloc-SINV-101"]')
         .textContent,
     ).toMatch(/1[.,]000/)
     expect(
-      host.querySelector('[data-testid="drawer-fifo-alloc-SINV-102"]')
+      document.querySelector('[data-testid="drawer-fifo-alloc-SINV-102"]')
         .textContent,
     ).toContain('400')
 
-    host.querySelector('[data-testid="drawer-create-payment-btn"]').click()
+    document.querySelector('[data-testid="drawer-create-payment-btn"]').click()
     await flush()
 
     expect(mocks.call).toHaveBeenCalledWith(
@@ -258,8 +254,13 @@ describe('CobranzaDunningDrawer.vue', () => {
     )
     expect(onPaymentCreated).toHaveBeenCalledTimes(1)
     expect(
-      host.querySelector('[data-testid="drawer-payment-success"]').textContent,
+      document.querySelector('[data-testid="drawer-payment-success"]')
+        .textContent,
     ).toContain('ACC-PAY-DRAFT-009')
+    // the draft is made once: what is left is to review it
+    expect(
+      document.querySelector('[data-testid="drawer-create-payment-btn"]'),
+    ).toBeNull()
   })
 
   it('blocks manual over-allocation with a clear warning', async () => {
@@ -273,18 +274,22 @@ describe('CobranzaDunningDrawer.vue', () => {
 
     await mountDrawer()
 
-    host.querySelector('[data-testid="drawer-tab-pago"]').click()
+    document
+      .querySelector('[data-testid="drawer-tabs"] button:nth-of-type(2)')
+      .click()
     await nextTick()
 
-    const paidInput = host.querySelector('[data-testid="drawer-paid-amount"]')
+    const paidInput = document.querySelector(
+      '[data-testid="drawer-paid-amount"]',
+    )
     paidInput.value = '500'
     paidInput.dispatchEvent(new Event('input'))
     await nextTick()
 
-    host.querySelector('[data-testid="drawer-mode-manual"]').click()
+    document.querySelector('[data-testid="drawer-mode-manual"]').click()
     await nextTick()
 
-    const inv1Input = host.querySelector(
+    const inv1Input = document.querySelector(
       '[data-testid="drawer-manual-input-SINV-101"]',
     )
     inv1Input.value = '800'
@@ -292,10 +297,12 @@ describe('CobranzaDunningDrawer.vue', () => {
     await nextTick()
 
     expect(
-      host.querySelector('[data-testid="drawer-payment-warning"]').textContent,
-    ).toContain('supera el monto capturado')
+      document.querySelector('[data-testid="drawer-payment-warning"]')
+        .textContent,
+    ).toContain('You split more than the amount.')
     expect(
-      host.querySelector('[data-testid="drawer-create-payment-btn"]').disabled,
+      document.querySelector('[data-testid="drawer-create-payment-btn"]')
+        .disabled,
     ).toBe(true)
   })
 })

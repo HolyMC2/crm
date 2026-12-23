@@ -1,531 +1,347 @@
 <template>
-  <!-- Panel lateral / hoja inferior de seguimiento de cobranza:
-       vista previa de aviso escalonado (WhatsApp / correo) y aplicación
-       parcial de pago multi-factura en borrador (sin envío automático). -->
+  <!-- One person's overdue invoices: the reminder ready to send by hand, and
+       the payment split over the invoices, left as a draft. Nothing is sent or
+       posted by itself. -->
   <BottomSheet
     :open="open"
-    :title="tercero?.party_name || 'Seguimiento de cobranza'"
+    :title="tercero?.party_name || ''"
     :subtitle="sheetSubtitle"
     :dismissible="!busyPayment"
     layer="bancos-seguimiento-cobranza"
     @update:open="(value) => emit('update:open', value)"
   >
-    <div v-if="tercero" class="space-y-4" data-testid="cobranza-drawer">
-      <!-- Nivel de aviso y contacto -->
-      <section
-        class="rounded-7 border border-outline-gray-2 bg-surface-gray-1 p-3.5"
-        aria-label="Resumen de atraso y contacto"
-      >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span
-            class="inline-flex items-center rounded-4 px-2.5 py-1 text-xs font-semibold"
-            :class="levelBadgeClass(tercero.nivel)"
-            data-testid="drawer-nivel-badge"
-          >
-            {{ tercero.nivel_label }}
-          </span>
-          <span class="text-sm font-semibold tabular-nums text-ink-gray-9">
-            {{ money(tercero.total_overdue) }}
-          </span>
-        </div>
-
-        <div
-          class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-gray-7"
-        >
-          <span>
-            Atraso máximo:
-            <strong class="font-medium text-ink-gray-9">
-              {{ tercero.max_days_overdue }}
-              {{ tercero.max_days_overdue === 1 ? 'día' : 'días' }}
-            </strong>
-          </span>
-          <span v-if="tercero.mobile">Tel: {{ tercero.mobile }}</span>
-          <span v-if="tercero.email">Correo: {{ tercero.email }}</span>
-          <span v-if="!tercero.mobile && !tercero.email">
-            Sin teléfono ni correo registrado
-          </span>
-        </div>
-
-        <!-- Historial de avisos -->
-        <div
-          class="mt-2.5 border-t border-outline-gray-2 pt-2 text-xs text-ink-gray-7"
+    <div v-if="tercero" class="space-y-4 pb-2" data-testid="cobranza-drawer">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <StatusChip
+          :label="tercero.nivel_label"
+          :tone="LEVEL[tercero.nivel] || 'neutral'"
+          data-testid="drawer-nivel-badge"
+        />
+        <span
+          class="min-w-0 break-words text-base text-[var(--muelle-on-surface-variant)]"
           data-testid="drawer-reminder-history"
+          >{{ history }}</span
         >
-          <template v-if="latestReminder">
-            Último aviso preparado:
-            <strong class="font-medium text-ink-gray-9">
-              {{ channelLabel(latestReminder.canal) }} ·
-              {{ latestReminder.nivel_label || latestReminder.nivel }}
-            </strong>
-            ({{ formatDateTime(latestReminder.at) }})
-          </template>
-          <template v-else>
-            Sin avisos registrados todavía para esta cartera.
-          </template>
-        </div>
-      </section>
-
-      <!-- Selector de pestaña: Recordatorio vs Aplicar pago -->
-      <div
-        role="tablist"
-        aria-label="Acciones de seguimiento"
-        class="grid grid-cols-2 gap-1 rounded-6 bg-surface-gray-2 p-1"
-      >
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="String(activeTab === 'recordatorio')"
-          class="min-h-10 rounded-5 px-3 py-1.5 text-sm font-medium transition-colors"
-          :class="
-            activeTab === 'recordatorio'
-              ? 'bg-surface-base text-ink-gray-9 shadow-sm'
-              : 'text-ink-gray-7 hover:text-ink-gray-9'
-          "
-          data-testid="drawer-tab-recordatorio"
-          @click="activeTab = 'recordatorio'"
-        >
-          Recordatorio
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="String(activeTab === 'pago')"
-          class="min-h-10 rounded-5 px-3 py-1.5 text-sm font-medium transition-colors"
-          :class="
-            activeTab === 'pago'
-              ? 'bg-surface-base text-ink-gray-9 shadow-sm'
-              : 'text-ink-gray-7 hover:text-ink-gray-9'
-          "
-          data-testid="drawer-tab-pago"
-          @click="activeTab = 'pago'"
-        >
-          {{ tipo === 'cxp' ? 'Aplicar pago' : 'Aplicar cobro' }}
-        </button>
       </div>
 
-      <!-- Pestaña 1: Recordatorio en borrador (WhatsApp / Correo) -->
-      <section
+      <Segmented
+        v-model="activeTab"
+        :options="tabs"
+        :label="__('What to do', null, 'Planeación')"
+        data-testid="drawer-tabs"
+      />
+
+      <div
         v-if="activeTab === 'recordatorio'"
         class="space-y-3"
         data-testid="drawer-panel-recordatorio"
       >
-        <div v-if="invoices.length > 1" class="space-y-1">
-          <label
-            for="drawer-invoice-select"
-            class="block text-xs font-medium text-ink-gray-7"
-          >
-            Factura para el aviso
-          </label>
-          <select
-            id="drawer-invoice-select"
-            v-model="selectedInvoiceName"
-            class="min-h-10 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-2 text-sm text-ink-gray-9 focus:border-outline-gray-5 focus:outline-none"
-            data-testid="drawer-invoice-select"
-          >
-            <option v-for="inv in invoices" :key="inv.name" :value="inv.name">
-              {{ inv.name }} · {{ money(inv.outstanding_amount) }} ({{
-                inv.days_overdue
-              }}d)
-            </option>
-          </select>
-        </div>
-
-        <div class="space-y-1">
-          <span class="block text-xs font-medium text-ink-gray-7">
-            Canal de envío manual
-          </span>
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              class="min-h-10 rounded-6 border px-3 py-2 text-sm font-medium transition-colors"
-              :class="
-                canal === 'whatsapp'
-                  ? 'border-outline-gray-7 bg-surface-gray-7 text-ink-base'
-                  : 'border-outline-gray-2 bg-surface-base text-ink-gray-8 hover:bg-surface-gray-1'
-              "
-              data-testid="drawer-canal-whatsapp"
-              @click="canal = 'whatsapp'"
-            >
-              WhatsApp
-            </button>
-            <button
-              type="button"
-              class="min-h-10 rounded-6 border px-3 py-2 text-sm font-medium transition-colors"
-              :class="
-                canal === 'email'
-                  ? 'border-outline-gray-7 bg-surface-gray-7 text-ink-base'
-                  : 'border-outline-gray-2 bg-surface-base text-ink-gray-8 hover:bg-surface-gray-1'
-              "
-              data-testid="drawer-canal-email"
-              @click="canal = 'email'"
-            >
-              Correo electrónico
-            </button>
-          </div>
-        </div>
-
-        <div class="space-y-1">
-          <label
-            for="drawer-payment-url"
-            class="block text-xs font-medium text-ink-gray-7"
-          >
-            Enlace de pago (opcional)
-          </label>
-          <div class="flex gap-2">
-            <input
-              id="drawer-payment-url"
-              v-model="paymentUrl"
-              type="url"
-              placeholder="https://pagos.tu-tienda.com/..."
-              class="min-h-10 min-w-0 flex-1 rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-sm text-ink-gray-9 focus:border-outline-gray-5 focus:outline-none"
-              data-testid="drawer-payment-url"
-              @change="loadReminderDraft(false)"
-            />
-            <button
-              type="button"
-              class="min-h-10 flex-none rounded-6 border border-outline-gray-2 bg-surface-gray-1 px-3 py-1.5 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-2"
-              data-testid="drawer-refresh-draft"
-              @click="loadReminderDraft(false, true)"
-            >
-              Actualizar
-            </button>
-          </div>
-        </div>
-
+        <Field
+          v-if="invoices.length > 1"
+          v-model="selectedInvoiceName"
+          type="select"
+          :options="invoiceOptions"
+          :label="__('About the invoice', null, 'Planeación')"
+          data-testid="drawer-invoice-select"
+        />
+        <ChipGroup
+          v-model="canal"
+          :options="CHANNELS"
+          :allow-empty="false"
+          testid="drawer-canal"
+        />
         <p
           v-if="reminderError"
           role="alert"
-          class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-8"
+          class="text-base text-ink-red-7"
           data-testid="drawer-reminder-error"
         >
           {{ reminderError }}
         </p>
-
-        <div
-          v-else-if="loadingReminder"
-          role="status"
-          class="h-28 animate-pulse rounded-6 bg-surface-gray-2"
+        <EmptyState
+          v-else-if="loadingReminder || !reminderDraft"
+          state="loading"
+          :title="__('Writing the reminder…', null, 'Planeación')"
         />
-
-        <div
-          v-else-if="reminderDraft"
-          class="space-y-2 rounded-7 border border-outline-gray-2 bg-surface-gray-1 p-3.5"
-          data-testid="drawer-reminder-preview"
-        >
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-base font-semibold text-ink-gray-9">
-              Vista previa del borrador
-            </h3>
-            <span class="text-xs font-medium text-ink-gray-7">
-              {{ reminderDraft.nivel_label }}
-            </span>
-          </div>
-          <p
-            v-if="canal === 'email' && reminderDraft.asunto"
-            class="text-xs font-semibold text-ink-gray-8"
+        <template v-else>
+          <div
+            class="rounded-6 bg-surface-gray-2 px-4 py-3 text-base text-ink-gray-9"
+            data-testid="drawer-reminder-preview"
           >
-            Asunto: {{ reminderDraft.asunto }}
-          </p>
-          <p
-            class="whitespace-pre-line rounded-6 border border-outline-gray-2 bg-surface-base p-3 text-sm text-ink-gray-9"
-          >
-            {{ reminderDraft.mensaje }}
-          </p>
-          <p class="text-xs text-ink-gray-7">
-            Solo borrador: nada se envía de forma automática sin tu
-            confirmación.
-          </p>
-
-          <div class="flex flex-wrap gap-2 pt-1">
-            <button
-              type="button"
-              class="min-h-10 flex-1 rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-2 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-2"
-              data-testid="drawer-copy-btn"
-              @click="copyReminderMessage"
+            <p
+              v-if="canal === 'email' && reminderDraft.asunto"
+              class="mb-2 font-medium"
             >
-              {{ copied ? 'Mensaje copiado' : 'Copiar mensaje' }}
-            </button>
-            <a
-              :href="reminderDraft.deep_link"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex min-h-10 flex-1 items-center justify-center rounded-6 bg-surface-gray-7 px-3 py-2 text-sm font-medium text-ink-base hover:bg-surface-gray-8"
-              data-testid="drawer-open-link"
-              @click="registerReminderAttempt"
-            >
-              {{ canal === 'whatsapp' ? 'Abrir WhatsApp' : 'Abrir correo' }}
-            </a>
+              {{ reminderDraft.asunto }}
+            </p>
+            <p class="whitespace-pre-line break-words">
+              {{ reminderDraft.mensaje }}
+            </p>
           </div>
+          <Field
+            v-model="paymentUrl"
+            type="url"
+            :label="__('Payment link, if you have one', null, 'Planeación')"
+            data-testid="drawer-payment-url"
+            @change="loadReminderDraft(false)"
+          />
           <button
             type="button"
-            class="min-h-9 w-full rounded-6 text-xs font-medium text-ink-gray-7 underline hover:text-ink-gray-9"
+            class="press -ml-2 flex min-h-11 items-center gap-2 rounded-full px-2 text-base font-medium text-ink-gray-8"
             data-testid="drawer-log-reminder-btn"
             @click="registerReminderAttempt"
           >
-            Guardar marca de aviso en historial
+            <span class="lucide-check size-5" aria-hidden="true" />
+            {{ __('I already reminded them', null, 'Planeación') }}
           </button>
           <p
             v-if="reminderSavedNotice"
             role="status"
-            class="text-xs font-medium text-ink-green-7"
+            class="text-base text-ink-green-8"
             data-testid="drawer-reminder-saved"
           >
             {{ reminderSavedNotice }}
           </p>
-        </div>
-      </section>
+        </template>
+      </div>
 
-      <!-- Pestaña 2: Aplicación parcial multi-factura en borrador -->
-      <section v-else class="space-y-3" data-testid="drawer-panel-pago">
-        <div
-          class="flex items-center justify-between gap-2 rounded-6 border border-outline-gray-2 bg-surface-gray-1 px-3 py-2 text-xs text-ink-gray-7"
-        >
-          <span>
-            Moneda del pago:
-            <strong class="font-semibold text-ink-gray-9">
-              {{ currency }}
-            </strong>
-          </span>
-          <span>Borrador sin contabilizar</span>
-        </div>
-
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div class="space-y-1">
-            <label
-              for="drawer-paid-amount"
-              class="block text-xs font-medium text-ink-gray-7"
-            >
-              {{ tipo === 'cxp' ? 'Monto a pagar' : 'Monto recibido' }}
-            </label>
-            <div class="flex gap-1.5">
-              <input
-                id="drawer-paid-amount"
-                v-model="paidAmountInput"
-                type="number"
-                min="0"
-                step="any"
-                inputmode="decimal"
-                placeholder="0.00"
-                class="min-h-10 min-w-0 flex-1 rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-right text-sm tabular-nums text-ink-gray-9 focus:border-outline-gray-5 focus:outline-none"
-                data-testid="drawer-paid-amount"
-              />
-              <button
-                type="button"
-                class="min-h-10 flex-none rounded-6 border border-outline-gray-2 bg-surface-gray-1 px-2.5 text-xs font-medium text-ink-gray-9 hover:bg-surface-gray-2"
-                data-testid="drawer-fill-total"
-                @click="fillSelectedTotal"
-              >
-                Total
-              </button>
-            </div>
-          </div>
-
-          <div v-if="modosPago.length" class="space-y-1">
-            <label
-              for="drawer-mode-select"
-              class="block text-xs font-medium text-ink-gray-7"
-            >
-              Forma de pago
-            </label>
-            <select
-              id="drawer-mode-select"
-              v-model="modeOfPayment"
-              class="min-h-10 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-2 text-sm text-ink-gray-9 focus:border-outline-gray-5 focus:outline-none"
-              data-testid="drawer-mode-select"
-            >
-              <option value="">Cuenta predeterminada</option>
-              <option
-                v-for="mode in modosPago"
-                :key="mode.name || mode"
-                :value="mode.name || mode"
-              >
-                {{ mode.name || mode }}
-              </option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Modo de reparto: Automático (más antigua primero) vs Manual -->
-        <div class="grid grid-cols-2 gap-2" data-testid="drawer-split-mode">
+      <form
+        v-else
+        class="space-y-3"
+        data-testid="drawer-panel-pago"
+        @submit.prevent="createDraftPayment"
+      >
+        <div class="flex items-center gap-2">
+          <Field
+            v-model="paidAmountInput"
+            class="min-w-0 flex-1"
+            type="money"
+            :currency="currency"
+            :label="
+              tipo === 'cxp'
+                ? __('You pay', null, 'Planeación')
+                : __('They paid', null, 'Planeación')
+            "
+            data-testid="drawer-paid-amount"
+          />
           <button
             type="button"
-            class="min-h-10 rounded-6 border px-2.5 py-1.5 text-xs font-medium transition-colors"
-            :class="
-              splitMode === 'fifo'
-                ? 'border-outline-gray-7 bg-surface-gray-7 text-ink-base'
-                : 'border-outline-gray-2 bg-surface-base text-ink-gray-8 hover:bg-surface-gray-1'
-            "
-            data-testid="drawer-mode-fifo"
-            @click="splitMode = 'fifo'"
+            :class="chipClass(false)"
+            data-testid="drawer-fill-total"
+            @click="fillSelectedTotal"
           >
-            Más antigua primero
-          </button>
-          <button
-            type="button"
-            class="min-h-10 rounded-6 border px-2.5 py-1.5 text-xs font-medium transition-colors"
-            :class="
-              splitMode === 'manual'
-                ? 'border-outline-gray-7 bg-surface-gray-7 text-ink-base'
-                : 'border-outline-gray-2 bg-surface-base text-ink-gray-8 hover:bg-surface-gray-1'
-            "
-            data-testid="drawer-mode-manual"
-            @click="enableManualMode"
-          >
-            Montos manuales
+            {{ __('All of it', null, 'Planeación') }}
           </button>
         </div>
-
-        <!-- Lista de facturas seleccionables con vista previa de saldo residual -->
-        <ul
-          class="divide-y divide-outline-gray-1 overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
-        >
+        <Field
+          v-if="modosPago.length"
+          v-model="modeOfPayment"
+          type="select"
+          :options="modes"
+          :label="__('How', null, 'Planeación')"
+          data-testid="drawer-mode-select"
+        />
+        <ChipGroup
+          v-if="invoices.length > 1"
+          :model-value="splitMode"
+          :options="SPLITS"
+          :allow-empty="false"
+          testid="drawer-mode"
+          @update:model-value="setSplit"
+        />
+        <ul class="num">
           <li
             v-for="inv in previewRows"
             :key="inv.name"
-            class="space-y-2 px-3 py-2.5"
+            class="border-b border-outline-gray-1 py-2.5"
             data-testid="drawer-invoice-item"
           >
-            <div class="flex items-start justify-between gap-2">
-              <label class="flex min-w-0 items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  :checked="selectedNames.includes(inv.name)"
-                  class="mt-1 size-4 rounded border-outline-gray-3"
-                  :data-testid="`drawer-invoice-check-${inv.name}`"
-                  @change="toggleInvoice(inv.name)"
-                />
-                <span class="min-w-0">
-                  <span class="block text-sm font-semibold text-ink-gray-9">
-                    {{ inv.name }}
-                  </span>
-                  <span class="block text-xs text-ink-gray-7">
-                    Venció {{ formatDateShort(inv.due_date) }} ·
-                    {{ inv.days_overdue }}d de atraso
-                  </span>
-                </span>
-              </label>
-              <div class="text-right text-xs tabular-nums">
-                <span class="block font-semibold text-ink-gray-9">
-                  {{ money(inv.outstanding_amount) }}
-                </span>
-                <span class="block text-ink-gray-7">
-                  Restante: {{ money(inv.remaining_after) }}
-                </span>
-              </div>
-            </div>
-
-            <div
-              v-if="selectedNames.includes(inv.name)"
-              class="flex items-center justify-between gap-2 pl-6 text-xs"
-            >
-              <span class="text-ink-gray-7">Monto aplicado</span>
+            <label class="flex min-h-11 items-center gap-3">
               <input
-                v-if="splitMode === 'manual'"
-                :value="manualAmounts[inv.name] ?? ''"
-                type="number"
-                min="0"
-                :max="inv.outstanding_amount"
-                step="any"
-                inputmode="decimal"
-                :aria-label="`Monto para ${inv.name}`"
-                class="min-h-9 w-32 rounded-5 border border-outline-gray-2 bg-surface-gray-1 px-2 py-1 text-right text-sm tabular-nums text-ink-gray-9 focus:border-outline-gray-5 focus:outline-none"
-                :data-testid="`drawer-manual-input-${inv.name}`"
-                @input="setManualAmount(inv.name, $event.target.value)"
+                v-if="invoices.length > 1"
+                type="checkbox"
+                :checked="selectedNames.includes(inv.name)"
+                class="size-5 flex-none rounded-4 border-outline-gray-3"
+                :data-testid="`drawer-invoice-check-${inv.name}`"
+                @change="toggleInvoice(inv.name)"
               />
-              <strong
-                v-else
-                class="font-semibold tabular-nums text-ink-green-7"
-                :data-testid="`drawer-fifo-alloc-${inv.name}`"
-              >
-                {{ money(inv.allocated_amount) }}
-              </strong>
-            </div>
+              <span class="min-w-0 flex-1">
+                <span class="block text-base text-ink-gray-9">{{
+                  __(
+                    'Due {0}, {1} days ago',
+                    [day(inv.due_date), inv.days_overdue],
+                    'Planeación',
+                  )
+                }}</span>
+                <span
+                  class="block break-words text-sm text-[var(--muelle-on-surface-variant)]"
+                  >{{ inv.name }}</span
+                >
+              </span>
+              <span class="flex-none text-right">
+                <span class="block text-base font-medium text-ink-gray-9">{{
+                  money(inv.outstanding_amount)
+                }}</span>
+                <span
+                  v-if="inv.allocated_amount"
+                  class="block text-sm text-[var(--muelle-on-surface-variant)]"
+                  :data-testid="`drawer-fifo-alloc-${inv.name}`"
+                  >{{
+                    inv.remaining_after
+                      ? __(
+                          '{0} now, {1} left',
+                          [
+                            money(inv.allocated_amount),
+                            money(inv.remaining_after),
+                          ],
+                          'Planeación',
+                        )
+                      : __(
+                          '{0} now, paid off',
+                          [money(inv.allocated_amount)],
+                          'Planeación',
+                        )
+                  }}</span
+                >
+              </span>
+            </label>
+            <Field
+              v-if="splitMode === 'manual' && selectedNames.includes(inv.name)"
+              class="mt-1 sm:w-60"
+              :model-value="manualAmounts[inv.name] ?? ''"
+              type="money"
+              :currency="currency"
+              :label="__('To this one', null, 'Planeación')"
+              :data-testid="`drawer-manual-input-${inv.name}`"
+              @update:model-value="setManualAmount(inv.name, $event)"
+            />
           </li>
         </ul>
-
-        <!-- Resumen en vivo de aplicado vs saldo sin aplicar -->
-        <div
-          class="space-y-1 rounded-7 border border-outline-gray-2 bg-surface-gray-1 p-3 text-sm tabular-nums"
+        <p
+          v-if="unallocatedAmount"
+          class="num text-base text-ink-amber-8"
           data-testid="drawer-allocation-summary"
         >
-          <div class="flex justify-between text-ink-gray-7">
-            <span>Total capturado</span>
-            <strong class="font-semibold text-ink-gray-9">
-              {{ money(parsedPaidAmount) }}
-            </strong>
-          </div>
-          <div class="flex justify-between text-ink-gray-7">
-            <span>Aplicado a facturas</span>
-            <strong class="font-semibold text-ink-green-7">
-              {{ money(totalAllocated) }}
-            </strong>
-          </div>
-          <div class="flex justify-between text-ink-gray-7">
-            <span>Sin aplicar (saldo a favor)</span>
-            <strong class="font-semibold text-ink-gray-9">
-              {{ money(unallocatedAmount) }}
-            </strong>
-          </div>
-        </div>
-
-        <p
-          v-if="validationWarning"
-          role="alert"
-          class="rounded-6 bg-surface-amber-1 p-3 text-sm text-ink-amber-8"
-          data-testid="drawer-payment-warning"
-        >
-          {{ validationWarning }}
+          {{
+            __(
+              '{0} goes to no invoice: it stays in their favour.',
+              [money(unallocatedAmount)],
+              'Planeación',
+            )
+          }}
         </p>
-
         <p
-          v-if="paymentError"
+          v-if="validationWarning || paymentError"
           role="alert"
-          class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-8"
-          data-testid="drawer-payment-error"
+          class="text-base text-ink-red-7"
+          :data-testid="
+            paymentError ? 'drawer-payment-error' : 'drawer-payment-warning'
+          "
         >
-          {{ paymentError }}
+          {{ paymentError || validationWarning }}
         </p>
-
-        <div
+        <RouterLink
           v-if="createdDraft"
-          role="status"
-          class="rounded-6 bg-surface-green-1 p-3 text-sm text-ink-green-8"
+          :to="documentRoute('Payment Entry', createdDraft.payment_entry)"
+          class="press flex min-h-11 items-center justify-between gap-3 rounded-6 bg-surface-green-1 px-4 py-2 text-base text-ink-green-8"
           data-testid="drawer-payment-success"
         >
-          <p class="font-semibold">
-            Borrador {{ createdDraft.payment_entry }} creado
-          </p>
-          <p class="mt-0.5 text-xs">
-            Aplicado: {{ money(createdDraft.allocated_amount) }} · Sin aplicar:
-            {{ money(createdDraft.unallocated_amount) }}. Revísalo en
-            Contabilidad para validarlo.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          class="press min-h-11 w-full rounded-6 bg-surface-gray-7 px-4 py-2.5 text-sm font-semibold text-ink-base hover:bg-surface-gray-8 disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="!canSubmitPayment"
-          data-testid="drawer-create-payment-btn"
-          @click="createDraftPayment"
-        >
-          {{ busyPayment ? 'Creando borrador…' : 'Crear borrador de pago' }}
-        </button>
-      </section>
+          <span>{{
+            __(
+              'Draft {0} for {1} is waiting for review',
+              [
+                createdDraft.payment_entry,
+                money(createdDraft.paid_amount ?? parsedPaidAmount),
+              ],
+              'Planeación',
+            )
+          }}</span>
+          <span
+            class="lucide-chevron-right size-5 flex-none"
+            aria-hidden="true"
+          />
+        </RouterLink>
+      </form>
     </div>
+    <template #actions>
+      <template v-if="activeTab === 'recordatorio'">
+        <Button
+          size="lg"
+          class="min-h-11 w-full"
+          :label="
+            copied
+              ? __('Copied', null, 'Planeación')
+              : __('Copy the message', null, 'Planeación')
+          "
+          :disabled="!reminderDraft"
+          data-testid="drawer-copy-btn"
+          @click="copyReminderMessage"
+        />
+        <a
+          v-if="reminderDraft"
+          :href="reminderDraft.deep_link"
+          target="_blank"
+          rel="noopener noreferrer"
+          :class="['press w-full', BTN.filled]"
+          data-testid="drawer-open-link"
+          @click="registerReminderAttempt"
+        >
+          {{
+            canal === 'whatsapp'
+              ? __('Open in WhatsApp', null, 'Planeación')
+              : __('Open in email', null, 'Planeación')
+          }}
+        </a>
+      </template>
+      <Button
+        v-else-if="!createdDraft"
+        variant="solid"
+        size="lg"
+        class="min-h-11 w-full"
+        :label="
+          parsedPaidAmount
+            ? __('Create the draft payment', null, 'Planeación')
+            : __('Write the amount', null, 'Planeación')
+        "
+        :disabled="!canSubmitPayment"
+        :loading="busyPayment"
+        data-testid="drawer-create-payment-btn"
+        @click="createDraftPayment"
+      />
+    </template>
   </BottomSheet>
 </template>
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { call } from 'frappe-ui'
-import { BottomSheet } from '@/components/ui'
+import { RouterLink } from 'vue-router'
 import {
-  formatCurrency,
-  formatLocaleDate,
-  tenantCurrency,
-} from '@/utils/tenantFormat'
+  BottomSheet,
+  Button,
+  ChipGroup,
+  EmptyState,
+  Field,
+  Segmented,
+  StatusChip,
+  chipClass,
+} from '@/components/ui'
+import { amountOf } from '@/components/bancos/planeacion/activos'
+import { day } from '@/components/bancos/planeacion/lectura'
+import { documentRoute } from '@/documentos/registry'
+import { BTN } from '@/documentos/tools'
+import { formatCurrency, tenantCurrency } from '@/utils/tenantFormat'
 import { errorText } from '@/utils/errorText'
+
+const CHANNELS = [
+  { value: 'whatsapp', label: __('WhatsApp', null, 'Planeación') },
+  { value: 'email', label: __('Email', null, 'Planeación') },
+]
+const SPLITS = [
+  { value: 'fifo', label: __('Oldest first', null, 'Planeación') },
+  { value: 'manual', label: __('I split it', null, 'Planeación') },
+]
+const LEVEL = { nivel_2: 'warning', nivel_3: 'danger', nivel_4: 'danger' }
 
 const REMINDER_ENDPOINT =
   'doco.workspaces.cobranza_dunning.preparar_recordatorio_cobro'
@@ -567,12 +383,38 @@ const createdDraft = ref(null)
 const invoices = computed(() => props.tercero?.facturas || [])
 const currency = computed(() => props.tercero?.currency || tenantCurrency())
 
-const sheetSubtitle = computed(() => {
-  if (!props.tercero) return ''
-  const count = invoices.value.length
-  const label = count === 1 ? '1 factura vencida' : `${count} facturas vencidas`
-  return `${props.tipo === 'cxp' ? 'Por pagar' : 'Por cobrar'} · ${label}`
-})
+const sheetSubtitle = computed(() =>
+  props.tercero
+    ? __(
+        '{0}, the oldest {1} days overdue',
+        [money(props.tercero.total_overdue), props.tercero.max_days_overdue],
+        'Planeación',
+      )
+    : '',
+)
+const tabs = computed(() => [
+  { value: 'recordatorio', label: __('Remind', null, 'Planeación') },
+  {
+    value: 'pago',
+    label:
+      props.tipo === 'cxp'
+        ? __('Pay', null, 'Planeación')
+        : __('Take payment', null, 'Planeación'),
+  },
+])
+const invoiceOptions = computed(() =>
+  invoices.value.map((inv) => ({
+    value: inv.name,
+    label: `${money(inv.outstanding_amount)}, ${day(inv.due_date)}, ${inv.name}`,
+  })),
+)
+const modes = computed(() => [
+  { value: '', label: __('The usual account', null, 'Planeación') },
+  ...props.modosPago.map((mode) => ({
+    value: mode.name || mode,
+    label: mode.name || mode,
+  })),
+])
 
 const latestReminder = computed(() => {
   if (localLastReminder.value) return localLastReminder.value
@@ -582,11 +424,25 @@ const latestReminder = computed(() => {
   return currentInv?.last_reminder || props.tercero?.last_reminder || null
 })
 
-const parsedPaidAmount = computed(() => {
-  const n = Number(paidAmountInput.value)
-  if (!Number.isFinite(n) || n <= 0) return 0
-  return Math.round(n * 100) / 100
+// Who they are reachable by and what was last said to them.
+const history = computed(() => {
+  const last = latestReminder.value
+  if (last)
+    return last.canal
+      ? __(
+          'Reminded {0} by {1}',
+          [day(last.at), channelLabel(last.canal)],
+          'Planeación',
+        )
+      : __('Reminded {0}', [day(last.at)], 'Planeación')
+  if (!props.tercero?.mobile && !props.tercero?.email)
+    return __('Without a phone or an email', null, 'Planeación')
+  return __('Not reminded yet', null, 'Planeación')
 })
+
+const parsedPaidAmount = computed(
+  () => Math.round(amountOf(paidAmountInput.value) * 100) / 100,
+)
 
 const previewRows = computed(() => {
   const selectedSet = new Set(selectedNames.value)
@@ -603,7 +459,7 @@ const previewRows = computed(() => {
             : 0
         remaining = Math.round(Math.max(0, remaining - allocated) * 100) / 100
       } else {
-        const raw = Number(manualAmounts[inv.name])
+        const raw = amountOf(manualAmounts[inv.name])
         allocated =
           Number.isFinite(raw) && raw > 0 ? Math.round(raw * 100) / 100 : 0
       }
@@ -635,10 +491,14 @@ const unallocatedAmount = computed(
 
 const validationWarning = computed(() => {
   if (!props.canCreatePayment) {
-    return 'No tienes permiso para crear borradores de pago.'
+    return __(
+      'Your role does not create payments: ask whoever keeps the books.',
+      null,
+      'Planeación',
+    )
   }
   if (selectedNames.value.length === 0) {
-    return 'Selecciona al menos una factura para aplicar el pago.'
+    return __('Pick at least one invoice.', null, 'Planeación')
   }
   if (parsedPaidAmount.value <= 0) {
     return ''
@@ -650,10 +510,10 @@ const validationWarning = computed(() => {
         row.allocated_amount > row.outstanding_amount + 0.005,
     )
     if (overInvoice) {
-      return `El monto asignado a ${overInvoice.name} supera su saldo pendiente.`
+      return __('{0} gets more than it owes.', [overInvoice.name], 'Planeación')
     }
     if (totalAllocated.value > parsedPaidAmount.value + 0.005) {
-      return 'La suma asignada supera el monto capturado.'
+      return __('You split more than the amount.', null, 'Planeación')
     }
   }
   return ''
@@ -672,28 +532,8 @@ function money(value) {
   return formatCurrency(value, currency.value)
 }
 
-function formatDateShort(iso) {
-  if (!iso) return ''
-  return formatLocaleDate(`${String(iso).slice(0, 10)}T12:00:00`, {
-    day: 'numeric',
-    month: 'short',
-  })
-}
-
-function formatDateTime(raw) {
-  if (!raw) return ''
-  return formatDateShort(String(raw).slice(0, 10))
-}
-
 function channelLabel(value) {
-  return value === 'email' ? 'Correo' : 'WhatsApp'
-}
-
-function levelBadgeClass(nivel) {
-  if (nivel === 'nivel_4') return 'bg-surface-red-2 text-ink-red-8'
-  if (nivel === 'nivel_3') return 'bg-surface-red-1 text-ink-red-8'
-  if (nivel === 'nivel_2') return 'bg-surface-amber-1 text-ink-amber-8'
-  return 'bg-surface-blue-1 text-ink-blue-7'
+  return CHANNELS.find((row) => row.value === value)?.label || value
 }
 
 function toggleInvoice(name) {
@@ -708,14 +548,14 @@ function setManualAmount(name, value) {
   manualAmounts[name] = value
 }
 
-function enableManualMode() {
-  for (const row of previewRows.value) {
-    if (selectedNames.value.includes(row.name)) {
-      manualAmounts[row.name] =
-        row.allocated_amount > 0 ? String(row.allocated_amount) : ''
-    }
-  }
-  splitMode.value = 'manual'
+// Splitting by hand starts from what «oldest first» gave each one.
+function setSplit(next) {
+  if (next === 'manual')
+    for (const row of previewRows.value)
+      if (selectedNames.value.includes(row.name))
+        manualAmounts[row.name] =
+          row.allocated_amount > 0 ? String(row.allocated_amount) : ''
+  splitMode.value = next
 }
 
 function fillSelectedTotal() {
@@ -754,7 +594,11 @@ async function loadReminderDraft(registrarIntento = false, force = false) {
         localLastReminder.value = result.last_reminder
       }
       if (registrarIntento && result?.intento_registrado) {
-        reminderSavedNotice.value = 'Aviso guardado en el historial.'
+        reminderSavedNotice.value = __(
+          'Saved in its history',
+          null,
+          'Planeación',
+        )
         emit('reminder-logged', result)
       }
     }
@@ -763,7 +607,7 @@ async function loadReminderDraft(registrarIntento = false, force = false) {
       lastDraftKey = ''
       reminderError.value = errorText(
         err,
-        'No pudimos preparar el borrador de recordatorio.',
+        __('The reminder could not be written. Try again.', null, 'Planeación'),
       )
     }
   } finally {
@@ -825,7 +669,10 @@ async function createDraftPayment() {
     createdDraft.value = result
     emit('payment-created', result)
   } catch (err) {
-    paymentError.value = errorText(err, 'No pudimos crear el borrador de pago.')
+    paymentError.value = errorText(
+      err,
+      __('The payment could not be created. Try again.', null, 'Planeación'),
+    )
   } finally {
     busyPayment.value = false
   }

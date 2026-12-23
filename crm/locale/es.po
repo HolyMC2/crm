@@ -25999,7 +25999,6 @@ msgstr "Activo"
 msgid "Inbox spaces"
 msgstr "Espacios de la bandeja"
 
-
 #: frontend/src/pages/Inbox.vue
 msgid "Deals and activity"
 msgstr "Negocios y actividad"
@@ -27342,7 +27341,6 @@ msgstr "Esta carpeta está vacía"
 msgid "Upload a file here, or create a folder inside."
 msgstr "Sube un archivo aquí o crea una carpeta adentro."
 
-
 #: frontend/src/components/archivos/
 msgid "Files you receive or upload show up here."
 msgstr "Los archivos que recibes o subes aparecen aquí."
@@ -27438,7 +27436,6 @@ msgstr "Nombre de la carpeta"
 #: frontend/src/components/archivos/
 msgid "Contracts, manuals, photos…"
 msgstr "Contratos, manuales, fotos…"
-
 
 #: frontend/src/components/archivos/
 msgid "Anyone who works here can open what is inside."
@@ -27583,7 +27580,6 @@ msgstr "CFDI del SAT"
 #: frontend/src/composables/useArchivos.js
 msgid "Repair photo"
 msgstr "Foto de reparación"
-
 
 #: frontend/src/composables/useArchivos.js
 msgid "Purchase receipt"
@@ -32555,7 +32551,6 @@ msgstr "Registra primero la factura; después su mercancía se puede verificar y
 msgid "Starting a receiving in Escáner takes a stock or scanner manager. Ask one to start it."
 msgstr "Iniciar una recepción en Escáner le toca a un encargado de almacén o de escáner. Pídele que la inicie."
 
-
 # Compras orden: the record bar, hero and «En el almacén» (lane compras-records-ux-20261030)
 msgctxt "Compras"
 msgid "Purchase"
@@ -35670,9 +35665,6 @@ msgstr "una persona"
 
 msgid "each person their own"
 msgstr "cada quien lo suyo"
-
-
-
 
 msgid "past the goal"
 msgstr "arriba de la meta"
@@ -44030,7 +44022,6 @@ msgstr "Tienda"
 msgctxt "Cuenta"
 msgid "Download the CFDI {0} of {1}"
 msgstr "Descargar el CFDI {0} de {1}"
-
 
 #: frontend/src/components/shell/cuentaDoor.js
 msgctxt "Cuenta"
@@ -58708,7 +58699,6 @@ msgctxt "PorComprar"
 msgid "{0} lists"
 msgstr "{0} listas"
 
-
 msgid "Credit"
 msgstr "Crédito"
 
@@ -65488,3 +65478,1702 @@ msgstr "Plan de Muelle sin pagar"
 msgctxt "Cartera"
 msgid "Muelle plan about to end"
 msgstr "Plan de Muelle por vencer"
+#: frontend/src/components/bancos/planeacion/lectura.js
+msgctxt "Planeación"
+msgid "Check your connection and try again."
+msgstr "Revisa tu conexión e inténtalo de nuevo."
+
+#: frontend/src/components/bancos/planeacion/lectura.js
+msgctxt "Planeación"
+msgid "Your role does not open this page"
+msgstr "Tu puesto no abre esta página"
+
+#: frontend/src/components/bancos/planeacion/lectura.js
+msgctxt "Planeación"
+msgid "Ask whoever manages the shop for accounting access."
+msgstr "Pide acceso de contabilidad a quien administra el negocio."
+
+#: frontend/src/components/bancos/planeacion/lectura.js
+msgctxt "Planeación"
+msgid "This could not be loaded"
+msgstr "No pudimos cargar esto"
+
+#: frontend/src/components/bancos/planeacion/lectura.js
+msgctxt "Planeación"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/components/bancos/planeacion/flujo.js
+msgctxt "Planeación"
+msgid "Lowest point: {0}, week of {1}"
+msgstr "Lo más bajo: {0}, la semana del {1}"
+
+#: frontend/src/components/bancos/planeacion/flujo.js
+msgctxt "Planeación"
+msgid "The money runs out: {0} short"
+msgstr "El dinero no alcanza: faltan {0}"
+
+#: frontend/src/components/bancos/planeacion/flujo.js
+msgctxt "Planeación"
+msgid "Week of {0}"
+msgstr "La semana del {0}"
+
+#: frontend/src/components/bancos/planeacion/flujo.js
+msgctxt "Planeación"
+msgid "It runs out the week of {0} and the worst is the week of {1}"
+msgstr "Se acaba la semana del {0}; la peor es la del {1}"
+
+#: frontend/src/components/bancos/planeacion/flujo.js
+msgctxt "Planeación"
+msgid "The money lasts, below your cushion"
+msgstr "Alcanza, pero bajas de tu colchón"
+
+#: frontend/src/components/bancos/planeacion/flujo.js
+msgctxt "Planeación"
+msgid "The money lasts {0} weeks"
+msgstr "El dinero alcanza las {0} semanas"
+
+#: frontend/src/components/bancos/planeacion/flujo.js
+msgctxt "Planeación"
+msgid "No cushion"
+msgstr "Sin colchón"
+
+#: frontend/src/components/bancos/planeacion/flujo.js
+msgctxt "Planeación"
+msgid "One week, {0}"
+msgstr "Una semana, {0}"
+
+#: frontend/src/components/bancos/planeacion/flujo.js
+msgctxt "Planeación"
+msgid "One month, {0}"
+msgstr "Un mes, {0}"
+
+#: frontend/src/components/bancos/planeacion/FlujoGrafica.vue
+msgctxt "Planeación"
+msgid "Week of {0}: closes with {1}"
+msgstr "Semana del {0}: cierra con {1}"
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "Overdue"
+msgstr "Vencido"
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "Reading what is overdue…"
+msgstr "Leyendo lo vencido…"
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "You owe nothing overdue."
+msgstr "No debes nada vencido."
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "Nobody owes you anything overdue."
+msgstr "Nadie te debe nada vencido."
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "Days overdue"
+msgstr "Días de atraso"
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "See all {0}"
+msgstr "Ver los {0}"
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "Owed to you"
+msgstr "Te deben"
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "You owe"
+msgstr "Debes"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "All"
+msgstr "Todas"
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "1 invoice, {0}"
+msgstr "1 factura, {0}"
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "{0} invoices, {1}"
+msgstr "{0} facturas, {1}"
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "{0} days overdue"
+msgstr "{0} días de atraso"
+
+#: frontend/src/components/bancos/planeacion/CarteraVencida.vue
+msgctxt "Planeación"
+msgid "{0} invoices, the oldest {1} days overdue"
+msgstr "{0} facturas, la más vieja con {1} días de atraso"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Reminded {0}"
+msgstr "Avisado el {0}"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Cash for 13 weeks"
+msgstr "Flujo a 13 semanas"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Banks"
+msgstr "Bancos"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Back to Banks"
+msgstr "Volver a Bancos"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Company"
+msgstr "Empresa"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Adding up your next 13 weeks…"
+msgstr "Sumando tus próximas 13 semanas…"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Nothing to forecast yet"
+msgstr "Todavía no hay qué proyectar"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "It adds up your accounts, what you are owed and what you owe. Start with your accounts."
+msgstr "Suma tus cuentas, lo que te deben y lo que debes. Empieza por tus cuentas."
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Open Banks"
+msgstr "Abrir Bancos"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Will the money last?"
+msgstr "¿Alcanza el dinero?"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Cushion {0}"
+msgstr "Colchón {0}"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Set a cushion"
+msgstr "Poner colchón"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Week by week"
+msgstr "Semana por semana"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Week"
+msgstr "Semana"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Starts with"
+msgstr "Empieza con"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "In"
+msgstr "Entra"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Out"
+msgstr "Sale"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Net"
+msgstr "Neto"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Left"
+msgstr "Queda"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Nothing due"
+msgstr "Nada por vencer"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Cushion"
+msgstr "Colchón"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "The least you want left at the end of a week"
+msgstr "Lo menos que quieres que quede al cerrar una semana"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Amount"
+msgstr "Monto"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Save cushion"
+msgstr "Guardar colchón"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Comes in"
+msgstr "Entra"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Goes out"
+msgstr "Sale"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "All 13 weeks. At this pace it lasts {0} weeks"
+msgstr "Las 13 semanas. A este paso dura {0} semanas"
+
+#: frontend/src/components/bancos/planeacion/flujo.js
+msgctxt "Planeación"
+msgid "With what is recorded: nothing falls due after {0}"
+msgstr "Con lo registrado: nada vence después del {0}"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "All 13 weeks"
+msgstr "Las 13 semanas"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Today, in {0} accounts"
+msgstr "Hoy, en {0} cuentas"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Today"
+msgstr "Hoy"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "At the end"
+msgstr "Al final"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "Overdue to you {0}"
+msgstr "Te deben vencido {0}"
+
+#: frontend/src/pages/Flujo13Semanas.vue
+msgctxt "Planeación"
+msgid "You owe overdue {0}"
+msgstr "Debes vencido {0}"
+
+#: frontend/src/components/bancos/planeacion/presupuestos.js
+msgctxt "Planeación"
+msgid "You have spent {0} of {1}"
+msgstr "Llevas {0} de {1}"
+
+#: frontend/src/components/bancos/planeacion/presupuestos.js
+msgctxt "Planeación"
+msgid "You are {0} over in {1}"
+msgstr "Te pasaste {0} en {1}"
+
+#: frontend/src/components/bancos/planeacion/presupuestos.js
+msgctxt "Planeación"
+msgid "You are {0} over in {1} accounts"
+msgstr "Te pasaste {0} en {1} cuentas"
+
+#: frontend/src/components/bancos/planeacion/presupuestos.js
+msgctxt "Planeación"
+msgid "You are spending {0} ahead of the year"
+msgstr "Vas {0} adelante de lo planeado"
+
+#: frontend/src/components/bancos/planeacion/presupuestos.js
+msgctxt "Planeación"
+msgid "Within budget: {0} left"
+msgstr "Vas dentro: te quedan {0}"
+
+#: frontend/src/components/bancos/planeacion/presupuestos.js
+msgctxt "Planeación"
+msgid "Over"
+msgstr "Te pasaste"
+
+#: frontend/src/components/bancos/planeacion/presupuestos.js
+msgctxt "Planeación"
+msgid "Close to the limit"
+msgstr "Cerca del límite"
+
+#: frontend/src/components/bancos/planeacion/presupuestos.js
+msgctxt "Planeación"
+msgid "Within"
+msgstr "Dentro"
+
+#: frontend/src/components/bancos/planeacion/presupuestos.js
+msgctxt "Planeación"
+msgid "Income"
+msgstr "Ingresos"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Budget {0}"
+msgstr "Presupuesto {0}"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Branch"
+msgstr "Sucursal"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "Choose an account"
+msgstr "Elige una cuenta"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "Account"
+msgstr "Cuenta"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "Per year"
+msgstr "Al año"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "Remove the account"
+msgstr "Quitar la cuenta"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "Add account"
+msgstr "Agregar cuenta"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "{0} a year, {1} a month"
+msgstr "{0} al año, {1} al mes"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "When an account goes over"
+msgstr "Cuando una cuenta se pasa"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "Warn"
+msgstr "Avisar"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "Block the entry"
+msgstr "Detener el registro"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "Only record it"
+msgstr "Solo registrarlo"
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "Choose an account and write its amount for the year."
+msgstr "Elige una cuenta y escribe su monto del año."
+
+#: frontend/src/components/bancos/planeacion/PresupuestoSheet.vue
+msgctxt "Planeación"
+msgid "Save budget"
+msgstr "Guardar presupuesto"
+
+#: frontend/src/components/bancos/planeacion/CuentaMeses.vue
+msgctxt "Planeación"
+msgid "Month"
+msgstr "Mes"
+
+#: frontend/src/components/bancos/planeacion/CuentaMeses.vue
+msgctxt "Planeación"
+msgid "Came in"
+msgstr "Entró"
+
+#: frontend/src/components/bancos/planeacion/CuentaMeses.vue
+msgctxt "Planeación"
+msgid "Spent"
+msgstr "Gastado"
+
+#: frontend/src/components/bancos/planeacion/CuentaMeses.vue
+msgctxt "Planeación"
+msgid "Plan"
+msgstr "Plan"
+
+#: frontend/src/components/bancos/planeacion/CuentaMeses.vue
+msgctxt "Planeación"
+msgid "Change the budget"
+msgstr "Cambiar el presupuesto"
+
+#: frontend/src/components/bancos/planeacion/CuentaMeses.vue
+msgctxt "Planeación"
+msgid "See its entries"
+msgstr "Ver sus movimientos"
+
+#: frontend/src/components/bancos/planeacion/CuentaMeses.vue
+msgctxt "Planeación"
+msgid "{0} of {1}"
+msgstr "{0} de {1}"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Yearly budget"
+msgstr "Presupuesto anual"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Comparing your year with its plan…"
+msgstr "Comparando tu año con el plan…"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Am I over budget?"
+msgstr "¿Me estoy pasando?"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Used of the whole year"
+msgstr "Usado de todo el año"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "today"
+msgstr "hoy"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Accounts"
+msgstr "Cuentas"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Year"
+msgstr "Año"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "No budget for {0} yet"
+msgstr "Todavía no hay presupuesto para {0}"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Say how much each expense may take this year and see here when one goes over."
+msgstr "Di cuánto puede llevarse cada gasto este año y aquí verás cuando uno se pase."
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Whoever keeps the books can set it."
+msgstr "Lo define quien lleva la contabilidad."
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Set the budget"
+msgstr "Definir presupuesto"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "All branches"
+msgstr "Todas las sucursales"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "{0} to go"
+msgstr "Faltan {0}"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Goal met"
+msgstr "Meta cumplida"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "{0} over"
+msgstr "Te pasaste {0}"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "{0} left"
+msgstr "Quedan {0}"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "of {0}"
+msgstr "de {0}"
+
+#: frontend/src/pages/Presupuestos.vue
+msgctxt "Planeación"
+msgid "Budget saved"
+msgstr "Presupuesto guardado"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Total in"
+msgstr "Total que entró"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Went out"
+msgstr "Salió"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Total out"
+msgstr "Total que salió"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Profit"
+msgstr "Utilidad"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "What they have"
+msgstr "Lo que tienen"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Total assets"
+msgstr "Total de activos"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "What they owe"
+msgstr "Lo que deben"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Total liabilities"
+msgstr "Total de pasivos"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "What is the owners’"
+msgstr "Lo que es de los dueños"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Total equity"
+msgstr "Total de capital"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Liabilities and equity"
+msgstr "Pasivo y capital"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Has {0}, owes {1}"
+msgstr "Tiene {0}, debe {1}"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "{0} came in, {1} went out"
+msgstr "Entró {0}, salió {1}"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Cost of what was sold"
+msgstr "Costo de lo vendido"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Total cost"
+msgstr "Total del costo"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Expenses"
+msgstr "Gastos"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "Total expenses"
+msgstr "Total de gastos"
+
+#: frontend/src/components/bancos/planeacion/consolidacion.js
+msgctxt "Planeación"
+msgid "{0} came in, {1} % of the total"
+msgstr "Entró {0}, {1} % del total"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Between them"
+msgstr "Entre ellas"
+
+#: frontend/src/components/bancos/planeacion/ComparaGrupo.vue
+msgctxt "Planeación"
+msgid "{0} between them"
+msgstr "{0} entre ellas"
+
+#: frontend/src/components/bancos/planeacion/ComparaGrupo.vue
+msgctxt "Planeación"
+msgid "See all {0} accounts"
+msgstr "Ver las {0} cuentas"
+
+#: frontend/src/components/bancos/planeacion/PorSucursal.vue
+msgctxt "Planeación"
+msgid "Splitting the result by branch…"
+msgstr "Separando el resultado por sucursal…"
+
+#: frontend/src/components/bancos/planeacion/PorSucursal.vue
+msgctxt "Planeación"
+msgid "Nothing by branch in these dates"
+msgstr "Nada por sucursal en estas fechas"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Together"
+msgstr "Juntas"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "Matching what they sold each other…"
+msgstr "Emparejando lo que se vendieron…"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "They sold each other nothing in these dates"
+msgstr "No se vendieron nada en estas fechas"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "A sale shows here when its customer is marked as one of your companies."
+msgstr "Una venta aparece aquí cuando su cliente está marcado como una de tus empresas."
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "{0} to take out of the total"
+msgstr "{0} por quitar del total"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "{0} does not match on both sides"
+msgstr "{0} no coincide de los dos lados"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Create draft entry"
+msgstr "Crear póliza borrador"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Draft {0} for {1} is waiting for review"
+msgstr "El borrador {0} por {1} espera revisión"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "Sales between them"
+msgstr "Ventas entre ellas"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "{0} sold to {1}"
+msgstr "{0} le vendió a {1}"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "Recorded as a purchase {0}. Still owed {1}, recorded as debt {2}"
+msgstr "Registrado como compra {0}. Falta cobrar {1}, registrado como deuda {2}"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "Do not match"
+msgstr "No coinciden"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "Match"
+msgstr "Coinciden"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "{0} apart between the sale and the purchase"
+msgstr "{0} de diferencia entre la venta y la compra"
+
+#: frontend/src/components/bancos/planeacion/EntreEmpresas.vue
+msgctxt "Planeación"
+msgid "{0} apart in what is owed"
+msgstr "{0} de diferencia en lo que se deben"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Result"
+msgstr "Resultado"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "My companies"
+msgstr "Mis empresas"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Download as a spreadsheet"
+msgstr "Descargar hoja de cálculo"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Adding up your companies…"
+msgstr "Sumando tus empresas…"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "{0} came in, {1} went out, {2} to {3}"
+msgstr "Entró {0}, salió {1}, del {2} al {3}"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Dates"
+msgstr "Fechas"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "From"
+msgstr "Desde"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "To"
+msgstr "Hasta"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Companies"
+msgstr "Empresas"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Shown in"
+msgstr "Ver en"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Take out what they sold each other"
+msgstr "Quitar lo que se vendieron entre ellas"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "There is no exchange rate for {0}: it was added one to one."
+msgstr "Falta el tipo de cambio de {0}: se sumó uno a uno."
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Set the rate"
+msgstr "Poner tipo de cambio"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "View"
+msgstr "Vista"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "The balance squares."
+msgstr "El balance cuadra."
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "The balance is off by {0}."
+msgstr "El balance no cuadra por {0}."
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "{0}: 1 {1} = {2} {3} in results, {4} in the balance"
+msgstr "{0}: 1 {1} = {2} {3} en resultados, {4} en el balance"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "This year"
+msgstr "Este año"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "This month"
+msgstr "Este mes"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Last month"
+msgstr "Mes pasado"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Last year"
+msgstr "Año pasado"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "{0} lost {1}"
+msgstr "{0} perdió {1}"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "{0} made {1}"
+msgstr "{0} ganó {1}"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Your {0} companies lost {1}"
+msgstr "Tus {0} empresas perdieron {1}"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Your {0} companies made {1}"
+msgstr "Tus {0} empresas ganaron {1}"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Results"
+msgstr "Resultados"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Balance"
+msgstr "Balance"
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "By branch"
+msgstr "Por sucursal"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "Other currencies"
+msgstr "Otras monedas"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "Looking for other currencies…"
+msgstr "Buscando otras monedas…"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "All your money is in {0}"
+msgstr "Todo tu dinero está en {0}"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "An account, a sale or a purchase in another currency shows here with what it is worth."
+msgstr "Una cuenta, una venta o una compra en otra moneda aparece aquí con lo que vale."
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "Record a rate"
+msgstr "Registrar tipo de cambio"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "What do I hold in other currencies?"
+msgstr "¿Qué tengo en otras monedas?"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "You hold nothing in other currencies"
+msgstr "No tienes nada en otras monedas"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "Book the difference"
+msgstr "Registrar la diferencia"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "Change the rate of {0}"
+msgstr "Cambiar el tipo de cambio de {0}"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "Its rate is missing"
+msgstr "Falta su tipo de cambio"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "1 {0} = {1} {2}, {3}"
+msgstr "1 {0} = {1} {2}, {3}"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "booked at {0}"
+msgstr "registrado a {0}"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Fixed assets"
+msgstr "Activos fijos"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "More"
+msgstr "Más"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Adding up your assets…"
+msgstr "Sumando tus activos…"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "No assets yet"
+msgstr "Todavía no hay activos"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Record your equipment, furniture and vehicles to know what they are worth and what they cost you each month."
+msgstr "Registra tu equipo, tus muebles y tus vehículos para saber cuánto valen y cuánto te cuestan al mes."
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "New asset"
+msgstr "Nuevo activo"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "What do my things cost me?"
+msgstr "¿Cuánto me cuestan mis cosas?"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "They cost {0} and have used up {1}"
+msgstr "Costaron {0} y ya se gastaron {1}"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Depreciated"
+msgstr "Depreciado"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "{0} of depreciation to book"
+msgstr "{0} de depreciación por registrar"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Review and book"
+msgstr "Revisar y registrar"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Category"
+msgstr "Categoría"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Sold or written off"
+msgstr "Vendidos o dados de baja"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Book depreciation"
+msgstr "Registrar depreciación"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Try a depreciation"
+msgstr "Probar una depreciación"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Moves between places and people"
+msgstr "Traslados y responsables"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "Draft {0} is waiting for review"
+msgstr "El borrador {0} espera revisión"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "{0} is recorded"
+msgstr "{0} quedó registrado"
+
+#: frontend/src/components/bancos/planeacion/TrasladosLista.vue
+msgctxt "Planeación"
+msgid "Reading the moves…"
+msgstr "Leyendo los traslados…"
+
+#: frontend/src/components/bancos/planeacion/TrasladosLista.vue
+msgctxt "Planeación"
+msgid "It has not moved."
+msgstr "No se ha movido."
+
+#: frontend/src/components/bancos/planeacion/TrasladosLista.vue
+msgctxt "Planeación"
+msgid "Moves"
+msgstr "Traslados"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Worth now"
+msgstr "Vale hoy"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "It cost"
+msgstr "Costó"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Working out its calendar…"
+msgstr "Calculando su calendario…"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Sale price, 0 to write it off"
+msgstr "Precio de venta, 0 si es baja"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Date"
+msgstr "Fecha"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "You would lose"
+msgstr "Perderías"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "You would gain"
+msgstr "Ganarías"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Its account is not set"
+msgstr "Falta configurar su cuenta"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Debit {0}"
+msgstr "Cargo {0}"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Credit {0}"
+msgstr "Abono {0}"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Work it out"
+msgstr "Calcular"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Value"
+msgstr "Valor"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Calendar"
+msgstr "Calendario"
+
+#: frontend/src/components/bancos/planeacion/ActivoSheet.vue
+msgctxt "Planeación"
+msgid "Sell or write off"
+msgstr "Vender o dar de baja"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "Draft"
+msgstr "Borrador"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "Sold"
+msgstr "Vendido"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "Written off"
+msgstr "Dado de baja"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "Fully depreciated"
+msgstr "Totalmente depreciado"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "Your asset is worth {0}"
+msgstr "Tu activo vale {0}"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "Your {0} assets are worth {1}"
+msgstr "Tus {0} activos valen {1}"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "bought {0}"
+msgstr "comprado el {0}"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "The same each time"
+msgstr "Lo mismo cada vez"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "Less each time"
+msgstr "Menos cada vez"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "Twice as fast at first"
+msgstr "El doble al principio"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "3 years"
+msgstr "3 años"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "5 years"
+msgstr "5 años"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "10 years"
+msgstr "10 años"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "Other…"
+msgstr "Otro…"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "From {0} to {1}"
+msgstr "De {0} a {1}"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "To {0}"
+msgstr "A {0}"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "From {0}"
+msgstr "De {0}"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "kept by {0}"
+msgstr "lo tiene {0}"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "returned by {0}"
+msgstr "lo devolvió {0}"
+
+#: frontend/src/components/bancos/planeacion/SimularSheet.vue
+msgctxt "Planeación"
+msgid "Starting from"
+msgstr "Partir de"
+
+#: frontend/src/components/bancos/planeacion/SimularSheet.vue
+msgctxt "Planeación"
+msgid "What it cost"
+msgstr "Cuánto costó"
+
+#: frontend/src/components/bancos/planeacion/SimularSheet.vue
+msgctxt "Planeación"
+msgid "Worth at the end"
+msgstr "Vale al final"
+
+#: frontend/src/components/bancos/planeacion/SimularSheet.vue
+msgctxt "Planeación"
+msgid "Months it lasts"
+msgstr "Meses que dura"
+
+#: frontend/src/components/bancos/planeacion/SimularSheet.vue
+msgctxt "Planeación"
+msgid "How it loses value"
+msgstr "Cómo pierde valor"
+
+#: frontend/src/components/bancos/planeacion/SimularSheet.vue
+msgctxt "Planeación"
+msgid "In use since"
+msgstr "En uso desde"
+
+#: frontend/src/components/bancos/planeacion/SimularSheet.vue
+msgctxt "Planeación"
+msgid "It loses"
+msgstr "Pierde"
+
+#: frontend/src/components/bancos/planeacion/SimularSheet.vue
+msgctxt "Planeación"
+msgid "My own figures"
+msgstr "Mis propios datos"
+
+#: frontend/src/components/bancos/planeacion/SimularSheet.vue
+msgctxt "Planeación"
+msgid "Write what it cost."
+msgstr "Escribe cuánto costó."
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "What it is"
+msgstr "Qué es"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Choose the item"
+msgstr "Elige el artículo"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Item"
+msgstr "Artículo"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Item code"
+msgstr "Clave del artículo"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Choose the category"
+msgstr "Elige la categoría"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Bought and in use since"
+msgstr "Comprado y en uso desde"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Where it is"
+msgstr "Dónde está"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "How long it lasts"
+msgstr "Cuánto dura"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Depreciations"
+msgstr "Depreciaciones"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Months between them"
+msgstr "Meses entre cada una"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "It will cost {0} a month"
+msgstr "Te costará {0} al mes"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Save asset"
+msgstr "Guardar activo"
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Write what the asset is."
+msgstr "Escribe qué es el activo."
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Choose its item and its category."
+msgstr "Elige su artículo y su categoría."
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Say when it was bought."
+msgstr "Di cuándo se compró."
+
+#: frontend/src/components/bancos/planeacion/NuevoActivoSheet.vue
+msgctxt "Planeación"
+msgid "Say how long it lasts."
+msgstr "Di cuánto dura."
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "Rate of {0}"
+msgstr "Tipo de cambio de {0}"
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "Exchange rate"
+msgstr "Tipo de cambio"
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "Choose a currency"
+msgstr "Elige una moneda"
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "Currency"
+msgstr "Moneda"
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "Currency code"
+msgstr "Clave de la moneda"
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "One {0} is worth"
+msgstr "Un {0} vale"
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "One is worth"
+msgstr "Uno vale"
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "Since"
+msgstr "Desde"
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "Save rate"
+msgstr "Guardar tipo de cambio"
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "Your {0} become {1}"
+msgstr "Tus {0} pasan a valer {1}"
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "Choose a currency first."
+msgstr "Primero elige una moneda."
+
+#: frontend/src/components/bancos/planeacion/TipoCambioSheet.vue
+msgctxt "Planeación"
+msgid "Write a rate above zero."
+msgstr "Escribe un tipo de cambio mayor a cero."
+
+#: frontend/src/components/bancos/planeacion/monedas.js
+msgctxt "Planeación"
+msgid "You owe {0} in other currencies"
+msgstr "Debes {0} en otras monedas"
+
+#: frontend/src/components/bancos/planeacion/monedas.js
+msgctxt "Planeación"
+msgid "You hold {0} in other currencies"
+msgstr "Tienes {0} en otras monedas"
+
+#: frontend/src/components/bancos/planeacion/monedas.js
+msgctxt "Planeación"
+msgid "Your books already say so."
+msgstr "Tus libros ya lo dicen."
+
+#: frontend/src/components/bancos/planeacion/monedas.js
+msgctxt "Planeación"
+msgid "That is {0} more than your books say"
+msgstr "Son {0} más de lo que dicen tus libros"
+
+#: frontend/src/components/bancos/planeacion/monedas.js
+msgctxt "Planeación"
+msgid "That is {0} less than your books say"
+msgstr "Son {0} menos de lo que dicen tus libros"
+
+#: frontend/src/components/bancos/planeacion/monedas.js
+msgctxt "Planeación"
+msgid "Bank"
+msgstr "Banco"
+
+#: frontend/src/components/bancos/planeacion/monedas.js
+msgctxt "Planeación"
+msgid "Cash"
+msgstr "Efectivo"
+
+#: frontend/src/components/bancos/planeacion/monedas.js
+msgctxt "Planeación"
+msgid "They owe you"
+msgstr "Te lo deben"
+
+#: frontend/src/components/bancos/planeacion/DepreciarSheet.vue
+msgctxt "Planeación"
+msgid "Up to"
+msgstr "Hasta el"
+
+#: frontend/src/components/bancos/planeacion/DepreciarSheet.vue
+msgctxt "Planeación"
+msgid "Adding up what is due…"
+msgstr "Sumando lo pendiente…"
+
+#: frontend/src/components/bancos/planeacion/DepreciarSheet.vue
+msgctxt "Planeación"
+msgid "Nothing left to book up to {0}."
+msgstr "No queda nada por registrar hasta el {0}."
+
+#: frontend/src/components/bancos/planeacion/DepreciarSheet.vue
+msgctxt "Planeación"
+msgid "Total"
+msgstr "Total"
+
+#: frontend/src/components/bancos/planeacion/DepreciarSheet.vue
+msgctxt "Planeación"
+msgid "Leave the month as a draft"
+msgstr "Dejar el mes en borrador"
+
+#: frontend/src/components/bancos/planeacion/DepreciarSheet.vue
+msgctxt "Planeación"
+msgid "Book {0}"
+msgstr "Registrar {0}"
+
+#: frontend/src/components/bancos/planeacion/DepreciarSheet.vue
+msgctxt "Planeación"
+msgid "Nothing to book"
+msgstr "Nada por registrar"
+
+#: frontend/src/components/bancos/planeacion/DepreciarSheet.vue
+msgctxt "Planeación"
+msgid "Booked {0} of depreciation"
+msgstr "Se registraron {0} de depreciación"
+
+#: frontend/src/components/bancos/planeacion/RevaluarSheet.vue
+msgctxt "Planeación"
+msgid "Booked {0} in {1}"
+msgstr "Se registró {0} en {1}"
+
+#: frontend/src/components/bancos/planeacion/RevaluarSheet.vue
+msgctxt "Planeación"
+msgid "There was no difference to book"
+msgstr "No había diferencia por registrar"
+
+#: frontend/src/components/bancos/planeacion/CalendarioTabla.vue
+msgctxt "Planeación"
+msgid "Expense"
+msgstr "Gasto"
+
+#: frontend/src/components/bancos/planeacion/CalendarioTabla.vue
+msgctxt "Planeación"
+msgid "Worth"
+msgstr "Vale"
+
+#: frontend/src/components/bancos/planeacion/CalendarioTabla.vue
+msgctxt "Planeación"
+msgid "See all {0} periods"
+msgstr "Ver los {0} periodos"
+
+#: frontend/src/pages/Monedas.vue
+msgctxt "Planeación"
+msgid "Record another rate"
+msgstr "Registrar otro tipo de cambio"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "What to do"
+msgstr "Qué hacer"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "About the invoice"
+msgstr "Sobre la factura"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Writing the reminder…"
+msgstr "Escribiendo el aviso…"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Payment link, if you have one"
+msgstr "Enlace de pago, si tienes uno"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "I already reminded them"
+msgstr "Ya le avisé"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "You pay"
+msgstr "Pagas"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "They paid"
+msgstr "Te pagó"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "All of it"
+msgstr "Todo"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "How"
+msgstr "Cómo"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Due {0}, {1} days ago"
+msgstr "Venció el {0}, hace {1} días"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "{0} now, {1} left"
+msgstr "{0} ahora, quedan {1}"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "{0} now, paid off"
+msgstr "{0} ahora, queda pagada"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "To this one"
+msgstr "A esta"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "{0} goes to no invoice: it stays in their favour."
+msgstr "{0} no va a ninguna factura: queda a su favor."
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Copied"
+msgstr "Copiado"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Copy the message"
+msgstr "Copiar el mensaje"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Open in WhatsApp"
+msgstr "Abrir en WhatsApp"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Open in email"
+msgstr "Abrir en correo"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Create the draft payment"
+msgstr "Crear borrador del pago"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Write the amount"
+msgstr "Escribe el monto"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Email"
+msgstr "Correo"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Oldest first"
+msgstr "La más vieja primero"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "I split it"
+msgstr "Yo lo reparto"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "{0}, the oldest {1} days overdue"
+msgstr "{0}, la más vieja con {1} días de atraso"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Remind"
+msgstr "Avisar"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Pay"
+msgstr "Pagar"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Take payment"
+msgstr "Cobrar"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "The usual account"
+msgstr "La cuenta de siempre"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Reminded {0} by {1}"
+msgstr "Avisado el {0} por {1}"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Without a phone or an email"
+msgstr "Sin teléfono ni correo"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Not reminded yet"
+msgstr "Todavía sin aviso"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Your role does not create payments: ask whoever keeps the books."
+msgstr "Tu puesto no crea pagos: pídelo a quien lleva la contabilidad."
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Pick at least one invoice."
+msgstr "Elige al menos una factura."
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "You split more than the amount."
+msgstr "Repartiste más que el monto."
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "{0} gets more than it owes."
+msgstr "{0} recibe más de lo que debe."
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "Saved in its history"
+msgstr "Guardado en su historial"
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "The reminder could not be written. Try again."
+msgstr "No pudimos escribir el aviso. Inténtalo de nuevo."
+
+#: frontend/src/components/bancos/CobranzaDunningDrawer.vue
+msgctxt "Planeación"
+msgid "The payment could not be created. Try again."
+msgstr "No pudimos crear el pago. Inténtalo de nuevo."

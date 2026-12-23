@@ -1,977 +1,410 @@
 <template>
-  <!-- Bancos > Flujo a 13 semanas (/crm/bancos/flujo-13-semanas): pronóstico
-       rodante de liquidez y colchón de efectivo respaldado por
-       doco.workspaces.flujo_13_semanas. -->
+  <!-- Bancos › Flujo a 13 semanas (/crm/bancos/flujo-13-semanas): will the
+       money last? The answer in words, the balance each week closes with, one
+       week's figures on a tap, the weeks as a table, and what is overdue: the
+       money that can still change the answer. Server:
+       doco.workspaces.flujo_13_semanas and cobranza_dunning. -->
   <div
-    class="relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-base"
+    class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden"
     data-testid="flujo-13-semanas"
   >
     <AppBar
-      title="Flujo a 13 semanas"
-      context="Bancos · Liquidez"
+      :title="__('Cash for 13 weeks', null, 'Planeación')"
+      :context="__('Banks', null, 'Planeación')"
       :back="backTo"
-      back-label="Volver a Bancos"
-      :scopes="companyScopes"
-      :scope="activeCompany"
-      scope-title="Empresa"
+      :back-label="__('Back to Banks', null, 'Planeación')"
+      :scopes="companies"
+      :scope="company"
+      :scope-title="__('Company', null, 'Planeación')"
       :loading="loading && !!data"
       @update:scope="setCompany"
-    >
-      <template #actions>
-        <button
-          type="button"
-          class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-2 [@media(hover:hover)]:hover:bg-surface-gray-2"
-          aria-label="Actualizar"
-          title="Actualizar"
-          data-testid="flujo-refresh"
-          @click="refreshAll()"
-        >
-          <span class="lucide-refresh-cw size-5" aria-hidden="true" />
-        </button>
-      </template>
-    </AppBar>
+    />
 
     <div class="min-h-0 flex-1 overflow-y-auto pb-24 lg:pb-12">
-      <div class="mx-auto w-full max-w-5xl space-y-4 px-4 pt-2 sm:px-6">
-        <EmptyState
-          v-if="error"
-          role="alert"
-          state="error"
-          title="No pudimos cargar el flujo a 13 semanas"
-          :message="error"
-          action="Reintentar"
-          @action="load()"
-        />
+      <EmptyState v-if="failure" v-bind="failure" @action="load" />
+      <EmptyState
+        v-else-if="!data"
+        state="loading"
+        :title="__('Adding up your next 13 weeks…', null, 'Planeación')"
+        data-testid="flujo-loading"
+      />
+      <EmptyState
+        v-else-if="blank"
+        :title="__('Nothing to forecast yet', null, 'Planeación')"
+        :message="
+          __(
+            'It adds up your accounts, what you are owed and what you owe. Start with your accounts.',
+            null,
+            'Planeación',
+          )
+        "
+        :action="__('Open Banks', null, 'Planeación')"
+        data-testid="flujo-vacio"
+        @action="router.push(backTo)"
+      />
+
+      <div v-else class="mx-auto w-full max-w-4xl space-y-6 px-4 pt-1 sm:px-6">
+        <section :aria-label="__('Will the money last?', null, 'Planeación')">
+          <h2
+            class="title-face text-3xl font-semibold leading-tight"
+            :class="TONE[verdict.tone]"
+            data-testid="flujo-respuesta"
+          >
+            {{ verdict.title }}
+          </h2>
+          <div class="flex flex-wrap items-center justify-between gap-x-4">
+            <p
+              class="min-w-0 text-base text-[var(--muelle-on-surface-variant)]"
+              data-testid="flujo-detalle"
+            >
+              {{ verdict.detail }}
+            </p>
+            <button
+              type="button"
+              :class="chipClass(false)"
+              data-testid="flujo-colchon"
+              @click="openCushion"
+            >
+              {{
+                cushion
+                  ? __('Cushion {0}', [whole(cushion, currency)], 'Planeación')
+                  : __('Set a cushion', null, 'Planeación')
+              }}
+              <span class="lucide-pencil size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div class="mt-3 rounded-7 bg-surface-gray-1 p-3 sm:p-4">
+            <FlujoGrafica
+              :weeks="weeks"
+              :cushion="cushion"
+              :currency="currency"
+              :picked="picked"
+              @pick="picked = $event"
+            />
+            <div
+              class="mt-3 border-t border-outline-gray-1 pt-3"
+              aria-live="polite"
+              data-testid="flujo-semana"
+            >
+              <p class="text-base font-medium text-ink-gray-9">
+                {{ facts.title }}
+              </p>
+              <dl class="mt-1 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+                <div v-for="fact in facts.rows" :key="fact.key">
+                  <dt class="text-sm text-[var(--muelle-on-surface-variant)]">
+                    {{ fact.label }}
+                  </dt>
+                  <dd
+                    class="num text-xl font-semibold leading-tight"
+                    :class="
+                      fact.value < 0 ? 'text-ink-red-7' : 'text-ink-gray-9'
+                    "
+                    :data-testid="`flujo-${fact.key}`"
+                  >
+                    {{ money(fact.value, currency) }}
+                  </dd>
+                </div>
+              </dl>
+              <div v-if="overdue.length" class="mt-1 flex flex-wrap gap-x-2">
+                <button
+                  v-for="row in overdue"
+                  :key="row.tipo"
+                  type="button"
+                  :class="chipClass(false)"
+                  :data-testid="row.testid"
+                  @click="showOverdue(row.tipo)"
+                >
+                  {{ row.label }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <div
-          v-else-if="loading && !data"
-          role="status"
-          aria-label="Cargando pronóstico de flujo…"
-          class="space-y-3"
-          data-testid="flujo-loading"
+          role="table"
+          :aria-label="__('Week by week', null, 'Planeación')"
+          data-testid="flujo-table"
         >
-          <div class="grid grid-cols-2 gap-2 md:grid-cols-4">
-            <div
-              v-for="n in 4"
-              :key="n"
-              class="h-24 animate-pulse rounded-7 bg-surface-gray-2"
-            />
-          </div>
-          <div class="h-52 animate-pulse rounded-7 bg-surface-gray-2" />
           <div
-            v-for="n in 4"
-            :key="n"
-            class="h-14 animate-pulse rounded-6 bg-surface-gray-2"
-          />
+            role="row"
+            class="flex items-baseline gap-3 border-b border-outline-gray-1 py-2 text-sm text-[var(--muelle-on-surface-variant)]"
+          >
+            <span role="columnheader" class="min-w-0 flex-1">{{
+              __('Week', null, 'Planeación')
+            }}</span>
+            <span role="columnheader" :class="[CELL, 'hidden sm:block']">{{
+              __('Starts with', null, 'Planeación')
+            }}</span>
+            <span role="columnheader" :class="CELL">{{
+              __('In', null, 'Planeación')
+            }}</span>
+            <span role="columnheader" :class="CELL">{{
+              __('Out', null, 'Planeación')
+            }}</span>
+            <span role="columnheader" :class="[CELL, 'hidden sm:block']">{{
+              __('Net', null, 'Planeación')
+            }}</span>
+            <span role="columnheader" :class="CELL">{{
+              __('Left', null, 'Planeación')
+            }}</span>
+          </div>
+          <div
+            v-for="row in rows"
+            :key="row.week.week_index"
+            role="row"
+            class="num flex min-h-11 items-center gap-3 border-b border-outline-gray-1 text-base text-ink-gray-8"
+            data-testid="flujo-row"
+            :data-week="row.week.week_index"
+            :data-status="row.week.state"
+          >
+            <template v-if="row.quiet">
+              <span role="cell" class="min-w-0 flex-1 whitespace-nowrap">{{
+                row.count > 1
+                  ? `${day(row.from)} – ${day(row.to)}`
+                  : day(row.from)
+              }}</span>
+              <span
+                role="cell"
+                class="text-right text-sm text-[var(--muelle-on-surface-variant)]"
+                >{{ __('Nothing due', null, 'Planeación') }}</span
+              >
+            </template>
+            <template v-else>
+              <span role="cell" class="min-w-0 flex-1 whitespace-nowrap">{{
+                day(row.week.week_start)
+              }}</span>
+              <span role="cell" :class="[CELL, 'hidden sm:block']">{{
+                whole(row.week.opening_balance, currency)
+              }}</span>
+              <span role="cell" :class="CELL">{{
+                row.week.ins ? whole(row.week.ins, currency) : '—'
+              }}</span>
+              <span role="cell" :class="CELL">{{
+                row.week.outs ? whole(row.week.outs, currency) : '—'
+              }}</span>
+              <span role="cell" :class="[CELL, 'hidden sm:block']">{{
+                whole(row.week.ins - row.week.outs, currency)
+              }}</span>
+            </template>
+            <span
+              role="cell"
+              :class="[
+                CELL,
+                'font-semibold',
+                row.week.state === 'short'
+                  ? 'text-ink-red-7'
+                  : row.week.state === 'low'
+                    ? 'text-ink-amber-8'
+                    : 'text-ink-gray-9',
+              ]"
+              >{{ whole(row.week.closing, currency) }}</span
+            >
+          </div>
         </div>
 
-        <template v-else-if="data">
-          <KpiGrid data-testid="flujo-kpis">
-            <KpiTile
-              label="Saldo hoy"
-              :value="money(data.saldo_inicial)"
-              :hint="cashAccountsHint"
-              :tone="data.saldo_inicial < 0 ? 'danger' : 'neutral'"
-              data-testid="kpi-saldo-hoy"
-            />
-            <KpiTile
-              label="Entradas 13 sem"
-              :value="money(data.entradas_13s)"
-              :hint="inflowsHint"
-              :tone="data.entradas_13s > 0 ? 'success' : 'neutral'"
-              data-testid="kpi-entradas"
-            />
-            <KpiTile
-              label="Salidas 13 sem"
-              :value="money(data.salidas_13s)"
-              :hint="outflowsHint"
-              tone="neutral"
-              data-testid="kpi-salidas"
-            />
-            <KpiTile
-              label="Mínimo proyectado"
-              :value="money(data.saldo_minimo)"
-              :hint="minimumHint"
-              :tone="minimumTone"
-              data-testid="kpi-minimo"
-            />
-          </KpiGrid>
-
-          <!-- Editable minimum cash buffer + runway summary -->
-          <section
-            class="flex flex-col gap-3 rounded-7 border border-outline-gray-2 bg-surface-gray-1 p-4 sm:flex-row sm:items-end sm:justify-between"
-            aria-label="Colchón mínimo de efectivo"
-            data-testid="flujo-buffer-card"
-          >
-            <div class="space-y-1">
-              <h2 class="text-base font-semibold text-ink-gray-9">
-                Colchón mínimo de efectivo
-              </h2>
-              <p class="text-sm text-ink-gray-7">
-                Marca en alerta las semanas cuyo saldo proyectado baje de este
-                monto.
-                <span
-                  class="font-medium text-ink-gray-9"
-                  data-testid="flujo-runway-text"
-                >
-                  {{ runwaySummary }}
-                </span>
-              </p>
-            </div>
-
-            <form
-              class="flex flex-wrap items-center gap-2"
-              @submit.prevent="applyBuffer"
-            >
-              <label class="flex items-center gap-2">
-                <span class="sr-only">Colchón mínimo de efectivo</span>
-                <input
-                  v-model="bufferInput"
-                  type="number"
-                  min="0"
-                  step="any"
-                  inputmode="decimal"
-                  placeholder="0"
-                  aria-label="Colchón mínimo de efectivo"
-                  class="min-h-10 w-40 rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-right text-sm tabular-nums text-ink-gray-9 focus:border-outline-gray-5 focus:outline-none"
-                  data-testid="flujo-buffer-input"
-                  @change="applyBuffer"
-                />
-              </label>
-              <button
-                type="submit"
-                class="press min-h-10 rounded-6 bg-surface-gray-7 px-3.5 py-1.5 text-sm font-medium text-ink-base hover:bg-surface-gray-8"
-                data-testid="flujo-buffer-apply"
-              >
-                Aplicar
-              </button>
-            </form>
-          </section>
-
-          <!-- Alert strip when any week goes negative or falls below buffer -->
-          <div
-            v-if="alertCount > 0"
-            role="status"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-7 px-4 py-3 text-sm"
-            :class="
-              negativeCount > 0
-                ? 'bg-surface-red-1 text-ink-red-8'
-                : 'bg-surface-amber-1 text-ink-amber-8'
-            "
-            data-testid="flujo-alert-banner"
-          >
-            <span class="font-medium">
-              <template v-if="negativeCount > 0">
-                {{ negativeCount }}
-                {{ negativeCount === 1 ? 'semana' : 'semanas' }} con saldo
-                negativo y {{ alertCount }} bajo el colchón de
-                {{ money(effectiveBuffer) }}.
-              </template>
-              <template v-else>
-                {{ alertCount }}
-                {{ alertCount === 1 ? 'semana' : 'semanas' }} por debajo del
-                colchón de {{ money(effectiveBuffer) }}.
-              </template>
-            </span>
-            <span class="tabular-nums font-semibold">
-              Punto más bajo: Sem {{ data.semana_minima }} ({{
-                money(data.saldo_minimo)
-              }})
-            </span>
-          </div>
-
-          <!-- Visual 13-week closing balance CSS bar chart -->
-          <section
-            class="rounded-7 border border-outline-gray-2 bg-surface-base p-4"
-            aria-label="Gráfica de saldo semanal proyectado"
-            data-testid="flujo-chart"
-          >
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-base font-semibold text-ink-gray-9">
-                  Saldo de cierre por semana
-                </h2>
-                <p class="text-sm text-ink-gray-7">
-                  {{ formatDateShort(data.start_date) }} –
-                  {{ formatDateShort(data.end_date) }} · Saldo final proyectado:
-                  <strong class="font-semibold tabular-nums text-ink-gray-9">
-                    {{ money(data.saldo_final_13s) }}
-                  </strong>
-                </p>
-              </div>
-              <div
-                class="flex flex-wrap items-center gap-3 text-xs text-ink-gray-7"
-              >
-                <span class="inline-flex items-center gap-1.5">
-                  <span
-                    class="inline-block size-2.5 rounded-full bg-surface-green-5"
-                    aria-hidden="true"
-                  />
-                  Sobre colchón
-                </span>
-                <span class="inline-flex items-center gap-1.5">
-                  <span
-                    class="inline-block size-2.5 rounded-full bg-surface-amber-5"
-                    aria-hidden="true"
-                  />
-                  Bajo colchón
-                </span>
-                <span class="inline-flex items-center gap-1.5">
-                  <span
-                    class="inline-block size-2.5 rounded-full bg-surface-red-5"
-                    aria-hidden="true"
-                  />
-                  Negativo
-                </span>
-              </div>
-            </div>
-
-            <div class="overflow-x-auto pb-1">
-              <div class="relative min-w-[520px] pt-4">
-                <div
-                  v-if="effectiveBuffer > 0 && bufferLineBottomPct !== null"
-                  class="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-outline-amber-5"
-                  :style="{ bottom: `${bufferLineBottomPct}%` }"
-                  data-testid="flujo-buffer-line"
-                />
-                <div
-                  class="grid h-44 items-end gap-1.5 border-b border-outline-gray-2 pb-1"
-                  :style="{
-                    gridTemplateColumns: `repeat(${displayedWeeks.length}, minmax(0, 1fr))`,
-                  }"
-                >
-                  <div
-                    v-for="week in displayedWeeks"
-                    :key="week.week_index"
-                    class="flex h-full flex-col items-center justify-end gap-1"
-                    data-testid="flujo-bar"
-                    :data-week="week.week_index"
-                    :data-status="weekStatus(week)"
-                    :title="`${week.week_label}: ${money(week.closing_balance)}`"
-                  >
-                    <span
-                      class="truncate text-[11px] font-medium tabular-nums"
-                      :class="balanceTextClass(week)"
-                    >
-                      {{ compactMoney(week.closing_balance) }}
-                    </span>
-                    <div
-                      class="flex w-full flex-1 items-end justify-center px-0.5"
-                    >
-                      <div
-                        class="w-full max-w-8 rounded-t-3 transition-all duration-200"
-                        :class="barFillClass(week)"
-                        :style="{ height: `${barHeightPct(week)}%` }"
-                        :aria-label="`${week.week_label}: saldo cierre ${money(week.closing_balance)}`"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div
-                  class="mt-1.5 grid gap-1.5 text-center text-xs font-medium text-ink-gray-7"
-                  :style="{
-                    gridTemplateColumns: `repeat(${displayedWeeks.length}, minmax(0, 1fr))`,
-                  }"
-                >
-                  <span v-for="week in displayedWeeks" :key="week.week_index">
-                    S{{ week.week_index }}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- 13-week breakdown table -->
-          <section
-            class="overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
-            aria-label="Desglose semanal de flujo de efectivo"
-            data-testid="flujo-table"
-          >
-            <div
-              class="flex flex-wrap items-center justify-between gap-2 border-b border-outline-gray-2 px-4 py-3"
-            >
-              <h2 class="text-base font-semibold text-ink-gray-9">
-                Desglose por semana
-              </h2>
-              <span
-                v-if="data.vencido_cobrar > 0 || data.vencido_pagar > 0"
-                class="text-xs font-medium text-ink-gray-7"
-                data-testid="flujo-overdue-note"
-              >
-                Vencido agrupado en Sem 1
-              </span>
-            </div>
-
-            <!-- Desktop table header -->
-            <div
-              class="hidden grid-cols-12 gap-2 border-b border-outline-gray-2 bg-surface-gray-1 px-4 py-2.5 text-xs font-semibold text-ink-gray-7 md:grid"
-            >
-              <span class="col-span-3">Semana</span>
-              <span class="col-span-2 text-right">Saldo inicial</span>
-              <span class="col-span-2 text-right">Entradas</span>
-              <span class="col-span-2 text-right">Salidas</span>
-              <span class="col-span-1 text-right">Neto</span>
-              <span class="col-span-2 text-right">Saldo final</span>
-            </div>
-
-            <ul class="divide-y divide-outline-gray-1">
-              <li
-                v-for="week in displayedWeeks"
-                :key="week.week_index"
-                class="px-4 py-3 transition-colors"
-                :class="rowSurfaceClass(week)"
-                data-testid="flujo-row"
-                :data-week="week.week_index"
-                :data-status="weekStatus(week)"
-              >
-                <!-- Mobile stacked row -->
-                <div class="space-y-2 md:hidden">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <span class="text-sm font-semibold text-ink-gray-9">
-                        {{ week.week_label }}
-                      </span>
-                      <span class="ml-1.5 text-xs text-ink-gray-7">
-                        {{ formatDateShort(week.week_start) }} –
-                        {{ formatDateShort(week.week_end) }}
-                      </span>
-                    </div>
-                    <span
-                      class="text-sm font-semibold tabular-nums"
-                      :class="balanceTextClass(week)"
-                    >
-                      {{ money(week.closing_balance) }}
-                    </span>
-                  </div>
-                  <div
-                    class="grid grid-cols-3 gap-2 text-xs tabular-nums text-ink-gray-7"
-                  >
-                    <div>
-                      <span class="block">Inicio</span>
-                      <strong class="font-medium text-ink-gray-9">
-                        {{ money(week.opening_balance) }}
-                      </strong>
-                    </div>
-                    <div>
-                      <span class="block">Entradas</span>
-                      <strong class="font-medium text-ink-green-7">
-                        +{{ money(week.inflows_total) }}
-                      </strong>
-                    </div>
-                    <div>
-                      <span class="block">Salidas</span>
-                      <strong class="font-medium text-ink-gray-9">
-                        −{{ money(week.outflows_total) }}
-                      </strong>
-                    </div>
-                  </div>
-                  <div
-                    v-if="week.vencido_cobrar > 0 || week.vencido_pagar > 0"
-                    class="flex flex-wrap gap-2 text-xs"
-                  >
-                    <span
-                      v-if="week.vencido_cobrar > 0"
-                      class="rounded-4 bg-surface-amber-1 px-2 py-0.5 font-medium text-ink-amber-8"
-                    >
-                      Vencido por cobrar: {{ money(week.vencido_cobrar) }}
-                    </span>
-                    <span
-                      v-if="week.vencido_pagar > 0"
-                      class="rounded-4 bg-surface-red-1 px-2 py-0.5 font-medium text-ink-red-8"
-                    >
-                      Vencido por pagar: {{ money(week.vencido_pagar) }}
-                    </span>
-                  </div>
-                </div>
-
-                <!-- Desktop row -->
-                <div
-                  class="hidden grid-cols-12 items-center gap-2 text-sm md:grid"
-                >
-                  <div class="col-span-3 min-w-0">
-                    <div class="flex items-center gap-2">
-                      <span class="font-semibold text-ink-gray-9">
-                        {{ week.week_label }}
-                      </span>
-                      <span class="text-xs text-ink-gray-7">
-                        {{ formatDateShort(week.week_start) }} –
-                        {{ formatDateShort(week.week_end) }}
-                      </span>
-                    </div>
-                    <div
-                      v-if="week.vencido_cobrar > 0 || week.vencido_pagar > 0"
-                      class="mt-1 flex flex-wrap gap-1.5 text-xs"
-                    >
-                      <button
-                        v-if="week.vencido_cobrar > 0"
-                        type="button"
-                        class="rounded-4 bg-surface-amber-1 px-1.5 py-0.5 font-medium text-ink-amber-8 hover:bg-surface-amber-2"
-                        data-testid="flujo-vencido-cobrar"
-                        @click="focusCartera('cxc')"
-                      >
-                        Vencido cobrar: {{ money(week.vencido_cobrar) }}
-                      </button>
-                      <button
-                        v-if="week.vencido_pagar > 0"
-                        type="button"
-                        class="rounded-4 bg-surface-red-1 px-1.5 py-0.5 font-medium text-ink-red-8 hover:bg-surface-red-2"
-                        data-testid="flujo-vencido-pagar"
-                        @click="focusCartera('cxp')"
-                      >
-                        Vencido pagar: {{ money(week.vencido_pagar) }}
-                      </button>
-                    </div>
-                  </div>
-                  <span
-                    class="col-span-2 text-right tabular-nums text-ink-gray-7"
-                  >
-                    {{ money(week.opening_balance) }}
-                  </span>
-                  <span
-                    class="col-span-2 text-right tabular-nums"
-                    :class="
-                      week.inflows_total > 0
-                        ? 'font-medium text-ink-green-7'
-                        : 'text-ink-gray-7'
-                    "
-                  >
-                    {{ money(week.inflows_total) }}
-                  </span>
-                  <span
-                    class="col-span-2 text-right tabular-nums text-ink-gray-9"
-                  >
-                    {{ money(week.outflows_total) }}
-                  </span>
-                  <span
-                    class="col-span-1 text-right text-xs font-semibold tabular-nums"
-                    :class="netFlowClass(week.net_flow)"
-                  >
-                    {{ signedMoney(week.net_flow) }}
-                  </span>
-                  <div class="col-span-2 text-right">
-                    <span
-                      class="font-semibold tabular-nums"
-                      :class="balanceTextClass(week)"
-                    >
-                      {{ money(week.closing_balance) }}
-                    </span>
-                    <span
-                      v-if="week.negative"
-                      class="ml-1.5 inline-block rounded-4 bg-surface-red-1 px-1.5 py-0.5 text-[11px] font-medium text-ink-red-8"
-                    >
-                      Déficit
-                    </span>
-                    <span
-                      v-else-if="week.below_buffer"
-                      class="ml-1.5 inline-block rounded-4 bg-surface-amber-1 px-1.5 py-0.5 text-[11px] font-medium text-ink-amber-8"
-                    >
-                      Alerta
-                    </span>
-                  </div>
-                </div>
-              </li>
-            </ul>
-          </section>
-
-          <!-- Seguimiento de cobranza y vencidos (CxC / CxP + niveles de aviso) -->
-          <section
-            ref="carteraSection"
-            class="overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
-            aria-label="Seguimiento de cobranza y vencidos"
-            data-testid="cobranza-dunning-section"
-          >
-            <div
-              class="flex flex-col gap-3 border-b border-outline-gray-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div>
-                <h2 class="text-base font-semibold text-ink-gray-9">
-                  Seguimiento de cobranza y vencidos
-                </h2>
-                <p class="text-sm text-ink-gray-7">
-                  {{ carteraSummaryLine }}
-                </p>
-              </div>
-
-              <!-- Selector CxC / CxP -->
-              <div
-                role="tablist"
-                aria-label="Tipo de cartera vencida"
-                class="inline-grid grid-cols-2 gap-1 rounded-6 bg-surface-gray-2 p-1"
-                data-testid="cobranza-tipo-toggle"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  :aria-selected="String(carteraTipo === 'cxc')"
-                  class="min-h-9 rounded-5 px-3 py-1 text-xs font-semibold transition-colors"
-                  :class="
-                    carteraTipo === 'cxc'
-                      ? 'bg-surface-base text-ink-gray-9 shadow-sm'
-                      : 'text-ink-gray-7 hover:text-ink-gray-9'
-                  "
-                  data-testid="cobranza-tipo-cxc"
-                  @click="setCarteraTipo('cxc')"
-                >
-                  Por cobrar (CxC)
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  :aria-selected="String(carteraTipo === 'cxp')"
-                  class="min-h-9 rounded-5 px-3 py-1 text-xs font-semibold transition-colors"
-                  :class="
-                    carteraTipo === 'cxp'
-                      ? 'bg-surface-base text-ink-gray-9 shadow-sm'
-                      : 'text-ink-gray-7 hover:text-ink-gray-9'
-                  "
-                  data-testid="cobranza-tipo-cxp"
-                  @click="setCarteraTipo('cxp')"
-                >
-                  Por pagar (CxP)
-                </button>
-              </div>
-            </div>
-
-            <!-- Filtros por nivel de aviso: «Todos» siempre primero -->
-            <div
-              role="group"
-              aria-label="Filtrar por nivel de aviso"
-              class="flex flex-wrap items-center gap-2 border-b border-outline-gray-2 bg-surface-gray-1 px-4 py-2.5"
-              data-testid="cobranza-nivel-chips"
-            >
-              <button
-                v-for="chip in nivelChips"
-                :key="chip.value"
-                type="button"
-                :aria-pressed="String(carteraNivel === chip.value)"
-                :data-chip="chip.value"
-                class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
-                :class="
-                  carteraNivel === chip.value
-                    ? 'border-outline-gray-7 bg-surface-gray-7 text-ink-base'
-                    : 'border-outline-gray-2 bg-surface-base text-ink-gray-8 hover:bg-surface-gray-2'
-                "
-                @click="setCarteraNivel(chip.value)"
-              >
-                <span>{{ chip.label }}</span>
-                <span class="tabular-nums opacity-85">{{ chip.count }}</span>
-              </button>
-            </div>
-
-            <div class="p-4">
-              <p
-                v-if="carteraError"
-                role="alert"
-                class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-8"
-                data-testid="cobranza-error"
-              >
-                {{ carteraError }}
-              </p>
-
-              <div
-                v-else-if="carteraLoading && !carteraData"
-                role="status"
-                aria-label="Cargando cartera vencida…"
-                class="space-y-2"
-                data-testid="cobranza-loading"
-              >
-                <div
-                  v-for="n in 3"
-                  :key="n"
-                  class="h-16 animate-pulse rounded-6 bg-surface-gray-2"
-                />
-              </div>
-
-              <p
-                v-else-if="tercerosList.length === 0"
-                class="py-6 text-center text-sm text-ink-gray-7"
-                data-testid="cobranza-empty"
-              >
-                No hay facturas vencidas en este nivel de aviso.
-              </p>
-
-              <ul v-else class="space-y-3" data-testid="cobranza-terceros-list">
-                <li
-                  v-for="tercero in tercerosList"
-                  :key="`${tercero.party}-${tercero.currency}`"
-                  class="overflow-hidden rounded-6 border border-outline-gray-2 bg-surface-base"
-                  data-testid="cobranza-tercero-row"
-                >
-                  <button
-                    type="button"
-                    class="flex w-full flex-wrap items-center justify-between gap-2 bg-surface-gray-1 px-3.5 py-2.5 text-left transition-colors hover:bg-surface-gray-2"
-                    :data-testid="`cobranza-open-tercero-${tercero.party}`"
-                    @click="openDrawer(tercero, null)"
-                  >
-                    <div class="min-w-0 flex-1">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <span
-                          class="truncate text-sm font-semibold text-ink-gray-9"
-                        >
-                          {{ tercero.party_name }}
-                        </span>
-                        <span
-                          class="inline-flex rounded-4 px-2 py-0.5 text-xs font-medium"
-                          :class="nivelBadgeClass(tercero.nivel)"
-                        >
-                          {{ tercero.nivel_short || tercero.nivel_label }}
-                        </span>
-                      </div>
-                      <p class="mt-0.5 text-xs text-ink-gray-7">
-                        {{ tercero.invoice_count }}
-                        {{
-                          tercero.invoice_count === 1
-                            ? 'factura vencida'
-                            : 'facturas vencidas'
-                        }}
-                        · Máximo {{ tercero.max_days_overdue }}d de atraso
-                        <template v-if="tercero.last_reminder">
-                          · Último aviso:
-                          {{ formatDateShort(tercero.last_reminder.at) }}
-                        </template>
-                      </p>
-                    </div>
-                    <div class="text-right">
-                      <span
-                        class="block text-sm font-semibold tabular-nums text-ink-gray-9"
-                      >
-                        {{
-                          formatCurrency(
-                            tercero.total_overdue,
-                            tercero.currency,
-                          )
-                        }}
-                      </span>
-                      <span class="block text-xs font-medium text-ink-gray-7">
-                        Gestionar
-                      </span>
-                    </div>
-                  </button>
-
-                  <ul class="divide-y divide-outline-gray-1">
-                    <li
-                      v-for="inv in tercero.facturas"
-                      :key="inv.name"
-                      data-testid="cobranza-factura-row"
-                    >
-                      <button
-                        type="button"
-                        class="flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-xs transition-colors hover:bg-surface-gray-1"
-                        :data-testid="`cobranza-open-factura-${inv.name}`"
-                        @click="openDrawer(tercero, inv)"
-                      >
-                        <div class="min-w-0">
-                          <span class="font-medium text-ink-gray-9">
-                            {{ inv.name }}
-                          </span>
-                          <span class="ml-2 text-ink-gray-7">
-                            Venció {{ formatDateShort(inv.due_date) }} ({{
-                              inv.days_overdue
-                            }}d)
-                          </span>
-                        </div>
-                        <span
-                          class="flex-none font-semibold tabular-nums text-ink-gray-9"
-                        >
-                          {{
-                            formatCurrency(inv.outstanding_amount, inv.currency)
-                          }}
-                        </span>
-                      </button>
-                    </li>
-                  </ul>
-                </li>
-              </ul>
-            </div>
-          </section>
-        </template>
+        <CarteraVencida ref="cartera" :empresa="empresa" :company="company" />
       </div>
     </div>
 
-    <CobranzaDunningDrawer
-      :open="drawerOpen"
-      :company="activeCompany"
-      :tipo="carteraTipo"
-      :tercero="selectedTercero"
-      :initial-invoice="selectedInvoice"
-      :modos-pago="carteraData?.modos_pago || []"
-      :can-create-payment="Boolean(carteraData?.permisos?.crear_pago ?? true)"
-      @update:open="(val) => (drawerOpen = val)"
-      @reminder-logged="loadCartera()"
-      @payment-created="onPaymentCreated"
-    />
+    <BottomSheet
+      v-model:open="cushionOpen"
+      :title="__('Cushion', null, 'Planeación')"
+      :subtitle="
+        __('The least you want left at the end of a week', null, 'Planeación')
+      "
+      layer="bancos-colchon"
+    >
+      <form class="space-y-3 pb-2" @submit.prevent="saveCushion">
+        <Field
+          v-model="cushionDraft"
+          type="money"
+          :currency="currency"
+          :label="__('Amount', null, 'Planeación')"
+          data-autofocus
+          data-testid="flujo-buffer-input"
+        />
+        <ChipGroup
+          :model-value="Number(cushionDraft) || 0"
+          :options="choices"
+          :clear-value="0"
+          testid="flujo-colchon"
+          @update:model-value="cushionDraft = String($event)"
+        />
+      </form>
+      <template #actions>
+        <Button
+          variant="solid"
+          size="lg"
+          class="min-h-11 w-full"
+          :label="__('Save cushion', null, 'Planeación')"
+          data-testid="flujo-buffer-apply"
+          @click="saveCushion"
+        />
+      </template>
+    </BottomSheet>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { call } from 'frappe-ui'
-import { AppBar, EmptyState, KpiGrid, KpiTile } from '@/components/ui'
-import CobranzaDunningDrawer from '@/components/bancos/CobranzaDunningDrawer.vue'
 import {
-  formatCurrency,
-  formatCurrencyCompact,
-  formatLocaleDate,
-  tenantCurrency,
-} from '@/utils/tenantFormat'
-import { errorText } from '@/utils/errorText'
+  AppBar,
+  BottomSheet,
+  Button,
+  ChipGroup,
+  EmptyState,
+  Field,
+  chipClass,
+} from '@/components/ui'
+import { money } from '@/components/bancos/bancos'
+import CarteraVencida from '@/components/bancos/planeacion/CarteraVencida.vue'
+import FlujoGrafica from '@/components/bancos/planeacion/FlujoGrafica.vue'
+import {
+  answer,
+  cushionChoices,
+  isBlank,
+  judge,
+  keepCushion,
+  keptCushion,
+  weekRows,
+} from '@/components/bancos/planeacion/flujo'
+import {
+  day,
+  planApi,
+  readFailure,
+  whole,
+} from '@/components/bancos/planeacion/lectura'
+import { useReloadOnReturn } from '@/composables/reloadOnReturn'
+import { scrollWithin } from '@/utils/scrollWithin'
+import { tenantCurrency } from '@/utils/tenantFormat'
 
-const ENDPOINT = 'doco.workspaces.flujo_13_semanas.obtener_flujo_13_semanas'
-const CARTERA_ENDPOINT =
-  'doco.workspaces.cobranza_dunning.resumen_cartera_dunning'
-const FALLBACK_ERROR = 'No pudimos cargar el pronóstico de flujo a 13 semanas.'
-const CARTERA_FALLBACK_ERROR =
-  'No pudimos cargar el seguimiento de cobranza y vencidos.'
-
+const api = planApi('flujo_13_semanas')
 const route = useRoute()
 const router = useRouter()
 
+const TONE = {
+  ok: 'text-ink-gray-9',
+  warning: 'text-ink-amber-8',
+  danger: 'text-ink-red-7',
+}
+const CELL = 'w-[4.5rem] flex-none text-right sm:w-24'
+
 const data = ref(null)
 const loading = ref(false)
-const error = ref('')
-const bufferInput = ref('0')
+const failure = ref(null)
+const picked = ref(0)
+const cushion = ref(0)
+const cushionOpen = ref(false)
+const cushionDraft = ref('')
+const cartera = ref(null)
 
-const carteraSection = ref(null)
-const carteraData = ref(null)
-const carteraLoading = ref(false)
-const carteraError = ref('')
-const carteraTipo = ref('cxc')
-const carteraNivel = ref('todos')
-
-const drawerOpen = ref(false)
-const selectedTercero = ref(null)
-const selectedInvoice = ref(null)
-
-const activeCompany = computed(() =>
-  String(route.query.empresa || data.value?.company || ''),
-)
+const empresa = computed(() => String(route.query.empresa || ''))
+const company = computed(() => empresa.value || data.value?.company || '')
 const currency = computed(() => data.value?.currency || tenantCurrency())
-
-const companyScopes = computed(() => {
-  const list = data.value?.companies || []
-  return list.length > 1 ? list.map((c) => ({ value: c, label: c })) : []
+const companies = computed(() => {
+  const names = data.value?.companies || []
+  return names.length > 1
+    ? names.map((name) => ({ value: name, label: name }))
+    : []
 })
-
 const backTo = computed(() => ({
   name: 'Bancos',
-  query: route.query.empresa ? { empresa: route.query.empresa } : {},
+  query: empresa.value ? { empresa: empresa.value } : {},
 }))
 
-const effectiveBuffer = computed(() => {
-  const parsed = Number(bufferInput.value)
-  if (!Number.isFinite(parsed) || parsed < 0) return 0
-  return Math.round(parsed * 100) / 100
-})
+const weeks = computed(() => judge(data.value?.semanas, cushion.value))
+const blank = computed(() => isBlank(data.value, weeks.value))
+const verdict = computed(() => answer(data.value, weeks.value, currency.value))
+const rows = computed(() => weekRows(weeks.value))
+const choices = computed(() => cushionChoices(data.value, currency.value))
 
-const displayedWeeks = computed(() => {
-  const rows = data.value?.semanas || []
-  const buf = effectiveBuffer.value
-  return rows.map((row) => {
-    const closing = Number(row.closing_balance) || 0
-    const inflowsTotal =
-      row.inflows_total !== undefined
-        ? Number(row.inflows_total)
-        : (Number(row.inflows_ar) || 0) + (Number(row.inflows_recurring) || 0)
-    const outflowsTotal =
-      row.outflows_total !== undefined
-        ? Number(row.outflows_total)
-        : (Number(row.outflows_ap) || 0) + (Number(row.outflows_recurring) || 0)
+const facts = computed(() => {
+  const label = {
+    in: __('Comes in', null, 'Planeación'),
+    out: __('Goes out', null, 'Planeación'),
+  }
+  const week = weeks.value.find((row) => row.week_index === picked.value)
+  if (week)
     return {
-      ...row,
-      inflows_total: inflowsTotal,
-      outflows_total: outflowsTotal,
-      below_buffer: closing < buf,
-      negative: closing < 0,
+      title: `${day(week.week_start)} – ${day(week.week_end)}`,
+      rows: [
+        {
+          key: 'inicio',
+          label: __('Starts with', null, 'Planeación'),
+          value: Number(week.opening_balance) || 0,
+        },
+        { key: 'entradas', label: label.in, value: week.ins },
+        { key: 'salidas', label: label.out, value: week.outs },
+        {
+          key: 'final',
+          label: __('Left', null, 'Planeación'),
+          value: week.closing,
+        },
+      ],
     }
-  })
-})
-
-const alertCount = computed(
-  () => displayedWeeks.value.filter((w) => w.below_buffer || w.negative).length,
-)
-
-const negativeCount = computed(
-  () => displayedWeeks.value.filter((w) => w.negative).length,
-)
-
-const cashAccountsHint = computed(() => {
-  const count = data.value?.cuentas_efectivo?.length || 0
-  if (!count) return 'Caja y bancos'
-  return count === 1 ? '1 cuenta activa' : `${count} cuentas activas`
-})
-
-const inflowsHint = computed(() => {
-  const overdue = Number(data.value?.vencido_cobrar || 0)
-  return overdue > 0
-    ? `Incluye ${money(overdue)} vencido`
-    : 'Cuentas por cobrar'
-})
-
-const outflowsHint = computed(() => {
-  const overdue = Number(data.value?.vencido_pagar || 0)
-  return overdue > 0 ? `Incluye ${money(overdue)} vencido` : 'Cuentas por pagar'
-})
-
-const runwaySummary = computed(() => {
-  const rw = data.value?.runway_semanas
-  if (rw === null || rw === undefined) {
-    return 'Runway: sin agotamiento en el horizonte.'
+  const accounts = (data.value?.cuentas_efectivo || []).filter(
+    (account) => Number(account.balance) !== 0,
+  ).length
+  const runway = data.value?.runway_semanas
+  const lasts =
+    runway > weeks.value.length
+      ? __(
+          'All 13 weeks. At this pace it lasts {0} weeks',
+          [Math.floor(runway)],
+          'Planeación',
+        )
+      : __('All 13 weeks', null, 'Planeación')
+  return {
+    title: lasts,
+    rows: [
+      {
+        key: 'inicio',
+        label:
+          accounts > 1
+            ? __('Today, in {0} accounts', [accounts], 'Planeación')
+            : __('Today', null, 'Planeación'),
+        value: data.value.saldo_inicial,
+      },
+      { key: 'entradas', label: label.in, value: data.value.entradas_13s },
+      { key: 'salidas', label: label.out, value: data.value.salidas_13s },
+      {
+        key: 'final',
+        label: __('At the end', null, 'Planeación'),
+        value: data.value.saldo_final_13s,
+      },
+    ],
   }
-  return `Runway estimado: ${rw} ${rw === 1 ? 'semana' : 'semanas'}.`
 })
 
-const minimumHint = computed(() => {
-  const sem = data.value?.semana_minima || 1
-  const rw = data.value?.runway_semanas
-  const runwayPart =
-    rw === null || rw === undefined ? 'Sin agotamiento' : `Runway ${rw} sem`
-  return `Sem ${sem} · ${runwayPart}`
-})
-
-const minimumTone = computed(() => {
-  const minVal = Number(data.value?.saldo_minimo ?? 0)
-  if (minVal < 0) return 'danger'
-  if (minVal < effectiveBuffer.value) return 'warning'
-  return 'success'
-})
-
-const chartScaleMax = computed(() => {
-  const balances = displayedWeeks.value.map((w) =>
-    Math.abs(Number(w.closing_balance) || 0),
-  )
-  return Math.max(1, effectiveBuffer.value, ...balances)
-})
-
-const bufferLineBottomPct = computed(() => {
-  if (effectiveBuffer.value <= 0) return null
-  const pct = (effectiveBuffer.value / chartScaleMax.value) * 78
-  return Math.max(12, Math.min(88, Math.round(pct)))
-})
-
-function money(value) {
-  return formatCurrency(value, currency.value)
-}
-
-function compactMoney(value) {
-  return formatCurrencyCompact(value, currency.value)
-}
-
-function signedMoney(value) {
-  const n = Number(value) || 0
-  if (n > 0) return `+${formatCurrency(n, currency.value)}`
-  return formatCurrency(n, currency.value)
-}
-
-function formatDateShort(iso) {
-  if (!iso) return ''
-  return formatLocaleDate(`${String(iso).slice(0, 10)}T12:00:00`, {
-    day: 'numeric',
-    month: 'short',
-  })
-}
-
-function weekStatus(week) {
-  if (week.negative) return 'negative'
-  if (week.below_buffer) return 'below-buffer'
-  return 'ok'
-}
-
-function barHeightPct(week) {
-  const abs = Math.abs(Number(week.closing_balance) || 0)
-  if (abs === 0) return 6
-  return Math.max(
-    10,
-    Math.min(100, Math.round((abs / chartScaleMax.value) * 100)),
-  )
-}
-
-function barFillClass(week) {
-  if (week.negative) return 'bg-surface-red-5'
-  if (week.below_buffer) return 'bg-surface-amber-5'
-  return 'bg-surface-green-5'
-}
-
-function balanceTextClass(week) {
-  if (week.negative) return 'text-ink-red-7'
-  if (week.below_buffer) return 'text-ink-amber-8'
-  return 'text-ink-gray-9'
-}
-
-function netFlowClass(value) {
-  const n = Number(value) || 0
-  if (n > 0) return 'text-ink-green-7'
-  if (n < 0) return 'text-ink-red-7'
-  return 'text-ink-gray-7'
-}
-
-function rowSurfaceClass(week) {
-  if (week.negative) return 'bg-surface-red-1/40 hover:bg-surface-red-1/60'
-  if (week.below_buffer)
-    return 'bg-surface-amber-1/40 hover:bg-surface-amber-1/60'
-  return 'hover:bg-surface-gray-1'
-}
-
-const tercerosList = computed(() => carteraData.value?.terceros || [])
-
-const nivelChips = computed(() => {
-  const niveles = carteraData.value?.niveles || []
-  const byKey = Object.fromEntries(niveles.map((item) => [item.key, item]))
-  const totalCount = Number(carteraData.value?.resumen?.total_facturas || 0)
+// Overdue money is counted in the first week: said there and in the total.
+const overdue = computed(() => {
+  if (picked.value > 1) return []
+  const owed = Number(data.value?.vencido_cobrar) || 0
+  const owe = Number(data.value?.vencido_pagar) || 0
   return [
-    { value: 'todos', label: 'Todos', count: totalCount },
-    {
-      value: 'nivel_1',
-      label: byKey.nivel_1?.short_label || 'Aviso 7d',
-      count: Number(byKey.nivel_1?.count || 0),
+    owed > 0 && {
+      tipo: 'cxc',
+      testid: 'flujo-vencido-cobrar',
+      label: __(
+        'Overdue to you {0}',
+        [whole(owed, currency.value)],
+        'Planeación',
+      ),
     },
-    {
-      value: 'nivel_2',
-      label: byKey.nivel_2?.short_label || 'Recordatorio 15d',
-      count: Number(byKey.nivel_2?.count || 0),
+    owe > 0 && {
+      tipo: 'cxp',
+      testid: 'flujo-vencido-pagar',
+      label: __(
+        'You owe overdue {0}',
+        [whole(owe, currency.value)],
+        'Planeación',
+      ),
     },
-    {
-      value: 'nivel_3',
-      label: byKey.nivel_3?.short_label || 'Formal 30d',
-      count: Number(byKey.nivel_3?.count || 0),
-    },
-    {
-      value: 'nivel_4',
-      label: byKey.nivel_4?.short_label || 'Crítico 60d+',
-      count: Number(byKey.nivel_4?.count || 0),
-    },
-  ]
+  ].filter(Boolean)
 })
-
-const carteraSummaryLine = computed(() => {
-  const resumen = carteraData.value?.resumen
-  if (!resumen) {
-    return carteraTipo.value === 'cxp'
-      ? 'Revisa facturas de proveedores vencidas y prepara borradores de pago.'
-      : 'Revisa clientes con saldo vencido, prepara recordatorios y aplica cobros.'
-  }
-  const count = Number(resumen.total_facturas || 0)
-  if (!count) {
-    return carteraTipo.value === 'cxp'
-      ? 'Sin facturas de compra vencidas.'
-      : 'Sin facturas de venta vencidas.'
-  }
-  const byCurrency = resumen.totales_por_moneda || {}
-  const moneyParts = Object.entries(byCurrency).map(([cur, amt]) =>
-    formatCurrency(amt, cur),
-  )
-  const totalsText = moneyParts.length
-    ? moneyParts.join(' · ')
-    : money(resumen.total_vencido || 0)
-  return `${count} ${count === 1 ? 'factura vencida' : 'facturas vencidas'} · ${totalsText}`
-})
-
-function nivelBadgeClass(nivel) {
-  if (nivel === 'nivel_4') return 'bg-surface-red-2 text-ink-red-8'
-  if (nivel === 'nivel_3') return 'bg-surface-red-1 text-ink-red-8'
-  if (nivel === 'nivel_2') return 'bg-surface-amber-1 text-ink-amber-8'
-  return 'bg-surface-blue-1 text-ink-blue-7'
-}
 
 function setCompany(next) {
   const query = { ...route.query }
@@ -980,115 +413,60 @@ function setCompany(next) {
   router.replace({ query })
 }
 
-function applyBuffer() {
-  load(effectiveBuffer.value)
+async function showOverdue(tipo) {
+  cartera.value?.show(tipo)
+  await nextTick()
+  scrollWithin(cartera.value?.$el)
 }
 
-function setCarteraTipo(nextTipo) {
-  if (carteraTipo.value === nextTipo) return
-  carteraTipo.value = nextTipo
-  carteraNivel.value = 'todos'
-  loadCartera()
+function openCushion() {
+  cushionDraft.value = cushion.value ? String(cushion.value) : ''
+  cushionOpen.value = true
+}
+// The weeks are judged here, so the cushion answers without asking the server.
+function saveCushion() {
+  const amount = Number(String(cushionDraft.value).replace(/[^\d.]/g, '')) || 0
+  cushion.value = Math.round(amount * 100) / 100
+  keepCushion(company.value, cushion.value)
+  cushionOpen.value = false
 }
 
-function setCarteraNivel(nextNivel) {
-  if (carteraNivel.value === nextNivel) return
-  carteraNivel.value = nextNivel
-  loadCartera()
-}
-
-function focusCartera(nextTipo) {
-  if (carteraTipo.value !== nextTipo) {
-    carteraTipo.value = nextTipo
-    carteraNivel.value = 'todos'
-    loadCartera()
-  }
-  carteraSection.value?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
-}
-
-function openDrawer(tercero, invoice) {
-  selectedTercero.value = tercero
-  selectedInvoice.value = invoice
-  drawerOpen.value = true
-}
-
-function refreshAll() {
-  load()
-  loadCartera()
-}
-
-function onPaymentCreated() {
-  loadCartera()
-}
-
-let carteraSeq = 0
-async function loadCartera() {
-  const mine = ++carteraSeq
-  carteraLoading.value = true
-  carteraError.value = ''
-  try {
-    const params = {
-      tipo: carteraTipo.value,
-      nivel: carteraNivel.value,
-    }
-    if (route.query.empresa) params.company = String(route.query.empresa)
-    const result = await call(CARTERA_ENDPOINT, params)
-    if (mine === carteraSeq) {
-      carteraData.value = result
-      if (drawerOpen.value && selectedTercero.value) {
-        const updated = (result?.terceros || []).find(
-          (t) =>
-            t.party === selectedTercero.value.party &&
-            t.currency === selectedTercero.value.currency,
-        )
-        if (updated) selectedTercero.value = updated
-      }
-    }
-  } catch (err) {
-    if (mine === carteraSeq) {
-      carteraError.value = errorText(err, CARTERA_FALLBACK_ERROR)
-    }
-  } finally {
-    if (mine === carteraSeq) carteraLoading.value = false
-  }
-}
-
-let sequence = 0
-async function load(bufferOverride = null) {
-  const mine = ++sequence
+let turn = 0
+async function load() {
+  const mine = ++turn
   loading.value = true
-  error.value = ''
+  failure.value = null
   try {
-    const params = {
+    const result = await api('obtener_flujo_13_semanas', {
       weeks: 13,
-      min_cash_buffer:
-        bufferOverride !== null ? bufferOverride : effectiveBuffer.value,
-    }
-    if (route.query.empresa) params.company = String(route.query.empresa)
-    const result = await call(ENDPOINT, params)
-    if (mine === sequence) {
-      data.value = result
-      if (
-        bufferOverride === null &&
-        result?.min_cash_buffer !== undefined &&
-        bufferInput.value === '0' &&
-        Number(result.min_cash_buffer) > 0
-      ) {
-        bufferInput.value = String(result.min_cash_buffer)
-      }
-    }
-  } catch (err) {
-    if (mine === sequence) error.value = errorText(err, FALLBACK_ERROR)
+      min_cash_buffer: keptCushion(company.value) || undefined,
+      company: empresa.value,
+    })
+    if (mine !== turn) return
+    data.value = result
+    cushion.value = keptCushion(company.value)
+  } catch (error) {
+    // what is already on screen stays when a quiet re-read fails
+    if (mine === turn && !data.value) failure.value = readFailure(error)
   } finally {
-    if (mine === sequence) loading.value = false
+    if (mine === turn) loading.value = false
   }
 }
 
 watch(
-  () => String(route.query.empresa || ''),
+  empresa,
   () => {
-    refreshAll()
+    data.value = null
+    picked.value = 0
+    load()
   },
   { immediate: true },
+)
+useReloadOnReturn(
+  () => {
+    load()
+    cartera.value?.reload()
+  },
+  { minIntervalMs: 60000 },
 )
 </script>

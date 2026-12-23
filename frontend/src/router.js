@@ -830,7 +830,7 @@ const routes = [
   {
     path: '/bancos/consolidacion',
     name: 'BancosConsolidacion',
-    component: () => import('@/pages/ConsolidacionPresupuestos.vue'),
+    component: () => import('@/pages/Consolidacion.vue'),
     meta: {
       app: 'bancos',
       title: 'Consolidación financiera',
@@ -840,7 +840,7 @@ const routes = [
   {
     path: '/bancos/presupuestos',
     name: 'BancosPresupuestos',
-    component: () => import('@/pages/ConsolidacionPresupuestos.vue'),
+    component: () => import('@/pages/Presupuestos.vue'),
     meta: {
       app: 'bancos',
       title: 'Presupuesto anual',
@@ -884,7 +884,7 @@ const routes = [
   {
     path: '/bancos/activos',
     name: 'BancosActivos',
-    component: () => import('@/pages/ActivosMonedas.vue'),
+    component: () => import('@/pages/ActivosFijos.vue'),
     meta: {
       app: 'bancos',
       title: 'Activos fijos',
@@ -895,7 +895,7 @@ const routes = [
   {
     path: '/bancos/monedas',
     name: 'BancosMonedas',
-    component: () => import('@/pages/ActivosMonedas.vue'),
+    component: () => import('@/pages/Monedas.vue'),
     meta: {
       app: 'bancos',
       title: 'Monedas y tipo de cambio',

@@ -205,6 +205,14 @@ utilities and takes the tonal surfaces, the corner sizes and the shop's colour t
   the account menu), and moves under the plan once a cancel is recorded, with «Reanudar». A Boat
   refusal is its sentence plus the button for its next step (`nextStep`: Equipo, the invoices,
   «Activar», support).
+- 2026-12-22 · Bancos planning pages (Flujo a 13 semanas, Presupuesto, Consolidación, Activos fijos,
+  Monedas; `components/bancos/planeacion/`): the title of the page is a question the owner has, and
+  the first line answers it in words («El dinero no alcanza: faltan $9,500»), red or amber only when
+  it asks for something. Under it one drawing, then rows that each carry their own bar (`BarraUso`,
+  with a mark where today should be). A statement of several companies is `ComparaGrupo`: the
+  companies as ranked rows that narrow the table on a tap, and a column each only where they fit, so
+  nothing scrolls sideways. What the shop has one of (company, branch, year, currency) is not on the
+  page.
 - Still to do on Contacto: fold Seguimientos «Hechos/Cancelados» into a collapsed «Completados
   (n)»; grey out an action that does not apply instead of hiding it.
 
