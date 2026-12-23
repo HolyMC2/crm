@@ -135,6 +135,9 @@ describe('Empezar', () => {
     await tap('[data-vertical-card="healthcare"]')
     await chip('4 a 15')
     expect(text('[data-tier-preview]')).toContain('En marcha')
+    expect(text('[data-empezar-resumen]')).toBe(
+      'Café Sol, Colombia, COP, 4 a 15 personas, 1 branch',
+    )
     answers.completar_inicio_rapido = () =>
       Promise.reject(new TypeError('Failed to fetch'))
     await tap('[data-empezar-activar]')

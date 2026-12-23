@@ -232,7 +232,7 @@
           </p>
           <p
             v-else-if="step === 2"
-            class="truncate text-sm text-ink-gray-7"
+            class="text-sm text-ink-gray-7"
             data-empezar-resumen
           >
             {{ summary }}
@@ -373,6 +373,9 @@ const summary = computed(() =>
     country.value?.name,
     form.currency,
     tax.normalized || form.taxId.trim(),
+    // What it assumes until the owner says otherwise.
+    catalog.value?.team_sizes?.find((s) => s.code === form.teamSize)?.label,
+    BRANCHES.find((b) => b.value === form.branches)?.label,
   ]
     .filter(Boolean)
     .join(', '),
