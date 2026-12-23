@@ -67177,3 +67177,13 @@ msgstr "No pudimos escribir el aviso. Inténtalo de nuevo."
 msgctxt "Planeación"
 msgid "The payment could not be created. Try again."
 msgstr "No pudimos crear el pago. Inténtalo de nuevo."
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "Another company has nothing recorded."
+msgstr "Otra empresa no tiene nada registrado."
+
+#: frontend/src/pages/Consolidacion.vue
+msgctxt "Planeación"
+msgid "{0} other companies have nothing recorded."
+msgstr "Otras {0} empresas no tienen nada registrado."

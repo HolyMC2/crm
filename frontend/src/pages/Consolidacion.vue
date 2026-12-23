@@ -195,6 +195,25 @@
             :data-testid="view === 'balance' ? 'table-bs' : 'table-pnl'"
           />
           <p
+            v-if="empty"
+            class="mt-3 text-base text-[var(--muelle-on-surface-variant)]"
+            data-testid="consolidacion-vacias"
+          >
+            {{
+              empty === 1
+                ? __(
+                    'Another company has nothing recorded.',
+                    null,
+                    'Planeación',
+                  )
+                : __(
+                    '{0} other companies have nothing recorded.',
+                    [empty],
+                    'Planeación',
+                  )
+            }}
+          </p>
+          <p
             v-if="view === 'balance'"
             class="mt-3 text-base"
             :class="
@@ -257,6 +276,7 @@ import {
 import ComparaGrupo from '@/components/bancos/planeacion/ComparaGrupo.vue'
 import {
   balanceSections,
+  busyCompanies,
   companyColumns,
   companyLines,
   downloadCsv,
@@ -316,7 +336,9 @@ const all = computed(() =>
 const chosen = computed(() =>
   (data.value?.companies || []).map((row) => row.name),
 )
-const several = computed(() => chosen.value.length > 1)
+const busy = computed(() => busyCompanies(data.value))
+const several = computed(() => busy.value.length > 1)
+const empty = computed(() => chosen.value.length - busy.value.length)
 const currency = computed(() => data.value?.target_currency || money.value)
 const currencies = computed(() =>
   (data.value?.available_currencies || []).map((code) => ({
@@ -329,8 +351,7 @@ const profit = computed(() => num(totals.value.net_profit?.net))
 const headline = computed(() => {
   const amount = whole(Math.abs(profit.value), currency.value)
   if (!several.value) {
-    const name =
-      data.value.companies?.[0]?.company_name || data.value.companies?.[0]?.name
+    const name = busy.value[0]?.company_name || busy.value[0]?.name || ''
     return profit.value < 0
       ? __('{0} lost {1}', [name, amount], 'Planeación')
       : __('{0} made {1}', [name, amount], 'Planeación')
@@ -338,12 +359,12 @@ const headline = computed(() => {
   return profit.value < 0
     ? __(
         'Your {0} companies lost {1}',
-        [chosen.value.length, amount],
+        [busy.value.length, amount],
         'Planeación',
       )
     : __(
         'Your {0} companies made {1}',
-        [chosen.value.length, amount],
+        [busy.value.length, amount],
         'Planeación',
       )
 })

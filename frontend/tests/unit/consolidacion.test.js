@@ -159,6 +159,30 @@ describe('Consolidación', () => {
     expect(all('currency-MXN')).toHaveLength(0)
   })
 
+  it('counts and shows only the companies with something recorded', async () => {
+    await open({
+      [READ]: statement(['Tienda', 'Vieja', 'Dormida'], {
+        income: [['Ventas', [500, 0, 0]]],
+        expense: [['Sueldos', [200, 0, 0]]],
+        exchange_rates: [
+          {
+            company: 'Vieja',
+            from_currency: 'USD',
+            to_currency: 'MXN',
+            source: 'fallback',
+          },
+        ],
+      }),
+    })
+    expect(text(at('consolidacion-respuesta'))).toBe('Tienda made $300')
+    expect(at('compara-lista')).toBeNull()
+    expect(text(at('consolidacion-vacias'))).toBe(
+      '2 other companies have nothing recorded.',
+    )
+    // a rate that would change nothing is not asked for
+    expect(at('fx-missing')).toBeNull()
+  })
+
   it('offers the branches only where a company has more than one', async () => {
     await open({ [READ]: two() })
     expect(tabs()).not.toContain('By branch')

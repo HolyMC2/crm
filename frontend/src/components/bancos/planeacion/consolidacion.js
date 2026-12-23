@@ -30,9 +30,21 @@ function section(key, title, totalLabel, rows, total) {
   }
 }
 
+/** The companies with anything recorded, in the period or in the balance: an empty one is not a column, a line or part of «your companies». */
+export function busyCompanies(data) {
+  const totals = [
+    ...Object.values(data?.pnl?.totals || {}),
+    ...Object.values(data?.balance_sheet?.totals || {}),
+  ]
+  const busy = (data?.companies || []).filter((company) =>
+    totals.some((total) => num(total?.by_company?.[company.name])),
+  )
+  return busy.length ? busy : (data?.companies || []).slice(0, 1)
+}
+
 /** The company columns; the short name heads a column, the whole one its tooltip. */
 export function companyColumns(data) {
-  return (data?.companies || []).map((company) => ({
+  return busyCompanies(data).map((company) => ({
     key: company.name,
     label: company.company_name || company.name,
     short: company.abbr || company.company_name || company.name,
@@ -212,13 +224,15 @@ export function branchStatement(data, currency) {
   }
 }
 
-/** Currencies the server had no rate for, so it added them one to one. */
+/** Currencies the server had no rate for, so it added them one to one; an empty company's changes nothing. */
 export function missingRates(data) {
+  const busy = new Set(busyCompanies(data).map((company) => company.name))
   return [
     ...new Set(
       (data?.exchange_rates || [])
         .filter(
           (rate) =>
+            busy.has(rate.company) &&
             rate.source === 'fallback' &&
             rate.from_currency !== rate.to_currency,
         )
