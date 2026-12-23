@@ -13,12 +13,12 @@
   >
     <div
       v-if="voice.state"
-      class="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom)+12px)]"
+      class="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex justify-center px-2 pb-[calc(env(safe-area-inset-bottom)+4px)]"
       data-testid="voice-note"
       :data-state="voice.state"
     >
       <div
-        class="ui-inverse pointer-events-auto flex min-h-14 w-full max-w-md items-center gap-3 rounded-full py-1.5 pl-5 pr-2 shadow-lg"
+        class="ui-inverse pointer-events-auto flex min-h-16 w-full max-w-md items-center gap-3 rounded-full py-1.5 pl-5 pr-2.5 shadow-lg"
         role="status"
         :aria-live="voice.state === 'failed' ? 'assertive' : 'polite'"
       >
