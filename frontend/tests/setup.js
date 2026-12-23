@@ -27,3 +27,30 @@ vi.waitFor = (callback, options) =>
       ? { timeout: options }
       : { timeout: 10000, ...options },
   )
+
+// A timer a test leaves running fires inside the next one, or after the page is
+// gone: a debounce that calls a stub already swapped out reds a run where every
+// test passed. What a test started on the clock ends with it.
+const running = new Set()
+const { setTimeout: later, setInterval: every, clearTimeout: drop } = globalThis
+globalThis.setTimeout = Object.assign((run, ms, ...args) => {
+  const id = later(
+    (...given) => {
+      running.delete(id)
+      return run(...given)
+    },
+    ms,
+    ...args,
+  )
+  running.add(id)
+  return id
+}, later)
+globalThis.setInterval = Object.assign((run, ms, ...args) => {
+  const id = every(run, ms, ...args)
+  running.add(id)
+  return id
+}, every)
+afterEach(() => {
+  for (const id of running) drop(id)
+  running.clear()
+})

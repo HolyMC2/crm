@@ -40,6 +40,30 @@ const isSpec = (file) => /\.(test|spec)\./.test(file.name)
 const code = (file) => /\.(vue|js|ts)$/.test(file.name) && !isSpec(file)
 const read = (rel) => readFileSync(resolve(SRC, rel), 'utf8')
 
+describe('the specs wait for what they assert, not for a guess of how long it takes', () => {
+  // «Sleep 30 ms, then look» passes on an idle host and reds somebody else's
+  // land on a loaded one. Wait on the thing itself (`vi.waitFor`), or move the
+  // clock (`vi.useFakeTimers`). The specs that still sleep are counted here:
+  // lower FIXED_WAITS when one goes.
+  const FIXED_WAITS = 85
+  const SLEEP =
+    /setTimeout\(\s*(?:r|res|resolve|done)\w*,\s*([1-9]\d*)\s*\)|\bwait\(\s*([1-9]\d*)\s*\)/g
+
+  it('no spec adds a sleep of 5 ms or more', () => {
+    const sleeps = walk(resolve(here, '..')).flatMap((f) =>
+      [...textOf(f).matchAll(SLEEP)]
+        .filter((m) => Number(m[1] || m[2]) >= 5)
+        .map(
+          (m) => `${f.name}:${textOf(f).slice(0, m.index).split('\n').length}`,
+        ),
+    )
+    expect(
+      sleeps.length,
+      `use vi.waitFor or fake timers instead of a fixed wait: ${sleeps.join(' ')}`,
+    ).toBeLessThanOrEqual(FIXED_WAITS)
+  })
+})
+
 describe('an interval that reads from the server rests while the tab is hidden', () => {
   // A hidden tab has nobody to show an answer to. An interval either only
   // repaints the screen (a clock, a ticker: listed here with why) or it names

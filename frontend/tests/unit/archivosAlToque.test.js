@@ -379,9 +379,11 @@ describe('archivosAlToque', () => {
       await flush()
       expect(here().query.document).toBe('DOC-2')
       expect(listed().some((t) => t.includes('Ticket DOC-1'))).toBe(false)
-      expect(
-        named(calls, 'detail').filter(([, a]) => a.name === 'DOC-1'),
-      ).toHaveLength(2)
+      await vi.waitFor(() =>
+        expect(
+          named(calls, 'detail').filter(([, a]) => a.name === 'DOC-1'),
+        ).toHaveLength(2),
+      )
       expect(root.textContent).not.toContain('No connection')
     })
 

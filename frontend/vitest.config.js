@@ -59,6 +59,9 @@ export default defineConfig({
     testTimeout: 20000,
     hookTimeout: 20000,
     setupFiles: ['./tests/setup.js'],
+    // Console lines go straight out: sent through the worker's channel, one still
+    // on its way when the worker closes reds a run where every test passed.
+    disableConsoleIntercept: true,
     // Exercise the pinned resource client through Vite's resolution, as the
     // browser build does; its source imports use extensionless TS/JS paths.
     server: { deps: { inline: [/frappe-ui/] } },

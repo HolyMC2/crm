@@ -268,18 +268,24 @@ start_fast() {
 # vitest keeps the modules it compiled (frontend/vitest.config.js), and their path is part of the key,
 # so every run mounts its clone on the same folder, in a mount namespace of its own: two gates at once
 # do not see each other's. Where the host allows no such namespace the tests run without the cache.
+# A spec that fails here and passes alone, and that the change does not edit, was broken by the host's
+# load: devflow's vitest_gate.py records it as a flake and the gate goes on. The nightly takes no excuse.
+suite=(yarn test:run)
+if [ -z "$nightly" ] && [ -f "$tools/vitest_gate.py" ]; then
+	suite=(python3 "$tools/vitest_gate.py" --repo crm --base "$base" -- yarn test:run)
+fi
 unit_tests() {
 	local kept="$cache_root/vitest-$lock_key"
 	mkdir -p "$kept/tree" "$kept/modules" || return 2
 	if ! unshare --user --map-root-user --mount true 2>/dev/null; then
-		(cd frontend && yarn test:run)
+		(cd frontend && "${suite[@]}")
 		return
 	fi
 	find "$kept/modules" -type f -mtime +7 -delete
 	# The process inside expands these.
 	# shellcheck disable=SC2016
 	CRM_VITEST_CACHE="$kept/modules" unshare --user --map-root-user --mount \
-		bash -c 'mount --bind "$1" "$2" && cd "$2/frontend" && exec yarn test:run' _ "$PWD" "$kept/tree"
+		bash -c 'mount --bind "$1" "$2" && cd "$2/frontend" && shift 2 && exec "$@"' _ "$PWD" "$kept/tree" "${suite[@]}"
 }
 semgrep_run() { SEMGREP_BASELINE_REF="$base" ci_step linters.yml "Run Semgrep rules" "$semgrep_pin"; }
 start_fast ci-selftest "$fast" python3 -m unittest discover -s scripts/ci -p 'test_*.py'
@@ -426,7 +432,8 @@ while [ "${#left[@]}" -gt 0 ]; do
 		printf '  ok    %-20s %4ss %s\n' "$job" "$((SECONDS - job_start[$pid]))" "$summary"
 	else
 		printf '  FAIL  %-20s %4ss rc=%s %s\n' "$job" "$((SECONDS - job_start[$pid]))" "$rc" "$summary"
-		sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^(FAIL|ERROR): ' | sort -u | head -n 40 | sed 's/^/  | /'
+		# The tests that failed, by name: the last lines below may hold only what passed after them.
+		sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^ *(FAIL|ERROR):? +(test|setUp|tearDown)' | sort -u | head -n 40 | sed 's/^ */  | /'
 		show_failure "$log"
 		failed+=("$job")
 	fi

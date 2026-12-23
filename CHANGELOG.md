@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-23 — The unit tests stop losing to the host's load, and a commit checks what land would refuse (lane ci-relojes-crm; no product change)
+
+- **Why:** 73 of 239 gate runs were red in two weeks. 32 were specs that lose to a loaded host, about 30 were checks that take seconds and first ran at `land`.
+- **Timers end with their test** (`tests/setup.js`): a debounce left running called the next test's stub («call is not a function» with every test green). Console lines no longer travel through the worker's channel.
+- **Four specs wait for what they assert** (record copies, Decidir, Archivos, quote lines) instead of sleeping 30 to 1,100 ms.
+- **`scripts/ci/commit.sh`**: Semgrep on the added lines and the specs that read the source, run by devflow's commit gate. A spec the change does not edit, that fails in the suite and passes alone, is recorded as a flake and the gate goes on.
+- **The gate names the native tests that failed**; it looked for a format the runner no longer prints. The translation duplicate check takes 0.3 s instead of 21.
+
 ## 2026-12-23 — The settings pages have a door on a computer, and Más opens on its places (lane shell-mas-y-carriles; not deployed)
 
 - **On a computer:** the account menu shows whoever runs the shop a second column with Tiendas, Formatos de impresión, Disparadores, Avisos del equipo and the assistant's three pages: two clicks. Before, only ⌘K reached them. A seller's menu keeps one column.

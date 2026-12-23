@@ -696,11 +696,10 @@ describe('ItemWorkspace', () => {
     state.picker.add([{ item_code: 'MICA', qty: 1 }], {
       MICA: { item_name: 'Mica', price: 80, currency: 'MXN' },
     })
-    await wait(1100)
+    await vi.waitFor(() => expect(row('L3')).not.toBeNull())
     await flush()
     expect(called('add_items_to_quotation')).toHaveLength(2)
     expect($('[data-picker]')).toBeNull()
-    expect(row('L3')).not.toBeNull()
     expect($('[data-item-total]').textContent.trim()).toBe('$530.00')
   })
 

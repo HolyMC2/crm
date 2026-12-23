@@ -133,9 +133,10 @@ describe('record copies (utils/recordCache)', () => {
       { name: 'CLAVO' },
       { doctype: 'Item', name: 'CLAVO' },
     )
-    await settle()
     const meta = globalThis.indexedDB.dbs.get('muelle-records').get('meta')
-    expect([...meta.values()].map((row) => row.name)).toEqual(['CLAVO'])
+    await vi.waitFor(() =>
+      expect([...meta.values()].map((row) => row.name)).toEqual(['CLAVO']),
+    )
   })
 
   it('a role change is another scope too', async () => {

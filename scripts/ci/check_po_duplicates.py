@@ -8,14 +8,16 @@ ENTRY = re.compile(r'^(?:msgctxt "(?P<ctx>(?:[^"\\]|\\.)*)"\n)?msgid "(?P<id>(?:
 
 def duplicates(path):
 	seen, dupes = {}, []
+	line, counted = 1, 0
 	# Paths come from pre-commit's staged file list, not from a request.
 	with open(path, encoding="utf-8") as catalog:  # nosemgrep: frappe-security-file-traversal
 		text = catalog.read()
 	for match in ENTRY.finditer(text):
+		line += text.count("\n", counted, match.start())
+		counted = match.start()
 		key = (match["ctx"], match["id"])
 		if not key[1]:
 			continue
-		line = text.count("\n", 0, match.start()) + 1
 		if key in seen:
 			dupes.append((line, seen[key], key[1]))
 		else:

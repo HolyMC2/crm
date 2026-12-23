@@ -234,7 +234,8 @@ describe('Decidir at the tap', () => {
     await nextTick()
     expect(deck.top()).toBe('Mensaje M-3')
     expect(deck.line()).toContain('Sending: Mensaje M-2')
-    await new Promise((r) => setTimeout(r, 700))
+    await vi.waitFor(() => expect(of('decidir')).toHaveLength(3))
+    await vi.waitFor(() => expect(deck.line()).toContain('Enviar: Mensaje M-2'))
     await deck.settle()
     const sent = of('decidir').map(([, a]) => [
       a.card.split(':').pop(),

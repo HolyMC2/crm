@@ -58,6 +58,10 @@ gigabytes to RAM instead of the NVMe, and only its logs stay on disk.
 It tests the committed `HEAD` in a clean clone (`.ci-local/`, gitignored) against
 `$DEVFLOW_CI_BASE`, else the merge base with `origin/doco-dev`:
 
+- **At commit**, before any land: devflow's commit gate runs pre-commit, `check_slop.py` and
+  `scripts/ci/commit.sh` (Semgrep on the added lines, the specs that read the source) on what a lane
+  commits. A spec the change does not edit, that fails in the whole suite and passes alone, is
+  recorded in `devflow flakes` and does not stop the land; the nightly takes no such excuse.
 - **Fast tier**, every change, about 4 minutes: Changed scope, the native runner
   self-tests, Undefined names (ruff), `yarn install --frozen-lockfile`, Pre-commit
   Checks on all files, ESLint, Oxlint, Production Build with its verify scripts,
