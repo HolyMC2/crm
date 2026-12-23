@@ -224,18 +224,12 @@ export function branchStatement(data, currency) {
   }
 }
 
-/** Currencies the server had no rate for, so it added them one to one; an empty company's changes nothing. */
+/** Currencies without a rate: the server leaves those companies out of the total. An empty one changes nothing. */
 export function missingRates(data) {
-  const busy = new Set(busyCompanies(data).map((company) => company.name))
   return [
     ...new Set(
       (data?.exchange_rates || [])
-        .filter(
-          (rate) =>
-            busy.has(rate.company) &&
-            rate.source === 'fallback' &&
-            rate.from_currency !== rate.to_currency,
-        )
+        .filter((rate) => rate.source === 'missing' && rate.has_entries)
         .map((rate) => rate.from_currency),
     ),
   ]
@@ -244,7 +238,7 @@ export function missingRates(data) {
 export function usedRates(data) {
   return (data?.exchange_rates || []).filter(
     (rate) =>
-      rate.from_currency !== rate.to_currency && rate.source !== 'fallback',
+      rate.from_currency !== rate.to_currency && rate.source !== 'missing',
   )
 }
 

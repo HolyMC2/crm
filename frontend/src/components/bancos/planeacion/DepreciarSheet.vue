@@ -176,13 +176,23 @@ const draft = () =>
         posting_date: until.value,
       }),
     (answer) =>
-      answer?.journal_entry
+      // One draft per day of the calendar: several when months were left unbooked.
+      answer?.journal_entries?.length > 1
         ? __(
-            'Draft {0} for {1} is waiting for review',
-            [answer.journal_entry, money(answer.total_amount, code.value)],
+            '{0} drafts for {1} are waiting for review',
+            [
+              answer.journal_entries.length,
+              money(answer.total_amount, code.value),
+            ],
             'Planeación',
           )
-        : __('Nothing to book', null, 'Planeación'),
+        : answer?.journal_entry
+          ? __(
+              'Draft {0} for {1} is waiting for review',
+              [answer.journal_entry, money(answer.total_amount, code.value)],
+              'Planeación',
+            )
+          : __('Nothing to book', null, 'Planeación'),
   )
 
 watch(

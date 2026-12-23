@@ -169,7 +169,8 @@ describe('Consolidación', () => {
             company: 'Vieja',
             from_currency: 'USD',
             to_currency: 'MXN',
-            source: 'fallback',
+            source: 'missing',
+            has_entries: false,
           },
         ],
       }),
@@ -222,7 +223,7 @@ describe('Consolidación', () => {
     )
   })
 
-  it('warns that a currency was added one to one, and leads to its rate', async () => {
+  it('says which currency has no rate and is not in the total, and leads to its rate', async () => {
     await open({
       [READ]: two({
         exchange_rates: [
@@ -230,7 +231,8 @@ describe('Consolidación', () => {
             company: 'Taller',
             from_currency: 'USD',
             to_currency: 'MXN',
-            source: 'fallback',
+            source: 'missing',
+            has_entries: true,
           },
         ],
       }),

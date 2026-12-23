@@ -97,6 +97,21 @@
                 data-estado
                 >{{ row.line.text }}</span
               >
+              <span
+                v-if="
+                  row.unbilled_hours > 0 && row.budget_utilization_pct > 100
+                "
+                class="block"
+                :class="INK.danger"
+                data-excedido
+                >{{
+                  __(
+                    '{0} of its budget spent',
+                    [percent(row.budget_utilization_pct)],
+                    'Ventas recurrentes',
+                  )
+                }}</span
+              >
             </template>
             <template v-if="margin(row)" #trailing>
               <span class="text-sm text-ink-gray-6">{{

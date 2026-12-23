@@ -61,7 +61,7 @@
       <div class="mx-auto w-full max-w-5xl px-4">
         <div class="print:hidden md:flex md:items-center">
           <FilterChips
-            class="-mx-4 md:mx-0"
+            class="-mx-4 md:mr-0"
             :model-value="kind"
             :chips="periodChips"
             :deselectable="false"

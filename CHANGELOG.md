@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-22 — The last look at the polished pages (lane retoques-pulido; not deployed)
+
+- **Why:** what the review of the eight `pulir-*` lanes left, and the page side of doco lane hallazgos-dinero.
+- **Consolidación:** a company whose currency has no rate is out of the total now, and the page says so (it was added one to one).
+- **Activos fijos:** the depreciation left for review is one draft per calendar day; the notice counts them when there are several.
+- **Horas y margen:** a project over its budget says it on its row also while it has hours to invoice; that line hid it.
+- **Auxiliar contable:** on a desktop the filter chips line up with the figures under them.
+- **Tests:** `consolidacion.test.js`, `activosFijos.test.js`, `proyectosRentabilidad.test.js`.
+
 ## 2026-12-22 — The shop floor and the quotes work in the hand and with bad supplier data (lane pulir-manufactura-comparar; not deployed)
 
 - **Why:** the first order to make sat under a filter, four tiles and three tabs; every table scrolled sideways on a phone. A quote in dollars won by its bare number, a missing price read as $0 and nothing said that a cheap total covered 2 of 5 products.

@@ -156,6 +156,28 @@ describe('Activos fijos', () => {
     expect(toast.success.mock.calls.at(-1)[0]).toContain('JE-9')
   })
 
+  it('says how many drafts it left when several months were unbooked', async () => {
+    await open({
+      [READ]: shop(some, { kpis: { monthly_depreciation_due: 13440 } }),
+      depreciacion_pendiente: {
+        count: 2,
+        total_amount: 13440,
+        rows: [
+          { asset: 'Laptop', asset_name: 'Laptop', depreciation_amount: 13440 },
+        ],
+      },
+      generar_borrador_depreciacion_mes: {
+        journal_entry: 'JE-9',
+        journal_entries: ['JE-9', 'JE-10'],
+        total_amount: 13440,
+      },
+    })
+    await click('btn-correr-depreciacion')
+    await appears('dep-preview')
+    await click('btn-batch-dep-draft')
+    expect(toast.success.mock.calls.at(-1)[0]).toContain('2 drafts')
+  })
+
   it('has nothing to book when nothing is due', async () => {
     await open({
       [READ]: shop(some),

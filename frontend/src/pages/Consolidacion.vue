@@ -133,7 +133,7 @@
         >
           <span class="min-w-0 flex-1 basis-56">{{
             __(
-              'There is no exchange rate for {0}: it was added one to one.',
+              'There is no exchange rate for {0}: it is not in the total.',
               [missing.join(', ')],
               'Planeación',
             )

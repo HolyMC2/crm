@@ -132,6 +132,20 @@ describe('Horas y margen', () => {
     )
   })
 
+  it('says a project went over its budget also when it has hours to invoice', async () => {
+    const over = answer()
+    Object.assign(
+      over.projects.find((row) => row.name === 'P-3'),
+      { budget: 1000, budget_utilization_pct: 116 },
+    )
+    answers.resumen_proyectos = () => over
+    await open()
+    expect(text('[data-project="P-3"] [data-excedido]')).toBe(
+      '116 % of its budget spent',
+    )
+    expect($$('[data-project="P-2"] [data-excedido]')).toHaveLength(0)
+  })
+
   it('filters what it already has', async () => {
     await open()
     await chip('Over budget')
