@@ -16,6 +16,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **No figure nobody read:** a refusal or a failed read no longer shows $0.00 and 0 tickets under it.
 - **Permissions:** unchanged. Terminales opens to the same three roles with or without the app; the lists check the role before the setup.
 - **Tests:** `terminalesPago.test.js`, `resultados.test.js`, `test_settings.py` (`TestTerminalesPage`). **Migration:** none.
+## 2026-12-23 — On a phone the search across everything stays at the thumb (lane paleta-al-pulgar; not deployed)
+
+- **On the phone:** «Buscar o ir a…» opens with its field where the pill was, over the keyboard, on Android and on iPhone. «Todo» and «Registros» sit above it and the best match lies nearest the field. The ✕ is in the field: it clears the words, then closes. Before, the field, the chips and the ✕ were at the top of the screen.
+- **Rows say a name and a state,** never «l6g2au3ao9». A folio shows only to whoever typed part of it, and an amount now comes with its day, which tells two invoices of one customer apart.
+- **A typed folio leads with its record.** «Ninguna serie ni lote…» was first, so Enter opened that.
+- **Results follow each letter** while a phone's keyboard is still composing the word.
+- **On a computer** the search keeps its place and its keys. The line of key hints is gone, and ↓ keeps the lit row in sight (it ran off the end of the list).
+- **Keyboard shortcuts** (Alt+H) open in the kit's sheet, so back closes them instead of leaving the page. A phone's search no longer offers them.
+- **Tests:** `muelleShell.test.js`, `documentos.test.js`, `deskPalette.test.js`. **Migration:** none.
 
 ## 2026-12-23 — Two switches let Muelle see how the assistant does (lane asistente-lectura, with doco)
 

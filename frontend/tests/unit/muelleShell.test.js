@@ -119,6 +119,7 @@ import {
   inmobiliariaItems,
   loadRecent,
   orderPaletteSections,
+  productosItems,
   resolveRecent,
   toRecentRef,
 } from '@/utils/shellPalette'
@@ -1222,12 +1223,8 @@ describe('one frame for every route', () => {
       document.querySelector('[aria-label="Command palette"]'),
     )
     expect(palette).not.toBeNull()
-    // The standard's footer is one reviewed es-MX line, not bare verbs.
-    expect(
-      palette
-        .querySelector('[data-testid="palette-footer"]')
-        .textContent.trim(),
-    ).toBe('↑↓ moverse · ↵ abrir · Esc cerrar')
+    // No line of key hints under the results.
+    expect(palette.textContent).not.toMatch(/moverse|Esc cerrar/)
     document.querySelector('[aria-label="Close"]').click()
     await nextTick()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g' }))
@@ -2183,6 +2180,19 @@ describe('Ventas deals in the palette', () => {
     } finally {
       delete window.installed_apps
     }
+  })
+
+  it('a folio that is no serial: the record it names comes first', () => {
+    const [none] = productosItems({ checked: true, items: [] }, 'SAL-00002')
+    const quote = { id: 'q', group: 'registros', title: 'Ana' }
+    const order = (items) =>
+      orderPaletteSections([
+        { group: 'registros', items },
+        { group: 'ir_a', items: [{ id: 'p', group: 'ir_a', title: 'Hoy' }] },
+      ]).map((section) => section.items.map((item) => item.id))
+    expect(order([none, quote])).toEqual([['q', none.id], ['p']])
+    // Alone it still leads: a phone's IMEI the shop never had.
+    expect(order([none])).toEqual([[none.id], ['p']])
   })
 
   it('palette order: records above «Nuevo …»; a question keeps «Preguntar a Muelle» first; empty opens on Recientes', () => {
@@ -3187,7 +3197,7 @@ describe('keyboard standard: Ctrl+K / Ctrl+G modes and the Alt+H sheet', () => {
     vi.unstubAllGlobals()
   })
 
-  it('Ctrl+G opens the palette in records mode: placeholder, chips, groups and footer', async () => {
+  it('Ctrl+G opens the palette in records mode: placeholder, chips and groups', async () => {
     await mount('/deals')
     press({ key: 'g', ctrlKey: true })
     const dialog = await until(palette)
@@ -3209,9 +3219,6 @@ describe('keyboard standard: Ctrl+K / Ctrl+G modes and the Alt+H sheet', () => {
     // Records only: no Acciones and no Ir a, even for an empty input.
     expect(dialog.textContent).not.toContain('Actions')
     expect(dialog.textContent).not.toContain('New contact')
-    expect(
-      dialog.querySelector('[data-testid="palette-footer"]').textContent.trim(),
-    ).toBe('↑↓ moverse · ↵ abrir · Esc cerrar')
   })
 
   it('K and G switch modes in the one open dialog, keep the text, and the same key refocuses', async () => {
@@ -3294,6 +3301,90 @@ describe('keyboard standard: Ctrl+K / Ctrl+G modes and the Alt+H sheet', () => {
     await settle()
     expect(palette()).toBeNull()
     expect(document.activeElement).toBe(field)
+  })
+
+  it('a phone types, clears and closes at the field, and ↑ goes up the results', async () => {
+    state.mobile.value = true
+    await mount('/contactos')
+    root.querySelector('[data-testid="shell-search"]').click()
+    const dialog = await until(palette)
+    await settle()
+    const input = dialog.querySelector('input')
+    const cross = () =>
+      [...dialog.querySelectorAll('button[aria-label]')].map((button) =>
+        button.getAttribute('aria-label'),
+      )
+    // One way out, on the field: it closes an empty one.
+    expect(cross()).toEqual(['Close'])
+    // Gboard composes every word: the results follow each letter all the same.
+    input.dispatchEvent(new CompositionEvent('compositionstart'))
+    input.value = 'contacto'
+    input.dispatchEvent(new Event('input'))
+    await until(() => dialog.querySelectorAll('[role="option"]').length > 1)
+    expect(cross()).toEqual(['Clear search'])
+    // The rows rise from the field, so the next one is above.
+    expect(input.getAttribute('aria-activedescendant')).toBe('palette-item-0')
+    press({ key: 'ArrowUp' }, input)
+    await nextTick()
+    expect(input.getAttribute('aria-activedescendant')).toBe('palette-item-1')
+    press({ key: 'ArrowDown' }, input)
+    await nextTick()
+    expect(input.getAttribute('aria-activedescendant')).toBe('palette-item-0')
+    dialog.querySelector('[aria-label="Clear search"]').click()
+    await settle()
+    expect(palette()).toBe(dialog)
+    expect(input.value).toBe('')
+    expect(document.activeElement).toBe(input)
+    dialog.querySelector('[aria-label="Close"]').click()
+    await settle()
+    expect(palette()).toBeNull()
+    expect(router.currentRoute.value.path).toBe('/contactos')
+  })
+
+  it('a phone is not offered the keyboard shortcuts; a desk is', async () => {
+    const [actions] = createShellProviders({
+      boot: ref(boot()),
+      modules: ref(hostedModules),
+    })
+    const found = async () =>
+      (
+        await actions.search({
+          raw: 'atajos',
+          text: 'atajos',
+          scope: 'all',
+          kind: 'text',
+        })
+      ).some((item) => item.id === 'shortcuts')
+    expect(await found()).toBe(true)
+    state.mobile.value = true
+    expect(await found()).toBe(false)
+  })
+
+  it('an iPhone’s keyboard leaves the page tall: the palette takes the part in sight', async () => {
+    const viewport = Object.assign(new EventTarget(), {
+      height: 915,
+      offsetTop: 0,
+      scale: 1,
+    })
+    vi.stubGlobal('visualViewport', viewport)
+    state.mobile.value = true
+    await mount('/contactos')
+    root.querySelector('[data-testid="shell-search"]').click()
+    const dialog = await until(palette)
+    await settle()
+    const panel = dialog.querySelector('[data-palette-panel]')
+    const box = () => [panel.style.top, panel.style.height]
+    expect(box()).toEqual(['0px', '915px'])
+    Object.assign(viewport, { height: 560, offsetTop: 40 })
+    viewport.dispatchEvent(new Event('scroll'))
+    await nextTick()
+    expect(box()).toEqual(['40px', '560px'])
+    // Zoomed in to read: the palette stays as it was laid out.
+    Object.assign(viewport, { height: 300, scale: 2 })
+    viewport.dispatchEvent(new Event('resize'))
+    await nextTick()
+    expect(box()).toEqual(['', ''])
+    keyboardOpen.value = false
   })
 
   it('the sheet, the Más sheet and the rail menus keep the focus too', async () => {
@@ -3397,7 +3488,9 @@ describe('keyboard standard: Ctrl+K / Ctrl+G modes and the Alt+H sheet', () => {
     press({ key: 'h', code: 'KeyH', altKey: true }, field)
     const dialog = await until(sheet)
     await settle()
-    expect(dialog.getAttribute('aria-modal')).toBe('true')
+    // The kit's sheet: its scrim, its ✕, and back closes it.
+    expect(dialog.hasAttribute('data-ui-sheet')).toBe(true)
+    expect(window.history.state?.uiSheet).toMatch(/^ui-sheet-/)
     expect(dialog.querySelector('h2').textContent.trim()).toBe(
       'Atajos de teclado',
     )

@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 /** Whether the on-screen keyboard is up. */
 export const keyboardOpen = ref(false)
@@ -30,4 +30,33 @@ export function watchKeyboard() {
     requestAnimationFrame(measureKeyboard)
   else measureKeyboard()
   window.visualViewport.addEventListener('resize', measureKeyboard)
+}
+
+/**
+ * The box of a layer that fills the phone's screen, as a style: the part of the
+ * page the keyboard leaves in sight. Android shrinks the page itself
+ * (index.html, resizes-content); an iPhone keeps it tall and slides it, so a
+ * layer pinned to the page would end under the keyboard. Null without a visual
+ * viewport, and while the person has zoomed in.
+ */
+export function useVisibleArea() {
+  const area = ref(null)
+  const viewport = typeof window === 'undefined' ? null : window.visualViewport
+  function read() {
+    area.value =
+      viewport.scale > 1.01
+        ? null
+        : { top: `${viewport.offsetTop}px`, height: `${viewport.height}px` }
+  }
+  if (!viewport) return area
+  onMounted(() => {
+    read()
+    viewport.addEventListener('resize', read)
+    viewport.addEventListener('scroll', read)
+  })
+  onBeforeUnmount(() => {
+    viewport.removeEventListener('resize', read)
+    viewport.removeEventListener('scroll', read)
+  })
+  return area
 }

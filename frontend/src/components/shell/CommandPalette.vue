@@ -1,7 +1,7 @@
 <template>
   <div
     ref="dialog"
-    class="palette-in fixed inset-0 z-50 flex justify-center sm:items-start sm:pt-[12vh]"
+    class="palette-in fixed inset-0 z-50 flex justify-center max-sm:bg-surface-base sm:items-start sm:pt-[12vh]"
     role="dialog"
     aria-modal="true"
     data-shell-layer="palette"
@@ -11,80 +11,109 @@
     <!-- One search dialog, two modes (Muelle keyboard standard): ⌘K / Ctrl+K
          «Buscar o ir a…» and ⌘G / Ctrl+G «Buscar registros». The other key or
          chip switches modes here and keeps the typed text. -->
-    <div class="absolute inset-0 bg-black/30" @click="close" />
+    <div class="ui-scrim absolute inset-0 max-sm:hidden" @click="close" />
     <div
       data-palette-panel
-      class="relative flex h-full w-full flex-col bg-surface-base sm:h-auto sm:max-h-[70vh] sm:w-[640px] sm:rounded-7 sm:shadow-2xl"
+      :style="phone ? area : null"
+      class="relative flex h-full w-full flex-col bg-surface-base pt-[env(safe-area-inset-top)] sm:h-auto sm:max-h-[70vh] sm:w-[640px] sm:rounded-7 sm:pt-0 sm:shadow-2xl"
     >
+      <!-- On a phone the modes and the field close the panel, on the command
+           bar's tone: the words go where the bar's search was, over the
+           keyboard, and the results rise from them. -->
       <div
-        class="flex items-center gap-1.5 px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)] sm:pt-2"
-        role="group"
-        :aria-label="__('Search')"
+        :class="
+          phone && [
+            'order-last bg-[var(--muelle-surface-container)] px-3 pt-0.5',
+            keyboardOpen
+              ? 'pb-2'
+              : 'pb-[max(0.5rem,env(safe-area-inset-bottom))]',
+          ]
+        "
       >
-        <button
-          v-for="chip in chips"
-          :key="chip.mode"
-          type="button"
-          class="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm"
-          :class="
-            chip.mode === activeMode
-              ? 'bg-surface-gray-3 font-semibold text-ink-gray-9'
-              : 'text-ink-gray-7 hover:bg-surface-gray-2'
-          "
-          :aria-pressed="chip.mode === activeMode"
-          :aria-keyshortcuts="chip.aria"
-          :data-palette-mode="chip.mode"
-          @click="setMode(chip.mode)"
+        <div
+          class="flex items-center gap-2 sm:px-4 sm:pt-2"
+          role="group"
+          :aria-label="__('Search')"
         >
-          {{ chip.label }}
-          <kbd
-            class="hidden rounded-4 border border-outline-gray-2 px-1 font-sans text-xs font-normal text-ink-gray-6 sm:inline"
-            >{{ chip.key }}</kbd
+          <button
+            v-for="chip in chips"
+            :key="chip.mode"
+            type="button"
+            :class="chipClass(chip.mode === activeMode)"
+            :aria-pressed="chip.mode === activeMode"
+            :aria-keyshortcuts="chip.aria"
+            :data-palette-mode="chip.mode"
+            @mousedown.prevent
+            @click="setMode(chip.mode)"
           >
-        </button>
-      </div>
-      <div class="flex items-center gap-2 border-b border-outline-gray-1 px-4">
-        <span
-          class="lucide-search size-5 flex-none text-ink-gray-6"
-          aria-hidden="true"
-        />
-        <input
-          ref="input"
-          v-model="raw"
-          type="search"
-          enterkeyhint="search"
-          autocomplete="off"
-          class="min-h-14 min-w-0 flex-1 border-0 bg-transparent text-base text-ink-gray-9 placeholder-ink-gray-5 focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
-          :placeholder="placeholder"
-          :aria-label="placeholder"
-          role="combobox"
-          aria-autocomplete="list"
-          :aria-expanded="flat.length > 0"
-          aria-controls="muelle-palette-results"
-          :aria-activedescendant="
-            flat[cursor] ? `palette-item-${cursor}` : undefined
+            {{ chip.label }}
+            <kbd
+              class="hidden rounded-4 border border-outline-gray-2 px-1 font-sans text-xs font-normal sm:inline"
+              >{{ chip.key }}</kbd
+            >
+          </button>
+        </div>
+        <div
+          :class="
+            phone
+              ? 'dock-pill'
+              : 'flex items-center gap-2 border-b border-outline-gray-1 px-4'
           "
-        />
-        <button
-          class="flex size-11 flex-none items-center justify-center rounded-6 text-sm text-ink-gray-6"
-          :aria-label="__('Close')"
-          @click="close"
         >
-          <span class="hidden sm:inline">Esc</span>
-          <span class="lucide-x size-5 sm:hidden" aria-hidden="true" />
-        </button>
+          <span
+            class="lucide-search size-5 flex-none"
+            :class="phone ? '' : 'text-ink-gray-6'"
+            aria-hidden="true"
+          />
+          <!-- Not v-model: it waits for the end of a composition, and a phone's
+               keyboard composes every word. 16 px, or an iPhone zooms in. -->
+          <input
+            ref="input"
+            :value="raw"
+            type="search"
+            enterkeyhint="search"
+            autocomplete="off"
+            class="min-h-14 min-w-0 flex-1 border-0 bg-transparent text-base text-ink-gray-9 placeholder-ink-gray-5 focus:ring-0 max-sm:!text-[16px] [&::-webkit-search-cancel-button]:hidden"
+            :placeholder="placeholder"
+            :aria-label="placeholder"
+            role="combobox"
+            aria-autocomplete="list"
+            :aria-expanded="flat.length > 0"
+            aria-controls="muelle-palette-results"
+            :aria-activedescendant="
+              flat[cursor] ? `palette-item-${cursor}` : undefined
+            "
+            @input="raw = $event.target.value"
+          />
+          <button
+            type="button"
+            class="press flex size-11 flex-none items-center justify-center text-sm"
+            :class="phone ? '-mr-3 rounded-full' : 'rounded-6 text-ink-gray-6'"
+            :aria-label="clears ? __('Clear search') : __('Close')"
+            @mousedown.prevent
+            @click="clears ? clear() : close()"
+          >
+            <span class="hidden sm:inline">Esc</span>
+            <span class="lucide-x size-5 sm:hidden" aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <div
         id="muelle-palette-results"
+        ref="results"
         role="listbox"
-        class="min-h-0 flex-1 overflow-y-auto py-2"
+        class="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"
+        :class="phone && 'flex flex-col-reverse [&>*]:flex-none'"
       >
+        <!-- On a phone the best match lies nearest the field and the next ones
+             rise from it; `order` keeps each heading over its rows. -->
         <template
-          v-for="section in sections"
+          v-for="(section, index) in sections"
           :key="section.group + (section.lead ? ':lead' : '')"
         >
           <div
             v-if="!section.lead"
+            :style="{ order: 2 * index + 1 }"
             class="px-4 pb-1 pt-3 text-sm font-semibold text-ink-gray-6"
           >
             {{ shellT(PALETTE_GROUP_LABELS[section.group]) }}
@@ -95,6 +124,7 @@
             :key="(item.source || '') + item.id"
             role="option"
             tabindex="-1"
+            :style="{ order: 2 * index }"
             :aria-selected="flat.indexOf(item) === cursor"
             class="flex min-h-12 w-full items-center gap-3 px-4 text-left"
             :class="flat.indexOf(item) === cursor ? 'bg-surface-gray-2' : ''"
@@ -134,7 +164,7 @@
         <p
           v-if="searching"
           role="status"
-          class="px-4 py-2 text-sm text-ink-gray-6"
+          class="order-last px-4 py-2 text-sm text-ink-gray-6"
         >
           {{ __('Searching…') }}
         </p>
@@ -144,12 +174,6 @@
         >
           {{ __('Nothing matches «{0}».', [query.text]) }}
         </p>
-      </div>
-      <div
-        class="hidden border-t border-outline-gray-1 px-4 py-2 text-xs text-ink-gray-6 sm:block"
-        data-testid="palette-footer"
-      >
-        {{ shellT(PALETTE_FOOTER) }}
       </div>
     </div>
   </div>
@@ -181,7 +205,6 @@ import { openHelpSheet } from './helpDoor'
 import { useRouter } from 'vue-router'
 import {
   PALETTE_DEBOUNCE_MS,
-  PALETTE_FOOTER,
   PALETTE_GROUP_LABELS,
   PALETTE_MODES,
   PALETTE_MODE_COPY,
@@ -216,6 +239,10 @@ import { takeVisits } from '@/utils/visited'
 import { useShellTheme } from '@/composables/shellTheme'
 import { runRecordAction } from '@/composables/recordActions'
 import { letterHintsOn } from '@/composables/letterHintsSwitch'
+import { isMobile as phone } from '@/composables/breakpoint'
+import { keyboardOpen, useVisibleArea } from '@/composables/keyboard'
+import { scrollWithin } from '@/utils/scrollWithin'
+import { chipClass } from '@/components/ui/chipClass'
 import {
   closeSheet,
   installSheetHistory,
@@ -263,6 +290,8 @@ function leaveHistory() {
 const { setTheme } = useShellTheme()
 const dialog = ref(null)
 const input = ref(null)
+const results = ref(null)
+const area = useVisibleArea()
 // An open palette makes sure the product list is on the device, and current.
 warmProducts()
 const raw = ref(props.text)
@@ -382,6 +411,7 @@ async function run() {
   const signal = controller.signal
   const current = query.value
   cursor.value = 0
+  if (results.value) results.value.scrollTop = 0
   const answering = providersFor(
     providers,
     current,
@@ -404,6 +434,12 @@ async function run() {
 function close() {
   leaveHistory()
   emit('update:modelValue', false)
+}
+// The phone's one ✕ sits in the field: it clears the words, then closes.
+const clears = computed(() => phone.value && raw.value !== '')
+function clear() {
+  raw.value = ''
+  focusInput()
 }
 function focusInput() {
   nextTick(() => input.value?.focus())
@@ -492,11 +528,14 @@ function onKeydown(event) {
   const focused = document.activeElement
   if (event.key === 'Escape') close()
   else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    const step = event.key === 'ArrowDown' ? 1 : -1
+    // Toward the next row: down from the field, up on a phone.
+    const step = (event.key === 'ArrowDown') === phone.value ? -1 : 1
     cursor.value = Math.max(
       0,
       Math.min(cursor.value + step, flat.value.length - 1),
     )
+    const row = document.getElementById(`palette-item-${cursor.value}`)
+    if (row) scrollWithin(row, { block: 'nearest', behavior: 'auto' })
     if (focused !== input.value) focusInput()
   } else if (event.key === 'Enter') {
     if (

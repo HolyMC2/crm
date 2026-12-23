@@ -616,8 +616,72 @@ describe('documentos', () => {
         boot(['Sales Invoice']),
       )
       expect(item.title).toBe('Ana')
-      expect(item.subtitle).toBe('Factura · ACC-SINV-1 · Pagada · $10.00')
+      expect(item.subtitle).toBe('Factura · Pagada · $10.00')
       expect(item.href).toBe('/documentos/facturas/ACC-SINV-1')
+    })
+
+    it('a folio shows only to whoever typed it; a random name never does', () => {
+      const line = (row, typed) => {
+        const item = documentItem(
+          { doctype: 'Material Request', status: 'Draft', ...row },
+          boot(['Material Request']),
+          typed,
+        )
+        return [item.title, item.subtitle]
+      }
+      const series = {
+        name: 'MAT-MR-2025-00005',
+        title: 'Fundas para tablet',
+        date: '2025-09-30',
+      }
+      const quiet = [
+        'Fundas para tablet',
+        'Solicitud de material · Borrador · 30 sep 2025',
+      ]
+      // Recientes and a search by the words of the row itself.
+      expect(line(series)).toEqual(quiet)
+      expect(line(series, 'funda')).toEqual(quiet)
+      expect(line(series, 'fundas de tablet')).toEqual(quiet)
+      // By its number, or by its number beside a word.
+      const asked =
+        'Solicitud de material · MAT-MR-2025-00005 · Borrador · 30 sep 2025'
+      expect(line(series, '00005')[1]).toBe(asked)
+      expect(line(series, 'mat-mr-2025-00005')[1]).toBe(asked)
+      expect(line(series, 'funda 00005')[1]).toBe(asked)
+      // A type that numbers its records sends the name as a number.
+      expect(line({ ...series, name: 5042 }, '5042')[1]).toBe(
+        'Solicitud de material · 5042 · Borrador · 30 sep 2025',
+      )
+      expect(line({ ...series, name: 5042 }, 'goma')).toEqual(quiet)
+      // «de» is no part of a folio.
+      expect(line(series, 'vidrio de goma')).toEqual(quiet)
+      for (const name of [
+        'l6g2au3ao9',
+        '217c7ul31c',
+        'a1b2c3d4e5',
+        'cececacd8a6fdda93569e7a0',
+      ])
+        for (const title of ['', name])
+          expect(line({ name, title }, name)).toEqual([
+            'Solicitud de material',
+            'Borrador',
+          ])
+    })
+
+    it('an amount keeps its day, which tells two of a customer apart', () => {
+      const item = documentItem(
+        {
+          doctype: 'Sales Invoice',
+          name: 'ACC-SINV-2025-00001',
+          title: 'Ana',
+          status: 'Paid',
+          amount: 10,
+          currency: 'MXN',
+          date: '2025-09-30',
+        },
+        boot(['Sales Invoice']),
+      )
+      expect(item.subtitle).toBe('Factura · Pagada · $10.00 · 30 sep 2025')
     })
 
     it('places only the readable lists', () => {

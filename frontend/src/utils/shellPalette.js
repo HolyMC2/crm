@@ -16,7 +16,7 @@ import {
 import { keyOwner, shellT } from '@/composables/shellKeyboard'
 import { letterHintsOn } from '@/composables/letterHintsSwitch'
 import { ventasSection } from '@/composables/ventasSections'
-import { isNarrow } from '@/composables/breakpoint'
+import { isMobile, isNarrow } from '@/composables/breakpoint'
 import { installedSiblings, sortSiblings } from '@/composables/shellRail'
 import { createTargets } from '@/utils/shellCreate'
 import { looksLikeDocument } from '@/components/captura/cameraDoor'
@@ -387,8 +387,9 @@ export function createShellProviders({ boot, modules }) {
           external: `/scan/items?q=${encodeURIComponent(query.text)}`,
           rank: PALETTE_RANK.generic,
         })
-      items.push(
-        {
+      // A phone has no keys to learn.
+      if (!isMobile.value)
+        items.push({
           id: 'shortcuts',
           group: 'acciones',
           title: shellT('View keyboard shortcuts'),
@@ -398,7 +399,8 @@ export function createShellProviders({ boot, modules }) {
           action: 'shortcuts',
           shortcut: 'alt+h',
           rank: PALETTE_RANK.specific,
-        },
+        })
+      items.push(
         {
           id: 'theme.light',
           group: 'acciones',
@@ -1016,6 +1018,8 @@ export function productosItems(result, text, { taller = false } = {}) {
         ? __('Not in the system. Look up the device history in Taller.')
         : __('Not in the system. Check the code and try again.'),
       icon: 'lucide-circle-help',
+      // After any record the same words did find: a folio is no serial.
+      rank: PALETTE_RANK.specific,
       ...(taller
         ? { external: deviceHistory(text) }
         : { href: `/productos?q=${encodeURIComponent(text)}` }),

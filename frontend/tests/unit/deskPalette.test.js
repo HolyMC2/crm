@@ -898,7 +898,13 @@ describe('deskPalette', () => {
           title: 'Karla Méndez',
           status: 'Active',
         },
-        { doctype: 'ToDo', label: 'Tarea', name: 'a1b2c3d4e5', title: '' },
+        {
+          doctype: 'ToDo',
+          label: 'Tarea',
+          name: 'l6g2au3ao9',
+          title: '',
+          modified: '2025-09-30 10:00:00',
+        },
         { doctype: 'Account', label: 'Cuenta', name: 'Caja Tienda - GD' },
       ]
       const otros = createOtrosProvider({ boot: ref(boot()) })
@@ -913,13 +919,17 @@ describe('deskPalette', () => {
         href: '/documentos/tipo/Employee/HR-EMP-00007',
         record: { doctype: 'Employee', name: 'HR-EMP-00007' },
       })
-      expect(items[0].subtitle).toMatch(/^Empleado · HR-EMP-00007 · /)
+      expect(items[0].subtitle).toBe('Empleado · Activa')
+      // Its number shows to whoever searched for the number.
+      expect((await otros.search(query('00007'), signal))[0].subtitle).toBe(
+        'Empleado · HR-EMP-00007 · Activa',
+      )
       // A task opens in Pendientes; a record without a title reads as its type,
       // or as its name when that is one a worker reads.
       expect(items[1]).toMatchObject({
         title: 'Tarea',
-        subtitle: 'a1b2c3d4e5',
-        href: '/pendientes/todo/a1b2c3d4e5',
+        subtitle: '30 sep 2025',
+        href: '/pendientes/todo/l6g2au3ao9',
       })
       expect(items[2]).toMatchObject({
         title: 'Caja Tienda - GD',
@@ -991,8 +1001,8 @@ describe('deskPalette', () => {
       }
       const items = await etiquetas.search(query('#urg'), signal)
       expect(items.map((item) => [item.title, item.subtitle])).toEqual([
-        ['Llamar a Juan', 'Tarea · a1b2c3 · #urgente'],
-        ['Karla Méndez', 'Empleado · HR-EMP-00007 · #urgente proveedor'],
+        ['Llamar a Juan', 'Tarea · #urgente'],
+        ['Karla Méndez', 'Empleado · #urgente proveedor'],
       ])
       // Only after «#»: an unprefixed term is not a tag search.
       expect(await etiquetas.search(query('urgente'), signal)).toEqual([])

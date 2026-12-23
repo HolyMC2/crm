@@ -12,6 +12,7 @@ import {
   formatMoney,
   kindLabel,
   looksLikeId,
+  looksLikeKey,
   statusLabel,
 } from '@/utils/display'
 import {
@@ -35,10 +36,32 @@ import { calculate } from '@/utils/paletteCalc'
 import { conteosDoorNow } from '@/components/inventario/conteosDoor'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
-/** One palette row for a found document: party first, kind · number · date as the line. */
-export function documentItem(row, boot) {
+// A random name («l6g2au3ao9»): a key that is no folio, so it has no capitals.
+const isRandom = (name) => name === name.toLowerCase() && looksLikeKey(name)
+
+/** The first of a record's title and name that a worker can read, or ''. */
+const readableName = (row, ...texts) =>
+  texts.find(
+    (text) =>
+      text &&
+      !looksLikeId(text) &&
+      !(text === row.name && isRandom(String(row.name))),
+  ) || ''
+
+/** A record's folio, only when the worker typed part of it and nothing else in the row says why it was found («00042»). A random name never shows. */
+function typedFolio(name, typed, ...shown) {
+  // Some types number their records: the name comes as a number.
+  const folio = String(name)
+  if (!typed || isRandom(folio) || matchTokens(typed, ...shown)) return ''
+  // A stop word («de») is no part of a folio: it matches anything, '' too.
+  const isPart = (word) => matchTokens(word, folio) && !matchTokens(word, '')
+  return typed.split(/\s+/).some(isPart) ? folio : ''
+}
+
+/** One palette row for a found document: party first, kind · state · amount · date as the line. */
+export function documentItem(row, boot, typed = '') {
   const kind = kindLabel(row.doctype) || row.doctype
-  const title = row.title && !looksLikeId(row.title) ? row.title : kind
+  const title = readableName(row, row.title) || kind
   const route = documentRoute(row.doctype, row.name, { boot, hint: row.fields })
   return {
     id: `documentos:${row.doctype}:${row.name}`,
@@ -46,11 +69,13 @@ export function documentItem(row, boot) {
     title,
     subtitle: [
       title === kind ? '' : kind,
-      row.name,
+      typedFolio(row.name, typed, title, kind),
       row.status ? statusLabel(row.status) : '',
       row.amount != null
         ? formatMoney(row.amount, row.currency || tenantCurrency())
-        : formatDate(row.date),
+        : '',
+      // Two invoices of one customer: the day tells them apart, not the folio.
+      formatDate(row.date),
     ]
       .filter(Boolean)
       .join(' · '),
@@ -65,12 +90,11 @@ export function documentItem(row, boot) {
 // Desk's router.slug: lower case, spaces to hyphens (crm.api.shell._desk_slug).
 const deskSlug = (name) => String(name).toLowerCase().replace(/ /g, '-')
 
-/** A record of any type as a palette row: its title, then «Tipo · número · estado». */
-export function recordItem(row, boot, note = '') {
+/** A record of any type as a palette row: its title, then «Tipo · estado». */
+export function recordItem(row, boot, { note = '', typed = '' } = {}) {
   const kind = row.label || kindLabel(row.doctype) || row.doctype
   // Its title; else its name when that reads as one («Caja Tienda - GD»); else its type.
-  const title =
-    [row.title, row.name].find((text) => text && !looksLikeId(text)) || kind
+  const title = readableName(row, row.title, row.name) || kind
   const route = documentRoute(row.doctype, row.name, { boot })
   return {
     id: `registro:${row.doctype}:${row.name}`,
@@ -78,8 +102,10 @@ export function recordItem(row, boot, note = '') {
     title,
     subtitle: [
       title === kind ? '' : kind,
-      row.name === title ? '' : row.name,
+      row.name === title ? '' : typedFolio(row.name, typed, title, kind),
       row.status ? statusLabel(row.status) : '',
+      // Nothing names it: the day it last changed tells it from the next one.
+      title === kind ? formatDate(row.date || row.modified) : '',
       note,
     ]
       .filter(Boolean)
@@ -116,7 +142,9 @@ export function createOtrosProvider({ boot }) {
         q: text.slice(0, 80),
       })
       if (signal?.aborted) return []
-      return (rows || []).map((row) => recordItem(row, boot.value))
+      return (rows || []).map((row) =>
+        recordItem(row, boot.value, { typed: text }),
+      )
     },
   }
 }
@@ -145,7 +173,7 @@ export function createEtiquetasProvider({ boot }) {
         asked.map(async ({ row }) => {
           const rows = await call('crm.api.shell.tagged', { tag: row.tag })
           return (rows || []).map((doc) =>
-            recordItem(doc, boot.value, `#${row.tag}`),
+            recordItem(doc, boot.value, { note: `#${row.tag}` }),
           )
         }),
       )
@@ -176,7 +204,7 @@ export function createDocumentosProvider({ boot }) {
         q: text.slice(0, 80),
       })
       if (signal?.aborted) return []
-      return (rows || []).map((row) => documentItem(row, boot.value))
+      return (rows || []).map((row) => documentItem(row, boot.value, text))
     },
   }
 }
