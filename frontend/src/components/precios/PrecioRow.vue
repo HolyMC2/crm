@@ -54,6 +54,18 @@
       </div>
       <button
         type="button"
+        class="press -mr-3 flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7"
+        :aria-label="
+          __('What do I charge for {0}?', [row.item_name], 'Ventas recurrentes')
+        "
+        :title="__('What do I charge?', null, 'Ventas recurrentes')"
+        data-precio-cotizar
+        @click="emit('quote', row)"
+      >
+        <span class="lucide-calculator size-5" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
         class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
         :aria-label="`Historial de ${row.item_name}`"
         title="Historial de compras y precios"
@@ -114,8 +126,16 @@
               >
               <template v-else>
                 Hoy {{ money(cell.rate, cell.currency || currency) }}
-                <template v-if="cell.margin !== null">
-                  · margen&nbsp;{{ cell.margin }}&nbsp;%</template
+                <span
+                  v-if="cell.margin !== null"
+                  :class="
+                    cell.margin < 0
+                      ? 'text-ink-red-7'
+                      : cell.margin < LOW_MARGIN
+                        ? 'text-ink-amber-8'
+                        : ''
+                  "
+                  >· margen&nbsp;{{ cell.margin }}&nbsp;%</span
                 >
               </template>
             </p>
@@ -322,7 +342,10 @@ const props = defineProps({
   /** The reason the page already says over the list: a cell does not repeat it. */
   pageReason: { type: String, default: '' },
 })
+// Under it a price leaves almost nothing.
+const LOW_MARGIN = 10
 const emit = defineEmits([
+  'quote',
   'draft',
   'keep',
   'ack',

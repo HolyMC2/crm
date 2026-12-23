@@ -30,6 +30,16 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Code:** `ConsolidacionPresupuestos.vue` and `ActivosMonedas.vue` are now a page each, with their parts in `components/bancos/planeacion/`.
 - **Tests:** `flujo13Semanas`, `presupuestos`, `consolidacion`, `activosFijos`, `monedas`, `CobranzaDunningDrawer`; pictures at 305, 412, 768 and 1440 px, light and dark, Gris and Morado (qc-proof).
 - **Settings and own shops:** nothing to switch on; no migration; same server. Rollback: revert.
+## 2026-12-22 — Prices have one home, and Suscripciones, Ciclo de venta and Horas y margen read as one tool (lane pulir-ventas-recurrentes; not deployed)
+
+- **Why:** pages built on 12-20 and 12-21 that nobody had looked at. Two pages handled prices: Productos › Precios edits every price against its cost, and Ventas › Precios only read the last 200, said «0 % desc.» for a fixed-price rule and hid the sales cycle behind a tab. On a phone, Suscripciones showed one customer on its first screen, a project with nothing on it read «Saludable, Margen 0 %», and the sales cycle broke the customer's name.
+- **Change (prices):** Productos › Precios keeps the job. It gains «Descuentos» (what each rule takes off, a fixed price or a free product, by state; a rule opens its record, where it is turned on), «¿A cuánto lo dejo?» on each product and in the bolt (the price for a customer and a quantity as you type, with the margin over the last purchase), and «Bajo costo». `/ventas/precios` opens it on «Descuentos», so old links work.
+- **Change (sales cycle):** its own page, `/ventas/ciclo`: each sale in the queue it waits in (por confirmar, entregar, facturar, cobrar), every document one tap away, and the button that opens the one its next step starts from.
+- **Change (Suscripciones):** one list, who owes first with how much and since when. A contract opens with all its actions: change the plan or try another price, pause, resume, cancel in two taps, and the reminder opens WhatsApp or the mail already written. A change shows at the tap and comes back with the reason if the server refuses. A new contract no longer asks for a price and a cycle that the plan already sets and the server ignored.
+- **Change (Horas y margen):** hours to invoice first, then what loses money; a project with nothing on it says so. Whoever may not see costs sees no cost, margin or budget.
+- **Shared:** `FilterLink` wears the kit's field, hands over the name with the value and can say what a tap on the chosen one does.
+- **Tests:** `suscripcionesVentas`, `ventasCiclo`, `proyectosRentabilidad`, `preciosDescuentos`, `nativePlacesPalette`.
+- **Lands with** doco lane pulir-ventas-recurrentes-doco.
 
 ## 2026-12-22 — A price says which list it belongs to, and a user's last sign-in reads as a date (lane fichas-detalle; not deployed)
 

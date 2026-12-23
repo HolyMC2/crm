@@ -48,6 +48,8 @@ const EXPECTED_ROUTES = [
   '/inventario/valuacion',
   '/inventario/calidad',
   '/ventas/suscripciones',
+  '/ventas/ciclo',
+  '/productos/precios?vista=reglas',
   '/proyectos/rentabilidad',
   '/manufactura/piso',
   '/negocio',
@@ -91,6 +93,7 @@ const fullOwnerBoot = ({ hr = true } = {}) => {
       'equipo',
       'inventario',
       'ventas',
+      'productos',
       'proyectos',
     ],
     user: { is_admin: true, nav_role: 'dueno' },
@@ -100,16 +103,16 @@ const fullOwnerBoot = ({ hr = true } = {}) => {
 }
 
 describe('nativePlacesPalette', () => {
-  it('indexes all 32 native and admin routes with unique ids, ir_a group and lucide icons', () => {
+  it('indexes all 34 native and admin routes with unique ids, ir_a group and lucide icons', () => {
     const routes = NATIVE_PALETTE_PLACES.map((entry) => entry.href)
-    expect(routes).toHaveLength(32)
+    expect(routes).toHaveLength(34)
     expect(new Set(routes)).toEqual(new Set(EXPECTED_ROUTES))
 
     const ids = NATIVE_PALETTE_PLACES.map((entry) => entry.id)
-    expect(new Set(ids).size).toBe(32)
+    expect(new Set(ids).size).toBe(34)
 
     const items = nativePlaces(fullOwnerBoot())
-    expect(items).toHaveLength(32)
+    expect(items).toHaveLength(34)
     for (const item of items) {
       expect(item.group).toBe('ir_a')
       expect(item.icon).toMatch(/^lucide-[a-z0-9-]+$/)
@@ -153,6 +156,9 @@ describe('nativePlacesPalette', () => {
     ['lotes', '/inventario/calidad'],
     ['suscripciones', '/ventas/suscripciones'],
     ['mrr', '/ventas/suscripciones'],
+    ['ciclo', '/ventas/ciclo'],
+    ['descuentos', '/productos/precios?vista=reglas'],
+    ['simulador', '/productos/precios?vista=reglas'],
     ['proyectos', '/proyectos/rentabilidad'],
     ['horas', '/proyectos/rentabilidad'],
     ['manufactura', '/manufactura/piso'],
@@ -223,6 +229,7 @@ describe('nativePlacesPalette', () => {
     expect(canManageBusiness(sellerBoot)).toBe(false)
     expect(nativePlaces(sellerBoot).map((item) => item.href)).toEqual([
       '/ventas/suscripciones',
+      '/ventas/ciclo',
     ])
 
     const accountantBoot = makeBoot({

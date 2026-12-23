@@ -1960,12 +1960,21 @@ const routes = [
     },
   },
   {
+    // Prices have one home, Productos › Precios; the discounts are a view of it.
     path: '/ventas/precios',
-    name: 'VentasPrecios',
-    component: () => import('@/pages/VentasPrecios.vue'),
+    redirect: (to) => ({
+      name: 'Precios',
+      query: { vista: 'reglas', ...to.query },
+    }),
+  },
+  {
+    // Every recent sale from its quote until it is collected.
+    path: '/ventas/ciclo',
+    name: 'VentasCiclo',
+    component: () => import('@/pages/VentasCiclo.vue'),
     meta: {
       app: 'ventas',
-      title: 'Precios y ciclo de venta',
+      title: 'Ciclo de venta',
       ownPhoneHeader: true,
     },
   },

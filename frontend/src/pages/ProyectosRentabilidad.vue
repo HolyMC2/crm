@@ -1,744 +1,432 @@
 <template>
+  <!-- Proyectos › Rentabilidad: the hours nobody has invoiced first, then the
+       projects that lose money, and each one's sums in one detail. -->
   <div
-    class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-surface-base"
+    class="relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-base"
     data-proyectos-rentabilidad
   >
     <AppBar
-      title="Proyectos y rentabilidad"
-      context="Proyectos"
+      :title="__('Hours and margin', null, 'Ventas recurrentes')"
+      :context="__('Projects', null, 'Ventas recurrentes')"
       :back="{ name: 'Proyectos' }"
-      back-label="Volver a Proyectos"
-      :loading="loading"
+      :back-label="__('Back to Projects', null, 'Ventas recurrentes')"
+      :loading="loading && !!data"
+      :searchable="projects.length > 0"
+      :search="search"
+      :search-label="
+        __('Search project or customer', null, 'Ventas recurrentes')
+      "
+      @update:search="(value) => (search = value)"
     >
-      <template #actions>
+      <template v-if="canAdd && !phone" #actions>
         <Button
-          v-if="data?.can_log_hours && defaultLogProject"
-          variant="solid"
-          size="sm"
           icon-left="lucide-clock"
-          label="Registrar horas"
-          data-header-log-hours
-          @click="openHoursSheet(defaultLogProject)"
+          :label="__('Log hours', null, 'Ventas recurrentes')"
+          data-nueva
+          @click="openHours(null)"
         />
       </template>
     </AppBar>
-
-    <div
-      class="mx-auto w-full max-w-4xl flex-none space-y-4 px-4 pb-24 pt-3 sm:px-6 lg:pb-10"
+    <EmptyState
+      v-if="problem && !data"
+      role="alert"
+      state="error"
+      :title="__('The projects did not load', null, 'Ventas recurrentes')"
+      :message="problem"
+      :action="__('Try again', null, 'Ventas recurrentes')"
+      @action="load()"
+    />
+    <EmptyState
+      v-else-if="!data"
+      state="loading"
+      :title="__('Loading projects…', null, 'Ventas recurrentes')"
+    />
+    <EmptyState
+      v-else-if="!projects.length"
+      :title="__('No projects yet', null, 'Ventas recurrentes')"
+      :message="
+        __(
+          'A job with hours, costs and invoices of its own goes here.',
+          null,
+          'Ventas recurrentes',
+        )
+      "
+      :action="__('Go to Projects', null, 'Ventas recurrentes')"
+      @action="router.push({ name: 'Proyectos' })"
+    />
+    <ListaDetalle
+      v-else
+      v-model:open="detailOpen"
+      :shown="!!current"
+      :title="current?.project_name || ''"
+      :subtitle="current?.customer || ''"
+      @update:split="(value) => (split = value)"
+      @closed="afterDetail"
     >
-      <p
-        v-if="banner"
-        role="status"
-        class="rounded-6 bg-surface-green-2 px-4 py-3 text-sm font-medium text-ink-green-8"
-        data-rentabilidad-banner
-      >
-        {{ banner }}
-      </p>
-
-      <div
-        v-if="errorMessage"
-        role="alert"
-        class="flex flex-wrap items-center justify-between gap-2 rounded-6 bg-surface-red-1 p-4 text-sm text-ink-red-7"
-        data-rentabilidad-error
-      >
-        <span>{{ errorMessage }}</span>
-        <Button
-          size="sm"
-          label="Reintentar"
-          data-rentabilidad-retry
-          @click="load()"
-        />
-      </div>
-
-      <div
-        v-if="!data && loading"
-        role="status"
-        aria-label="Cargando proyectos y rentabilidad"
-        class="space-y-3"
-      >
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div
-            v-for="n in 4"
-            :key="n"
-            class="h-24 animate-pulse rounded-7 bg-surface-gray-2"
-          />
-        </div>
-        <div
-          v-for="n in 3"
-          :key="`card-${n}`"
-          class="h-40 animate-pulse rounded-7 bg-surface-gray-2"
-        />
-      </div>
-
-      <template v-else-if="data">
-        <KpiGrid data-rentabilidad-kpis>
-          <KpiTile
-            label="Proyectos activos"
-            :value="formatCount(kpis.active_projects)"
-            :hint="`${formatCount(kpis.total_projects)} en total`"
-            data-kpi-activos
-          />
-          <KpiTile
-            label="Horas sin facturar"
-            :value="formatHours(kpis.unbilled_hours)"
-            :tone="kpis.unbilled_hours > 0 ? 'warning' : 'neutral'"
-            data-kpi-horas
-          />
-          <KpiTile
-            label="Por cobrar en horas"
-            :value="formatCurrencyCompact(kpis.unbilled_amount, currency)"
-            :tone="kpis.unbilled_amount > 0 ? 'warning' : 'neutral'"
-            data-kpi-por-cobrar
-          />
-          <KpiTile
-            label="Margen promedio"
-            :value="formatPercent(kpis.average_margin_pct)"
-            :tone="marginKpiTone"
-            data-kpi-margen
-          />
-        </KpiGrid>
-
-        <div class="space-y-2">
-          <FilterChips
-            :model-value="statusFilter"
-            :chips="filterChips"
-            :deselectable="false"
-            label="Filtrar proyectos"
-            data-rentabilidad-filters
-            @update:model-value="onFilterChange"
-          />
-          <Field
-            v-model="searchQuery"
-            type="search"
-            label="Buscar proyecto"
-            placeholder="Nombre, cliente o folio…"
-            data-rentabilidad-search
-          />
-        </div>
-
-        <EmptyState
-          v-if="!visibleProjects.length"
-          state="empty"
-          :title="emptyTitle"
-          :message="emptyMessage"
-          data-rentabilidad-empty
-        />
-
-        <ul
-          v-else
-          class="space-y-3"
-          aria-label="Rentabilidad por proyecto"
-          data-rentabilidad-list
-        >
-          <li
-            v-for="project in visibleProjects"
-            :key="project.name"
-            class="space-y-3 rounded-7 border border-outline-gray-2 bg-surface-base p-4"
-            :data-project-card="project.name"
+      <Cifras :items="figures" @pick="toggleView" />
+      <FilterChips
+        class="-mx-4"
+        :model-value="view"
+        :chips="viewChips"
+        :label="__('Projects', null, 'Ventas recurrentes')"
+        @update:model-value="(value) => (view = value || '')"
+      />
+      <EmptyState
+        v-if="!shownRows.length"
+        :title="__('Nothing here', null, 'Ventas recurrentes')"
+        :action="__('See all', null, 'Ventas recurrentes')"
+        @action="clearView"
+      />
+      <ListGroup v-else tag="ul" data-rentabilidad-list>
+        <li v-for="row in shownRows" :key="row.name">
+          <ListRow
+            :title="row.project_name"
+            :meta="margin(row)"
+            :meta-tone="row.gross_margin_pct < 0 ? 'danger' : ''"
+            :selected="split && row.name === current?.name"
+            :data-project="row.name"
+            @click="select(row)"
           >
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <div class="min-w-0 flex-1 space-y-0.5">
-                <h2 class="truncate text-base font-semibold text-ink-gray-9">
-                  {{ project.project_name }}
-                </h2>
-                <p class="truncate text-sm text-ink-gray-7">
-                  <span>{{ project.customer || 'Sin cliente asignado' }}</span>
-                  <span aria-hidden="true"> · </span>
-                  <span>{{ project.name }}</span>
-                </p>
-              </div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <StatusChip
-                  :label="project.health_label || healthLabel(project.health)"
-                  :tone="healthTone(project.health)"
-                  :data-health-badge="project.name"
-                />
-                <span
-                  class="inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium tabular-nums"
-                  :class="marginBadgeClass(project)"
-                  :data-margin-badge="project.name"
-                >
-                  Margen {{ formatPercent(project.gross_margin_pct) }}
-                </span>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2 rounded-6 bg-surface-gray-1 p-3">
-              <div class="min-w-0">
-                <p class="text-xs text-ink-gray-7">Facturado</p>
-                <p
-                  class="truncate text-sm font-semibold tabular-nums text-ink-gray-9"
-                >
-                  {{ formatCurrency(project.billed_revenue, currency) }}
-                </p>
-              </div>
-              <div class="min-w-0">
-                <p class="text-xs text-ink-gray-7">Costo real</p>
-                <p
-                  class="truncate text-sm font-semibold tabular-nums text-ink-gray-9"
-                >
-                  {{ formatCurrency(project.actual_cost, currency) }}
-                </p>
-              </div>
-              <div class="min-w-0">
-                <p class="text-xs text-ink-gray-7">Margen bruto</p>
-                <p
-                  class="truncate text-sm font-semibold tabular-nums"
-                  :class="
-                    project.gross_margin < 0
-                      ? 'text-ink-red-7'
-                      : 'text-ink-green-8'
-                  "
-                >
-                  {{ formatCurrency(project.gross_margin, currency) }}
-                </p>
-              </div>
-            </div>
-
-            <div class="space-y-1.5" :data-budget-bar="project.name">
-              <div
-                class="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-gray-7"
-              >
-                <span>
-                  Presupuesto:
-                  <strong class="font-medium tabular-nums text-ink-gray-9">
-                    {{
-                      project.budget > 0
-                        ? formatCurrency(project.budget, currency)
-                        : 'Sin definir'
-                    }}
-                  </strong>
-                </span>
-                <span
-                  v-if="project.budget > 0"
-                  class="tabular-nums font-medium"
-                  :class="utilizationTextClass(project)"
-                >
-                  {{ formatPercent(project.budget_utilization_pct) }} usado
-                </span>
-              </div>
-              <div
-                v-if="project.budget > 0"
-                class="h-2 w-full overflow-hidden rounded-full bg-surface-gray-2"
-                role="progressbar"
-                :aria-valuenow="Math.round(project.budget_utilization_pct)"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                :aria-label="`Uso de presupuesto de ${project.project_name}`"
-              >
-                <div
-                  class="h-full rounded-full transition-all"
-                  :class="barFillClass(project)"
-                  :style="{ width: `${barWidth(project)}%` }"
-                />
-              </div>
-            </div>
-
-            <div
-              class="flex flex-wrap items-center justify-between gap-2 border-t border-outline-gray-1 pt-3"
-            >
+            <template #subtitle>
+              <span v-if="row.customer" class="block truncate">{{
+                row.customer
+              }}</span>
               <span
-                v-if="project.unbilled_hours > 0"
-                class="inline-flex items-center gap-1.5 rounded-full bg-surface-amber-2 px-3 py-1 text-xs font-medium text-ink-amber-8 tabular-nums"
-                :data-unbilled-pill="project.name"
+                class="block truncate"
+                :class="INK[row.line.tone] || ''"
+                data-estado
+                >{{ row.line.text }}</span
               >
-                <span class="lucide-clock size-3.5" aria-hidden="true" />
-                {{ formatHours(project.unbilled_hours) }} sin facturar ·
-                {{ formatCurrency(project.unbilled_amount, currency) }}
-              </span>
-              <span
-                v-else
-                class="text-sm text-ink-gray-7"
-                :data-unbilled-empty="project.name"
-              >
-                Sin horas pendientes por facturar
-              </span>
-
-              <div class="flex flex-wrap items-center gap-2">
-                <Button
-                  v-if="data.can_log_hours && project.status !== 'Cancelled'"
-                  size="sm"
-                  icon-left="lucide-clock"
-                  label="Registrar horas"
-                  :data-log-hours-btn="project.name"
-                  @click="openHoursSheet(project)"
-                />
-                <Button
-                  v-if="
-                    data.can_create_invoice &&
-                    project.unbilled_hours > 0 &&
-                    project.customer
-                  "
-                  variant="solid"
-                  size="sm"
-                  icon-left="lucide-file-text"
-                  label="Crear borrador de factura"
-                  :loading="invoicingProject === project.name"
-                  :disabled="Boolean(invoicingProject)"
-                  :data-invoice-draft-btn="project.name"
-                  @click="createDraftInvoice(project)"
-                />
-              </div>
-            </div>
-
-            <p
-              v-if="project.unbilled_hours > 0 && !project.customer"
-              class="text-sm text-ink-gray-7"
-            >
-              Asigna un cliente al proyecto para crear el borrador de factura.
-            </p>
-          </li>
-        </ul>
-      </template>
-    </div>
-
-    <BottomSheet
-      :open="sheetOpen"
-      title="Registrar horas"
-      :subtitle="activeProject?.project_name || ''"
-      @update:open="sheetOpen = $event"
-    >
-      <form class="space-y-3" data-hours-form @submit.prevent="submitHours">
-        <p
-          v-if="sheetError"
-          role="alert"
-          class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
-          data-hours-error
-        >
-          {{ sheetError }}
-        </p>
-
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field
-            v-model="hoursForm.hours"
-            type="number"
-            label="Horas trabajadas"
-            placeholder="2.5"
-            step="0.25"
-            min="0.25"
-            required
-            data-hours-input
-          />
-          <Field
-            v-model="hoursForm.date"
-            type="date"
-            label="Fecha"
-            required
-            data-hours-date
-          />
-        </div>
-
-        <Field
-          v-model="hoursForm.activity_type"
-          type="select"
-          label="Actividad"
-          :options="activityOptions"
-          data-hours-activity
+            </template>
+            <template v-if="margin(row)" #trailing>
+              <span class="text-sm text-ink-gray-6">{{
+                __('margin', null, 'Ventas recurrentes')
+              }}</span>
+            </template>
+          </ListRow>
+        </li>
+      </ListGroup>
+      <template #detail>
+        <ProyectoDetalle
+          v-if="current"
+          :project="current"
+          :currency="currency"
+          :can-log="!!data.can_log_hours"
+          @hours="openHours(current)"
         />
-
-        <div
-          class="flex items-center justify-between rounded-6 bg-surface-gray-1 px-4 py-3"
-        >
-          <div>
-            <p class="text-sm font-medium text-ink-gray-9">
-              Horas facturables al cliente
-            </p>
-            <p class="text-sm text-ink-gray-7">
-              Se suman al monto por cobrar del proyecto.
-            </p>
-          </div>
-          <Switch
-            v-model="hoursForm.billable"
-            aria-label="Horas facturables al cliente"
-            data-hours-billable
-          />
-        </div>
-
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field
-            v-if="hoursForm.billable"
-            v-model="hoursForm.billing_rate"
-            type="money"
-            label="Tarifa por hora"
-            :currency="currency"
-            placeholder="0.00"
-            data-hours-billing-rate
-          />
-          <Field
-            v-model="hoursForm.costing_rate"
-            type="money"
-            label="Costo interno por hora"
-            :currency="currency"
-            placeholder="0.00"
-            data-hours-costing-rate
-          />
-        </div>
-
-        <Field
-          v-model="hoursForm.description"
-          type="textarea"
-          label="Descripción del trabajo"
-          placeholder="Qué avance se realizó…"
-          :rows="2"
-          data-hours-description
-        />
-
-        <p
-          v-if="estimatedPreview"
-          class="rounded-6 bg-surface-gray-1 px-3 py-2 text-sm text-ink-gray-7 tabular-nums"
-          data-hours-preview
-        >
-          {{ estimatedPreview }}
-        </p>
-      </form>
-
-      <template #actions>
-        <div class="flex w-full items-center justify-end gap-2">
-          <Button
-            label="Cancelar"
-            :disabled="savingHours"
-            data-hours-cancel
-            @click="sheetOpen = false"
-          />
-          <Button
-            variant="solid"
-            label="Guardar horas"
-            :loading="savingHours"
-            :disabled="savingHours"
-            data-hours-submit
-            @click="submitHours"
-          />
-        </div>
       </template>
-    </BottomSheet>
+      <template v-if="current?.unbilled_hours > 0" #actions>
+        <Button
+          v-if="data.can_create_invoice && current.customer"
+          variant="solid"
+          :label="
+            __(
+              'Draft the invoice for {0}',
+              [formatMoney(current.unbilled_amount, currency)],
+              'Ventas recurrentes',
+            )
+          "
+          :loading="invoicing === current.name"
+          :disabled="!!invoicing"
+          data-facturar
+          @click="invoice(current)"
+        />
+        <p
+          v-else-if="data.can_create_invoice"
+          class="text-sm text-ink-gray-7"
+          data-sin-cliente
+        >
+          {{
+            __(
+              'Give the project a customer to invoice its hours.',
+              null,
+              'Ventas recurrentes',
+            )
+          }}
+        </p>
+      </template>
+    </ListaDetalle>
+    <Fab
+      v-if="canAdd && phone"
+      :label="__('Log hours', null, 'Ventas recurrentes')"
+      icon="lucide-clock"
+      data-nueva
+      @click="openHours(null)"
+    />
+    <HorasSheet
+      v-if="hoursUsed"
+      v-model:open="hoursOpen"
+      :project="target"
+      :projects="choosing ? openProjects : []"
+      :activities="data?.activity_types || []"
+      :currency="currency"
+      :today="data?.today || ''"
+      :costs="data?.cost_visible !== false"
+      :problem="hoursProblem"
+      @project="(name) => (targetName = name)"
+      @save="saveHours"
+    />
   </div>
 </template>
-
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { call } from 'frappe-ui'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { call, toast } from 'frappe-ui'
 import {
   AppBar,
-  BottomSheet,
   Button,
   EmptyState,
-  Field,
+  Fab,
   FilterChips,
-  KpiGrid,
-  KpiTile,
-  StatusChip,
-  Switch,
+  ListGroup,
+  ListRow,
 } from '@/components/ui'
-import { errorText } from '@/utils/errorText'
+import Cifras from '@/components/ventas/recurrentes/Cifras.vue'
+import ListaDetalle from '@/components/ventas/recurrentes/ListaDetalle.vue'
+import ProyectoDetalle from '@/components/ventas/recurrentes/ProyectoDetalle.vue'
 import {
-  formatCurrency,
-  formatCurrencyCompact,
-  formatNumber,
-} from '@/utils/tenantFormat'
+  INK,
+  VISTAS,
+  chips,
+  hours,
+  kept,
+  moved,
+  ordered,
+  percent,
+  stateLine,
+} from '@/components/ventas/recurrentes/proyectos'
+import { isMobile as phone } from '@/composables/breakpoint'
+import { useLiveList } from '@/composables/liveList'
+import { shellBoot } from '@/composables/muelleShell'
+import { useTapWrites } from '@/composables/useTapWrites'
+import { documentRoute } from '@/documentos/registry'
+import { formatMoney } from '@/utils/display'
+import { errorText } from '@/utils/errorText'
+import { formatCurrencyCompact } from '@/utils/tenantFormat'
+import { matchTokens } from '@/vendor/muelle-shell/contracts'
 
-const API_BASE = 'doco.workspaces.proyectos_rentabilidad'
-
-const route = useRoute()
-
-const data = ref(null)
-const loading = ref(false)
-const errorMessage = ref('')
-const banner = ref('')
-const statusFilter = ref('')
-const searchQuery = ref('')
-const invoicingProject = ref('')
-
-const sheetOpen = ref(false)
-const activeProject = ref(null)
-const savingHours = ref(false)
-const sheetError = ref('')
-const hoursRequestId = ref('')
-const hoursForm = reactive({
-  hours: '',
-  activity_type: 'Servicio',
-  date: '',
-  billable: true,
-  billing_rate: '',
-  costing_rate: '',
-  description: '',
-})
-
-const kpis = computed(
-  () =>
-    data.value?.kpis || {
-      active_projects: 0,
-      total_projects: 0,
-      healthy_projects: 0,
-      at_risk_projects: 0,
-      over_budget_projects: 0,
-      unbilled_hours: 0,
-      unbilled_amount: 0,
-      billed_revenue: 0,
-      actual_cost: 0,
-      gross_margin: 0,
-      average_margin_pct: 0,
-    },
+const HorasSheet = defineAsyncComponent(
+  () => import('@/components/ventas/recurrentes/HorasSheet.vue'),
 )
 
+const API = 'doco.workspaces.proyectos_rentabilidad.'
+const route = useRoute()
+const router = useRouter()
+
+const data = ref(kept.data)
+const loading = ref(false)
+const problem = ref('')
+const view = ref('')
+const search = ref('')
+const split = ref(false)
+const picked = ref('')
+const detailOpen = ref(false)
+
 const currency = computed(() => data.value?.currency || '')
+const projects = computed(() =>
+  ordered(data.value?.projects).map((row) => ({
+    ...row,
+    line: stateLine(row, currency.value),
+  })),
+)
+const openProjects = computed(() =>
+  projects.value
+    .filter((row) => row.status !== 'Cancelled')
+    .map((row) => ({ value: row.name, label: row.project_name })),
+)
+const canAdd = computed(
+  () => Boolean(data.value?.can_log_hours) && openProjects.value.length > 0,
+)
+const viewChips = computed(() => chips(projects.value, view.value))
+const shownRows = computed(() =>
+  projects.value.filter(
+    (row) =>
+      VISTAS[view.value](row) &&
+      matchTokens(search.value, row.project_name, row.customer, row.name),
+  ),
+)
+const current = computed(
+  () =>
+    projects.value.find((row) => row.name === picked.value) ||
+    (split.value ? shownRows.value[0] : null) ||
+    null,
+)
+// A project with nothing invoiced has no margin to show, not one of 0 %.
+const margin = (row) =>
+  row.billed_revenue > 0 && row.gross_margin_pct !== undefined
+    ? percent(row.gross_margin_pct)
+    : ''
 
-const filterChips = computed(() => [
-  { value: '', label: 'Todos', count: kpis.value.total_projects },
-  { value: 'activos', label: 'Activos', count: kpis.value.active_projects },
-  {
-    value: 'en_riesgo',
-    label: 'En riesgo',
-    count: kpis.value.at_risk_projects,
-  },
-  {
-    value: 'excedido',
-    label: 'Excedidos',
-    count: kpis.value.over_budget_projects,
-  },
-])
-
-const visibleProjects = computed(() => {
-  const list = data.value?.projects || []
-  const query = searchQuery.value.trim().toLowerCase()
-  if (!query) return list
-  return list.filter((p) => {
-    const hay = [p.project_name, p.customer, p.name]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-    return hay.includes(query)
-  })
-})
-
-const defaultLogProject = computed(() => {
-  const list = visibleProjects.value.length
-    ? visibleProjects.value
-    : data.value?.projects || []
-  return list.find((p) => p.status !== 'Cancelled') || null
-})
-
-const activityOptions = computed(() => {
-  const list = data.value?.activity_types?.length
-    ? data.value.activity_types
-    : ['Servicio']
-  return list.map((name) => ({ value: name, label: name }))
-})
-
-const marginKpiTone = computed(() => {
-  if (!kpis.value.billed_revenue) return 'neutral'
-  if (kpis.value.average_margin_pct < 0) return 'danger'
-  if (kpis.value.average_margin_pct < 15) return 'warning'
-  return 'success'
-})
-
-const emptyTitle = computed(() => {
-  if (searchQuery.value.trim())
-    return 'Ningún proyecto coincide con la búsqueda'
-  if (statusFilter.value === 'excedido') return 'Sin proyectos excedidos'
-  if (statusFilter.value === 'en_riesgo') return 'Sin proyectos en riesgo'
-  if (statusFilter.value === 'activos') return 'Sin proyectos activos'
-  return 'Aún no hay proyectos registrados'
-})
-
-const emptyMessage = computed(() => {
-  if (searchQuery.value.trim()) {
-    return 'Prueba con otro nombre, cliente o cambia el filtro.'
-  }
-  if (statusFilter.value) {
-    return 'Cambia el filtro para revisar el resto de tus proyectos.'
-  }
-  return 'Crea un proyecto para seguir horas, costos y rentabilidad en un solo lugar.'
-})
-
-const estimatedPreview = computed(() => {
-  const hrs = Number(hoursForm.hours)
-  if (!Number.isFinite(hrs) || hrs <= 0) return ''
-  const parts = []
-  if (hoursForm.billable) {
-    const rate = Number(hoursForm.billing_rate || 0)
-    if (Number.isFinite(rate) && rate > 0) {
-      parts.push(`Por cobrar: ${formatCurrency(hrs * rate, currency.value)}`)
-    }
-  }
-  const costRate = Number(hoursForm.costing_rate || 0)
-  if (Number.isFinite(costRate) && costRate > 0) {
-    parts.push(
-      `Costo estimado: ${formatCurrency(hrs * costRate, currency.value)}`,
-    )
-  }
-  return parts.join(' · ')
-})
-
-function newRequestId(prefix) {
-  const random =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
-  return `${prefix}-${random}`.slice(0, 96)
-}
-
-function formatCount(value) {
-  return formatNumber(Number(value || 0), { maximumFractionDigits: 0 })
-}
-
-function formatHours(value) {
-  const num = Number(value || 0)
-  const formatted = formatNumber(num, {
-    minimumFractionDigits: num % 1 === 0 ? 0 : 1,
-    maximumFractionDigits: 2,
-  })
-  return `${formatted} h`
-}
-
-function formatPercent(value) {
-  const num = Number(value || 0)
-  const formatted = formatNumber(num, {
-    minimumFractionDigits: num % 1 === 0 ? 0 : 1,
-    maximumFractionDigits: 1,
-  })
-  return `${formatted}%`
-}
-
-function healthLabel(health) {
-  if (health === 'excedido') return 'Excedido'
-  if (health === 'en_riesgo') return 'En riesgo'
-  return 'Saludable'
-}
-
-function healthTone(health) {
-  if (health === 'excedido') return 'danger'
-  if (health === 'en_riesgo') return 'warning'
-  return 'success'
-}
-
-function marginBadgeClass(project) {
-  if (project.billed_revenue <= 0) {
-    return 'bg-surface-gray-2 text-ink-gray-7'
-  }
-  if (project.gross_margin_pct < 0) {
-    return 'bg-surface-red-2 text-ink-red-7'
-  }
-  if (project.gross_margin_pct < 15) {
-    return 'bg-surface-amber-2 text-ink-amber-8'
-  }
-  return 'bg-surface-green-2 text-ink-green-8'
-}
-
-function utilizationTextClass(project) {
-  if (project.budget_utilization_pct > 100) return 'text-ink-red-7'
-  if (project.budget_utilization_pct >= 80) return 'text-ink-amber-8'
-  return 'text-ink-green-8'
-}
-
-function barFillClass(project) {
-  if (project.budget_utilization_pct > 100) return 'bg-surface-red-5'
-  if (project.budget_utilization_pct >= 80) return 'bg-surface-amber-5'
-  return 'bg-surface-green-5'
-}
-
-function barWidth(project) {
-  const pct = Number(project.budget_utilization_pct || 0)
-  if (!Number.isFinite(pct) || pct <= 0) return 0
-  return Math.min(100, Math.round(pct))
-}
-
-async function load() {
-  loading.value = true
-  errorMessage.value = ''
-  try {
-    const params = {}
-    if (route.query.company) params.company = String(route.query.company)
-    if (statusFilter.value) params.status = statusFilter.value
-    data.value = await call(`${API_BASE}.resumen_proyectos`, params)
-  } catch (err) {
-    errorMessage.value = errorText(
-      err,
-      'No se pudo cargar la rentabilidad de proyectos.',
-    )
-  } finally {
-    loading.value = false
-  }
-}
-
-function onFilterChange(value) {
-  statusFilter.value = String(value || '')
-  load()
-}
-
-function openHoursSheet(project) {
-  activeProject.value = project
-  sheetError.value = ''
-  hoursRequestId.value = newRequestId('hrs')
-  hoursForm.hours = ''
-  hoursForm.activity_type = activityOptions.value[0]?.value || 'Servicio'
-  hoursForm.date = data.value?.today || ''
-  hoursForm.billable = true
-  hoursForm.billing_rate = ''
-  hoursForm.costing_rate = ''
-  hoursForm.description = ''
-  sheetOpen.value = true
-}
-
-async function submitHours() {
-  if (!activeProject.value || savingHours.value) return
-  const hrs = Number(hoursForm.hours)
-  if (!Number.isFinite(hrs) || hrs <= 0) {
-    sheetError.value = 'Ingresa una cantidad de horas mayor que cero.'
-    return
-  }
-  savingHours.value = true
-  sheetError.value = ''
-  try {
-    const answer = await call(`${API_BASE}.registrar_horas`, {
-      project: activeProject.value.name,
-      hours: hrs,
-      activity_type: hoursForm.activity_type || 'Servicio',
-      description: hoursForm.description || '',
-      billable: hoursForm.billable ? 1 : 0,
-      billing_rate: hoursForm.billable
-        ? Number(hoursForm.billing_rate || 0)
-        : 0,
-      costing_rate: Number(hoursForm.costing_rate || 0),
-      date: hoursForm.date || undefined,
-      request_id: hoursRequestId.value,
+const figures = computed(() => {
+  const k = data.value?.kpis || {}
+  const short = (value) => formatCurrencyCompact(value, currency.value)
+  const out = [
+    {
+      key: 'facturar',
+      label: __(
+        'To invoice, {0}',
+        [hours(k.unbilled_hours)],
+        'Ventas recurrentes',
+      ),
+      value: short(k.unbilled_amount),
+      tone: k.unbilled_amount > 0 ? 'warning' : 'neutral',
+      pressed: view.value === 'facturar',
+    },
+    {
+      key: 'facturado',
+      label: __('Invoiced', null, 'Ventas recurrentes'),
+      value: short(k.billed_revenue),
+    },
+  ]
+  if (k.average_margin_pct !== undefined)
+    out.push({
+      key: 'margen',
+      label: __('Margin', null, 'Ventas recurrentes'),
+      value: k.billed_revenue ? percent(k.average_margin_pct) : '—',
+      tone: k.average_margin_pct < 0 ? 'danger' : 'neutral',
     })
-    sheetOpen.value = false
-    banner.value = `Se registraron ${formatHours(answer?.hours ?? hrs)} en ${activeProject.value.project_name}.`
-    await load()
-  } catch (err) {
-    sheetError.value = errorText(err, 'No se pudieron guardar las horas.')
-  } finally {
-    savingHours.value = false
-  }
+  return projects.value.some(moved) ? out : out.slice(0, 2)
+})
+function toggleView(key) {
+  view.value = view.value === key ? '' : key
+}
+function clearView() {
+  view.value = ''
+  search.value = ''
+}
+function select(row) {
+  picked.value = row.name
+  detailOpen.value = true
 }
 
-async function createDraftInvoice(project) {
-  if (invoicingProject.value) return
-  invoicingProject.value = project.name
-  errorMessage.value = ''
+let ticket = 0
+async function load({ quiet = false } = {}) {
+  const mine = ++ticket
+  const from = writes.readFrom()
+  loading.value = !quiet
+  if (!quiet) problem.value = ''
   try {
-    const answer = await call(`${API_BASE}.facturar_horas_borrador`, {
+    const got = await call(
+      `${API}resumen_proyectos`,
+      route.query.company ? { company: String(route.query.company) } : {},
+    )
+    if (mine !== ticket || !writes.isFresh(from)) return
+    kept.data = data.value = got
+  } catch (error) {
+    if (mine !== ticket || quiet) return
+    problem.value = errorText(
+      error,
+      __('The server did not answer.', null, 'Ventas recurrentes'),
+    )
+    if (data.value) toast.error(problem.value)
+  } finally {
+    if (mine === ticket) loading.value = false
+  }
+}
+const writes = useTapWrites({ settle: () => load({ quiet: true }) })
+useLiveList(
+  () => (data.value ? ['Timesheet', 'Project', 'Sales Invoice'] : ''),
+  () => load({ quiet: true }),
+)
+
+const hoursUsed = ref(false)
+const hoursOpen = ref(false)
+const hoursProblem = ref('')
+const choosing = ref(false)
+const targetName = ref('')
+const target = computed(
+  () => projects.value.find((row) => row.name === targetName.value) || null,
+)
+// The hours sheet waits for the detail's to be gone: two at once share one back step.
+let next = null
+function afterDetail() {
+  next?.()
+  next = null
+}
+function openHours(project) {
+  hoursProblem.value = ''
+  choosing.value = !project
+  targetName.value = project?.name || openProjects.value[0]?.value || ''
+  hoursUsed.value = true
+  next = () => (hoursOpen.value = true)
+  if (detailOpen.value && !split.value) detailOpen.value = false
+  else afterDetail()
+}
+// The same hours sent again after a lost answer carry the same id.
+let sent = { key: '', id: '' }
+function saveHours(form) {
+  const project = target.value
+  const args = { project: project.name, ...form }
+  const key = JSON.stringify(args)
+  if (sent.key !== key) sent = { key, id: writes.requestId() }
+  hoursOpen.value = false
+  hoursProblem.value = ''
+  toast.success(
+    __(
+      '{0} logged on {1}',
+      [hours(form.hours), project.project_name],
+      'Ventas recurrentes',
+    ),
+  )
+  writes.run(async () => {
+    try {
+      await call(`${API}registrar_horas`, { ...args, request_id: sent.id })
+      sent = { key: '', id: '' }
+    } catch (error) {
+      hoursProblem.value = errorText(
+        error,
+        __('The hours were not saved. Try again.', null, 'Ventas recurrentes'),
+      )
+      targetName.value = project.name
+      hoursOpen.value = true
+    }
+  })
+}
+
+const invoicing = ref('')
+async function invoice(project) {
+  if (invoicing.value) return
+  invoicing.value = project.name
+  try {
+    const got = await call(`${API}facturar_horas_borrador`, {
       project: project.name,
       company: data.value?.company || undefined,
-      request_id: newRequestId('borrador'),
+      request_id: writes.requestId(),
     })
-    const folio = answer?.sales_invoice || ''
-    banner.value = folio
-      ? `Borrador de factura ${folio} creado por ${formatCurrency(answer?.total_amount, currency.value)}. Revísalo antes de emitirlo.`
-      : 'Borrador de factura creado. Revísalo antes de emitirlo.'
-    await load()
-  } catch (err) {
-    errorMessage.value = errorText(
-      err,
-      'No se pudo crear el borrador de factura.',
+    const to = documentRoute('Sales Invoice', got?.sales_invoice, {
+      boot: shellBoot.value,
+    })
+    toast.success(
+      __(
+        'Draft ready: check it before you issue it',
+        null,
+        'Ventas recurrentes',
+      ),
+      {
+        action: to
+          ? {
+              label: __('See the draft', null, 'Ventas recurrentes'),
+              onClick: () => router.push(to),
+            }
+          : undefined,
+      },
+    )
+    load({ quiet: true })
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __(
+          'The invoice was not drafted. Try again.',
+          null,
+          'Ventas recurrentes',
+        ),
+      ),
     )
   } finally {
-    invoicingProject.value = ''
+    invoicing.value = ''
   }
 }
 
-onMounted(() => {
-  load()
-})
+onMounted(() => load())
 </script>

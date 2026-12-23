@@ -7,7 +7,8 @@
       v-if="modelValue"
       icon="lucide-check"
       :title="chosenLabel"
-      subtitle="Toca para quitar este filtro"
+      :subtitle="clearLabel"
+      class="rounded-6"
       selected
       @click="choose('')"
     />
@@ -18,7 +19,7 @@
         autocomplete="off"
         :aria-label="`Buscar ${label.toLowerCase()}`"
         :placeholder="`Buscar ${label.toLowerCase()}`"
-        class="h-11 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 text-base"
+        class="ui-focus h-11 w-full rounded-6 border-0 bg-surface-gray-4 px-4 text-base text-ink-gray-9 placeholder:text-[var(--muelle-on-surface-variant)]"
         @input="changeQuery($event.target.value)"
         @focus="search"
       />
@@ -50,6 +51,10 @@ const props = defineProps({
   modelValue: { type: String, default: '' },
   doctype: { type: String, required: true },
   label: { type: String, default: '' },
+  /** Under the chosen one: what a tap on it does. */
+  clearLabel: { type: String, default: 'Toca para quitar este filtro' },
+  /** The name of a value the page already knew when it opened. */
+  chosenTitle: { type: String, default: '' },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -64,7 +69,7 @@ let generation = 0
 // The name a worker reads: the title search_link gave when it was picked, else
 // the value itself (customer and seller names are their own titles here).
 const chosenLabel = computed(
-  () => titles.value[props.modelValue] || props.modelValue,
+  () => titles.value[props.modelValue] || props.chosenTitle || props.modelValue,
 )
 
 function plain(text) {
@@ -118,7 +123,8 @@ function choose(value, title = '') {
   query.value = ''
   options.value = []
   searched.value = false
-  emit('update:modelValue', value)
+  // The name goes along, for a form that opens again with what was picked.
+  emit('update:modelValue', value, title)
 }
 
 onBeforeUnmount(() => clearTimeout(timer))

@@ -166,6 +166,24 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
       'suscripciones contratos mrr arr recurrentes renovaciones membresias planes billing',
   }),
   Object.freeze({
+    id: 'ventas.ciclo',
+    title: 'Ventas › Ciclo de venta',
+    href: '/ventas/ciclo',
+    icon: 'lucide-chart-bar',
+    module: 'ventas',
+    keywords:
+      'ciclo venta cotizacion pedido entrega factura cobro pendientes por entregar por facturar quote to cash',
+  }),
+  Object.freeze({
+    id: 'productos.descuentos',
+    title: 'Productos › Precios: descuentos',
+    href: '/productos/precios?vista=reglas',
+    icon: 'lucide-badge-percent',
+    module: 'productos',
+    keywords:
+      'descuentos reglas de precio mayoreo volumen listas de precios simulador margen pricing rule',
+  }),
+  Object.freeze({
     id: 'proyectos.rentabilidad',
     title: 'Proyectos › Rentabilidad y horas',
     href: '/proyectos/rentabilidad',

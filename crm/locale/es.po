@@ -67187,3 +67187,1187 @@ msgstr "Otra empresa no tiene nada registrado."
 msgctxt "Planeación"
 msgid "{0} other companies have nothing recorded."
 msgstr "Otras {0} empresas no tienen nada registrado."
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "A job with hours, costs and invoices of its own goes here."
+msgstr "Aquí va un trabajo con sus horas, costos y facturas."
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "A lower price by quantity or for a kind of customer goes here."
+msgstr "Aquí va el precio más bajo por cantidad o para un tipo de cliente."
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "A month"
+msgstr "Al mes"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "A sale shows here from its quote until it is collected."
+msgstr "Aquí ves cada venta desde la cotización hasta el cobro."
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "A year"
+msgstr "Al año"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Active"
+msgstr "Activas"
+
+#: frontend/src/components/ventas/recurrentes/ciclo.js
+msgctxt "Ventas recurrentes"
+msgid "All"
+msgstr "Todas"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "All discounts"
+msgstr "Todos"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "All projects"
+msgstr "Todos"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Another price"
+msgstr "Otro precio"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "Ask whoever runs your shop’s system to turn them on."
+msgstr "Pide a quien administra tu sistema que las active."
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "At risk"
+msgstr "En riesgo"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "Back to Projects"
+msgstr "Volver a Proyectos"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "Back to Sales"
+msgstr "Volver a Ventas"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Below cost, you lose {0}"
+msgstr "Bajo costo, pierdes {0}"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Brand"
+msgstr "Marca"
+
+#: frontend/src/components/ventas/recurrentes/ProyectoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Budget"
+msgstr "Presupuesto"
+
+#: frontend/src/components/ventas/recurrentes/ProyectoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Budget spent"
+msgstr "Presupuesto gastado"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/components/ventas/recurrentes/ContratoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Cancel subscription"
+msgstr "Cancelar suscripción"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Cancelled"
+msgstr "Canceladas"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Change plan"
+msgstr "Cambiar plan"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Change to {0}"
+msgstr "Cambiar a {0}"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Charge them to the customer"
+msgstr "Cobrarlas al cliente"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Check the quantities"
+msgstr "Revisa las cantidades"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Choose the product"
+msgstr "Elige el producto"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Choose what it is on"
+msgstr "Elige sobre qué va"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Choose who it is for"
+msgstr "Elige para quién es"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Close"
+msgstr "Cerrar"
+
+#: frontend/src/components/ventas/recurrentes/VentaDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Collected"
+msgstr "Cobrado"
+
+#: frontend/src/components/ventas/recurrentes/ciclo.js
+msgctxt "Ventas recurrentes"
+msgid "Collected in full"
+msgstr "Cobrada completa"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "Company"
+msgstr "Empresa"
+
+#: frontend/src/components/ventas/recurrentes/ciclo.js
+msgctxt "Ventas recurrentes"
+msgid "Complete"
+msgstr "Completas"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Copied"
+msgstr "Copiado"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Copy"
+msgstr "Copiar"
+
+#: frontend/src/components/ventas/recurrentes/ProyectoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Cost"
+msgstr "Costo"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Cost per hour"
+msgstr "Costo por hora"
+
+#: frontend/src/components/ventas/recurrentes/NuevaSuscripcionSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Create a plan"
+msgstr "Crear un plan"
+
+#: frontend/src/components/ventas/recurrentes/NuevaSuscripcionSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Create subscription"
+msgstr "Crear suscripción"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "Creating the subscription…"
+msgstr "Creando la suscripción…"
+
+#: frontend/src/components/ventas/recurrentes/NuevaSuscripcionSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Customer"
+msgstr "Cliente"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Customer group"
+msgstr "Grupo de clientes"
+
+#: frontend/src/components/ventas/recurrentes/ciclo.js
+msgctxt "Ventas recurrentes"
+msgid "Customer without a name"
+msgstr "Cliente sin nombre"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Day"
+msgstr "Día"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Days in the cycle"
+msgstr "Días del ciclo"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Days left on the new one"
+msgstr "Días que quedan con el nuevo"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Days not used of the current plan"
+msgstr "Días sin usar del plan actual"
+
+#: frontend/src/components/ventas/recurrentes/VentaDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Delivered"
+msgstr "Entregado"
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "Discounts"
+msgstr "Descuentos"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "Draft ready: check it before you issue it"
+msgstr "Borrador listo: revísalo antes de emitirlo"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "Draft the invoice for {0}"
+msgstr "Hacer borrador de factura por {0}"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Draft, it needs a plan"
+msgstr "Borrador, le falta un plan"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Drafts"
+msgstr "Borradores"
+
+#: frontend/src/components/ventas/recurrentes/ContratoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Due {0}"
+msgstr "Venció {0}"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Email"
+msgstr "Correo"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "Ended"
+msgstr "Terminados"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Everyone"
+msgstr "Todos"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "For"
+msgstr "Para"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "Free product"
+msgstr "Regalo"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "From"
+msgstr "A partir de"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "From how many"
+msgstr "Desde cuántas"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "From the day"
+msgstr "Desde el día"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "Give the project a customer to invoice its hours."
+msgstr "Ponle cliente al proyecto para facturar sus horas."
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "Go to Projects"
+msgstr "Ir a Proyectos"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Group"
+msgstr "Grupo"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Hours"
+msgstr "Horas"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "Hours and margin"
+msgstr "Horas y margen"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "How many"
+msgstr "Cuántas"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "How to remind"
+msgstr "Cómo avisar"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "In force"
+msgstr "Vigentes"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "In the customer’s favour"
+msgstr "A favor del cliente"
+
+#: frontend/src/components/ventas/recurrentes/ProyectoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Invoiced"
+msgstr "Facturado"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "It costs more than it brings"
+msgstr "Cuesta más de lo que deja"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "It could not be worked out. Try again."
+msgstr "No se pudo calcular. Vuelve a intentar."
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "It ended"
+msgstr "Terminado"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "It is off"
+msgstr "Apagado"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "It is on"
+msgstr "Vigente"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "It must be more than the first one."
+msgstr "Debe ser mayor que la primera."
+
+#: frontend/src/components/ventas/recurrentes/ContratoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "It renews"
+msgstr "Renueva"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "It should have renewed {0} days ago"
+msgstr "Debió renovarse hace {0} días"
+
+#: frontend/src/components/ventas/recurrentes/NuevaSuscripcionSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "It starts"
+msgstr "Empieza"
+
+#: frontend/src/components/ventas/recurrentes/ContratoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "It stops renewing and cannot be resumed"
+msgstr "Deja de renovarse y no se puede reanudar"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "It was cancelled"
+msgstr "Cancelada"
+
+#: frontend/src/components/ventas/recurrentes/ContratoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "It was due"
+msgstr "Tocaba"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "It was not created. Try again."
+msgstr "No se creó. Vuelve a intentar."
+
+#: frontend/src/components/ventas/recurrentes/ProyectoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Labour"
+msgstr "Mano de obra"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "Little margin"
+msgstr "Deja poco margen"
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "Loading discounts…"
+msgstr "Cargando descuentos…"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "Loading projects…"
+msgstr "Cargando proyectos…"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "Loading sales…"
+msgstr "Cargando ventas…"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "Loading subscriptions…"
+msgstr "Cargando suscripciones…"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Log hours"
+msgstr "Registrar horas"
+
+#: frontend/src/components/ventas/recurrentes/ProyectoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Margin"
+msgstr "Margen"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Margin {0}"
+msgstr "Margen {0}"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Message"
+msgstr "Mensaje"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Name"
+msgstr "Nombre"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "New discount"
+msgstr "Nuevo descuento"
+
+#: frontend/src/components/ventas/recurrentes/NuevaSuscripcionSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "New subscription"
+msgstr "Nueva suscripción"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "Next 30 days"
+msgstr "Próximos 30 días"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Next invoice, {0}"
+msgstr "Próxima factura, {0}"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "No discount applies"
+msgstr "Sin descuento"
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "No discounts yet"
+msgstr "Aún no hay descuentos"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "No hours or invoices yet"
+msgstr "Sin horas ni facturas"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "No limit"
+msgstr "Sin límite"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "No movement"
+msgstr "Sin movimiento"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "No projects yet"
+msgstr "Aún no hay proyectos"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "No quotes or orders yet"
+msgstr "Aún no hay cotizaciones ni pedidos"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "No renewal date"
+msgstr "Sin fecha de renovación"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "No subscriptions yet"
+msgstr "Aún no hay suscripciones"
+
+#: frontend/src/components/ventas/recurrentes/VentaDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Not yet"
+msgstr "Pendiente"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "Nothing chosen yet"
+msgstr "Sin elegir"
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "Nothing here"
+msgstr "Nada por aquí"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Nothing to charge today"
+msgstr "Nada por cobrar hoy"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "Off"
+msgstr "Apagados"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "On"
+msgstr "Sobre"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "On track"
+msgstr "Va bien"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "On trial"
+msgstr "En prueba"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Only between two dates"
+msgstr "Solo entre dos fechas"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Only works out the difference"
+msgstr "Solo calcula la diferencia"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Open WhatsApp"
+msgstr "Abrir WhatsApp"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "Open projects"
+msgstr "Activos"
+
+#: frontend/src/components/ventas/recurrentes/ContratoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Open the contract"
+msgstr "Abrir el contrato"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Open the email"
+msgstr "Abrir el correo"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "Open the invoice"
+msgstr "Abrir la factura"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "Open the order"
+msgstr "Abrir el pedido"
+
+#: frontend/src/components/ventas/recurrentes/ProyectoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Open the project"
+msgstr "Abrir el proyecto"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "Open the quote"
+msgstr "Abrir la cotización"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "Ordered"
+msgstr "Pedido"
+
+#: frontend/src/components/ventas/recurrentes/VentaDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Ordered without a quote"
+msgstr "Pedido sin cotización"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "Over budget"
+msgstr "Excedidos"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Owe"
+msgstr "Deben"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Owes {0}, 1 day late"
+msgstr "Debe {0}, 1 día de atraso"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Owes {0}, due today"
+msgstr "Debe {0}, vence hoy"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Owes {0}, {1} days late"
+msgstr "Debe {0}, {1} días de atraso"
+
+#: frontend/src/components/ventas/recurrentes/ContratoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Pause charges"
+msgstr "Pausar cobros"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Paused"
+msgstr "En pausa"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Paused, nothing is charged"
+msgstr "En pausa, no se cobra"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Payment pending"
+msgstr "Pago pendiente"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Percent off"
+msgstr "Porcentaje de descuento"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Plan"
+msgstr "Plan"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Price list"
+msgstr "Lista de precios"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Price per cycle"
+msgstr "Precio por ciclo"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Price per hour"
+msgstr "Precio por hora"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Product"
+msgstr "Producto"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Project"
+msgstr "Proyecto"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "Projects"
+msgstr "Proyectos"
+
+#: frontend/src/components/ventas/recurrentes/ProyectoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Purchases"
+msgstr "Compras"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Remind of the payment"
+msgstr "Avisar del cobro"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Renews in {0} days"
+msgstr "Renueva en {0} días"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Renews today"
+msgstr "Renueva hoy"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "Renews tomorrow"
+msgstr "Renueva mañana"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "Resume charges"
+msgstr "Reanudar cobros"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "Sales"
+msgstr "Ventas"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "Sales in progress"
+msgstr "Ciclo de venta"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Save hours"
+msgstr "Guardar horas"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Save it turned off"
+msgstr "Guardar apagado"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Save, {0} to invoice"
+msgstr "Guardar, {0} por facturar"
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "Saving «{0}»…"
+msgstr "Guardando «{0}»…"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "Search customer or number"
+msgstr "Buscar cliente o folio"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "Search customer or plan"
+msgstr "Buscar cliente o plan"
+
+#: frontend/src/pages/Precios.vue
+msgctxt "Ventas recurrentes"
+msgid "Search discount, product or customer"
+msgstr "Buscar descuento, producto o cliente"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "Search project or customer"
+msgstr "Buscar proyecto o cliente"
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "See all"
+msgstr "Ver todas"
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "See older ones"
+msgstr "Ver anteriores"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "See the draft"
+msgstr "Ver borrador"
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "See {0} more"
+msgstr "Ver {0} más"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Set the percent"
+msgstr "Pon el porcentaje"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Subject"
+msgstr "Asunto"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "Subscription created"
+msgstr "Suscripción creada"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "Subscriptions"
+msgstr "Suscripciones"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "Subscriptions are not available here"
+msgstr "Aquí no hay suscripciones"
+
+#: frontend/src/components/ventas/recurrentes/NuevaSuscripcionSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Tap to change it"
+msgstr "Toca para cambiarlo"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "The customer’s own"
+msgstr "La del cliente"
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "The difference could not be worked out. Try again."
+msgstr "No se pudo calcular la diferencia. Vuelve a intentar."
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "The discount was not saved. Try again."
+msgstr "No se guardó el descuento. Vuelve a intentar."
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "The discounts did not load"
+msgstr "No cargaron los descuentos"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "The hours were not saved. Try again."
+msgstr "No se guardaron las horas. Vuelve a intentar."
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "The invoice was not drafted. Try again."
+msgstr "No se hizo el borrador. Vuelve a intentar."
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "The projects did not load"
+msgstr "No cargaron los proyectos"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "The reminder could not be written. Try again."
+msgstr "No se pudo escribir el aviso. Vuelve a intentar."
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "The sales did not load"
+msgstr "No cargaron las ventas"
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "The server did not answer."
+msgstr "El servidor no respondió."
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "The subscriptions did not load"
+msgstr "No cargaron las suscripciones"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "The whole sale"
+msgstr "Toda la venta"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "They owe you"
+msgstr "Te deben"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "This customer has no email. Copy the message."
+msgstr "Este cliente no tiene correo. Copia el mensaje."
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "This customer has no mobile number. Copy the message."
+msgstr "Este cliente no tiene celular. Copia el mensaje."
+
+#: frontend/src/components/ventas/recurrentes/CambioPlanSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "To charge today"
+msgstr "Por cobrar hoy"
+
+#: frontend/src/components/ventas/recurrentes/ciclo.js
+msgctxt "Ventas recurrentes"
+msgid "To collect"
+msgstr "Por cobrar"
+
+#: frontend/src/components/ventas/recurrentes/ciclo.js
+msgctxt "Ventas recurrentes"
+msgid "To confirm"
+msgstr "Por confirmar"
+
+#: frontend/src/components/ventas/recurrentes/ciclo.js
+msgctxt "Ventas recurrentes"
+msgid "To deliver"
+msgstr "Por entregar"
+
+#: frontend/src/components/ventas/recurrentes/ciclo.js
+msgctxt "Ventas recurrentes"
+msgid "To invoice"
+msgstr "Por facturar"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "To invoice, {0}"
+msgstr "Por facturar, {0}"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "To renew"
+msgstr "Por renovar"
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "Try again"
+msgstr "Reintentar"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Type a percent above 0, up to 95."
+msgstr "Escribe un porcentaje mayor que 0 y hasta 95."
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Type how many hours, above zero."
+msgstr "Escribe cuántas horas, más de cero."
+
+#: frontend/src/pages/VentasCiclo.vue
+msgctxt "Ventas recurrentes"
+msgid "Unfinished"
+msgstr "Con pendientes"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Until the day"
+msgstr "Hasta el día"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Up to how many"
+msgstr "Hasta cuántas"
+
+#: frontend/src/components/precios/PrecioRow.vue
+msgctxt "Ventas recurrentes"
+msgid "What do I charge for {0}?"
+msgstr "¿A cuánto dejo {0}?"
+
+#: frontend/src/components/precios/PrecioRow.vue
+msgctxt "Ventas recurrentes"
+msgid "What do I charge?"
+msgstr "¿A cuánto lo dejo?"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "What was done"
+msgstr "Qué se hizo"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "What you charge every month or every year to a customer goes here."
+msgstr "Aquí va lo que le cobras a un cliente cada mes o cada año."
+
+#: frontend/src/pages/Precios.vue
+msgctxt "Ventas recurrentes"
+msgid "With this customer’s list and discounts"
+msgstr "Con la lista y los descuentos del cliente"
+
+#: frontend/src/components/ventas/recurrentes/HorasSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Work"
+msgstr "Trabajo"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Working it out…"
+msgstr "Calculando…"
+
+#: frontend/src/components/ventas/recurrentes/ContratoDetalle.vue
+msgctxt "Ventas recurrentes"
+msgid "Yes, cancel it"
+msgstr "Sí, cancelarla"
+
+#: frontend/src/components/ventas/recurrentes/AvisoSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Your browser did not copy it. Select the message and copy it."
+msgstr "Tu navegador no lo copió. Selecciona el mensaje y cópialo."
+
+#: frontend/src/components/ventas/recurrentes/NuevaSuscripcionSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "Your shop has no plans yet: this is kept as a draft that charges nothing."
+msgstr "Tu tienda no tiene planes: esto queda como borrador y no cobra nada."
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "a month"
+msgstr "al mes"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "a year"
+msgstr "al año"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "each"
+msgstr "cada una"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "every 3 months"
+msgstr "cada 3 meses"
+
+#: frontend/src/components/ventas/recurrentes/suscripciones.js
+msgctxt "Ventas recurrentes"
+msgid "every 6 months"
+msgstr "cada 6 meses"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "from {0}"
+msgstr "desde el {0}"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "from {0} pieces"
+msgstr "desde {0} piezas"
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "margin"
+msgstr "margen"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "until {0}"
+msgstr "hasta el {0}"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "{0} and {1} more"
+msgstr "{0} y {1} más"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "{0} in total"
+msgstr "{0} en total"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "{0} is charged again"
+msgstr "{0} se cobra de nuevo"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "{0} is now on {1}"
+msgstr "{0} pasó a {1}"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "{0} is paused"
+msgstr "{0} quedó en pausa"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "{0} keeps its plan. Try again."
+msgstr "{0} sigue con su plan. Vuelve a intentar."
+
+#: frontend/src/pages/ProyectosRentabilidad.vue
+msgctxt "Ventas recurrentes"
+msgid "{0} logged on {1}"
+msgstr "{0} registradas en {1}"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "{0} of its budget spent"
+msgstr "{0} del presupuesto gastado"
+
+#: frontend/src/components/ventas/recurrentes/VentaPasos.vue
+msgctxt "Ventas recurrentes"
+msgid "{0} of {1} steps done"
+msgstr "{0} de {1} pasos listos"
+
+#: frontend/src/components/precios/SimuladorSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "{0} off with «{1}»"
+msgstr "{0} menos con «{1}»"
+
+#: frontend/src/components/precios/ReglaSheet.vue
+msgctxt "Ventas recurrentes"
+msgid "{0} off {1}"
+msgstr "{0} en {1}"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "{0} to invoice"
+msgstr "{0} por facturar"
+
+#: frontend/src/components/ventas/recurrentes/proyectos.js
+msgctxt "Ventas recurrentes"
+msgid "{0} to invoice, {1}"
+msgstr "{0} por facturar, {1}"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "{0} to {1}"
+msgstr "{0} al {1}"
+
+#: frontend/src/components/precios/reglas.js
+msgctxt "Ventas recurrentes"
+msgid "{0} to {1} pieces"
+msgstr "de {0} a {1} piezas"
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "{0}: nothing changed. Try again."
+msgstr "{0}: no cambió nada. Vuelve a intentar."
+
+#: frontend/src/pages/SuscripcionesVentas.vue
+msgctxt "Ventas recurrentes"
+msgid "{0}: subscription cancelled"
+msgstr "{0}: suscripción cancelada"
+
+#: frontend/src/components/precios/ReglasPrecio.vue
+msgctxt "Ventas recurrentes"
+msgid "«{0}» saved. Turn it on when you are ready."
+msgstr "«{0}» guardado. Enciéndelo cuando quieras."

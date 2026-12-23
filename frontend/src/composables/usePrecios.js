@@ -27,12 +27,18 @@ const API = 'doco.workspaces.precios'
 export const preciosApi = (method, args = {}) =>
   productosApi(`${API}.${method}`, args)
 
+export const RULES_VIEW = 'reglas'
 export const VIEWS = Object.freeze([
   { value: 'todos', label: 'Todos', hint: 'Todos los productos' },
   {
     value: 'costo',
     label: 'Costo cambió',
     hint: 'Compraste a otro costo desde que pusiste el precio',
+  },
+  {
+    value: 'bajo-costo',
+    label: 'Bajo costo',
+    hint: 'Se vende por menos de lo que costó la última compra',
   },
   {
     value: 'sin-precio',
@@ -43,6 +49,12 @@ export const VIEWS = Object.freeze([
     value: 'recientes',
     label: 'Cambiaron',
     hint: 'Precios cambiados en los últimos 7 días',
+  },
+  // The page's own: the rules that lower a price, not a list of products.
+  {
+    value: RULES_VIEW,
+    label: 'Descuentos',
+    hint: 'Reglas por cantidad o cliente',
   },
 ])
 export function viewLabel(value) {

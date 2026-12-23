@@ -12,7 +12,7 @@
       :back-label="`Volver a ${backName}`"
       :context="phoneContext"
       :title="phoneTitle"
-      :count="boot?.enabled ? total : undefined"
+      :count="boot?.enabled && !rulesShown ? total : undefined"
       :scopes="mode.kind === 'view' ? viewScopes : []"
       :scope="view"
       scope-title="Precios"
@@ -20,7 +20,7 @@
       searchable
       :search="search"
       :search-open="searchOpen"
-      search-label="Buscar producto, código o marca"
+      :search-label="searchLabel"
       :selecting="seleccion.active"
       :selected-count="seleccion.count"
       @back="onBarBack"
@@ -52,8 +52,20 @@
           <span :class="[action.icon, 'size-6']" aria-hidden="true" />
         </button>
       </template>
-      <template v-if="ready" #search-panel>
+      <template
+        v-if="ready && (!rulesShown || rulesCompanies.length > 1)"
+        #search-panel
+      >
+        <Field
+          v-if="rulesShown"
+          v-model="rulesCompany"
+          type="select"
+          :label="__('Company', null, 'Ventas recurrentes')"
+          :options="rulesCompanies"
+          data-regla-empresa
+        />
         <PreciosFiltros
+          v-else
           :lists="listNames"
           :list="activeList"
           :supplier="supplier"
@@ -127,8 +139,8 @@
             type="search"
             autocomplete="off"
             class="h-11 w-full rounded-full border-0 bg-surface-gray-2 pl-10 pr-10 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:ring-2 focus:ring-outline-gray-3"
-            placeholder="Buscar producto, código o marca"
-            aria-label="Buscar producto, código o marca"
+            :placeholder="searchLabel"
+            :aria-label="searchLabel"
             data-precios-buscar
           />
           <span
@@ -148,8 +160,17 @@
           @update:model-value="setView"
           @clear-filters="clearFilters"
         >
-          <template #filters>
+          <template v-if="!rulesShown || rulesCompanies.length > 1" #filters>
+            <Field
+              v-if="rulesShown"
+              v-model="rulesCompany"
+              type="select"
+              :label="__('Company', null, 'Ventas recurrentes')"
+              :options="rulesCompanies"
+              data-regla-empresa
+            />
             <PreciosFiltros
+              v-else
               :lists="listNames"
               :list="activeList"
               :supplier="supplier"
@@ -163,7 +184,14 @@
         </FilterChips>
       </div>
 
-      <div class="flex-1 space-y-3 px-4 pb-4 pt-2 sm:px-6">
+      <div v-if="rulesShown" class="max-w-3xl flex-1 px-4 pb-24 pt-2 sm:px-6">
+        <ReglasPrecio
+          :search="search"
+          :company="rulesCompany"
+          @companies="onRulesCompanies"
+        />
+      </div>
+      <div v-else class="flex-1 space-y-3 px-4 pb-4 pt-2 sm:px-6">
         <!-- Where these products come from, with the way to it. -->
         <section
           v-if="mode.kind !== 'view'"
@@ -379,6 +407,7 @@
             @keep="onKeep"
             @ack="onAck"
             @history="openHistory"
+            @quote="openSimulator"
             @select="(code) => seleccion.toggle(code)"
             @discard="discard"
           />
@@ -453,6 +482,12 @@
       @change="onFile"
     />
 
+    <SimuladorSheet
+      v-if="simulatorMounted"
+      v-model:open="simulatorOpen"
+      :row="simulatorRow"
+      :lists="listNames"
+    />
     <HistorySheet
       v-if="historyMounted"
       v-model:open="historyOpen"
@@ -507,7 +542,13 @@ import {
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'frappe-ui'
-import { AppBar, EmptyState, FilterChips, chipClass } from '@/components/ui'
+import {
+  AppBar,
+  EmptyState,
+  Field,
+  FilterChips,
+  chipClass,
+} from '@/components/ui'
 import AccionesMenu from '@/components/documentos/AccionesMenu.vue'
 import PrecioRow from '@/components/precios/PrecioRow.vue'
 import PreciosFiltros from '@/components/precios/PreciosFiltros.vue'
@@ -526,6 +567,7 @@ import {
   safeReturn,
 } from '@/composables/useProductos'
 import {
+  RULES_VIEW,
   VIEWS,
   draftKey,
   importDrafts,
@@ -544,6 +586,12 @@ import {
 import { priceListLabel } from '@/utils/priceList'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
+const ReglasPrecio = defineAsyncComponent(
+  () => import('@/components/precios/ReglasPrecio.vue'),
+)
+const SimuladorSheet = defineAsyncComponent(
+  () => import('@/components/precios/SimuladorSheet.vue'),
+)
 const HistorySheet = defineAsyncComponent(
   () => import('@/components/precios/HistorySheet.vue'),
 )
@@ -683,7 +731,26 @@ const group = ref('')
 const alsoLists = ref([])
 
 const shownViews = computed(() =>
-  VIEWS.filter((entry) => (boot.value?.views || []).includes(entry.value)),
+  VIEWS.filter(
+    (entry) =>
+      entry.value === RULES_VIEW ||
+      (boot.value?.views || []).includes(entry.value),
+  ),
+)
+const rulesShown = computed(
+  () => mode.value.kind === 'view' && view.value === RULES_VIEW,
+)
+// The rules are per company: the shop with several picks it in the filters.
+const rulesCompany = ref('')
+const rulesCompanies = ref([])
+function onRulesCompanies({ list, company }) {
+  rulesCompanies.value = list
+  rulesCompany.value = company
+}
+const searchLabel = computed(() =>
+  rulesShown.value
+    ? __('Search discount, product or customer', null, 'Ventas recurrentes')
+    : 'Buscar producto, código o marca',
 )
 const viewChips = computed(() =>
   shownViews.value.map((entry) => ({
@@ -893,6 +960,7 @@ function scopeArgs() {
 // `quiet` (a live refresh): no spinner, and a failed read keeps the rows.
 async function load({ append = false, quiet = false } = {}) {
   const mine = ++ticket
+  if (rulesShown.value) return void (loading.value = false)
   loading.value = !quiet
   if (!quiet) loadProblem.value = ''
   const from = writes.readFrom()
@@ -1010,6 +1078,10 @@ const emptyText = computed(() => {
       title: 'Todo tiene precio',
       message:
         'Lo que tienes en existencia o compraste ya tiene precio en esta lista.',
+    },
+    'bajo-costo': {
+      title: 'Nada se vende bajo costo',
+      message: 'Se compara con lo que costó la última compra.',
     },
     recientes: {
       title: 'Nadie cambió precios esta semana',
@@ -1249,60 +1321,84 @@ const canWrite = computed(() => Boolean(boot.value?.can_write))
 const pageReason = computed(() =>
   canWrite.value ? '' : plain(boot.value?.write_reason),
 )
-const actionGroups = computed(() => [
-  {
-    key: 'precios',
-    title: 'Precios',
+const actionGroups = computed(() =>
+  rulesShown.value
+    ? [quoteGroup()]
+    : [
+        quoteGroup(),
+        {
+          key: 'precios',
+          title: 'Precios',
+          items: [
+            {
+              key: 'ajustar',
+              label: 'Ajustar precios',
+              icon: 'lucide-percent',
+              hint: seleccion.count
+                ? 'A los productos elegidos'
+                : 'A los productos que ves, con una regla',
+              reason: 'Necesitas permiso de precios',
+              allowed: canWrite.value && shownRows.value.length > 0,
+            },
+            {
+              key: 'siguen-igual',
+              label: 'Todos siguen igual',
+              icon: 'lucide-check',
+              hint: 'Confirma el precio de los que ves',
+              reason: 'Necesitas permiso de precios',
+              allowed: canWrite.value && shownRows.value.length > 0,
+            },
+            {
+              key: 'seleccionar',
+              label: 'Seleccionar varios',
+              icon: 'lucide-square-check-big',
+              hint: 'Para ajustarlos o confirmarlos juntos',
+              allowed: shownRows.value.length > 0,
+            },
+          ],
+        },
+        {
+          key: 'archivo',
+          title: 'Hoja de cálculo',
+          items: [
+            {
+              key: 'exportar',
+              label: exporting.value ? 'Exportando…' : 'Exportar CSV',
+              icon: 'lucide-download',
+              hint: 'Los productos de esta vista con su costo y precios',
+              allowed: !exporting.value,
+            },
+            {
+              key: 'importar',
+              label: 'Importar CSV',
+              icon: 'lucide-upload',
+              hint: 'Columnas «codigo» y una por lista; los revisas antes de guardar',
+              reason: 'Necesitas permiso de precios',
+              allowed: canWrite.value,
+            },
+          ],
+        },
+      ],
+)
+function quoteGroup() {
+  return {
+    key: 'cotizar',
+    title: '',
     items: [
       {
-        key: 'ajustar',
-        label: 'Ajustar precios',
-        icon: 'lucide-percent',
-        hint: seleccion.count
-          ? 'A los productos elegidos'
-          : 'A los productos que ves, con una regla',
-        reason: 'Necesitas permiso de precios',
-        allowed: canWrite.value && shownRows.value.length > 0,
-      },
-      {
-        key: 'siguen-igual',
-        label: 'Todos siguen igual',
-        icon: 'lucide-check',
-        hint: 'Confirma el precio de los que ves',
-        reason: 'Necesitas permiso de precios',
-        allowed: canWrite.value && shownRows.value.length > 0,
-      },
-      {
-        key: 'seleccionar',
-        label: 'Seleccionar varios',
-        icon: 'lucide-square-check-big',
-        hint: 'Para ajustarlos o confirmarlos juntos',
-        allowed: shownRows.value.length > 0,
+        key: 'cotizar',
+        label: __('What do I charge?', null, 'Ventas recurrentes'),
+        icon: 'lucide-calculator',
+        hint: __(
+          'With this customer’s list and discounts',
+          null,
+          'Ventas recurrentes',
+        ),
+        allowed: true,
       },
     ],
-  },
-  {
-    key: 'archivo',
-    title: 'Hoja de cálculo',
-    items: [
-      {
-        key: 'exportar',
-        label: exporting.value ? 'Exportando…' : 'Exportar CSV',
-        icon: 'lucide-download',
-        hint: 'Los productos de esta vista con su costo y precios',
-        allowed: !exporting.value,
-      },
-      {
-        key: 'importar',
-        label: 'Importar CSV',
-        icon: 'lucide-upload',
-        hint: 'Columnas «codigo» y una por lista; los revisas antes de guardar',
-        reason: 'Necesitas permiso de precios',
-        allowed: canWrite.value,
-      },
-    ],
-  },
-])
+  }
+}
 const selectionActions = computed(() =>
   [
     canWrite.value && {
@@ -1319,7 +1415,8 @@ const selectionActions = computed(() =>
   ].filter(Boolean),
 )
 function onAction({ key }) {
-  if (key === 'ajustar') openBulk()
+  if (key === 'cotizar') openSimulator(null)
+  else if (key === 'ajustar') openBulk()
   else if (key === 'siguen-igual')
     keepRows(seleccion.count ? selectedRows.value : shownRows.value)
   else if (key === 'seleccionar') seleccion.start()
@@ -1447,6 +1544,15 @@ async function onFile(event) {
   } finally {
     loading.value = false
   }
+}
+
+const simulatorOpen = ref(false)
+const simulatorMounted = ref(false)
+const simulatorRow = ref(null)
+function openSimulator(row) {
+  simulatorRow.value = row
+  simulatorMounted.value = true
+  simulatorOpen.value = true
 }
 
 const historyOpen = ref(false)
@@ -1695,7 +1801,10 @@ async function start() {
   }
   const from = startFrom(route.query)
   const views = boot.value.views || []
-  view.value = views.includes(from.view) ? from.view : views[0] || 'todos'
+  view.value =
+    from.view === RULES_VIEW || views.includes(from.view)
+      ? from.view
+      : views[0] || 'todos'
   mode.value =
     from.kind === 'source'
       ? { kind: 'source', doctype: from.doctype, name: from.name }
