@@ -47,6 +47,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change (team):** who is missing first, each person in the words and states of Equipo › persona, which their name opens. A day off, a leave or no shift is not an absence, and nobody can mark «now» from another day's board.
 - **Change (shifts, hours, expenses):** each has its own address and opens from the title. The week is seven cells per person that take a shift on the tap; the period's hours read as sentences, with their rules in a sheet; an expense is one sheet. Nothing scrolls sideways.
 - **Change (`/empezar`):** two steps, each on one screen; the button says what is missing; what was typed survives a call or a reload; a tax id that could not be checked does not stop the owner. The end lists what is still missing.
+- **Fix (assistant):** its working clock could start at «-1 s» when its first tick was older than its start; the test of it failed at random on a loaded host and stopped a landing.
 - **Tests:** `asistencia`, `empezar`, on the real kit.
 - **Lands with** doco, same lane.
 

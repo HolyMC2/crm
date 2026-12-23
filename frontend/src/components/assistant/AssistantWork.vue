@@ -226,7 +226,7 @@ const elapsed = computed(() => {
   const last = events[events.length - 1]
   return last
     ? last.elapsed + Math.max(0, now.value - last.received)
-    : now.value - mountedAt
+    : Math.max(0, now.value - mountedAt)
 })
 
 function stepsWord(count) {

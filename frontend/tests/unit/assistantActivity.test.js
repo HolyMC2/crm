@@ -247,6 +247,20 @@ describe('assistantActivity', () => {
   })
 
   describe('the conversation shows the work', () => {
+    it('starts at 0 s when its tick is older than its start', async () => {
+      let at = Date.now()
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => (at += 5))
+      assistant.loaded = true
+      assistant.thinking = true
+      const { el, app } = mount(AssistantLog, {})
+      await nextTick()
+      const line = el.querySelector('[data-testid="assistant-thinking"]')
+      const said = line.textContent
+      clock.mockRestore()
+      app.unmount()
+      expect(said).toContain('…0 s')
+    })
+
     it('thinks in made-up words, then unfolds the real steps on a tap', async () => {
       assistant.loaded = true
       assistant.thinking = true
