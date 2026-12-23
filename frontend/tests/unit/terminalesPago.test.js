@@ -12,7 +12,7 @@ import {
 import TerminalesPago from '@/pages/TerminalesPago.vue'
 import { scan, scanClaim, settleScan } from '@/components/escaneo/scanDoor'
 import { helpSheet } from '@/components/shell/helpDoor'
-import { suggestedName } from '@/components/negocio/terminales'
+import { readersAnswer, suggestedName } from '@/components/negocio/terminales'
 
 const { call } = vi.hoisted(() => ({ call: vi.fn() }))
 vi.mock('frappe-ui', () => ({
@@ -161,7 +161,7 @@ describe('Terminales de pago', () => {
     await open({
       [READ]: shop([reader('T1', { account_enabled: false })]),
     })
-    expect(answerText()).toContain('an account is missing')
+    expect(answerText()).toBe('Your terminal needs its account')
     expect(q('[data-terminal-probar="T1"]')).toBeNull()
     await click(q('[data-terminal-cuenta="T1"] button'))
     expect(helpSheet.open).toBe(true)
@@ -235,6 +235,20 @@ describe('Terminales de pago', () => {
     expect(pane).toContain('ask them, or the owner')
     expect(pane).not.toContain('Manager')
     expect(q('[data-terminales-abrir-emparejar]')).toBeNull()
+  })
+
+  it('counts the readers left to test, and just asks for the test of a lone one', () => {
+    const untested = (name) => reader(name, { status_code: 'unknown' })
+    expect(readersAnswer([untested('A')]).title).toBe(
+      'Test your terminal before you charge',
+    )
+    expect(readersAnswer([reader('A'), untested('B')]).title).toBe(
+      '1 of 2 terminals ready: test the rest',
+    )
+    // one that is off is not waited for
+    expect(
+      readersAnswer([reader('A'), reader('B', { enabled: false })]).title,
+    ).toBe('Your terminal is ready to charge')
   })
 
   it('names a second reader of the same register apart from the first', () => {

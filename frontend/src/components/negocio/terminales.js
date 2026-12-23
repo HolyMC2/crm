@@ -78,19 +78,25 @@ export function readersAnswer(terms) {
   if (missing)
     return {
       tone: 'warning',
-      title: __(
-        '{0} of {1} terminals ready: an account is missing',
-        [ready, live.length],
-        'Conexiones',
-      ),
+      title:
+        live.length === 1
+          ? __('Your terminal needs its account', null, 'Conexiones')
+          : __(
+              '{0} of {1} terminals ready: an account is missing',
+              [ready, live.length],
+              'Conexiones',
+            ),
     }
   return {
     tone: 'neutral',
-    title: __(
-      '{0} of {1} terminals ready: test the rest',
-      [ready, live.length],
-      'Conexiones',
-    ),
+    title:
+      live.length === 1
+        ? __('Test your terminal before you charge', null, 'Conexiones')
+        : __(
+            '{0} of {1} terminals ready: test the rest',
+            [ready, live.length],
+            'Conexiones',
+          ),
   }
 }
 

@@ -65557,351 +65557,6 @@ msgstr "Plan de Muelle por vencer"
 msgid "Ask the owner or whoever manages the shop."
 msgstr "Pídele acceso al dueño o a quien administra el negocio."
 
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "What the shop does"
-msgstr "A qué se dedica"
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "Reading what your shop does…"
-msgstr "Leyendo a qué se dedica tu negocio…"
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "The owner or an administrator changes this: ask them."
-msgstr "Lo cambia el dueño o un administrador: pídeselo."
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "On"
-msgstr "Encendido"
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "These need their app first"
-msgstr "Estos necesitan su aplicación primero"
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "See the app"
-msgstr "Ver la aplicación"
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "Say what your shop does"
-msgstr "Di a qué se dedica tu negocio"
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "Nobody has said what the shop does"
-msgstr "Nadie ha dicho a qué se dedica el negocio"
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "Your shop does {0} things"
-msgstr "Tu negocio hace {0} cosas"
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "Your shop: {0} and {1}"
-msgstr "Tu negocio: {0} y {1}"
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "Your shop: {0}"
-msgstr "Tu negocio: {0}"
-
-#: frontend/src/pages/PerfilesGiro.vue
-msgctxt "Conexiones"
-msgid "{0} could not be changed. Try again."
-msgstr "No pudimos cambiar {0}. Inténtalo de nuevo."
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "Reading your connections…"
-msgstr "Leyendo tus conexiones…"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "Connect your assistant"
-msgstr "Conecta tu asistente"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "It sees what your account sees, at no extra cost"
-msgstr "Ve lo mismo que tu cuenta, sin costo extra"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "It sees what your account sees"
-msgstr "Ve lo mismo que tu cuenta"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "Paste this address in it"
-msgstr "Pega esta dirección en él"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "Copied"
-msgstr "Copiada"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "Copy the address"
-msgstr "Copiar la dirección"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "Notices to other systems"
-msgstr "Avisos a otros sistemas (webhooks)"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "It can look up"
-msgstr "Puede consultar"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "It can only propose"
-msgstr "Solo puede proponer"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "Nothing is confirmed, paid or stamped without you"
-msgstr "Nada se confirma, se paga ni se timbra sin ti"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "When something happens in your shop"
-msgstr "Cuando algo pasa en tu negocio"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "1 system is told"
-msgstr "1 sistema recibe avisos"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "{0} systems are told"
-msgstr "{0} sistemas reciben avisos"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "No system is told yet"
-msgstr "Todavía ninguno recibe avisos"
-
-#: frontend/src/pages/IntegracionesApi.vue
-msgctxt "Conexiones"
-msgid "Your browser did not let us copy: select the address and copy it."
-msgstr "Tu navegador no nos dejó copiar: selecciona la dirección y cópiala."
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "My bank’s terminal"
-msgstr "La terminal de mi banco"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "Off"
-msgstr "Apagada"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "Ready"
-msgstr "Lista"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "Account missing"
-msgstr "Falta la cuenta"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "Charging"
-msgstr "Cobrando"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "No answer"
-msgstr "No responde"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "Not tested"
-msgstr "Sin probar"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "Your terminals are off"
-msgstr "Tus terminales están apagadas"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "Your terminal is ready to charge"
-msgstr "Tu terminal está lista para cobrar"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "Your {0} terminals are ready to charge"
-msgstr "Tus {0} terminales están listas para cobrar"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "One terminal does not answer"
-msgstr "Una terminal no responde"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "{0} terminals do not answer"
-msgstr "{0} terminales no responden"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "{0} of {1} terminals ready: an account is missing"
-msgstr "{0} de {1} terminales listas: falta conectar una cuenta"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "{0} of {1} terminals ready: test the rest"
-msgstr "{0} de {1} terminales listas: prueba las demás"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "serial {0}"
-msgstr "serie {0}"
-
-#: frontend/src/components/negocio/terminales.js
-msgctxt "Conexiones"
-msgid "{0} at {1}"
-msgstr "{0} en {1}"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Pair {0}"
-msgstr "Emparejar {0}"
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "Pair a terminal"
-msgstr "Emparejar terminal"
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "Which one do you have?"
-msgstr "¿Cuál tienes?"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Serial number, on its back"
-msgstr "Número de serie, está atrás"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Scan its serial"
-msgstr "Escanear su serie"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Use it at another register too"
-msgstr "Usarla también en otra caja"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Register"
-msgstr "Caja"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Name at the register"
-msgstr "Nombre en caja"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Its sales are recorded as"
-msgstr "Sus ventas se registran como"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Save changes"
-msgstr "Guardar cambios"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Pair"
-msgstr "Emparejar"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "No other"
-msgstr "Ninguna otra"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Not yet"
-msgstr "Todavía no"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Decide later"
-msgstr "Decidir después"
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "Write the serial number of the terminal."
-msgstr "Escribe el número de serie de la terminal."
-
-#: frontend/src/components/negocio/TerminalSheet.vue
-msgctxt "Conexiones"
-msgid "It could not be saved. Try again."
-msgstr "No pudimos guardarla. Inténtalo de nuevo."
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "Looking for your terminals…"
-msgstr "Buscando tus terminales…"
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "You charge on it and type its approval at the register"
-msgstr "Cobras en ella y escribes su autorización en la caja"
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "The register sends it the amount"
-msgstr "La caja le manda el monto"
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "Test"
-msgstr "Probar"
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "Your {0} account is not connected to Muelle yet: we connect it with you."
-msgstr "Tu cuenta de {0} todavía no está conectada a Muelle: la conectamos contigo."
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "Ask for help"
-msgstr "Pedir ayuda"
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "Which terminal do you have?"
-msgstr "¿Qué terminal tienes?"
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "Terminals are paired by an administrator or whoever manages the registers: ask them, or the owner."
-msgstr "Las terminales las empareja un administrador o quien maneja las cajas: pídeselo, o al dueño."
-
-#: frontend/src/pages/TerminalesPago.vue
-msgctxt "Conexiones"
-msgid "It could not be tested. Try again."
-msgstr "No pudimos probarla. Inténtalo de nuevo."
-
 #: frontend/src/components/bancos/planeacion/lectura.js
 msgctxt "Planeación"
 msgid "Check your connection and try again."
@@ -69613,3 +69268,368 @@ msgstr "Guardado como borrador: avisa cuando contabilidad lo apruebe"
 #: frontend/src/utils/readFailure.js
 msgid "Your role does not open this page"
 msgstr "Tu puesto no abre esta página"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "What the shop does"
+msgstr "A qué se dedica"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "Reading what your shop does…"
+msgstr "Leyendo a qué se dedica tu negocio…"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "The owner or an administrator changes this: ask them."
+msgstr "Lo cambia el dueño o un administrador: pídeselo."
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "On"
+msgstr "Encendido"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "These need their app first"
+msgstr "Estos necesitan su aplicación primero"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "See the app"
+msgstr "Ver la aplicación"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "Say what your shop does"
+msgstr "Di a qué se dedica tu negocio"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "Nobody has said what the shop does"
+msgstr "Nadie ha dicho a qué se dedica el negocio"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "Your shop does {0} things"
+msgstr "Tu negocio hace {0} cosas"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "Your shop: {0} and {1}"
+msgstr "Tu negocio: {0} y {1}"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "Your shop: {0}"
+msgstr "Tu negocio: {0}"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "{0} could not be changed. Try again."
+msgstr "No pudimos cambiar {0}. Inténtalo de nuevo."
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "Reading your connections…"
+msgstr "Leyendo tus conexiones…"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "Connect your assistant"
+msgstr "Conecta tu asistente"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "It sees what your account sees, at no extra cost"
+msgstr "Ve lo mismo que tu cuenta, sin costo extra"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "It sees what your account sees"
+msgstr "Ve lo mismo que tu cuenta"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "Paste this address in it"
+msgstr "Pega esta dirección en él"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "Copied"
+msgstr "Copiada"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "Copy the address"
+msgstr "Copiar la dirección"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "Notices to other systems"
+msgstr "Avisos a otros sistemas (webhooks)"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "It can look up"
+msgstr "Puede consultar"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "It can only propose"
+msgstr "Solo puede proponer"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "Nothing is confirmed, paid or stamped without you"
+msgstr "Nada se confirma, se paga ni se timbra sin ti"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "When something happens in your shop"
+msgstr "Cuando algo pasa en tu negocio"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "1 system is told"
+msgstr "1 sistema recibe avisos"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "{0} systems are told"
+msgstr "{0} sistemas reciben avisos"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "No system is told yet"
+msgstr "Todavía ninguno recibe avisos"
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "Your browser did not let us copy: select the address and copy it."
+msgstr "Tu navegador no nos dejó copiar: selecciona la dirección y cópiala."
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "My bank’s terminal"
+msgstr "La terminal de mi banco"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "Off"
+msgstr "Apagada"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "Ready"
+msgstr "Lista"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "Account missing"
+msgstr "Falta la cuenta"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "Charging"
+msgstr "Cobrando"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "No answer"
+msgstr "No responde"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "Not tested"
+msgstr "Sin probar"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "Your terminals are off"
+msgstr "Tus terminales están apagadas"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "Your terminal is ready to charge"
+msgstr "Tu terminal está lista para cobrar"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "Your {0} terminals are ready to charge"
+msgstr "Tus {0} terminales están listas para cobrar"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "One terminal does not answer"
+msgstr "Una terminal no responde"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "{0} terminals do not answer"
+msgstr "{0} terminales no responden"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "{0} of {1} terminals ready: an account is missing"
+msgstr "{0} de {1} terminales listas: falta conectar una cuenta"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "{0} of {1} terminals ready: test the rest"
+msgstr "{0} de {1} terminales listas: prueba las demás"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "serial {0}"
+msgstr "serie {0}"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "{0} at {1}"
+msgstr "{0} en {1}"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Pair {0}"
+msgstr "Emparejar {0}"
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Pair a terminal"
+msgstr "Emparejar terminal"
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Which one do you have?"
+msgstr "¿Cuál tienes?"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Serial number, on its back"
+msgstr "Número de serie, está atrás"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Scan its serial"
+msgstr "Escanear su serie"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Use it at another register too"
+msgstr "Usarla también en otra caja"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Register"
+msgstr "Caja"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Name at the register"
+msgstr "Nombre en caja"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Its sales are recorded as"
+msgstr "Sus ventas se registran como"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Save changes"
+msgstr "Guardar cambios"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Pair"
+msgstr "Emparejar"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "No other"
+msgstr "Ninguna otra"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Not yet"
+msgstr "Todavía no"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Decide later"
+msgstr "Decidir después"
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "Write the serial number of the terminal."
+msgstr "Escribe el número de serie de la terminal."
+
+#: frontend/src/components/negocio/TerminalSheet.vue
+msgctxt "Conexiones"
+msgid "It could not be saved. Try again."
+msgstr "No pudimos guardarla. Inténtalo de nuevo."
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Looking for your terminals…"
+msgstr "Buscando tus terminales…"
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "You charge on it and type its approval at the register"
+msgstr "Cobras en ella y escribes su autorización en la caja"
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "The register sends it the amount"
+msgstr "La caja le manda el monto"
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Test"
+msgstr "Probar"
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Your {0} account is not connected to Muelle yet: we connect it with you."
+msgstr "Tu cuenta de {0} todavía no está conectada a Muelle: la conectamos contigo."
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Ask for help"
+msgstr "Pedir ayuda"
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Which terminal do you have?"
+msgstr "¿Qué terminal tienes?"
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "Terminals are paired by an administrator or whoever manages the registers: ask them, or the owner."
+msgstr "Las terminales las empareja un administrador o quien maneja las cajas: pídeselo, o al dueño."
+
+#: frontend/src/pages/TerminalesPago.vue
+msgctxt "Conexiones"
+msgid "It could not be tested. Try again."
+msgstr "No pudimos probarla. Inténtalo de nuevo."
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "Your terminal needs its account"
+msgstr "A tu terminal le falta su cuenta"
+
+#: frontend/src/components/negocio/terminales.js
+msgctxt "Conexiones"
+msgid "Test your terminal before you charge"
+msgstr "Prueba tu terminal antes de cobrar"
+
+#: frontend/src/pages/PerfilesGiro.vue
+msgctxt "Conexiones"
+msgid "The owner or an administrator opens it: ask them for access."
+msgstr "La abre el dueño o un administrador: pídele acceso."
+
+#: frontend/src/pages/IntegracionesApi.vue
+msgctxt "Conexiones"
+msgid "The owner or an administrator connects other systems: ask them."
+msgstr "El dueño o un administrador conecta otros sistemas: pídeselo."

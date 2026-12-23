@@ -185,7 +185,7 @@ describe('Módulos por giro', () => {
     page.unmount()
     await open({ [READ]: refusal('Tu cuenta no tiene acceso.') })
     expect(text(q('[data-pane-state="denied"]'))).toContain(
-      'Tu cuenta no tiene acceso.',
+      'ask them for access',
     )
     expect(() => button('Retry')).toThrow()
   })

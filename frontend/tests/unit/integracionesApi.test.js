@@ -87,7 +87,7 @@ describe('Integraciones', () => {
   it('tells a role that may not enter whom to ask, and shows nothing else', async () => {
     await open({ [READ]: refusal('Solo el dueño o administrador.') })
     expect(text(q('[data-pane-state="denied"]'))).toContain(
-      'Solo el dueño o administrador.',
+      'The owner or an administrator',
     )
     expect(q('[data-integraciones-webhooks]')).toBeNull()
     expect(q('[data-copiar-mcp]')).toBeNull()

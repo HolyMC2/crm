@@ -221,7 +221,13 @@ async function load() {
   try {
     data.value = await call('doco.workspaces.tenant_mcp.listar_integraciones')
   } catch (error) {
-    failure.value = readFailure(error)
+    failure.value = readFailure(error, {
+      ask: __(
+        'The owner or an administrator connects other systems: ask them.',
+        null,
+        'Conexiones',
+      ),
+    })
   }
 }
 onMounted(load)

@@ -261,7 +261,13 @@ async function load() {
   try {
     page.value = await call(`${API}listar_perfiles_giro`)
   } catch (error) {
-    failure.value = readFailure(error)
+    failure.value = readFailure(error, {
+      ask: __(
+        'The owner or an administrator opens it: ask them for access.',
+        null,
+        'Conexiones',
+      ),
+    })
   }
 }
 
