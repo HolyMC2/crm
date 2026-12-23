@@ -49,17 +49,12 @@
         :label="__('What it cost', null, 'Planeación')"
         data-testid="input-asset-amount"
       />
-      <div>
-        <p class="mb-0.5 text-xs font-medium text-ink-gray-6">
-          {{ __('Bought and in use since', null, 'Planeación') }}
-        </p>
-        <DateField
-          v-model="form.bought"
-          required
-          :label="__('Bought and in use since', null, 'Planeación')"
-          data-testid="input-asset-purchase-date"
-        />
-      </div>
+      <Fecha
+        v-model="form.bought"
+        required
+        :label="__('Bought and in use since', null, 'Planeación')"
+        data-testid="input-asset-purchase-date"
+      />
       <Field
         v-if="places.length > 1"
         v-model="form.place"
@@ -77,16 +72,11 @@
         testid="asset-life"
       />
       <template v-if="form.life === 0">
-        <div>
-          <p class="mb-0.5 text-xs font-medium text-ink-gray-6">
-            {{ __('In use since', null, 'Planeación') }}
-          </p>
-          <DateField
-            v-model="form.used"
-            :label="__('In use since', null, 'Planeación')"
-            data-testid="input-asset-use-date"
-          />
-        </div>
+        <Fecha
+          v-model="form.used"
+          :label="__('In use since', null, 'Planeación')"
+          data-testid="input-asset-use-date"
+        />
         <div class="grid grid-cols-2 gap-3">
           <Field
             v-model="form.times"
@@ -150,14 +140,9 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import {
-  BottomSheet,
-  Button,
-  ChipGroup,
-  DateField,
-  Field,
-} from '@/components/ui'
+import { BottomSheet, Button, ChipGroup, Field } from '@/components/ui'
 import { newRequestId } from '@/composables/useTapWrites'
+import Fecha from './Fecha.vue'
 import { LIVES, METHODS, amountOf } from './activos'
 import { planApi, whole, why } from './lectura'
 

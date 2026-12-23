@@ -82,30 +82,20 @@
         >
           <template #filters>
             <div class="space-y-4 pb-2">
-              <div>
-                <p class="mb-0.5 text-xs font-medium text-ink-gray-6">
-                  {{ __('From', null, 'Planeación') }}
-                </p>
-                <DateField
-                  :model-value="data.from_date"
-                  required
-                  :label="__('From', null, 'Planeación')"
-                  data-testid="filter-from-date"
-                  @update:model-value="pickDate('from', $event)"
-                />
-              </div>
-              <div>
-                <p class="mb-0.5 text-xs font-medium text-ink-gray-6">
-                  {{ __('To', null, 'Planeación') }}
-                </p>
-                <DateField
-                  :model-value="data.to_date"
-                  required
-                  :label="__('To', null, 'Planeación')"
-                  data-testid="filter-to-date"
-                  @update:model-value="pickDate('to', $event)"
-                />
-              </div>
+              <Fecha
+                :model-value="data.from_date"
+                required
+                :label="__('From', null, 'Planeación')"
+                data-testid="filter-from-date"
+                @update:model-value="pickDate('from', $event)"
+              />
+              <Fecha
+                :model-value="data.to_date"
+                required
+                :label="__('To', null, 'Planeación')"
+                data-testid="filter-to-date"
+                @update:model-value="pickDate('to', $event)"
+              />
               <ChipGroup
                 v-if="all.length > 1"
                 :model-value="chosen"
@@ -267,12 +257,12 @@ import {
   AppBar,
   Button,
   ChipGroup,
-  DateField,
   EmptyState,
   FilterChips,
   Segmented,
   Switch,
 } from '@/components/ui'
+import Fecha from '@/components/bancos/planeacion/Fecha.vue'
 import ComparaGrupo from '@/components/bancos/planeacion/ComparaGrupo.vue'
 import {
   balanceSections,

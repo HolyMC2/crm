@@ -70,7 +70,7 @@
             :label="__('Sale price, 0 to write it off', null, 'Planeación')"
             data-testid="disposal-sale-amount"
           />
-          <DateField
+          <Fecha
             v-model="when"
             required
             :label="__('Date', null, 'Planeación')"
@@ -177,13 +177,13 @@ import { call } from 'frappe-ui'
 import {
   BottomSheet,
   Button,
-  DateField,
   EmptyState,
   Field,
   Segmented,
 } from '@/components/ui'
 import { money } from '@/components/bancos/bancos'
 import BarraUso from './BarraUso.vue'
+import Fecha from './Fecha.vue'
 import CalendarioTabla from './CalendarioTabla.vue'
 import Cifra from './Cifra.vue'
 import TrasladosLista from './TrasladosLista.vue'

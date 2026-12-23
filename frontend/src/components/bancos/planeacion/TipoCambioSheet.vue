@@ -39,17 +39,12 @@
         data-autofocus
         data-testid="input-rate-value"
       />
-      <div>
-        <p class="mb-0.5 text-xs font-medium text-ink-gray-6">
-          {{ __('Since', null, 'Planeación') }}
-        </p>
-        <DateField
-          v-model="since"
-          required
-          :label="__('Since', null, 'Planeación')"
-          data-testid="input-rate-date"
-        />
-      </div>
+      <Fecha
+        v-model="since"
+        required
+        :label="__('Since', null, 'Planeación')"
+        data-testid="input-rate-date"
+      />
       <p
         v-if="effect"
         class="num text-base text-[var(--muelle-on-surface-variant)]"
@@ -73,8 +68,9 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { BottomSheet, Button, DateField, Field } from '@/components/ui'
+import { BottomSheet, Button, Field } from '@/components/ui'
 import { money } from '@/components/bancos/bancos'
+import Fecha from './Fecha.vue'
 import { amountOf } from './activos'
 import { whole } from './lectura'
 

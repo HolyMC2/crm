@@ -7,17 +7,12 @@
     layer="bancos-revaluar"
   >
     <div class="space-y-3 pb-2">
-      <div>
-        <p class="mb-0.5 text-xs font-medium text-ink-gray-6">
-          {{ __('Date', null, 'Planeación') }}
-        </p>
-        <DateField
-          v-model="when"
-          required
-          :label="__('Date', null, 'Planeación')"
-          data-testid="input-reval-date"
-        />
-      </div>
+      <Fecha
+        v-model="when"
+        required
+        :label="__('Date', null, 'Planeación')"
+        data-testid="input-reval-date"
+      />
       <ul class="num text-base" data-testid="reval-preview">
         <li
           v-for="row in rows"
@@ -75,9 +70,10 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { BottomSheet, Button, DateField } from '@/components/ui'
+import { BottomSheet, Button } from '@/components/ui'
 import { newRequestId } from '@/composables/useTapWrites'
 import { signedMoney } from '@/components/bancos/bancos'
+import Fecha from './Fecha.vue'
 import { changedRows } from './monedas'
 import { planApi, why } from './lectura'
 

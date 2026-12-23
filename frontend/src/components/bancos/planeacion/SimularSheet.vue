@@ -46,7 +46,7 @@
           data-testid="schedule-method"
         />
       </div>
-      <DateField
+      <Fecha
         v-model="form.since"
         :label="__('In use since', null, 'Planeación')"
         data-testid="schedule-start-date"
@@ -89,8 +89,9 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { BottomSheet, Button, DateField, Field } from '@/components/ui'
+import { BottomSheet, Button, Field } from '@/components/ui'
 import { money } from '@/components/bancos/bancos'
+import Fecha from './Fecha.vue'
 import CalendarioTabla from './CalendarioTabla.vue'
 import Cifra from './Cifra.vue'
 import { amountOf } from './activos'

@@ -8,17 +8,12 @@
     layer="bancos-depreciar"
   >
     <div class="space-y-3 pb-2">
-      <div>
-        <p class="mb-0.5 text-xs font-medium text-ink-gray-6">
-          {{ __('Up to', null, 'Planeación') }}
-        </p>
-        <DateField
-          v-model="until"
-          required
-          :label="__('Up to', null, 'Planeación')"
-          data-testid="input-dep-date"
-        />
-      </div>
+      <Fecha
+        v-model="until"
+        required
+        :label="__('Up to', null, 'Planeación')"
+        data-testid="input-dep-date"
+      />
       <p
         v-if="problem"
         role="alert"
@@ -101,9 +96,10 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { BottomSheet, Button, DateField, EmptyState } from '@/components/ui'
+import { BottomSheet, Button, EmptyState } from '@/components/ui'
 import { newRequestId } from '@/composables/useTapWrites'
 import { money } from '@/components/bancos/bancos'
+import Fecha from './Fecha.vue'
 import { date, planApi, why } from './lectura'
 
 const props = defineProps({
