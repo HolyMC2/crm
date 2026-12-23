@@ -12,6 +12,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Equipo and Asistencia:** a day marked absent says «Faltó» in the person's week (doco lane errores-pulido sends it).
 - **Deudas:** the list says how many more people the file holds when it shows only the largest.
 - **Tests:** `equipoSemana.test.js`, `estadosFinancieros.test.js`.
+## 2026-12-22 — The local gate leaves out what a change cannot break (lane ci-crm-menos)
+
+- **Why:** of the week's 46 native runs, 10 were edited translations that ran all 56 test modules, and 33 upgraded a site with nothing for migrate to apply; none of those upgrades was red.
+- **Change:** edited translations run the test modules that name their text; a change that holds nothing migrate applies skips the upgrade; `scripts/ci/local.sh --nightly` runs everything on doco-dev's head and upgrades from the last green nightly. docs/CI.md «Fast path and the Shell APIs job».
+- **Scope:** CI only; nothing to migrate.
 
 ## 2026-12-22 — The last look at the polished pages (lane retoques-pulido; not deployed)
 

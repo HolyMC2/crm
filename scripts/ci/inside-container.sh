@@ -226,7 +226,9 @@ elif [ "$mode" = shell ]; then
     done
   fi
 else
-  # The whole suite in CRM_CI_SHARDS shards, each on its own copy of this site (parallel_tests.py).
-  env/bin/python /candidate/scripts/ci/parallel_tests.py --site "$site"
+  # The whole suite, or the modules changed_scope.py picked, in CRM_CI_SHARDS shards, each on its own
+  # copy of this site (parallel_tests.py).
+  read -r -a picked <<< "${CRM_CI_MODULES:-}"
+  env/bin/python /candidate/scripts/ci/parallel_tests.py --site "$site" ${picked[@]:+--modules "${picked[@]}"}
 fi
 phase done

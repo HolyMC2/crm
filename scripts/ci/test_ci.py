@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,8 +53,8 @@ class ClassifyTests(unittest.TestCase):
 		self.assertFalse(server)
 		self.assertIn("fast path", reason)
 
-	def test_a_changed_translation_runs_the_full_suite(self):
-		# test_pipeline and test_forms assert Spanish msgstr values.
+	def test_a_changed_translation_needs_server(self):
+		# test_pipeline and test_forms assert Spanish msgstr values; TranslationTests say which modules run.
 		server, _, _ = scope.classify([("frontend/src/App.vue", 1, 1), ("crm/locale/es.po", 1, 1)])
 		self.assertTrue(server)
 
@@ -79,6 +80,7 @@ class ClassifyTests(unittest.TestCase):
 		for path in (
 			"crm/fcrm/doctype/crm_deal/crm_deal.json",
 			"crm/patches.txt",
+			"crm/modules.txt",
 			"crm/patches/v1_0/x.py",
 			"crm/hooks.py",
 			"crm/install.py",
@@ -207,6 +209,54 @@ class ClassifyTests(unittest.TestCase):
 		self.assertEqual(scope.classify([])[:2], (True, True))
 
 
+class TranslationTests(unittest.TestCase):
+	def picked(self, **entries):
+		"""The test modules an app of five picks when these messages' translations changed."""
+		with tempfile.TemporaryDirectory() as directory:
+			root = Path(directory)
+			for path, text in {
+				"crm/api/deals.py": 'LABELS = ["Lost deal"]\nfrappe.throw(_("Deal {0} was not found."))\n',
+				"crm/fcrm/doctype/crm_deal/crm_deal.json": '{"label": "On hold"}',
+				"crm/tests/helper.py": 'WORDS = "Trato perdido"\n',
+				"crm/tests/test_catalog.py": 'PO = "locale/es.po"\n',
+				"crm/tests/test_deals.py": 'self.assertIn("no se encontró", text)\n',
+				"crm/tests/test_helped.py": "from crm.tests.helper import WORDS\n",
+				"crm/tests/test_hold.py": 'self.assertEqual(label, "En pausa")\n',
+				"crm/tests/test_other.py": 'x = "Guardar los cambios de hoy"\n',
+			}.items():
+				(root / path).parent.mkdir(parents=True, exist_ok=True)
+				(root / path).write_text(text, encoding="utf-8")
+			found = scope.translation_tests({k: set(v) for k, v in entries["of"].items()}, root)
+			return [m.removeprefix("crm.tests.test_") for m in found]
+
+	def test_the_modules_that_name_the_text_run_and_the_catalog_s_readers_always(self):
+		for message, translations, expected in (
+			("Deal {0} was not found.", ["El trato {0} no se encontró."], ["catalog", "deals"]),
+			("Lost deal", ["Trato perdido", "Trato que se fue"], ["catalog", "helped"]),
+			("On hold", ["En pausa"], ["catalog", "hold"]),
+			# The server never sends it: a test that says part of the words is about something else.
+			("Save today's changes", ["Guardar los cambios"], ["catalog", "other"]),
+			("Save changes for {0}", ["Guardar los cambios de {0}"], ["catalog"]),
+		):
+			with self.subTest(message=message):
+				self.assertEqual(self.picked(of={message: translations}), expected)
+
+	def test_an_entry_counts_when_added_edited_or_removed(self):
+		before = {(None, "a"): "uno", (None, "b"): "dos", (None, "c"): "tres"}
+		after = {(None, "a"): "uno", (None, "b"): "DOS", ("menu", "d"): "cuatro"}
+		self.assertEqual(
+			scope.changed_entries(before, after), {"b": {"dos", "DOS"}, "c": {"tres"}, "d": {"cuatro"}}
+		)
+
+	def test_a_translation_that_loses_a_placeholder_runs_everything(self):
+		self.assertIsNone(
+			scope.changed_entries({(None, "{0} deals"): "{0} tratos"}, {(None, "{0} deals"): "tratos"})
+		)
+		self.assertIsNotNone(
+			scope.changed_entries({(None, "{0} of {1}"): "{0} de {1}"}, {(None, "{0} of {1}"): "{1}: {0}"})
+		)
+
+
 class ShellModulesTests(unittest.TestCase):
 	def test_named_and_marked_modules_are_selected(self):
 		with tempfile.TemporaryDirectory() as directory:
@@ -235,6 +285,7 @@ class GitTests(unittest.TestCase):
 		script = Path(root) / "scripts/ci/changed_scope.py"
 		script.parent.mkdir(parents=True, exist_ok=True)
 		script.write_text((SCRIPTS / "changed_scope.py").read_text())
+		shutil.copy(SCRIPTS / "check_server_translations.py", script.parent)
 		subprocess.run(
 			["python3", str(script), "--base", base, "--github-output", str(output)],
 			check=True,
@@ -275,6 +326,28 @@ class GitTests(unittest.TestCase):
 			outputs = self.run_scope(root, "doco-dev")
 			self.assertEqual((outputs["server"], outputs["shell"]), ("false", "false"))
 			self.assertEqual(outputs["modules"], "crm.tests.test_shell_boot")
+
+	def test_a_lane_that_only_edits_translations_runs_the_tests_that_name_them(self):
+		with tempfile.TemporaryDirectory() as directory:
+			root = self.repository(directory)
+			(root / "crm/hooks.py").write_text("after_migrate = []\n")
+			(root / "crm/tests/test_words.py").write_text('assert text == "b"\n')
+			self.git(root, "add", ".")
+			self.git(root, "commit", "-qm", "a test that names it")
+			self.git(root, "branch", "-f", "doco-dev")
+			catalog = root / "crm/locale/es.po"
+			catalog.write_text('msgid "a"\nmsgstr "c"\n')
+			self.git(root, "commit", "-qam", "edit")
+			outputs = self.run_scope(root, "doco-dev")
+			self.assertEqual(
+				(outputs["server"], outputs["migration_suite"], outputs["test_modules"]),
+				("true", "false", "crm.tests.test_words"),
+			)
+			(root / "crm/api.py").write_text("x = 1\n")
+			self.git(root, "add", ".")
+			self.git(root, "commit", "-qm", "and code")
+			outputs = self.run_scope(root, "doco-dev")
+			self.assertEqual((outputs["server"], outputs["test_modules"]), ("true", ""))
 
 	def test_mainline_itself_and_unknown_base_run_everything(self):
 		with tempfile.TemporaryDirectory() as directory:
@@ -910,6 +983,14 @@ fi
 		self.assertEqual(commands[-1], "python|parallel_tests.py --site crm-integration.localhost")
 		self.assertFalse(any("run-tests" in command for command in commands))
 		self.assertIn("ci phase: tests at", result.stdout)
+
+	def test_the_modules_the_scope_picked_run_in_shards(self):
+		result, commands, _ = self.run_runner(modules="crm.tests.a crm.tests.b")
+		self.assertEqual(result.returncode, 0, result.stderr)
+		self.assertIn(
+			"python|parallel_tests.py --site crm-integration.localhost --modules crm.tests.a crm.tests.b",
+			commands,
+		)
 
 	def test_site_setup_failure_never_starts_native_tests(self):
 		result, commands, _ = self.run_runner(failure="crm._ci_setup.native_fixture_graph")

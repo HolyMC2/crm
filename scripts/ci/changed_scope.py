@@ -4,9 +4,13 @@ import argparse
 import ast
 import fnmatch
 import os
+import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+from check_server_translations import catalog
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -49,6 +53,7 @@ SHELL_MARKER = "# ci: shell-apis"
 # What migrate applies, besides the modules the install and migrate hooks reach (migrate_modules).
 MIGRATION_PATHS = (
 	"crm/*.json",
+	"crm/modules.txt",
 	"crm/patches.txt",
 	"crm/patches/*",
 	"crm/hooks.py",
@@ -297,7 +302,8 @@ def migrate_modules(root=ROOT):
 
 
 def migration_suite(changes, server, reached):
-	"""Whether the Migration job runs the suite after the upgrade (see the module docstring)."""
+	"""Whether the change holds anything migrate applies. Without it scripts/ci/local.sh skips the
+	upgrade, and the GitHub job upgrades without running the suite again."""
 	if not server:
 		return False
 	return any(
@@ -320,6 +326,93 @@ def shell_modules(root=ROOT):
 		):
 			found.add(relative)
 	return sorted(path[: -len(".py")].replace("/", ".") for path in found)
+
+
+PLACEHOLDER = re.compile(r"\{[^{}]*\}|%(?:\(\w+\))?[sd]")
+# A shorter piece of a message is in every test; the whole message counts at any length.
+MIN_PIECE = 6
+# Server files besides Python that hold messages: DocType labels and options, Desk and web pages.
+SERVER_TEXT = (".json", ".html", ".js", ".jinja")
+
+
+def changed_entries(before, after):
+	"""{message: its translations, old and new} for every entry two catalogs ({(msgctxt, msgid): msgstr})
+	do not share. None when a translation's placeholders are not its message's: the code that fills them
+	can fail anywhere."""
+	entries = {}
+	for key in {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}:
+		message, now = key[1], after.get(key)
+		if now and set(PLACEHOLDER.findall(now)) != set(PLACEHOLDER.findall(message)):
+			return None
+		entries.setdefault(message, set()).update({before.get(key), now} - {None, ""})
+	return entries
+
+
+def strings_of(tree):
+	return {
+		node.value.casefold().strip()
+		for node in ast.walk(tree)
+		if isinstance(node, ast.Constant) and isinstance(node.value, str)
+	} - {""}
+
+
+def names_text(strings, texts, server):
+	"""Whether a test's strings name one of an entry's texts: all of it, or, for a message the server
+	sends, a piece of it (between placeholders, or what the test looks for in it)."""
+	for text in (t.casefold().strip() for t in texts):
+		if text in strings or (len(text) >= MIN_PIECE and any(text in s for s in strings)):
+			return True
+		if not server:
+			continue
+		pieces = [p.strip() for p in PLACEHOLDER.split(text) if len(p.strip()) >= MIN_PIECE]
+		if any((len(s) >= MIN_PIECE and s in text) or any(p in s for p in pieces) for s in strings):
+			return True
+	return False
+
+
+def translation_tests(entries, root=ROOT):
+	"""The test modules the changed entries can break: those that name an entry's text, their crm.tests
+	helpers' strings included, and those that read a catalog or every translation themselves."""
+	tests, server, raw = {}, set(), []
+	for path in (root / "crm").rglob("*"):
+		relative = path.relative_to(root)
+		if path.suffix == ".py":
+			tree = ast.parse(path.read_text(encoding="utf-8"))
+			if path.name.startswith("test_") or relative.parts[:2] == ("crm", "tests"):
+				tests[".".join(relative.with_suffix("").parts)] = tree
+			else:
+				server |= strings_of(tree)
+		elif path.suffix in SERVER_TEXT and "node_modules" not in relative.parts:
+			raw.append(path.read_text(encoding="utf-8").casefold())
+	raw = "\n".join(raw)
+
+	def sent(message):
+		message = message.casefold().strip()
+		return message in server or any(q + message + q in raw for q in ('"', "'", "`"))
+
+	def family(module, seen):
+		"""The module and the test helpers it imports, theirs included."""
+		seen.add(module)
+		for node in ast.walk(tests[module]):
+			names = []
+			if isinstance(node, ast.ImportFrom) and node.module:
+				names = [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
+			elif isinstance(node, ast.Import):
+				names = [alias.name for alias in node.names]
+			for name in names:
+				if name in tests and name not in seen:
+					family(name, seen)
+		return seen
+
+	texts = [({message, *translations}, sent(message)) for message, translations in entries.items()]
+	found = set()
+	for module in tests:
+		if not module.rsplit(".", 1)[-1].startswith("test_"):
+			continue
+		strings = set().union(*(strings_of(tests[m]) for m in family(module, set())))
+		if any(s.endswith(".po") for s in strings) or any(names_text(strings, t, s) for t, s in texts):
+			found.add(module)
+	return sorted(found)
 
 
 def classify(changes, marked=()):
@@ -383,12 +476,34 @@ def changed_paths(base):
 	return changes, f"{len(changes)} changed path(s) since {merge_base[:12]}"
 
 
+def locale_tests(changes, base):
+	"""The test modules a change that needs Server only for its edited translations can break; None when
+	it needs Server for anything else, or on doubt: the whole suite."""
+	full = [p for p, _a, d in changes if not matches(p, FAST_PATH) and not (matches(p, (LOCALE,)) and not d)]
+	if not full or not all(matches(p, (LOCALE,)) for p in full):
+		return None
+	entries = {}
+	for path in full:
+		if not (ROOT / path).exists():
+			return None
+		with tempfile.TemporaryDirectory() as directory:
+			old = Path(directory) / "base.po"
+			old.write_text(git("show", f"{base}:{path}"), encoding="utf-8")
+			mine = changed_entries(catalog(old), catalog(ROOT / path))
+		if mine is None:
+			return None
+		for message, translations in mine.items():
+			entries.setdefault(message, set()).update(translations)
+	return translation_tests(entries)
+
+
 def main(argv=None):
 	parser = argparse.ArgumentParser()
 	parser.add_argument("--base", default="")
 	parser.add_argument("--github-output", default=os.environ.get("GITHUB_OUTPUT", ""))
 	args = parser.parse_args(argv)
 	modules = shell_modules()
+	picked = None
 	changes, context = changed_paths(args.base)
 	if changes is None:
 		server, shell, suite, reason = True, True, True, context
@@ -400,7 +515,14 @@ def main(argv=None):
 		except Exception as error:  # any doubt runs the suite after the upgrade too
 			suite, reason = server, f"{reason}; migrate hooks unreadable ({error}), upgrade suite runs"
 		if server and not suite:
-			reason += "; nothing migrate applies changed: the upgrade job migrates and verifies, no suite"
+			reason += "; nothing migrate applies changed, no upgrade suite"
+		try:
+			picked = locale_tests(changes, git("merge-base", resolve_base(args.base), "HEAD").strip())
+		except Exception as error:  # any doubt runs the whole suite
+			reason += f"; cannot tell which tests the translations reach ({error})"
+		if picked is not None:
+			server = bool(picked)
+			reason += f"; only translations edited: {len(picked)} test module(s) name their text"
 		reason = f"{context}; {reason}"
 		for path, added, deleted in changes:
 			print(f"  {path} (+{added} -{deleted})")
@@ -409,6 +531,7 @@ def main(argv=None):
 		"shell": str(shell).lower(),
 		"migration_suite": str(suite).lower(),
 		"modules": " ".join(modules),
+		"test_modules": " ".join(picked or []),
 		"reason": reason,
 	}
 	for key, value in outputs.items():

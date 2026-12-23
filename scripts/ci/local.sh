@@ -2,11 +2,12 @@
 # crm's CI on this workstation: the jobs of the GitHub workflows, on a clean clone of HEAD.
 # devflow's land gate for crm runs it (repos.toml [repos.crm] ci_local); docs/CI.md «Local gate».
 #
-#   scripts/ci/local.sh [--fast | --native]
+#   scripts/ci/local.sh [--fast | --native | --nightly]
 #
 #   (default)  fast tier, then the native tier when changed_scope.py says the change needs it
 #   --fast     fast tier only
 #   --native   fast tier, then every native job whatever the scope says
+#   --nightly  --native against the last nightly that was green, and its verdict kept for later runs
 #
 # Fast tier, ~4 min: the Changed scope classification, the native runner self-tests, Undefined names
 # (ruff), Frontend (yarn install --frozen-lockfile, ESLint, Oxlint, Production Build with its verify
@@ -16,8 +17,12 @@
 # scripts/ci/run-integration.sh: Tests (fresh install, CRM_CI_IMAGE), Upgrade base -> candidate
 # (CRM_CI_IMAGE) and Shell APIs (SHELL_CI_IMAGE, only when the scope names shell modules). Tests and
 # Upgrade run the suite in $CRM_CI_SHARDS (default 3) shards, each on its own copy of the site
-# (parallel_tests.py). It starts after the fast tier: beside it, on a busy workstation, the unit
+# (parallel_tests.py). A change that holds nothing migrate applies skips the upgrade, and one that
+# only edits translations runs the test modules that name their text (changed_scope.py). It starts after the fast tier: beside it, on a busy workstation, the unit
 # tests' 5 s timeouts ran out (2026-11-22).
+#
+# --nightly (devflow-crm-nightly.timer, on doco-dev's head) catches what those skips missed. It
+# writes its verdict to last-full.json in the cache folder; the runs after a red one print it.
 #
 # The base is $DEVFLOW_CI_BASE (devflow sets it to the merge base with doco-dev), else the merge
 # base with origin/doco-dev. Committed code only: uncommitted changes are not in the clone.
@@ -26,18 +31,31 @@
 # gigabytes to RAM, not the NVMe); .ci-local/<sha>-<pid>/trees links there; all removed when the run ends.
 set -uo pipefail
 
-usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 want=auto
+nightly=""
 case "${1:-}" in
 	"") ;;
 	--fast) want=never ;;
 	--native) want=always ;;
+	--nightly) want=always nightly=1 ;;
 	*) usage ;;
 esac
 
 repo=$(git rev-parse --show-toplevel) || exit 2
 cd "$repo"
 sha=$(git rev-parse HEAD)
+cache_root=${CRM_CI_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/muelle-ci-local/crm}
+mkdir -p "$cache_root"
+last_full="$cache_root/last-full.json"
+if [ -n "$nightly" ]; then
+	# The last green nightly, so the upgrade covers every lane landed since; the first time, a day back.
+	base=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["green"])' "$last_full" 2>/dev/null)
+	git merge-base --is-ancestor "${base:-none}" HEAD 2>/dev/null ||
+		base=$(git rev-list -1 --first-parent --before="24 hours ago" HEAD)
+	if [ "$base" = "$sha" ]; then echo "local ci: nothing landed since the last green nightly (${sha:0:12})"; exit 0; fi
+	DEVFLOW_CI_BASE=$base
+fi
 base=${DEVFLOW_CI_BASE:-$(git merge-base origin/doco-dev HEAD)} || { echo "local ci: no merge base with origin/doco-dev" >&2; exit 2; }
 base=$(git rev-parse --verify "$base^{commit}") || exit 2
 common=$(git rev-parse --path-format=absolute --git-common-dir)
@@ -55,8 +73,6 @@ for v in crm_image shell_image companion_sha ruff_pin semgrep_pin; do
 	[ -n "${!v}" ] || { echo "local ci: could not read $v from the workflow files; the script and the workflows drifted apart" >&2; exit 2; }
 done
 
-cache_root=${CRM_CI_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/muelle-ci-local/crm}
-mkdir -p "$cache_root"
 work="$repo/.ci-local"
 run="$work/${sha:0:12}-$$"
 logs="$run/logs"
@@ -70,8 +86,27 @@ mkdir -p "$scratch/trees" && ln -s "$scratch/trees" "$run/trees" || exit 2
 failed=()
 native_pids=()
 
+keep_verdict() {  # the nightly's verdict: green is the last sha that passed, the next one's base
+	python3 - "$last_full" "$sha" "$logs" "$1" "${failed[@]}" <<'PY'
+import json, os, sys, time
+path, sha, logs, rc, *failed = sys.argv[1:]
+try:
+	green = json.load(open(path)).get("green", "")
+except (OSError, ValueError):
+	green = ""
+red = rc != "0"
+verdict = {"sha": sha, "at": time.strftime("%Y-%m-%d %H:%M %Z"), "failed": failed if red else [],
+	"red": red, "logs": logs, "green": green if red else sha}
+with open(path + ".new", "w") as fh:
+	json.dump(verdict, fh, indent=1)
+os.replace(path + ".new", path)
+PY
+}
+
 cleanup() {
+	local rc=$?
 	trap - EXIT INT TERM
+	[ -n "$nightly" ] && [ "$rc" -le 1 ] && keep_verdict "$rc"
 	[ "${#native_pids[@]}" -gt 0 ] && kill -TERM "${native_pids[@]}" 2>/dev/null
 	wait 2>/dev/null
 	rm -rf "$scratch" "$run/trees"
@@ -129,6 +164,14 @@ ci_step() {  # ci_step <workflow> <step name> [packages...]: the step's run scri
 }
 
 echo "local ci: crm ${sha:0:12} against base ${base:0:12} (logs $logs)"
+if [ -z "$nightly" ] && [ -f "$last_full" ]; then
+	python3 - "$last_full" <<'PY' || true
+import json, sys
+v = json.load(open(sys.argv[1]))
+if v["red"]:
+	print(f"  note: the last nightly ({v['sha'][:12]}, {v['at']}) was RED: {' '.join(v['failed'])}; logs {v['logs']}")
+PY
+fi
 fast="$run/trees/fast"
 clone "$fast" "$sha" || exit 2
 
@@ -137,6 +180,7 @@ server=$(sed -n 's/^server=//p' "$run/scope.out" 2>/dev/null)
 shell=$(sed -n 's/^shell=//p' "$run/scope.out" 2>/dev/null)
 modules=$(sed -n 's/^modules=//p' "$run/scope.out" 2>/dev/null)
 migration_suite=$(sed -n 's/^migration_suite=//p' "$run/scope.out" 2>/dev/null)
+test_modules=$(sed -n 's/^test_modules=//p' "$run/scope.out" 2>/dev/null)
 echo "  scope: $(sed -n 's/^reason=//p' "$run/scope.out" 2>/dev/null)"
 
 need_front=true
@@ -274,7 +318,7 @@ fi
 
 case "$want" in
 	never) server=false; shell=false ;;
-	always) server=true; shell=true; migration_suite=true ;;
+	always) server=true; shell=true; migration_suite=true; test_modules="" ;;
 esac
 if [ "$server" != true ] && [ "$shell" != true ]; then
 	echo "local ci: green (fast tier; the change needs no native job)"
@@ -339,8 +383,12 @@ native() {  # native <job> <image> <mode> [modules]: a clean tree, then CI's run
 }
 
 if [ "$server" = true ]; then
-	native tests "$crm_image" tests                 # server-tests.yml «Tests (supported Frappe 16 image)»
-	native migration "$crm_image" migration         # migration-test.yml «Upgrade base branch -> PR»
+	native tests "$crm_image" tests "$test_modules" # server-tests.yml «Tests (supported Frappe 16 image)»
+	if [ "$migration_suite" = false ]; then
+		echo "  skip  migration            the change holds nothing migrate applies (the nightly upgrades)"
+	else
+		native migration "$crm_image" migration # migration-test.yml «Upgrade base branch -> PR»
+	fi
 fi
 if [ "$shell" = true ]; then
 	native shell-apis "$shell_image" shell "$modules"   # server-tests.yml «Shell APIs (ERPNext + doco image)»

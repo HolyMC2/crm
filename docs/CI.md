@@ -210,11 +210,27 @@ for the native suite.
   with `doco-dev` (a PR uses its base SHA; Migration uses `base_ref`). It skips the
   native suite and the upgrade only when every changed path is on the fast path:
   `frontend/**`, `docs/**`, `*.md`, `crm/locale/*.pot`, and `crm/locale/*.po` diffs
-  that only add lines. A changed or removed translation runs everything, because
-  server tests assert Spanish text (`test_pipeline`, `test_forms`).
+  that only add lines. Server tests assert Spanish text, so a changed or removed
+  translation needs Server; see «Edited translations» below.
   Python, hooks, patches, doctypes, fixtures, `crm/public`, `crm/www`, `pyproject.toml`
   and CI files always run Server and Migration. A run on `doco-dev` itself, an unknown
   base or a git failure runs everything.
+- **Edited translations.** When edited translations are all that needs Server, `Tests` runs
+  only the modules that can notice (`translation_tests`): those with a string that names
+  a changed entry (its message, its old or its new translation) and those that read a
+  catalog. For a message the server never sends, only the whole text counts. A
+  translation whose `{0}` or `%s` are not its message's, or any error, runs everything.
+  In the week to 2026-12-22, 10 of the gate's 46 native runs were edited translations,
+  and each ran the 56 modules and an upgrade.
+- **No upgrade without something to apply.** The local gate skips `Migration` when the
+  change holds nothing migrate applies: no JSON, patch, `hooks.py`, `modules.txt` or
+  module the migrate hooks reach (`migration_suite=false`). That upgrade ran the base's
+  own code: 33 runs that week, none red. The GitHub workflow still upgrades then, without
+  the suite.
+- **Nightly.** `scripts/ci/local.sh --nightly` (`devflow-crm-nightly.timer`, 04:10) runs every
+  job on doco-dev's head whatever changed, and upgrades from the last nightly that was
+  green, so it covers what the two skips above miss. Its verdict is in
+  `~/.cache/muelle-ci-local/crm/last-full.json`; every run after a red one prints it.
 - **Gates.** Each of the two workflows ends with an always-run job, `Server gate` and
   `Migration gate`; they are the required checks in devflow's `repos.toml`.
   `scripts/ci/gate.py` passes a job that the change did not need only when it was
