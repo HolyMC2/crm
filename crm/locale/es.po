@@ -71779,3 +71779,77 @@ msgstr "A este paso te alcanza para {0} semanas"
 msgctxt "Pronóstico"
 msgid "{0}: starts with {1}, net {2}. Its lowest day: {3}"
 msgstr "{0}: empieza con {1}, neto {2}. Su día más bajo: {3}"
+#: frontend/src/components/equipo/prenomina.js
+msgctxt "Equipo"
+msgid "Late arrivals"
+msgstr "Retardos"
+
+#: frontend/src/components/equipo/prenomina.js
+msgctxt "Equipo"
+msgid "Department"
+msgstr "Departamento"
+
+#: frontend/src/components/equipo/prenomina.js
+msgctxt "Equipo"
+msgid "Days without a record"
+msgstr "Días sin registro"
+
+#: frontend/src/components/equipo/prenomina.js
+msgctxt "Equipo"
+msgid "Unpaid days off"
+msgstr "Días sin goce de sueldo"
+
+#: frontend/src/components/equipo/prenomina.js
+msgctxt "Equipo"
+msgid "Minutes late"
+msgstr "Minutos de retardo"
+
+#: frontend/src/components/equipo/prenomina.js
+msgctxt "Equipo"
+msgid "Ordinary hours"
+msgstr "Horas ordinarias"
+
+#: frontend/src/components/equipo/prenomina.js
+msgctxt "Equipo"
+msgid "Extra hours as paid"
+msgstr "Horas extra como se pagan"
+
+#: frontend/src/components/equipo/prenomina.js
+msgctxt "Equipo"
+msgid "Hours past the rules"
+msgstr "Horas fuera de las reglas"
+
+#: frontend/src/components/equipo/PeriodoReglasSheet.vue
+msgctxt "Equipo"
+msgid "Hours and extra hours"
+msgstr "Horas y horas extra"
+
+#: frontend/src/components/equipo/PeriodoReglasSheet.vue
+msgctxt "Equipo"
+msgid "Shifts and their tolerance"
+msgstr "Turnos y su tolerancia"
+
+#: frontend/src/components/equipo/PeriodoReglasSheet.vue
+msgctxt "Equipo"
+msgid "See these days"
+msgstr "Ver estos días"
+
+#: frontend/src/pages/EquipoPrenomina.vue
+msgctxt "Equipo"
+msgid "Absences and lateness"
+msgstr "Faltas y retardos"
+
+#: frontend/src/pages/EquipoPrenomina.vue
+msgctxt "Equipo"
+msgid "Extra hours are those of the weeks that end in these dates."
+msgstr "Las horas extra son de las semanas que terminan en estas fechas."
+
+#: frontend/src/components/equipo/prenomina.js
+msgctxt "Equipo"
+msgid "1 late arrival"
+msgstr "1 retardo"
+
+#: frontend/src/components/equipo/prenomina.js
+msgctxt "Equipo"
+msgid "{0} late arrivals"
+msgstr "{0} retardos"

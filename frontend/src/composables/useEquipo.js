@@ -208,20 +208,27 @@ export function liftAction(answer) {
 
 export const PRENOMINA = 'doco.erp_experience.prenomina.get_period'
 // The pay periods doco's prenomina.PERIODS knows, by their Spanish address word.
-const PERIOD_WORDS = Object.freeze({ week: 'semana', fortnight: 'quincena' })
+const PERIOD_WORDS = Object.freeze({
+  week: 'semana',
+  fortnight: 'quincena',
+  month: 'mes',
+})
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
 
-/** The period and first day a pre-nómina address asks for; the week by default. */
+/** The period and first day a pre-nómina address asks for, or its two dates; the week by default. */
 export function periodFromQuery(query = {}) {
   const period =
     Object.keys(PERIOD_WORDS).find((k) => PERIOD_WORDS[k] === query.periodo) ||
     'week'
   const start = ISO_DAY.test(query.desde || '') ? query.desde : null
+  const end = ISO_DAY.test(query.hasta || '') ? query.hasta : null
+  if (start && end && start <= end) return { period: 'range', start, end }
   return { period, start }
 }
 
-/** The address query for a period, without the default week. */
-export function periodQuery(period, start) {
+/** The address query for a period (without the default week) or for two dates. */
+export function periodQuery(period, start, end = null) {
+  if (period === 'range') return { desde: start, hasta: end }
   const query = period === 'week' ? {} : { periodo: PERIOD_WORDS[period] }
   return start ? { ...query, desde: start } : query
 }

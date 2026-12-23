@@ -23,7 +23,8 @@ export async function until(check) {
   await flush()
 }
 
-export async function mountPage(page, name, path) {
+/** `others`: the named routes the page links to. */
+export async function mountPage(page, name, path, others = []) {
   const blank = { render: () => null }
   const router = createRouter({
     history: createMemoryHistory('/crm'),
@@ -31,6 +32,11 @@ export async function mountPage(page, name, path) {
       { path, name, component: page },
       { path: '/ventas', name: 'Ventas', component: blank },
       { path: '/proyectos', name: 'Proyectos', component: blank },
+      ...others.map((other) => ({
+        path: `/${other}/:employee?`,
+        name: other,
+        component: blank,
+      })),
       { path: '/:rest(.*)*', component: blank },
     ],
   })

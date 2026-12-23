@@ -668,13 +668,13 @@ describe('equipoPagar', () => {
       expect(calls(PAGAR_PREVIEW)).toHaveLength(0)
       expect(q('prenomina-pagar')).toBeNull()
       expect(q('prenomina-pagar-persona')).toBeNull()
-      expect(all('prenomina-fila')).toHaveLength(2)
+      expect(all('prenomina-persona')).toHaveLength(2)
     })
     it('a site without doco.nomina shows the page as before', async () => {
       await mount({ ajustes: new Error('not found'), prenomina: PRENOMINA })
       expect(calls(PAGAR_PREVIEW)).toHaveLength(0)
       expect(root.textContent).not.toContain('Pagar')
-      expect(all('prenomina-fila')).toHaveLength(2)
+      expect(all('prenomina-persona')).toHaveLength(2)
     })
     it('someone who may not pay, or a shop that only notes, gets no button', async () => {
       const refused = Object.assign(new Error('no'), { status: 403 })
@@ -1638,7 +1638,7 @@ describe('equipoAguinaldo', () => {
       expect(calls(AGUINALDO_PREVIEW)).toHaveLength(0)
       expect(q('aguinaldo-oferta')).toBeNull()
       expect(q('aguinaldo-tarjeta')).toBeNull()
-      expect(all('prenomina-fila')).toHaveLength(1)
+      expect(all('prenomina-persona')).toHaveLength(1)
       expect(root.textContent).not.toContain('guinaldo')
     })
     it('in season shows nothing for a site without doco.nomina or a refusal', async () => {
@@ -2112,30 +2112,29 @@ describe('equipoPrenominaPagado', () => {
 
   describe('Prenómina without a pay setup (dark)', () => {
     for (const phone of [false, true]) {
-      it(`renders the read-only table as before (${phone ? 'phone' : 'desktop'})`, async () => {
+      it(`shows days and hours and no money (${phone ? 'phone' : 'desktop'})`, async () => {
         await mount(DARK, { phone })
-        expect(root.textContent).toContain('Nothing here changes payroll.')
-        expect(q('prenomina-tabla')).not.toBeNull()
-        expect(all('prenomina-fila')).toHaveLength(2)
+        expect(q('prenomina-tabla') === null).toBe(phone)
+        expect(
+          all(phone ? 'prenomina-persona' : 'prenomina-fila'),
+        ).toHaveLength(2)
         const heads = [...root.querySelectorAll('thead th')].map((th) =>
           th.textContent.trim(),
         )
-        expect(heads).toEqual([
-          'Person',
-          'Days present',
-          'Hours worked',
-          'Absent days',
-          'Vacation days',
-          'Open advances',
-          'Missing to pay',
-        ])
-        expect(root.querySelector('table').className).toContain('min-w-[50rem]')
+        if (!phone)
+          expect(heads).toEqual([
+            'Person',
+            'Days present',
+            'Hours worked',
+            'Absences and lateness',
+            'Vacation days',
+            'Open advances',
+            'Missing to pay',
+          ])
         expect(root.querySelector('.max-w-5xl')).not.toBeNull()
         expect(root.querySelector('.max-w-7xl')).toBeNull()
         for (const id of [
-          'prenomina-subtitulo',
           'prenomina-totales',
-          'prenomina-personas',
           'prenomina-pagos',
           'prenomina-col-pagado',
           'prenomina-col-le-toca',
@@ -2161,10 +2160,8 @@ describe('equipoPrenominaPagado', () => {
       })
     }
 
-    it('adds «Ya se le dio» and the week’s payments, and drops the read-only line', async () => {
+    it('adds «Ya se le dio» and the week’s payments', async () => {
       await mount(SOLO)
-      expect(root.textContent).not.toContain('Nothing here changes payroll.')
-      expect(q('prenomina-subtitulo')).not.toBeNull()
       expect(q('prenomina-col-pagado').textContent.trim()).toBe('Ya se le dio')
       expect(q('prenomina-col-le-toca')).toBeNull()
       expect(q('prenomina-col-le-falta')).toBeNull()

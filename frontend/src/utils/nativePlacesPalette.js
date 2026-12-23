@@ -126,7 +126,7 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     module: 'equipo',
     capability: 'hr',
     keywords:
-      'prenomina nomina pagar sueldos salarios horas extra vacaciones aguinaldo payroll',
+      'prenomina nomina pagar sueldos salarios horas extra retardos faltas vacaciones aguinaldo payroll',
   }),
   Object.freeze({
     id: 'compras.comparar',

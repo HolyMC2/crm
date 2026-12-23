@@ -1,43 +1,36 @@
 <template>
+  <!-- Equipo › Pre-nómina: what each person worked in the pay period, who came
+       late or was missing, and what is left to give them. The pay setup, the
+       aguinaldo and the payments live here too. -->
   <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+    <AppBar
+      v-model:search-open="searching"
+      :title="__('Pre-payroll')"
+      :back="back"
+      :back-label="__('Back to Equipo')"
+      :searchable="Boolean(answer?.rows?.length)"
+      :search="search"
+      :search-label="__('Search person', null, 'Asistencia')"
+      @update:search="(value) => (search = value)"
+    >
+      <template v-if="answer?.rows?.length" #actions>
+        <button
+          type="button"
+          class="press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7"
+          :aria-label="__('Export CSV', null, 'Asistencia')"
+          :title="__('Export CSV', null, 'Asistencia')"
+          data-testid="prenomina-csv"
+          @click="exportCsv"
+        >
+          <span class="lucide-download size-6" aria-hidden="true" />
+        </button>
+      </template>
+    </AppBar>
     <div
-      class="mx-auto w-full px-4 pb-28 pt-4 sm:px-6 sm:pb-10"
+      ref="column"
+      class="mx-auto w-full px-4 pb-28 pt-1 sm:px-6 sm:pb-10"
       :class="paid ? 'max-w-7xl' : 'max-w-5xl'"
     >
-      <!-- On a phone the shell's app bar has the back arrow (meta.listParent). -->
-      <nav v-if="!isPhone" class="mb-3">
-        <button
-          class="flex min-h-11 items-center gap-1 text-sm text-ink-gray-7 hover:text-ink-gray-9"
-          @click="router.push('/equipo')"
-        >
-          <LucideArrowLeft class="h-4 w-4" />
-          {{ __('Back to Equipo') }}
-        </button>
-      </nav>
-      <h1
-        class="break-words text-2xl font-semibold text-ink-gray-9 [text-wrap:balance]"
-      >
-        {{ __('Pre-payroll') }}
-      </h1>
-      <p
-        v-if="paid"
-        class="mb-4 text-sm text-ink-gray-6"
-        data-testid="prenomina-subtitulo"
-      >
-        {{
-          __(
-            'Lo que trabajó cada quien en el periodo, lo que ya se le dio y lo que falta.',
-          )
-        }}
-      </p>
-      <p v-else class="mb-4 text-sm text-ink-gray-6">
-        {{
-          __(
-            'Days and hours worked, vacations and open advances per person, before paying. Nothing here changes payroll.',
-          )
-        }}
-      </p>
-
       <!-- «¿Cómo pagas a tu equipo?»: only where doco offers the setup and to
            whom may save it (prenominaDoor); otherwise nothing renders here. -->
       <RouterLink
@@ -85,28 +78,42 @@
             @update:model-value="(value) => go(value, null)"
           />
         </div>
-        <div class="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            class="min-h-11 sm:min-h-8"
+        <div class="-ml-3 flex items-center sm:ml-0">
+          <button
+            v-if="!free"
+            type="button"
+            class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
             :aria-label="__('Previous period')"
+            :title="__('Previous period')"
             :disabled="!answer"
+            data-testid="prenomina-anterior"
             @click="go(wanted.period, answer.period.previous)"
           >
-            <LucideChevronLeft class="h-4 w-4" />
-          </Button>
-          <span class="min-w-0 text-sm font-medium text-ink-gray-8">{{
-            periodRange(answer?.period)
-          }}</span>
-          <Button
-            variant="ghost"
-            class="min-h-11 sm:min-h-8"
+            <span class="lucide-chevron-left size-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="press num inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 text-base text-ink-gray-8"
+            :aria-label="__('Period and rules', null, 'Asistencia')"
+            :disabled="!answer && !failure"
+            data-testid="prenomina-periodo"
+            @click="choosing = true"
+          >
+            {{ periodRange(period) }}
+            <span class="lucide-sliders-horizontal size-4" aria-hidden="true" />
+          </button>
+          <button
+            v-if="!free"
+            type="button"
+            class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
             :aria-label="__('Next period')"
+            :title="__('Next period')"
             :disabled="!answer"
+            data-testid="prenomina-siguiente"
             @click="go(wanted.period, answer.period.next)"
           >
-            <LucideChevronRight class="h-4 w-4" />
-          </Button>
+            <span class="lucide-chevron-right size-5" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
@@ -222,14 +229,45 @@
             </div>
           </dl>
 
-          <!-- Phone with «Ya se le dio»: one person per row, the money first. -->
+          <p
+            v-if="cutsAWeek(answer)"
+            role="status"
+            class="mb-3 text-sm text-ink-gray-7"
+            data-testid="prenomina-semanas"
+          >
+            {{
+              __(
+                'Extra hours are those of the weeks that end in these dates.',
+                null,
+                'Equipo',
+              )
+            }}
+          </p>
+          <FilterChips
+            v-if="chips.length > 1"
+            class="-mx-4 mb-3"
+            :model-value="view"
+            :chips="chips"
+            :label="__('Hours of the period', null, 'Asistencia')"
+            data-testid="prenomina-vistas"
+            @update:model-value="(value) => (view = value || '')"
+          />
+          <EmptyState
+            v-if="!shown.length"
+            :title="__('Nobody here', null, 'Asistencia')"
+            :action="__('See everyone', null, 'Asistencia')"
+            data-testid="prenomina-nadie"
+            @action="seeEveryone"
+          />
+
+          <!-- Without room for the table (a phone, a tablet), one person per row. -->
           <ul
-            v-if="paid && isPhone"
-            class="divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2"
+            v-else-if="!asTable"
+            class="max-w-3xl divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2"
             data-testid="prenomina-personas"
           >
             <li
-              v-for="row in answer.rows"
+              v-for="row in shown"
               :key="row.employee"
               class="space-y-2 p-3"
               data-testid="prenomina-persona"
@@ -247,7 +285,19 @@
                   >{{ row.designation }}</span
                 >
               </div>
-              <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+              <p class="text-sm text-ink-gray-6">
+                {{ workedLine(row) }}
+                <span
+                  v-if="noticeText(row, owed)"
+                  class="block text-ink-amber-8"
+                  data-testid="prenomina-avisos"
+                  >{{ noticeText(row, owed) }}</span
+                >
+              </p>
+              <dl
+                v-if="paid"
+                class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm"
+              >
                 <template v-if="rowAmount(row, 'le_toca') !== null">
                   <dt class="text-ink-gray-7">{{ __('Le toca') }}</dt>
                   <dd
@@ -324,9 +374,6 @@
               >
                 {{ __('Pagar') }}
               </button>
-              <p class="text-xs text-ink-gray-6">
-                {{ workedLine(row) }}
-              </p>
               <button
                 v-if="sueldoFalta(row)"
                 type="button"
@@ -369,7 +416,7 @@
                     {{ __('Hours worked') }}
                   </th>
                   <th scope="col" class="p-3 text-right font-medium">
-                    {{ __('Absent days') }}
+                    {{ __('Absences and lateness', null, 'Equipo') }}
                   </th>
                   <th scope="col" class="p-3 text-right font-medium">
                     {{ __('Vacation days') }}
@@ -419,7 +466,7 @@
               </thead>
               <tbody class="divide-y divide-outline-gray-1">
                 <tr
-                  v-for="row in answer.rows"
+                  v-for="row in shown"
                   :key="row.employee"
                   class="align-top"
                   data-testid="prenomina-fila"
@@ -453,14 +500,23 @@
                   >
                     {{ hoursText(row.hours) }}
                     <span
-                      v-for="line in overtimeLines(row.hours)"
+                      v-for="line in extraLines(row.hours, owed)"
                       :key="line"
                       class="block text-xs text-ink-gray-6"
                       >{{ line }}</span
                     >
                   </td>
-                  <td class="p-3 text-right tabular-nums text-ink-gray-9">
+                  <td
+                    class="p-3 text-right tabular-nums text-ink-gray-9"
+                    :data-faltas="row.employee"
+                  >
                     {{ daysText(row.days_absent) }}
+                    <span
+                      v-for="line in lateLines(row.late)"
+                      :key="line"
+                      class="block whitespace-nowrap text-xs text-ink-gray-6"
+                      >{{ line }}</span
+                    >
                   </td>
                   <td class="p-3 text-right tabular-nums text-ink-gray-9">
                     {{ daysText(row.leave_days) }}
@@ -507,9 +563,9 @@
                     <span
                       v-for="pago in paidPagos(row)"
                       :key="pago.name"
-                      class="block whitespace-nowrap text-xs text-ink-gray-6"
+                      class="block text-xs text-ink-gray-6"
                       >{{ conceptoLabel(pago.concepto) }}:
-                      {{ pagoLine(pago) }}</span
+                      {{ pagoLine(pago, unbroken) }}</span
                     >
                   </td>
                   <td
@@ -596,7 +652,11 @@
                   </td>
                 </tr>
               </tbody>
-              <tfoot class="border-t border-outline-gray-2 text-ink-gray-8">
+              <!-- The period's totals are everyone's: not under a part of the table. -->
+              <tfoot
+                v-if="!narrowed"
+                class="border-t border-outline-gray-2 text-ink-gray-8"
+              >
                 <tr>
                   <th scope="row" class="p-3 font-medium">
                     {{ __('Total') }}
@@ -611,7 +671,15 @@
                         : hoursText({ worked: answer.totals.hours_worked })
                     }}
                   </td>
-                  <td class="p-3" />
+                  <td class="p-3 text-right tabular-nums">
+                    {{ answer.totals.days_absent }}
+                    <span
+                      v-for="line in lateLines(lateTotal)"
+                      :key="line"
+                      class="block whitespace-nowrap text-xs text-ink-gray-6"
+                      >{{ line }}</span
+                    >
+                  </td>
                   <td class="p-3 text-right tabular-nums">
                     {{ daysText(answer.totals.leave_days) }}
                   </td>
@@ -626,13 +694,13 @@
                     {{ money(answer.totals.bonus || 0) }}
                   </td>
                   <td v-if="owed" class="p-3 text-right tabular-nums">
-                    {{ money(totals.le_toca) }}
+                    {{ unbroken(totals.le_toca) }}
                   </td>
                   <td v-if="paid" class="p-3 text-right tabular-nums">
-                    {{ money(totals.pagado) }}
+                    {{ unbroken(totals.pagado) }}
                   </td>
                   <td v-if="owed" class="p-3 text-right tabular-nums">
-                    {{ money(totals.le_falta) }}
+                    {{ unbroken(totals.le_falta) }}
                   </td>
                   <td class="p-3">
                     {{
@@ -648,7 +716,7 @@
           </div>
 
           <section
-            v-if="paid"
+            v-if="paid && (payments.length || !narrowed)"
             class="mt-6 max-w-3xl"
             aria-labelledby="prenomina-pagos-titulo"
             data-testid="prenomina-pagos"
@@ -711,9 +779,12 @@
           >
             {{ paying.size ? __('Pagando {0}…', [money(payingTotal)]) : '' }}
           </p>
-          <!-- «Pagar lo que falta»: only when doco's pay preview offers it. -->
+          <!-- «Pagar lo que falta»: only when doco's pay preview offers it. It
+               pays everyone who is owed, so not under a part of the list. -->
           <div
-            v-if="payingHere || pagarShown(pagar, answer?.period)"
+            v-if="
+              payingHere || (!narrowed && pagarShown(pagar, answer?.period))
+            "
             class="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-outline-gray-1 bg-surface-base px-4 pb-3 pt-2 sm:static sm:mx-0 sm:border-0 sm:px-0"
           >
             <Button
@@ -734,6 +805,13 @@
         </template>
       </template>
     </div>
+    <PeriodoReglasSheet
+      v-if="choosing || chose"
+      v-model:open="choosing"
+      :period="period"
+      :policies="policiesOf(answer?.rows || [])"
+      @range="(start, end) => go('range', start, end)"
+    />
     <PagarSheet
       v-if="pagarOpened"
       v-model:open="pagarOpen"
@@ -763,8 +841,9 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useElementSize } from '@vueuse/core'
 import { Button, toast } from 'frappe-ui'
-import { Segmented } from '@/components/ui'
+import { AppBar, EmptyState, FilterChips, Segmented } from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { useTapWrites } from '@/composables/useTapWrites'
 import {
@@ -791,7 +870,6 @@ import {
   conceptoLabel,
   faltaText,
   origenLabel,
-  overtimeLines,
   owedShown,
   pagoLine,
   paidPagos,
@@ -815,6 +893,21 @@ import {
 } from '@/composables/useEquipo'
 import { bonosPeriodQuery } from '@/composables/useBonos'
 import AguinaldoCard from '@/components/equipo/AguinaldoCard.vue'
+import {
+  csvName,
+  cutsAWeek,
+  extraLines,
+  inView,
+  lateLines,
+  noticeText,
+  policiesOf,
+  prenominaCsv,
+  viewChips,
+} from '@/components/equipo/prenomina'
+// Any dates and the hour rules: a sheet that mounts on its first open.
+const PeriodoReglasSheet = defineAsyncComponent(
+  () => import('@/components/equipo/PeriodoReglasSheet.vue'),
+)
 // The pay sheet mounts on its first open.
 const PagarSheet = defineAsyncComponent(
   () => import('@/components/equipo/PagarSheet.vue'),
@@ -823,10 +916,9 @@ const PagarSheet = defineAsyncComponent(
 const SueldoSheet = defineAsyncComponent(
   () => import('@/components/equipo/SueldoSheet.vue'),
 )
+import { downloadCsv } from '@/utils/csv'
 import { money } from '@/utils/numberFormat'
-import LucideArrowLeft from '~icons/lucide/arrow-left'
-import LucideChevronLeft from '~icons/lucide/chevron-left'
-import LucideChevronRight from '~icons/lucide/chevron-right'
+import { matchTokens } from '@/vendor/muelle-shell/contracts'
 
 const route = useRoute()
 const router = useRouter()
@@ -844,6 +936,16 @@ const periodOptions = computed(() =>
     label: p.label,
   })),
 )
+// The dates on screen, or the ones asked for when the first read was refused.
+const period = computed(
+  () => answer.value?.period || (wanted.value.end ? wanted.value : {}),
+)
+/** Two free dates: hours only, no pay period to pay in. */
+const free = computed(() => period.value.kind === 'range')
+/** The first day of the pay period on screen. */
+const payStart = computed(() =>
+  free.value ? undefined : answer.value?.period?.start,
+)
 const lift = computed(() => liftAction(answer.value?.guard))
 // The bonuses column opens Bonos on the same pay period's first day.
 const bonosQuery = computed(() =>
@@ -854,32 +956,70 @@ const bonosQuery = computed(() =>
 const paid = computed(() => paidShown(answer.value))
 const owed = computed(() => paid.value && owedShown(answer.value))
 const totals = computed(() => payTotals(answer.value))
-const payments = computed(() =>
-  paid.value ? periodPayments(answer.value.rows) : [],
+
+// What is on screen: a view of the period and the search, over the same rows.
+const view = ref('')
+const search = ref('')
+const searching = ref(false)
+const chips = computed(() => viewChips(answer.value?.rows || [], view.value))
+const shown = computed(() =>
+  (answer.value?.rows || []).filter(
+    (row) =>
+      inView(row, view.value) &&
+      matchTokens(search.value, row.employee_name, row.designation),
+  ),
 )
+const narrowed = computed(() => Boolean(view.value || search.value.trim()))
+function seeEveryone() {
+  view.value = ''
+  search.value = ''
+}
+const lateTotal = computed(() => ({
+  days: answer.value?.totals?.late_days,
+  minutes: answer.value?.totals?.late_minutes,
+}))
+function exportCsv() {
+  downloadCsv(csvName(answer.value.period), prenominaCsv(answer.value))
+}
+const choosing = ref(false)
+const chose = ref(false)
+watch(choosing, () => (chose.value = true))
+
+const payments = computed(() => (paid.value ? periodPayments(shown.value) : []))
 // Literal classes so the build keeps them: one step per extra column. With the
-// money columns the page widens to max-w-7xl, so four extra still fit at 1280 px.
+// money columns the page widens to max-w-7xl, so three extra fit at 1280 px.
 const WIDTHS = [
   'min-w-[50rem]',
   'min-w-[56rem]',
   'min-w-[61rem]',
-  'min-w-[66rem]',
+  'min-w-[63rem]',
   'min-w-[71rem]',
 ]
-const tableWidth = computed(() => {
-  const extra =
+const extraColumns = computed(
+  () =>
     (answer.value?.bonuses ? 1 : 0) +
     (paid.value ? 1 : 0) +
-    (owed.value ? 2 : 0)
-  return WIDTHS[extra]
-})
+    (owed.value ? 2 : 0),
+)
+const tableWidth = computed(() => WIDTHS[extraColumns.value])
+// The same steps in px. The page's own column decides, not the window (the rail
+// takes its part); a laptop, 1000 px of column, keeps the table whatever it holds.
+const ROOM = [800, 896, 976, 1008, 1136]
+const LAPTOP = 1000
+const column = ref(null)
+const { width: room } = useElementSize(column)
+const asTable = computed(
+  () =>
+    !isPhone.value &&
+    (!room.value || room.value >= Math.min(ROOM[extraColumns.value], LAPTOP)),
+)
 const FALTA_TONE = {
   due: 'text-ink-gray-9',
   done: 'text-ink-green-8',
   over: 'text-ink-amber-8',
 }
 function falta(row) {
-  return faltaText(rowAmount(row, 'le_falta'))
+  return faltaText(rowAmount(row, 'le_falta'), unbroken)
 }
 /** An amount that never breaks across lines in a narrow column. */
 const unbroken = (value) => money(value).replace(/ /g, '\u00a0')
@@ -897,8 +1037,6 @@ function workedLine(row) {
   if (row.days_present !== null && row.days_present !== undefined)
     parts.push(window.__('{0} días', [daysText(row.days_present)]))
   if (row.hours) parts.push(hoursText(row.hours))
-  if (Number(row.days_absent) > 0)
-    parts.push(window.__('{0} de falta', [daysText(row.days_absent)]))
   if (Number(row.leave_days) > 0)
     parts.push(window.__('{0} de vacaciones', [daysText(row.leave_days)]))
   if (row.advances?.length)
@@ -908,8 +1046,19 @@ function workedLine(row) {
   return parts.join(', ')
 }
 
-function go(period, start) {
-  router.replace({ query: periodQuery(period, start) })
+// Opened from someone's page, the arrow goes back to it, whatever period is on screen.
+const from = computed(() => {
+  const { list } = route.query
+  return typeof list === 'string' &&
+    /^\/[a-z]/.test(list) &&
+    !list.includes('//')
+    ? list
+    : ''
+})
+const back = computed(() => from.value || { path: '/equipo' })
+function go(period, start, end) {
+  const query = periodQuery(period, start, end)
+  router.replace({ query: from.value ? { ...query, list: from.value } : query })
 }
 
 let asked = 0
@@ -917,10 +1066,7 @@ async function load() {
   const ticket = ++asked
   failure.value = null
   try {
-    const next = await equipoApi(PRENOMINA, {
-      period: wanted.value.period,
-      start: wanted.value.start,
-    })
+    const next = await equipoApi(PRENOMINA, { ...wanted.value })
     if (ticket === asked) answer.value = next
   } catch (error) {
     if (ticket === asked) failure.value = problemOf(error)
@@ -967,22 +1113,22 @@ let pagarAsked = 0
 async function loadPagar() {
   const ticket = ++pagarAsked
   const setup = ajustes.value
-  const period = answer.value?.period?.start
-  if (!setup?.available || !setup.configured || !period) {
+  const start = payStart.value
+  if (!setup?.available || !setup.configured || !start) {
     pagar.value = null
     return
   }
   try {
     const next = await equipoApi(PAGAR_PREVIEW, {
       company: setup.company,
-      period,
+      period: start,
     })
     if (ticket === pagarAsked) pagar.value = next
   } catch {
     if (ticket === pagarAsked) pagar.value = null
   }
 }
-watch([ajustes, () => answer.value?.period?.start], loadPagar)
+watch([ajustes, payStart], loadPagar)
 function openPagar(employee) {
   if (paying.size) return
   pagarFor.value = employee
@@ -1006,7 +1152,7 @@ const paying = reactive(new Map())
 // The period being paid: another week on screen shows its own rows, not «Pagando».
 const payingPeriod = ref(null)
 const payingHere = computed(
-  () => paying.size > 0 && answer.value?.period?.start === payingPeriod.value,
+  () => paying.size > 0 && payStart.value === payingPeriod.value,
 )
 /** What a row of the period on screen is being paid now (0: nothing). */
 function payingOf(employee) {
@@ -1057,7 +1203,7 @@ function onPay(attempt) {
 }
 
 async function settlePay(sent, attempt, { seen, back, montos, release }) {
-  const here = !gone && answer.value?.period?.start === attempt.period
+  const here = !gone && payStart.value === attempt.period
   // The sheet comes back with why; over another open sheet, or once the worker
   // left the period, a notice says it and its button brings the sheet back
   // once no other payment is saving.

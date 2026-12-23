@@ -1078,7 +1078,12 @@ const routes = [
     path: '/equipo/prenomina',
     name: 'EquipoPrenomina',
     component: () => import('@/pages/EquipoPrenomina.vue'),
-    meta: { app: 'equipo', title: 'Equipo', listParent: 'Equipo' },
+    meta: {
+      app: 'equipo',
+      title: 'Equipo',
+      listParent: 'Equipo',
+      ownPhoneHeader: true,
+    },
   },
   {
     // «¿Cómo pagas a tu equipo?»: doco.nomina's one-time pay setup. The back

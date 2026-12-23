@@ -12,6 +12,7 @@ import {
   requestId,
 } from './useProductos'
 import { SOURCE_DOCTYPES } from './preciosLink'
+import { csvCell } from '@/utils/csv'
 import { unitLabel } from '@/utils/display'
 import { axisGutter } from '@/utils/listaPrecios'
 
@@ -442,14 +443,6 @@ export function refusalStep(result) {
     default:
       return { title: 'No se guardó', action: 'Revisar el precio' }
   }
-}
-
-/** A cell a spreadsheet will never run as a formula. */
-export function csvCell(value) {
-  let text = value === null || value === undefined ? '' : String(value)
-  if (/^[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text))
-    text = `'${text}`
-  return /[",\n\r;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
 export const CSV_CODE = 'codigo'

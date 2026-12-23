@@ -1,10 +1,12 @@
 <template>
   <!-- Equipo › Asistencia: the team's day, the shared clock by the door, the
-       week's shifts, the period's hours and what the team paid. The title
+       week's shifts and what the team paid (the period's hours are
+       Pre-nómina's). The title
        opens the others; each has its own address (?vista=), so a tablet can
        open straight on the clock. -->
   <div class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
     <AppBar
+      v-model:search-open="searching"
       :title="VISTAS[view]()"
       :context="__('Attendance', null, 'Asistencia')"
       :back="{ path: '/equipo' }"
@@ -108,14 +110,6 @@
           :today="today"
           :search="search"
         />
-        <HorasPeriodo
-          v-else-if="view === 'horas'"
-          ref="hoursView"
-          :company="company"
-          :today="today"
-          :search="search"
-          @exportable="(on) => (hoursExportable = on)"
-        />
         <GastosEquipo
           v-else
           :company="company"
@@ -140,7 +134,6 @@ import { toast } from 'frappe-ui'
 import { AppBar, EmptyState, Segmented } from '@/components/ui'
 import EquipoHoy from '@/components/equipo/asistencia/EquipoHoy.vue'
 import MarcasPendientes from '@/components/equipo/asistencia/MarcasPendientes.vue'
-import { downloadCsv } from '@/components/equipo/asistencia/csv'
 import {
   clockGap,
   isoDay,
@@ -152,15 +145,13 @@ import { usePorMandar } from '@/components/equipo/asistencia/porMandar'
 import { isMobile as phone } from '@/composables/breakpoint'
 import { useLiveList } from '@/composables/liveList'
 import { comprasApi, problemOf } from '@/composables/useCompras'
+import { downloadCsv } from '@/utils/csv'
 
 const RelojChecador = defineAsyncComponent(
   () => import('@/components/equipo/asistencia/RelojChecador.vue'),
 )
 const TurnosSemana = defineAsyncComponent(
   () => import('@/components/equipo/asistencia/TurnosSemana.vue'),
-)
-const HorasPeriodo = defineAsyncComponent(
-  () => import('@/components/equipo/asistencia/HorasPeriodo.vue'),
 )
 const GastosEquipo = defineAsyncComponent(
   () => import('@/components/equipo/asistencia/GastosEquipo.vue'),
@@ -171,7 +162,6 @@ const VISTAS = {
   '': () => __('The team today', null, 'Asistencia'),
   reloj: () => __('Time clock', null, 'Asistencia'),
   turnos: () => __('Shifts', null, 'Asistencia'),
-  horas: () => __('Hours and lateness', null, 'Asistencia'),
   gastos: () => __('Team expenses', null, 'Asistencia'),
 }
 const route = useRoute()
@@ -196,6 +186,7 @@ const board = ref(null)
 const loading = ref(false)
 const problem = ref(null)
 const search = ref('')
+const searching = ref(false)
 const branch = ref('')
 const branches = ref([])
 const gap = ref(0)
@@ -294,16 +285,11 @@ const stopHearing = queue.hear((mark) => {
 })
 onBeforeUnmount(stopHearing)
 
-const hoursView = ref(null)
-const hoursExportable = ref(false)
 const exporting = ref(false)
-const exportable = computed(() =>
-  view.value === 'horas'
-    ? hoursExportable.value
-    : !view.value && Boolean(board.value?.rows?.length),
+const exportable = computed(
+  () => !view.value && Boolean(board.value?.rows?.length),
 )
 async function exportCsv() {
-  if (view.value === 'horas') return hoursView.value?.exportCsv()
   exporting.value = true
   try {
     const args = { from_date: date.value, to_date: date.value }

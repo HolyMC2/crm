@@ -14,6 +14,16 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Pronóstico** gains «13 semanas»: week by week, how long the money lasts, what is overdue either way with its list one tap away, and the company picker. It is never kept as the horizon the page opens on. `/bancos/flujo-13-semanas` lands there.
 - **Retired:** `Flujo13Semanas.vue`, `CobranzaDunningDrawer.vue`, `planeacion/{CarteraVencida,FlujoGrafica}.vue`, `planeacion/flujo.js`. The search «flujo» opens Pronóstico.
 - **Tests:** `cobranzaSheets.test.js`, `cobranza.test.js`, `pagarVarias.test.js`, `pronosticoAlToque.test.js`, `nav.test.js`, `nativePlacesPalette.test.js`.
+## 2026-12-22 — Pre-nómina says who came late and leaves as a file (lane prenomina-retardos-csv; not deployed)
+
+- **Why:** a person had two overtime numbers: Pre-nómina's, from the company's Jornada Policy, and Asistencia's «Horas y retardos», from limits typed on each visit.
+- **Pre-nómina** (`/equipo/prenomina`): late arrivals beside the absences, with their minutes; views for extra hours, late arrivals and absences; the search at the thumb; the period as CSV, always with everyone in it. The dates open a sheet for any two days (hours only, never pay) and lead to the hour rules and to the shifts with their tolerance.
+- **On a phone** it reads people also where the shop has no pay setup; it was a table that scrolled sideways.
+- **Pagar:** «Pagar lo que falta» pays everyone who is owed, so it steps aside while a view or a search shows only some of them. Each person's own «Pagar» stays.
+- **Asistencia:** no hours view any more. Its search opens on a desktop now; the magnifier did nothing.
+- **Monthly payers** can open the month; the button went back to the week.
+- **Needs** doco lane prenomina-retardos-csv: with the older doco there is no lateness, and free dates show the week.
+- **Tests:** `prenomina.test.js`, `asistencia.test.js`, `equipo.test.js`, `equipoNomina.test.js`. **Migration:** none. **Rollback:** revert this and the doco lane together.
 
 ## 2026-12-22 — «Faltó» no longer reads «Descansa» (lane errores-pulido; not deployed)
 

@@ -546,10 +546,30 @@ describe('equipoPrenomina', () => {
       ).toEqual({ period: 'fortnight', start: '2026-10-16' })
     })
     it('ignores an unknown period or a malformed day', () => {
-      expect(periodFromQuery({ periodo: 'mes', desde: 'ayer' })).toEqual({
+      expect(periodFromQuery({ periodo: 'siglo', desde: 'ayer' })).toEqual({
         period: 'week',
         start: null,
       })
+    })
+    it('keeps a month, for a shop that pays by the month', () => {
+      const query = periodQuery('month', '2026-10-01')
+      expect(query).toEqual({ periodo: 'mes', desde: '2026-10-01' })
+      expect(periodFromQuery(query)).toEqual({
+        period: 'month',
+        start: '2026-10-01',
+      })
+    })
+    it('holds two free dates, and reads them only the right way round', () => {
+      const query = periodQuery('range', '2026-10-05', '2026-10-20')
+      expect(query).toEqual({ desde: '2026-10-05', hasta: '2026-10-20' })
+      expect(periodFromQuery(query)).toEqual({
+        period: 'range',
+        start: '2026-10-05',
+        end: '2026-10-20',
+      })
+      expect(
+        periodFromQuery({ desde: '2026-10-20', hasta: '2026-10-05' }),
+      ).toEqual({ period: 'week', start: '2026-10-20' })
     })
     it('writes the period back with Spanish keys and drops the default week', () => {
       expect(periodQuery('week', '2026-10-19')).toEqual({ desde: '2026-10-19' })
@@ -745,7 +765,6 @@ describe('equipoComoPago', () => {
       expect(page).toMatch(
         /watch\(wanted, load, \{ immediate: true, deep: true \}\)/,
       )
-      expect(page).toMatch(/Nothing here changes payroll\./)
     })
   })
 

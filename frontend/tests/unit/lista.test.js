@@ -67,7 +67,6 @@ import {
   chartModel,
   costFor,
   costLine,
-  csvCell,
   draftKey,
   historySummary,
   keepMarginPrice,
@@ -86,6 +85,7 @@ import {
   startFrom,
   toCsv,
 } from '@/composables/usePrecios'
+import { csvCell } from '@/utils/csv'
 import {
   adoptedLevel,
   buyText,

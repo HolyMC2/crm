@@ -132,7 +132,6 @@ beforeEach(() => {
     exportar_asistencia_csv: () => ({ filename: 'a.csv', csv: 'x' }),
     listar_turnos_semana: () => WEEK(),
     asignar_turno_empleado: () => ({ message: 'Turno guardado en borrador.' }),
-    resumen_prenomina_asistencia: () => HOURS,
     listar_gastos_reembolso: () => EXPENSES,
     crear_borrador_gasto_empleado: () => ({ message: 'ok' }),
   }
@@ -186,37 +185,6 @@ const WEEK = () => ({
     },
   ],
 })
-const HOURS = {
-  kpis: {
-    regular_hours: 40,
-    double_overtime_hours: 2,
-    triple_overtime_hours: 1,
-  },
-  csv: 'x',
-  filename: 'h.csv',
-  rows: [
-    {
-      employee: 'E-1',
-      employee_name: 'Ana López',
-      days_worked: 5,
-      regular_hours: 40,
-      double_overtime_hours: 2,
-      triple_overtime_hours: 1,
-      overtime_pay_units: 7,
-      late_count: 0,
-      absences: 0,
-    },
-    {
-      employee: 'E-2',
-      employee_name: 'Beto Ruiz',
-      days_worked: 4,
-      regular_hours: 32,
-      late_count: 2,
-      late_minutes: 35,
-      absences: 1,
-    },
-  ],
-}
 const EXPENSES = {
   can_create: true,
   currency: 'MXN',
@@ -429,16 +397,17 @@ describe('shifts, hours and expenses', () => {
     expect(text(`[data-dia="E-1 ${DAYS[1]}"]`)).not.toContain('14:30')
   })
 
-  it('adds up the period and says who has extra, late or missing days', async () => {
+  it('leaves the period hours to Pre-nómina: an old address opens the day', async () => {
     await open('horas')
-    await until(() => $('[data-prenomina-employee]'))
-    expect(text('[data-titular]')).toBe('3 h extra')
-    expect(text('[data-prenomina-employee="E-1"] [data-avisos]')).toBe(
-      '2 h double, 1 h triple, paid as 7 h',
-    )
-    await chip('Absences')
-    expect($$('[data-prenomina-employee]')).toHaveLength(1)
-    expect($('[data-testid="asistencia-export"]')).not.toBeNull()
+    expect(text('[data-appbar]')).toContain('The team today')
+    expect(calls('resumen_prenomina_asistencia')).toEqual([])
+    const tabs = $$('[data-testid="asistencia-tabs"] [role="radio"]')
+    expect(tabs.map((tab) => tab.textContent.trim())).toEqual([
+      'The team today',
+      'Time clock',
+      'Shifts',
+      'Team expenses',
+    ])
   })
 
   it('writes an expense down at the tap', async () => {
