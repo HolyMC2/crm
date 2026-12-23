@@ -175,6 +175,7 @@
             to="/perfil/avisos"
             data-testid="perfil-avisos-row"
           />
+          <ConversacionesMuelle />
           <div>
             <p class="pb-2 text-base text-ink-gray-8">
               {{ __('Theme', null, 'Perfil') }}
@@ -337,6 +338,7 @@ import { Button, toast } from 'frappe-ui'
 import { EmptyState, ListRow, Segmented } from '@/components/ui'
 import { prepareImage } from '@/components/ui/imageFiles'
 import PersonAvatar from '@/components/shell/PersonAvatar.vue'
+import ConversacionesMuelle from '@/components/perfil/ConversacionesMuelle.vue'
 import {
   changePassword,
   languageLabel,

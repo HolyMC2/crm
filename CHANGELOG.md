@@ -2,6 +2,11 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-23 — Two switches let Muelle see how the assistant does (lane asistente-lectura, with doco)
+
+- **Mi perfil:** «Muelle puede leer lo que le pido al asistente», each person's own, off at first, with the date of the last reading. It shows only where the assistant is on and doco has `assistant/calidad`.
+- **Ajustes › Asistente:** «Muelle ve las medidas del asistente», the owner's, off at first: numbers only.
+
 ## 2026-12-23 — The unit tests stop losing to the host's load, and a commit checks what land would refuse (lane ci-relojes-crm; no product change)
 
 - **Why:** 73 of 239 gate runs were red in two weeks. 32 were specs that lose to a loaded host, about 30 were checks that take seconds and first ran at `land`.

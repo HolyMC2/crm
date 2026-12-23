@@ -177,6 +177,21 @@
         </div>
         <Switch v-model="reportsOn" />
       </div>
+      <div class="flex items-center justify-between gap-4 py-3 px-2">
+        <div class="flex min-w-0 flex-col">
+          <div class="text-p-base-medium text-ink-gray-7">
+            {{ __("Muelle sees the assistant's numbers") }}
+          </div>
+          <div class="text-p-sm text-ink-gray-5">
+            {{
+              __(
+                'How much it is used, what it solves and how long it takes. Never conversations, names or amounts.',
+              )
+            }}
+          </div>
+        </div>
+        <Switch v-model="numbersOn" data-testid="muelle-numbers" />
+      </div>
       <template v-if="assistantVoice?.enabled && voiceLanguages.data">
         <div class="flex items-center justify-between gap-4 py-3 px-2">
           <div class="min-w-0 truncate text-p-base-medium text-ink-gray-7">
@@ -244,6 +259,7 @@ const FIELDS = [
   'importar_asistente',
   'importar_max_filas',
   'reportes_en_chat',
+  'medidas_a_muelle',
   'voice_language',
 ]
 // The stored choices of importar_asistente (doco datos_ajustes): the values stay
@@ -281,6 +297,11 @@ const relevoOn = computed({
   },
 })
 
+// Off until the owner says yes (doco assistant/calidad).
+const numbersOn = computed({
+  get: () => Boolean(Number(settings.doc?.medidas_a_muelle || 0)),
+  set: (value) => (settings.doc.medidas_a_muelle = value ? 1 : 0),
+})
 // Never saved reads as on (datos_ajustes.reportes_en_chat), as on the server.
 const reportsOn = computed({
   get: () => {
