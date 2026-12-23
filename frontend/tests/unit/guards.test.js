@@ -60,6 +60,7 @@ describe('an interval that reads from the server rests while the tab is hidden',
     'components/doco/inbox/UnassignedWorkspace.vue': 'clock repaint',
     'components/doco/inbox/ThreadSummary.vue': 'clock repaint',
     'services/doco/silentPrint.ts': 'waits 200 ms for a print window to draw',
+    'components/assistant/voiceNote.js': 'voice-note recording timer',
     'telephony/ringtone.js': 'the ring of an incoming call',
     'components/Telephony/CallCard.vue': 'call timer repaint',
   }
