@@ -2,6 +2,16 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — A photo is cropped for each network, a Reel takes a photo as its cover, and a video its subtitles (lane redes-recorte, with doco_marketing, doco and muelle; not deployed)
+
+- **Why:** Instagram refuses a photo that is too tall. Muelle said «Recórtala y vuelve a intentar» and had no way to do it, so any fix meant another app.
+- **Crop:** the composer says which photo a chosen network will not publish, before it goes out, and «Recortar» opens it on the shape that network takes. One crop serves all the networks and any of them can have its own. It also turns and straightens. The original stays: a crop is changed or undone at any time, and «Así se verá» shows it.
+- **A network that already refused the photo** has «Recortar» beside its message; «Reintentar» then sends the cropped photo, also when the rest of the post is out.
+- **Cover:** besides the second of the video, a photo of the post or a new one, framed upright, for the Reels.
+- **Subtitles:** «Agregar subtítulos» writes down what is said; the person corrects it phrase by phrase, hearing each one, and the video comes back with them on. «Corregir» and «Quitar» work from the video without them, which is kept. The button shows only where the server can hear.
+- **Kit:** `@muelle/ui` 0.9.0.
+- **Tests:** `pictureFrame.test.js`, `videoSubtitles.test.js`, `media.test.js`. Settings: none. Rollback: revert before doco_marketing's.
+
 ## 2026-12-24 — The deal's other tabs, as modern as its chat (lane pestanas-del-chat; not deployed)
 
 - **Why:** after the chat, the owner asked the same of Resumen, Actividad, Artículos and Reparación. They were bordered boxes with headings and sentences around small text.
