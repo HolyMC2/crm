@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — Tests that proved nothing any more are gone (lane `pruebas-viejas-fuera`)
+
+- **Removed**, with Marco's yes: the 14 specs of `frontend/tests/social`, their helpers and config, and upstream's five end-to-end specs. `e2e/tests/phone-journey.mobile.spec.ts` (2026-12-17) stays on the list until it is a walk of `lane screens`. No job started them.
+- **What looks at the same screens now:** `lane screens` and `lane film`, every night on disposable sites.
+- **Rollback:** revert.
+
 ## 2026-12-24 — Deudas with many companies can be read (lane deudas-varios-libros; not deployed)
 
 - **Why:** each company was a segment of one bar. On a tablet with 23 companies each was 21 px wide, the names lay over one another and none could be chosen.

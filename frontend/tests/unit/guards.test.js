@@ -529,11 +529,8 @@ describe('guarded status changes share one canonical path', () => {
 })
 
 describe('Playwright suites configure a phone viewport project', () => {
-  it('both playwright configs define a 390x844 mobile-chromium project', () => {
-    for (const rel of [
-      '../../../playwright.config.ts',
-      '../../playwright.config.js',
-    ]) {
+  it('the playwright config defines a 390x844 mobile-chromium project', () => {
+    for (const rel of ['../../../playwright.config.ts']) {
       const cfg = readFileSync(resolve(here, rel), 'utf8')
       expect(cfg, rel).toMatch(/name:\s*['"]mobile-chromium['"]/)
       expect(cfg, rel).toMatch(/width:\s*390/)

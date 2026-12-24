@@ -6,7 +6,6 @@
 
 ignore = [
 	"crm/forms/test_run.py", # product code: a form's test run
-	"frontend/playwright.config.js", "frontend/tests/social/helpers.js", # what the specs below share
 ]
 advice = "A site test is a test_*.py under crm/, a frontend one a *.test.js in frontend/tests/ or beside its file in frontend/src/."
 
@@ -39,12 +38,8 @@ files = ["crm/tests/standalone_conversations.py"]
 reason = "it wants a bench where no companion app can even be imported. Only muelle's crm-roadmap workflow builds one, on GitHub, which no longer runs our jobs."
 
 [[out]]
-files = ["frontend/tests/social/*.spec.js"]
-reason = "they sign in to a live lab site, write records there and read its data. `lane screens mainline` and `lane film mainline` open crm's pages and press every control each night on a disposable site."
-
-[[out]]
 files = ["e2e/tests/*.spec.ts"]
-reason = "upstream's end-to-end specs, for a site of its own with a server beside it; no job starts one."
+reason = "a lead and a deal made on a phone (2026-12-17): it wants a site of its own with a server beside it. To be moved to a walk of `lane screens`."
 
 [[out]]
 files = ["frontend/scripts/kbd-walk.mjs"]
