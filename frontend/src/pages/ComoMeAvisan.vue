@@ -137,7 +137,7 @@
               }}</span>
             </div>
 
-            <div class="px-4 py-2">
+            <div v-if="page.hay?.Push !== false" class="px-4 py-2">
               <Switch
                 :model-value="pushState === 'on'"
                 :label="
@@ -155,6 +155,13 @@
                 {{ pushProblem }}
               </p>
             </div>
+
+            <PruebaAviso
+              v-if="test"
+              :test="test"
+              :can-lock="isPhone && pushState === 'on'"
+              @locked="tryNow(true)"
+            />
           </ListGroup>
 
           <!-- When I don't see it -->
@@ -174,6 +181,7 @@
                       'Avisos del equipo',
                     ),
                     linked: page.ligado,
+                    has: page.hay,
                   })
                 "
                 :selected="[page.canal_propio || '']"
@@ -670,7 +678,7 @@
       icon="lucide-bell-ring"
       dock="extended"
       data-como-probar
-      @click="tryNow"
+      @click="tryNow(false)"
     />
   </div>
 </template>
@@ -687,6 +695,7 @@ import {
   Switch,
 } from '@/components/ui'
 import ChipRow from '@/components/asistente/ChipRow.vue'
+import PruebaAviso from '@/components/avisos/PruebaAviso.vue'
 import { openAssistant } from '@/components/assistant/useAssistant'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import {
@@ -696,6 +705,7 @@ import {
   pushState,
   refreshPushState,
 } from '@/composables/push'
+import { usePruebaAviso } from '@/composables/pruebaAviso'
 import {
   installApp,
   installAvailable,
@@ -722,6 +732,7 @@ const API = 'doco.docoutils.entrega.api.'
 const page = ref(null)
 const problem = ref('')
 const busy = ref(false)
+const { test, send: sendTest } = usePruebaAviso()
 const installed = ref(isStandalone())
 const apple = isAppleMobile()
 const waBusy = ref(false)
@@ -749,6 +760,7 @@ const canPush = computed(
   () => !['unsupported', 'unconfigured', 'denied'].includes(pushState.value),
 )
 const pushProblem = computed(() => {
+  if (page.value?.hay?.Push === false) return ''
   if (page.value?.canales && !page.value.canales.Push)
     return __(
       'The business has phone notifications off.',
@@ -778,10 +790,14 @@ const pushProblem = computed(() => {
   return ''
 })
 
+// Where a notice goes when it waits unread: the channel that carries it in this
+// business, which is another one when the person's is off or not there.
+const nextChannel = computed(() => page.value?.siguiente || page.value?.canal)
+
 const channelLine = computed(() => {
   const p = page.value
   if (!p) return ''
-  if (p.canal === 'None')
+  if (nextChannel.value === 'None')
     return __(
       'When you do not see a notice, it waits for you in Muelle.',
       null,
@@ -791,8 +807,8 @@ const channelLine = computed(() => {
     'Unread after {0}: {1} ({2}). Quiet hours: {3}.',
     [
       waitLabel(p.espera_minutos),
-      channelLabel(p.canal),
-      originLabel(p.origen),
+      channelLabel(nextChannel.value),
+      originLabel(nextChannel.value === p.canal ? p.origen : 'negocio'),
       quietLabel(p.silencio),
     ],
     'Avisos del equipo',
@@ -801,10 +817,11 @@ const channelLine = computed(() => {
 
 const unlinked = computed(() => {
   const p = page.value
-  if (!p || p.canal === 'None' || p.canal === 'Email') return ''
+  const next = nextChannel.value
+  if (!p || next === 'None' || next === 'Email') return ''
   // my Telegram links right here, in its own block
-  if (p.canal === 'Telegram' && p.telegram) return ''
-  return p.ligado?.[p.canal] === false ? channelLabel(p.canal) : ''
+  if (next === 'Telegram' && p.telegram) return ''
+  return p.ligado?.[next] === false ? channelLabel(next) : ''
 })
 
 function when(value) {
@@ -832,8 +849,8 @@ async function load() {
 
 onMounted(async () => {
   watchInstallPrompt()
-  refreshPushState()
   await load()
+  if (page.value?.hay?.Push !== false) refreshPushState()
   document.addEventListener('visibilitychange', onVisible)
   // the QR on a computer opens this page on the phone with ?ntfy=1: show the steps there
   if (
@@ -869,19 +886,21 @@ async function saveMine(channel) {
   }
 }
 
-async function tryNow() {
+// The verdict shows under this phone's switch; a toast only when nothing can say
+// whether it arrived (the ntfy app) or it did not leave.
+async function tryNow(locked) {
   if (busy.value) return
   busy.value = true
   try {
-    const answer = await call(API + 'probar')
-    if (answer?.ok)
+    const answer = await sendTest({ locked })
+    if (!answer.ok)
+      toast.error(
+        answer.razon ||
+          __('It could not be sent. Try again.', null, 'Avisos del equipo'),
+      )
+    else if (!answer.recibo)
       toast.success(
         __('Sent: it arrives in a few seconds.', null, 'Avisos del equipo'),
-      )
-    else
-      toast.error(
-        answer?.razon ||
-          __('It could not be sent. Try again.', null, 'Avisos del equipo'),
       )
   } catch (error) {
     toast.error(

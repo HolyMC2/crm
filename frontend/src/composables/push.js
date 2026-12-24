@@ -154,6 +154,26 @@ export async function enablePush() {
   }
 }
 
+// This browser's subscription, with its worker brought up to date first: a test
+// waits for the receipt only a current worker sends. Bounded: a phone with a bad
+// network still gets its test.
+export async function freshSubscription() {
+  const reg = supported() ? await swRegistration() : null
+  if (!reg) return null
+  const update = async () => {
+    await reg.update()
+    const next = reg.installing || reg.waiting
+    if (!next) return
+    await new Promise((resolve) =>
+      next.addEventListener('statechange', () => {
+        if (['activated', 'redundant'].includes(next.state)) resolve()
+      }),
+    )
+  }
+  await Promise.race([update().catch(() => {}), pause(4000)])
+  return reg.pushManager.getSubscription()
+}
+
 export async function disablePush() {
   if (pushBusy.value || !supported()) return
   pushBusy.value = true

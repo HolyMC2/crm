@@ -1,8 +1,9 @@
-// public/push-sw.js: a deck card's notice shows its buttons; a button posts its
-// token with no session and says «Hecho», or opens the card when the door refuses.
+// public/push-sw.js: a notice shows with what came inside the push and then sends
+// its receipt; a deck card's notice shows its buttons; a button posts its token
+// with no session and says «Hecho», or opens the card when the door refuses.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const SOURCE = readFileSync(
   resolve(__dirname, '../../public/push-sw.js'),
@@ -121,5 +122,57 @@ describe('push-sw: a deck card from the lock screen', () => {
     })
     expect(sw.fetch).toHaveBeenCalledTimes(1)
     expect(sw.scope.clients.openWindow).toHaveBeenLastCalledWith(notice.url)
+  })
+})
+
+describe('push-sw: a notice on a phone with no network', () => {
+  const push = { title: 'WhatsApp', body: 'Mensaje nuevo', mostrado: 'tok-v' }
+  const fireIt = (sw) => fire(sw.handlers.push, { data: { json: () => push } })
+
+  afterEach(() => vi.useRealTimers())
+
+  it('brings its pictures with it: nothing to load before it shows', async () => {
+    const sw = worker(() => Promise.resolve({ status: 200 }))
+    await fireIt(sw)
+    const [, options] = sw.scope.registration.showNotification.mock.calls[0]
+    expect(options.icon).toMatch(/^data:image\/png;base64,/)
+    expect(options.badge).toMatch(/^data:image\/png;base64,/)
+    expect(SOURCE).not.toMatch(/(icon|badge|image): *['"`/]/)
+  })
+
+  it('says it showed it after it did, with its token and no session', async () => {
+    const order = []
+    const sw = worker(() => {
+      order.push('receipt')
+      return Promise.resolve({ status: 200 })
+    })
+    sw.scope.registration.showNotification.mockImplementation(async () => {
+      order.push('notice')
+    })
+    await fireIt(sw)
+    expect(order).toEqual(['notice', 'receipt'])
+    const [url, init] = sw.fetch.mock.calls[0]
+    expect(url).toBe('/api/method/doco_marketing.api.push.mostrado')
+    expect(init).toMatchObject({ method: 'POST', credentials: 'omit' })
+    const said = JSON.parse(init.body)
+    expect(Object.keys(said).sort()).toEqual(['hace', 't', 'tardo'])
+    expect(said.t).toBe('tok-v')
+  })
+
+  it('a receipt that hangs or fails never holds the notice nor the event', async () => {
+    vi.useFakeTimers()
+    const hung = worker(() => new Promise(() => {}))
+    const event = fireIt(hung)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(hung.scope.registration.showNotification).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1500)
+    await event
+
+    const offline = worker(() => Promise.reject(new TypeError('no network')))
+    const second = fireIt(offline)
+    await vi.advanceTimersByTimeAsync(12000)
+    await second
+    expect(offline.fetch).toHaveBeenCalledTimes(3)
+    expect(JSON.parse(offline.fetch.mock.calls[2][1].body).hace).toBe(10000)
   })
 })

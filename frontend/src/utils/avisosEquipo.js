@@ -1,6 +1,7 @@
 // «Avisos del equipo» and «Cómo me avisan» (doco entrega): the words for the
 // router's channels, choices and states, kept apart from the pages so they are
 // tested without a browser.
+import { lapse } from '@/utils/avisoTelefono'
 
 export const CHANNELS = ['WhatsApp', 'Telegram', 'Email', 'None']
 
@@ -67,11 +68,14 @@ export function digestLabel(value) {
 export function channelOptions({
   base = null,
   linked = null,
+  has = null,
   pickUnlinked = false,
 } = {}) {
   const out = []
   if (base) out.push({ value: '', label: base })
   for (const channel of CHANNELS) {
+    // the business does not have it on its site
+    if (has?.[channel] === false) continue
     const missing = linked && channel !== 'None' && linked[channel] === false
     out.push({
       value: channel,
@@ -109,12 +113,21 @@ export function fallbackChannel(page) {
 
 // The state of one recent notice, in words.
 export function stateLabel(row) {
+  // the phone's own receipt, or its silence when it was already sending them
+  if (row?.estado === 'On the phone' && Number.isFinite(row.mostrado_ms))
+    return __(
+      'On your phone in {0}',
+      [lapse(row.mostrado_ms)],
+      'Avisos del equipo',
+    )
+  if (row?.estado === 'On the phone' && row.sin_mostrar)
+    return __('Your phone has not shown it', null, 'Avisos del equipo')
   const by = row?.canal ? ` · ${row.canal}` : ''
   return (
     ({
       Waiting: __('Waiting', null, 'Avisos del equipo'),
       'On screen': __('Seen on screen', null, 'Avisos del equipo'),
-      'On the phone': __('On your phone', null, 'Avisos del equipo'),
+      'On the phone': __('Sent to your phone', null, 'Avisos del equipo'),
       Escalated: __('Sent to your channel', null, 'Avisos del equipo'),
       'In summary': __('In the summary', null, 'Avisos del equipo'),
       Summarized: __('Sent in the summary', null, 'Avisos del equipo'),

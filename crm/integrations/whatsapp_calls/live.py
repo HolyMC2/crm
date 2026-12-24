@@ -48,5 +48,6 @@ def push(users, *, title: str, body: str, call_id: str, urgent: bool = False) ->
 			"urgent": urgent,
 		},
 		quiet=False,
-		ttl=RINGING_SECONDS if urgent else 3600,
+		urgency="high",
+		ttl=RINGING_SECONDS if urgent else None,
 	)

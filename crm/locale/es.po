@@ -72136,3 +72136,91 @@ msgstr "Revisa el documento antes de repetir este paso."
 
 msgid "This customer has no phone number."
 msgstr "Este cliente no tiene número de teléfono."
+
+msgctxt "Avisos del equipo"
+msgid "{0} s"
+msgstr "{0} s"
+
+msgctxt "Avisos del equipo"
+msgid "{0} min {1} s"
+msgstr "{0} min {1} s"
+
+msgctxt "Avisos del equipo"
+msgid "Sending the test…"
+msgstr "Enviando la prueba…"
+
+msgctxt "Avisos del equipo"
+msgid "Lock your phone now. The test arrives in about a minute."
+msgstr "Bloquea tu teléfono ahora. La prueba llega en un minuto, más o menos."
+
+msgctxt "Avisos del equipo"
+msgid "Test it locked"
+msgstr "Probar bloqueado"
+
+msgctxt "Avisos del equipo"
+msgid "It arrived in {0}"
+msgstr "Llegó en {0}"
+
+msgctxt "Avisos del equipo"
+msgid "Locked, it arrived in {0}"
+msgstr "Bloqueado, llegó en {0}"
+
+msgctxt "Avisos del equipo"
+msgid "It arrived {0} late"
+msgstr "Llegó {0} tarde"
+
+msgctxt "Avisos del equipo"
+msgid "This phone has not shown it"
+msgstr "Este teléfono no la ha mostrado"
+
+msgctxt "Avisos del equipo"
+msgid "Your phone has not shown it"
+msgstr "Tu teléfono no lo ha mostrado"
+
+msgctxt "Avisos del equipo"
+msgid "On your phone in {0}"
+msgstr "En tu teléfono en {0}"
+
+msgctxt "Avisos del equipo"
+msgid "Sent to your phone"
+msgstr "Enviado a tu teléfono"
+
+msgctxt "Avisos del equipo"
+msgid "Check that your iPhone allows Muelle’s notifications."
+msgstr "Revisa que tu iPhone permita las notificaciones de Muelle."
+
+msgctxt "Avisos del equipo"
+msgid "Check that this computer allows {0}’s notifications."
+msgstr "Revisa que esta computadora permita las notificaciones de {0}."
+
+msgctxt "Avisos del equipo"
+msgid "Open Settings, Battery, Background power consumption management."
+msgstr "Abre Configuración, Batería, Administración de consumo de energía en segundo plano."
+
+msgctxt "Avisos del equipo"
+msgid "Let {0} keep running in the background."
+msgstr "Permite que {0} siga ejecutándose en segundo plano."
+
+msgctxt "Avisos del equipo"
+msgid "Open Settings, Device care, Battery, Background usage limits."
+msgstr "Abre Ajustes, Cuidado del dispositivo, Batería, Límites de uso en segundo plano."
+
+msgctxt "Avisos del equipo"
+msgid "In Never auto sleeping apps, tap + and add {0}."
+msgstr "En Aplicaciones sin autosuspensión, toca + y agrega {0}."
+
+msgctxt "Avisos del equipo"
+msgid "Open Settings, Battery, Battery usage."
+msgstr "Abre Configuración, Batería, Uso de batería."
+
+msgctxt "Avisos del equipo"
+msgid "Tap {0}, then Allow background usage, and pick Unrestricted."
+msgstr "Toca {0}, luego Permitir uso en segundo plano, y elige Sin restricciones."
+
+msgctxt "Avisos del equipo"
+msgid "Find {0}’s battery use in your phone’s settings and remove its limit."
+msgstr "Busca el uso de batería de {0} en los ajustes de tu teléfono y quítale el límite."
+
+msgctxt "Avisos del equipo"
+msgid "This computer has not shown it"
+msgstr "Esta computadora no la ha mostrado"

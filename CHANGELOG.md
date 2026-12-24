@@ -11,6 +11,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Once, also when our save fails:** WhatsApp is asked before the row is saved. If the save failed, the same request sent the message again. `create_whatsapp_message` now answers that repeat with a refusal for 24 h. A send whose worker died is not repeated for 10 minutes (was 2).
 - **No signal is not a new version:** Muelle stays on its page, says «Sin señal», and opens what was pressed when the signal returns. Files the app loads by itself raise no notice. The kit's watcher (live-sync 0.3.0) reloads only towards a server that has just answered. The assistant's files load in idle time, so the star opens and records with no signal.
 - **Tests:** `outbox.test.js`, `whatsappEnviar.test.js`, `assistantVoice.test.js`, `appShell.test.js`, `live.test.js`, `escaneo.test.js`, `dealModal.test.js`, `pendientes.test.js`, `test_conversations.py`. Settings: none. Migration: none. Rollback: revert; a message kept with this version waits on the device, unseen, until it returns.
+## 2026-12-24 — A notice shows with what the push brought, and says it did (lane avisos-con-pantalla-apagada, with doco and doco_marketing; not deployed)
+
+- **Why (F-209, F-210):** a locked phone showed its notices minutes late, and Muelle said «sent». Chrome loads a notice's icon and badge before showing it and waits up to 90 s for each; ours were files on the server.
+- **Worker (`push-sw.js`):** both pictures are inside it, so nothing waits for the network. After showing a notice it posts the notice's receipt, with a signed token and no session; a receipt that fails or hangs holds nothing. The badge is now the glyph in white: Android paints only its shape, and the full icon was a square.
+- **«Mándame una prueba»** says «Llegó en 1 s», «Llegó 2 min 36 s tarde» or «Este teléfono no la ha mostrado», with what to do. A phone can also run it locked. Menus are named only for vivo, Samsung and Pixel, whose makers document them.
+- **«Cómo me avisan»** names the channel that will really carry an unread notice, leaves out what the business does not have, and its latest notices tell sent from shown.
+- **Calls** go with high urgency.
+- **Tests:** `pushSw.test.js`, `pruebaAviso.test.js`, `avisoTelefono.test.js`. Settings: none. Rollback: revert; a phone keeps the newer worker until it opens Muelle again, and its receipts go nowhere.
 
 ## 2026-12-24 — A reply typed with no signal is not lost, and goes out once (lane shell-estado; not deployed)
 

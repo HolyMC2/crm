@@ -164,6 +164,20 @@ class WhatsAppCallCase(IntegrationTestCase):
 		return [sorted(users) for what, users, _message in self.sent if what == kind]
 
 
+class TestThePhoneNotice(unittest.TestCase):
+	def test_a_call_wakes_the_phone_and_a_ringing_one_is_dropped_when_it_ends(self):
+		def pushed(urgent):
+			with (
+				patch.object(frappe, "get_installed_apps", return_value=["crm", "doco_marketing"]),
+				patch.object(frappe, "enqueue") as enqueue,
+			):
+				live.push([ANSWERS], title="Llamada", body="Tere", call_id="c-1", urgent=urgent)
+			return enqueue.call_args.kwargs
+
+		self.assertEqual([pushed(True)[k] for k in ("urgency", "ttl")], ["high", live.RINGING_SECONDS])
+		self.assertEqual([pushed(False)[k] for k in ("urgency", "ttl")], ["high", None])
+
+
 class TestIncoming(WhatsAppCallCase):
 	def test_it_rings_everyone_on_the_line_in_muelle_and_on_their_phones(self):
 		events.handle(self.event("connect"))
