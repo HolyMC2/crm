@@ -203,3 +203,5 @@ function choose(value) {
   emit('day', value)
 }
 </script>
+
+<!-- a line for a proof; this lane is thrown away -->
