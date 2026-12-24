@@ -10,7 +10,7 @@ from frappe import _
 from frappe.model.workflow import get_workflow_name
 from frappe.utils import cint, cstr, flt, get_fullname, getdate, nowdate, strip_html
 
-from crm.api import documentos_pasos
+from crm.api import costs, documentos_pasos
 from crm.utils import buscar
 from crm.utils.doctypes import doctype_exists
 
@@ -263,6 +263,7 @@ def get_capabilities(module):
 			"read": True,
 			"doctypes": doctypes,
 			"create": [dt for dt in doctypes if frappe.has_permission(dt, "create")],
+			"costs": not costs.hidden(),
 		},
 	}
 
@@ -355,7 +356,7 @@ def _floor_usable(df, shown):
 
 def _floor_columns(meta, display):
 	"""The cells of a floor row: the list-view fields Desk shows (else the required ones), minus what the row already carries as title, status, amount or date."""
-	shown = _header_fields(display) | {display["currency"]}
+	shown = _header_fields(display) | {display["currency"]} | costs.hidden_fields(meta.name)
 	fields = [df for df in meta.fields if df.in_list_view and _floor_usable(df, shown)]
 	if not fields:
 		fields = [df for df in meta.fields if df.reqd and _floor_usable(df, shown)]
@@ -578,8 +579,15 @@ def _parse(value, default):
 	return value
 
 
+def _filters(doctype, asked):
+	"""A page's filters, without the ones on a cost its person may not see."""
+	return costs.query(doctype, filters=_parse(asked, None))["filters"]
+
+
 def _order_by(meta, display, order_by):
 	match = _ORDER.match(cstr(order_by).strip()) if order_by else None
+	if match and match.group(1) in costs.hidden_fields(meta.name):
+		match = None
 	if match and (match.group(1) in _STANDARD or meta.has_field(match.group(1))):
 		return f"`tab{meta.name}`.`{match.group(1)}` {(match.group(2) or 'desc').lower()}"
 	field = display["date"] or "modified"
@@ -620,7 +628,7 @@ def _wanted_fields(meta, display, extra):
 		df = meta.get_field(name) if isinstance(name, str) else None
 		if df and not df.permlevel and df.fieldtype not in _HIDDEN_TYPES:
 			fields.add(name)
-	return sorted(fields)
+	return sorted(fields - costs.hidden_fields(meta.name))
 
 
 def _search_filters(meta, display, search):
@@ -635,6 +643,8 @@ def _search_filters(meta, display, search):
 		for key in (f.strip() for f in meta.search_fields.split(",")):
 			if key and meta.has_field(key) and key not in fields:
 				fields.append(key)
+	hidden = costs.hidden_fields(meta.name)
+	fields = [field for field in fields if field not in hidden]
 	return buscar.or_filters(meta.name, fields[:8], term)
 
 
@@ -655,7 +665,7 @@ def rows(
 	found = frappe.get_list(
 		doctype,
 		fields=_wanted_fields(meta, display, fields),
-		filters=_parse(filters, None),
+		filters=_filters(doctype, filters),
 		or_filters=_search_filters(meta, display, search),
 		order_by=_order_by(meta, display, order_by),
 		limit_start=max(0, cint(start)),
@@ -741,7 +751,7 @@ def counts(doctype: str, chips: str | dict | None = None, search: str | None = N
 		frappe.throw(_("The filters could not be read."), frappe.ValidationError)
 	or_filters = _search_filters(meta, _display(meta), search)
 	return {
-		cstr(key)[:40]: _count(doctype, value or None, or_filters)
+		cstr(key)[:40]: _count(doctype, _filters(doctype, value) or None, or_filters)
 		for key, value in list(chips.items())[:MAX_CHIPS]
 	}
 
@@ -804,7 +814,7 @@ def facets(doctype: str, fields: str | dict | None = None, search: str | None = 
 			)
 		groups = frappe.get_list(
 			doctype,
-			filters=_parse(filters, None) or None,
+			filters=_filters(doctype, filters) or None,
 			or_filters=or_filters,
 			fields=[facet["fieldname"], COUNT_NAME],
 			group_by=facet["fieldname"],
@@ -1693,7 +1703,7 @@ def _diff_fields(doc):
 	"""Field metadata this worker may read: permlevel, mask, hidden and password rules."""
 	meta = doc.meta
 	allowed = set(meta.get_permlevel_access("read") or [])
-	masked = {df.fieldname for df in meta.get_masked_fields() or []}
+	masked = {df.fieldname for df in meta.get_masked_fields() or []} | costs.hidden_fields(doc.doctype)
 	out = {}
 	for df in meta.fields:
 		if not df.fieldname or df.fieldname in masked or df.hidden:
@@ -1762,7 +1772,7 @@ def _row_meta(doc, table):
 		return None, set(), set()
 	allowed = set(doc.meta.get_permlevel_access("read") or [])
 	masked = {df.fieldname for df in child.get_masked_fields(parenttype=doc.doctype) or []}
-	return child, allowed, masked
+	return child, allowed, masked | costs.hidden_fields(table_df.options)
 
 
 def _is_item_table(doc, fieldname, child=None):
@@ -1886,7 +1896,7 @@ def _row_diff(doc, fields, data):
 					{
 						"label": title,
 						"qty": _as_number(row.get("qty")),
-						"amount": _as_number(row.get("amount")),
+						"amount": None if "amount" in masked else _as_number(row.get("amount")),
 					}
 				)
 
@@ -2102,6 +2112,7 @@ def record_parts(doc):
 	if not readable(doc.doctype):
 		return None
 	doc.apply_fieldlevel_read_permissions()
+	costs.strip(doc)
 	return {
 		**_parts(doc),
 		"modified": cstr(doc.modified),
@@ -2119,7 +2130,7 @@ def record(doctype: str, name: str):
 
 
 def _bundle(doc):
-	from crm.api import costs, documentos_tablas
+	from crm.api import documentos_tablas
 
 	meta = doc.meta
 	doc.apply_fieldlevel_read_permissions()
@@ -2396,8 +2407,9 @@ def form(doctype: str, fields: str | list | None = None):
 	wanted = [f for f in (_parse(fields, []) or []) if isinstance(f, str)]
 	multi_company = cint(frappe.db.count("Company")) > 1
 	by_name = {}
+	kept = frozenset() if doctype in costs.TYPED else costs.hidden_fields(doctype)
 	for df in meta.fields:
-		row = _form_field(df, multi_company)
+		row = _form_field(df, multi_company) if df.fieldname not in kept else None
 		if row:
 			by_name[df.fieldname] = (df, row)
 	if wanted:
@@ -2677,6 +2689,7 @@ def draft(doctype: str, source: str | dict | None = None):
 	if not frappe.has_permission(doctype, "create"):
 		_no_perm()
 	doc = _source_doc(doctype, source)
+	costs.strip(doc)
 	data = doc.as_dict(convert_dates_to_str=True)
 	table = _items_table(meta)
 	items = None

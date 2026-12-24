@@ -8,6 +8,18 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** «Música» lists the songs Meta lets a business use, most used first, with a search. The part is chosen the way Instagram does it: a fixed frame, the song slides under it and sounds again when it is let go, a circle with the seconds (5, 10, 15 or 30) and dots on the strong parts, which Muelle measures by loudness. The shop's own songs are cut the same way.
 - **What it is not:** Meta gives a business no chart hits through its API, and the panel says so when somebody searches. Those still go by hand in the app.
 - **Tests:** `musicPanel.test.js`. Settings: none. Migration: in doco_marketing. Rollback: revert.
+## 2026-12-24 — A cost reaches no page of the shell for whoever costs are hidden from (lane dinero-en-documentos, F-231, with doco's costo-por-un-camino; not landed)
+
+- **Why:** the document lists gave any column asked for, a cost too, to a person whose costs are hidden, and could be filtered, ordered and counted by it. A stock entry's row said its value without being asked. A record brought an item's cost, a sale's and a stock entry's, and what they were before. Seen on a test shop.
+- **One question (`api/costs.py`):** doco says from whom costs are hidden, which fields are one, and what is left of a list's question without them. crm no longer keeps a list of its own.
+- **Lists, counts, facets, the search, the general list (`api/doc.py`) and both exports:** a cost column, condition or order goes away and the rest answers. The list and its number lose the same.
+- **A record, its history and a new document's copy:** without the costs, of any type. A sale keeps its prices. Whoever makes a stock entry, a count, a bill of materials, a work order or a landed cost sees the costs of their own draft, as in the Desk; before, of any draft of the last three they could edit.
+- **A WhatsApp template's field** cannot be a cost for that person.
+- **On the page:** «Valor mayor» is not offered in Entradas y salidas to who may not see costs.
+- **Whoever sees costs loses nothing:** the same answers before and after.
+- **Order:** doco's `costo-por-un-camino` first. Without it, a person whose costs are hidden would see them in a stock ledger entry again.
+- **Tests:** `test_costos.py`, `test_documentos_tablas.py`, `documentosVistas.test.js`. Settings: none, it follows the owner's switch. Migration: none. Rollback: revert.
+
 ## 2026-12-24 — Muelle's text follows the size each person chose in their phone (lane letra-del-telefono, with taller, scanner_kit, mercado and muelle; not deployed)
 
 - **Why:** the owner set the phone's text to 130 % and Muelle did not change (F-210). The sizes were ready since the entry before.

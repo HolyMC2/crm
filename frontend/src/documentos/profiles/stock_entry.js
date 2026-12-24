@@ -137,7 +137,7 @@ export default {
   defaultChip: '',
   sorts: [
     { value: '', label: 'Más recientes' },
-    { value: 'total_amount desc', label: 'Valor mayor' },
+    { value: 'total_amount desc', label: 'Valor mayor', cost: true },
   ],
   // The value is the hero amount; there is no totals block worth a section.
   sections: ['items', 'datos', 'conexiones', 'actividad', 'archivos'],

@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.model import get_permitted_fields
 
+from crm.api import costs
 from crm.api.list_columns import enrich_rows, export_value, is_virtual, provider_columns
 from crm.api.list_tokens import resolve_filter_tokens
 
@@ -106,9 +107,12 @@ def build_export(
 	rows = frappe.get_list(
 		doctype,
 		fields=sql_fields,
-		filters=filters,
-		or_filters=or_filters,
-		order_by=_native_order_by(doctype, order_by, view_name),
+		**costs.query(
+			doctype,
+			filters=filters,
+			or_filters=or_filters,
+			order_by=_native_order_by(doctype, order_by, view_name),
+		),
 		limit_page_length=int(page_length or 0),
 	)
 	enrich_rows(doctype, rows, virtual)
@@ -127,7 +131,7 @@ def build_export(
 def _columns(doctype, fields) -> list[tuple[str, str]]:
 	"""(key, header) pairs the user may export, in the order asked."""
 	meta = frappe.get_meta(doctype)
-	permitted = set(get_permitted_fields(doctype, permission_type="read"))
+	permitted = set(get_permitted_fields(doctype, permission_type="read")) - costs.hidden_fields(doctype)
 	masked = {field.fieldname for field in meta.get_masked_fields()}
 	virtual_labels = {descriptor["key"]: descriptor["label"] for _p, descriptor in provider_columns(doctype)}
 	columns, seen = [], set()

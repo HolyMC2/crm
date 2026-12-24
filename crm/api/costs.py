@@ -1,56 +1,12 @@
-"""Whether a person may see what the merchandise cost (hook `muelle_cost_hidden`), and a stock document without those figures."""
+"""What the merchandise cost, kept from whoever must not see it: the app that hides it says from whom (hook `muelle_cost_hidden`), which fields of a doctype are one (`muelle_cost_fields`) and what is left of a list's question without them (`muelle_cost_query`)."""
 
 import frappe
 
 HOOK = "muelle_cost_hidden"
-# What the stock ledger writes, and the recipes and orders built on it, with the fields (their
-# own or their rows') that say a cost. A Stock Entry and a Stock Reconciliation are not here:
-# whoever makes one types its cost.
-DOCTYPES = frozenset(
-	{
-		"BOM",
-		"Batch",
-		"Bin",
-		"Landed Cost Voucher",
-		"Serial No",
-		"Serial and Batch Bundle",
-		"Stock Ledger Entry",
-		"Work Order",
-	}
-)
-FIELDS = frozenset(
-	{
-		"additional_costs",
-		"amount",
-		"amount_difference",
-		"applicable_charges",
-		"avg_rate",
-		"base_amount",
-		"base_rate",
-		"base_total_cost",
-		"basic_amount",
-		"basic_rate",
-		"current_amount",
-		"current_valuation_rate",
-		"difference_amount",
-		"incoming_rate",
-		"operating_cost",
-		"outgoing_rate",
-		"purchase_rate",
-		"raw_material_cost",
-		"rate",
-		"stock_queue",
-		"stock_value",
-		"stock_value_difference",
-		"total_additional_costs",
-		"total_amount",
-		"total_cost",
-		"total_incoming_value",
-		"total_outgoing_value",
-		"valuation_rate",
-		"value_difference",
-	}
-)
+FIELDS_HOOK = "muelle_cost_fields"
+QUERY_HOOK = "muelle_cost_query"
+# Whoever makes one of these types its cost: their own draft shows it to them, here as in Desk.
+TYPED = frozenset({"BOM", "Landed Cost Voucher", "Stock Entry", "Stock Reconciliation", "Work Order"})
 
 
 def hidden(user: str | None = None) -> bool:
@@ -65,14 +21,41 @@ def hidden(user: str | None = None) -> bool:
 	return False
 
 
+def _fields(doctype: str) -> frozenset[str]:
+	return frozenset().union(
+		*(frappe.get_attr(path)(doctype) for path in frappe.get_hooks(FIELDS_HOOK) or [])
+	)
+
+
+def hidden_fields(doctype: str) -> frozenset[str]:
+	"""The names that say a cost on `doctype`, for whoever may not see it; none for anyone else."""
+	return _fields(doctype) if hidden() else frozenset()
+
+
+def query(doctype: str, **asked) -> dict:
+	"""What a page asks a list of `doctype` with (`fields`, `filters`, `or_filters`, `order_by`), without its costs for whoever may not see them: a list found, counted or ordered by a cost tells it. The same keys come back, None where nothing is left."""
+	if not hidden():
+		return asked
+	left = asked
+	for path in frappe.get_hooks(QUERY_HOOK) or []:
+		left = frappe.get_attr(path)(doctype, left)
+	return {key: left.get(key) for key in asked}
+
+
+def _typing(doc) -> bool:
+	return (
+		doc.doctype in TYPED
+		and not doc.get("__islocal")
+		and not doc.get("docstatus")
+		and doc.get("owner") == frappe.session.user
+	)
+
+
 def strip(doc) -> None:
-	"""Take the cost figures out of a stock document (already loaded for reading) when the worker may not see them. A draft they may write keeps them: they fill them in."""
-	if doc.doctype not in DOCTYPES or not hidden():
+	"""Take the costs out of a document already loaded for reading, and out of its rows, when the person may not see them."""
+	if _typing(doc) or not hidden():
 		return
-	if doc.meta.is_submittable and not doc.docstatus:
-		if frappe.has_permission(doc.doctype, "write", doc=doc):
-			return
 	rows = [row for df in doc.meta.get_table_fields() for row in doc.get(df.fieldname) or []]
 	for part in (doc, *rows):
-		for field in FIELDS & part.__dict__.keys():
+		for field in _fields(part.doctype) & part.__dict__.keys():
 			part.set(field, None)

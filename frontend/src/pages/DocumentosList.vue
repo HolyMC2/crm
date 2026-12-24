@@ -890,6 +890,7 @@ const acciones = computed(() =>
     importar: canImport.value,
     createTo: createTo.value,
     modules: shellBoot.value?.modules || {},
+    costs: shellBoot.value?.modules?.inventario?.capabilities?.costs,
     sort: state.value.sort || '',
     rows: rows.value.length,
     hasFilters: hasFilters.value,

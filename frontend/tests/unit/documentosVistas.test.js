@@ -349,6 +349,18 @@ describe('documentosAcciones', () => {
       const reader = listActionsFor(stockEntry, { modules: {}, rows: 1 })
       expect(reader.map((g) => g.key)).toEqual(['lista'])
     })
+
+    it('offers the order by value only to who may see costs', () => {
+      const orders = (costs) =>
+        listActionsFor(stockEntry, { rows: 1, costs })
+          .flatMap((g) => g.items)
+          .filter((item) => item.key === 'ordenar')
+      expect(orders(true)[0].options.map((o) => o.label)).toEqual([
+        'Más recientes',
+        'Valor mayor',
+      ])
+      expect(orders(false)).toEqual([])
+    })
   })
 
   let app, root, width

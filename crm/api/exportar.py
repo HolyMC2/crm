@@ -32,7 +32,12 @@ def _list_args(doctype, filters, search):
 		frappe.throw(_("You are not allowed to export {0}").format(_(doctype)), frappe.PermissionError)
 	meta = documentos._require(doctype)
 	display = documentos._display(meta)
-	return meta, display, documentos._parse(filters, None), documentos._search_filters(meta, display, search)
+	return (
+		meta,
+		display,
+		documentos._filters(doctype, filters),
+		documentos._search_filters(meta, display, search),
+	)
 
 
 @frappe.whitelist()
