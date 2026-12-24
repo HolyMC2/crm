@@ -3,39 +3,55 @@
        on one page for the owner: each store's registers, safes and the people
        who run it, with what each one moves through the assistant; the switch
        that lets the managers run their store through the assistant. A tap
-       saves; a refusal puts it back. -->
+       saves; a refusal puts it back. A business without a store makes its
+       first one here from what it already has (`primera`); ?crear=1 opens
+       that sheet, which is also the one for every other store. -->
   <div class="relative flex min-h-0 min-w-0 flex-1 flex-col" data-tiendas>
     <AppBar
       v-if="isPhone"
       back
-      :back-label="__('More')"
+      :back-label="caller ? __('Back to {0}', [caller.label]) : __('More')"
       :title="__('Stores', null, 'Shell')"
       :bell="false"
     />
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div class="mx-auto w-full max-w-3xl space-y-5 px-4 pb-28 pt-3 lg:px-6">
-        <h1 v-if="!isPhone" class="text-2xl font-semibold text-ink-gray-9">
-          {{ __('Stores', null, 'Shell') }}
-        </h1>
-        <p
-          v-if="problem"
-          role="alert"
-          class="rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
-        >
-          {{ problem }}
-          <Button
-            v-if="!page"
-            class="ml-2 min-h-11"
-            :label="__('Retry')"
-            @click="load"
-          />
-        </p>
-        <div v-if="!page && !problem" role="status" class="space-y-3">
+        <div v-if="!isPhone">
+          <a
+            v-if="caller"
+            :href="caller.to"
+            class="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9"
+            data-tiendas-volver
+            @click="goBack"
+            ><span class="lucide-arrow-left size-4" aria-hidden="true" />{{
+              __('Back to {0}', [caller.label])
+            }}</a
+          >
+          <h1 class="text-2xl font-semibold text-ink-gray-9">
+            {{ __('Stores', null, 'Shell') }}
+          </h1>
+        </div>
+        <EmptyState
+          v-if="failure"
+          v-bind="failure"
+          data-tiendas-error
+          @action="load"
+        />
+        <div v-else-if="!page" role="status" class="space-y-3">
           <div class="h-16 animate-pulse rounded-7 bg-surface-gray-2" />
           <div class="h-28 animate-pulse rounded-7 bg-surface-gray-2" />
         </div>
 
-        <template v-else-if="page">
+        <template v-else>
+          <EmptyState
+            v-if="!page.tiendas.length"
+            :title="
+              page.primera
+                ? __('Your first store is still to be created')
+                : __('No stores yet')
+            "
+          />
+
           <ListGroup data-tiendas-ajustes>
             <div class="px-4 py-2">
               <Switch
@@ -100,12 +116,6 @@
               </div>
             </div>
           </ListGroup>
-
-          <EmptyState
-            v-if="!page.tiendas.length"
-            icon="lucide-store"
-            :title="__('No stores yet')"
-          />
 
           <ListGroup
             v-for="store in page.tiendas"
@@ -203,10 +213,10 @@
         </template>
       </div>
     </div>
-    <!-- The one filled action: open another store like one the business has. -->
+    <!-- The one filled action: the first store, then others like it. -->
     <Fab
-      v-if="page && page.tiendas.length"
-      :label="__('Open another store')"
+      v-if="page && (page.primera || page.tiendas.length)"
+      :label="page.primera ? __('Create store') : __('Open another store')"
       icon="lucide-store"
       dock="extended"
       data-tiendas-abrir
@@ -214,20 +224,51 @@
     />
     <BottomSheet
       :open="sheet"
-      :title="__('Open another store')"
+      :title="isFirst ? __('Create store') : __('Open another store')"
       :dismissible="!busy.has('abrir')"
       @update:open="(v) => !v && closeSheet()"
     >
       <div class="space-y-3" data-tiendas-abrir-hoja>
+        <ChipRow
+          v-if="page?.primera && page.tiendas.length"
+          :options="[
+            { value: 'primera', label: __('The one you already work') },
+            { value: 'otra', label: __('A new one') },
+          ]"
+          :selected="[draft.cual]"
+          testid="tiendas-abrir-cual"
+          @pick="(keys) => start(keys[0])"
+        />
         <Field
           v-model="draft.nombre"
-          :label="__('Name of the new store')"
+          :label="
+            isFirst ? __('Name of the store') : __('Name of the new store')
+          "
           data-autofocus
           data-tiendas-abrir-nombre
           @update:model-value="preview = null"
         />
+        <template v-if="isFirst">
+          <Field
+            v-if="companies.length > 1"
+            :model-value="place.compania"
+            type="select"
+            :label="__('Company')"
+            :options="companies"
+            data-tiendas-abrir-compania
+            @update:model-value="pickCompany"
+          />
+          <Field
+            :model-value="draft.almacen"
+            type="select"
+            :label="__('Warehouse')"
+            :options="warehouses"
+            data-tiendas-abrir-almacen
+            @update:model-value="pickWarehouse"
+          />
+        </template>
         <ChipRow
-          v-if="page && page.tiendas.length > 1"
+          v-if="!isFirst && page && page.tiendas.length > 1"
           :label="__('Like')"
           :options="
             page.tiendas.map((t) => ({ value: t.label, label: t.label }))
@@ -242,6 +283,22 @@
           data-tiendas-abrir-encargado
           @update:model-value="preview = null"
         />
+        <dl
+          v-if="isFirst"
+          class="space-y-1 rounded-6 bg-surface-gray-1 p-3"
+          data-tiendas-abrir-primera
+        >
+          <div
+            v-for="fact in firstFacts"
+            :key="fact.label"
+            class="flex gap-2 text-sm"
+          >
+            <dt class="w-28 flex-none text-ink-gray-6">{{ fact.label }}</dt>
+            <dd class="min-w-0 flex-1 break-words text-ink-gray-9">
+              {{ fact.value }}
+            </dd>
+          </div>
+        </dl>
         <ul
           v-if="preview?.ok"
           class="space-y-1 rounded-6 bg-surface-gray-1 p-3"
@@ -286,13 +343,17 @@
           variant="solid"
           class="min-h-11"
           :label="
-            preview?.ok ? __('Open the store') : __('Review', null, 'Tiendas')
+            isFirst
+              ? __('Create store')
+              : preview?.ok
+                ? __('Open the store')
+                : __('Review', null, 'Tiendas')
           "
           :loading="busy.has('abrir') || busy.has('preparar')"
           :disabled="!draft.nombre.trim()"
           data-dialog-submit
           data-tiendas-abrir-boton
-          @click="preview?.ok ? openStore() : review()"
+          @click="isFirst || preview?.ok ? openStore() : review()"
         />
       </template>
     </BottomSheet>
@@ -300,6 +361,7 @@
 </template>
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Button, call, toast } from 'frappe-ui'
 import {
   AppBar,
@@ -314,11 +376,26 @@ import ChipRow from '@/components/asistente/ChipRow.vue'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { errorText } from '@/utils/errorText'
 import { formatMoney } from '@/utils/display'
+import { readFailure } from '@/utils/readFailure'
+import { readReturn } from '@/vendor/muelle-shell/contracts'
 
 const API = 'doco.erp_experience.tiendas.'
+const route = useRoute()
+const router = useRouter()
 const page = ref(null)
-const problem = ref('')
+const failure = ref(null)
 const busy = reactive(new Set())
+
+// Who sent the owner here (Resultados, Mercado), for the way back.
+const caller = computed(() =>
+  readReturn(new URLSearchParams(route.query), { acceptLegacy: false }),
+)
+function goBack(event) {
+  const { to } = caller.value
+  if (!to.startsWith('/crm/') || event.metaKey || event.ctrlKey) return
+  event.preventDefault()
+  router.push(to.slice(4))
+}
 
 const manyCompanies = computed(
   () => new Set((page.value?.tiendas || []).map((t) => t.company)).size > 1,
@@ -387,13 +464,88 @@ function separate() {
 const OPEN = 'doco.erp_experience.abrir_tienda.'
 const sheet = ref(false)
 const preview = ref(null)
-const draft = reactive({ nombre: '', como: '', encargado: '' })
+const draft = reactive({
+  cual: 'otra',
+  nombre: '',
+  como: '',
+  encargado: '',
+  almacen: '',
+})
 
-function openSheet() {
-  draft.nombre = ''
+// The first store (`page.primera`): the server fills the sheet with what the
+// business has, so it opens whole and one tap creates it.
+const isFirst = computed(
+  () => Boolean(page.value?.primera) && draft.cual === 'primera',
+)
+const places = computed(() => page.value?.primera?.lugares || [])
+const place = computed(
+  () => places.value.find((p) => p.almacen === draft.almacen) || {},
+)
+const companies = computed(() =>
+  [...new Set(places.value.map((p) => p.compania))].map((name) => ({
+    value: name,
+    label: name,
+  })),
+)
+const warehouses = computed(() =>
+  places.value
+    .filter((p) => p.compania === place.value.compania)
+    .map((p) => ({ value: p.almacen, label: p.nombre })),
+)
+const firstFacts = computed(() => {
+  const { juntas, equipo, precios } = page.value.primera
+  const others = places.value.filter(
+    (p) => p.almacen !== draft.almacen && p.cajas.length,
+  )
+  return [
+    {
+      label: __('Register', null, 'Tiendas'),
+      value:
+        (place.value.cajas || []).join(', ') ||
+        __('{0} (new)', [
+          draft.nombre.trim() || __('Register', null, 'Tiendas'),
+        ]),
+    },
+    juntas &&
+      others.length && {
+        label: __('They go in too'),
+        value: others.map((p) => p.tienda).join(', '),
+      },
+    equipo && { label: __('Your team'), value: equipo },
+    precios && {
+      label: __('Prices'),
+      value: __(
+        'A sale no longer saves a missing price: you set them in Products.',
+      ),
+    },
+  ].filter(Boolean)
+})
+/** The name offered for a place: the business's, or the store's own when it works several. */
+function suggested(almacen) {
+  const { nombre, juntas, almacen: usual, lugares } = page.value.primera
+  const at = lugares.find((p) => p.almacen === almacen)
+  return juntas && almacen !== usual ? at?.tienda || nombre : nombre
+}
+function pickWarehouse(almacen) {
+  if (draft.nombre === suggested(draft.almacen))
+    draft.nombre = suggested(almacen)
+  draft.almacen = almacen
+  preview.value = null
+}
+function pickCompany(name) {
+  pickWarehouse(places.value.find((p) => p.compania === name).almacen)
+}
+
+function start(cual) {
+  draft.cual = cual
   draft.encargado = ''
   draft.como = page.value?.tiendas?.[0]?.label || ''
+  draft.almacen = page.value?.primera?.almacen || ''
+  draft.nombre = isFirst.value ? page.value.primera.nombre : ''
   preview.value = null
+}
+function openSheet() {
+  start(page.value?.primera ? 'primera' : 'otra')
   sheet.value = true
 }
 function closeSheet() {
@@ -401,6 +553,13 @@ function closeSheet() {
   sheet.value = false
 }
 function args() {
+  if (isFirst.value)
+    return {
+      nombre: draft.nombre.trim(),
+      encargado: draft.encargado.trim() || null,
+      almacen: draft.almacen,
+      primera: 1,
+    }
   return {
     nombre: draft.nombre.trim(),
     como: draft.como || null,
@@ -426,7 +585,10 @@ async function openStore() {
   busy.add('abrir')
   try {
     page.value = await call(OPEN + 'abrir', args())
-    toast.success(__('{0} is open.', [draft.nombre.trim()]))
+    const left = page.value.abierta?.notas || []
+    toast.success(
+      [__('{0} is open.', [draft.nombre.trim()]), ...left].join(' '),
+    )
     busy.delete('abrir')
     closeSheet()
   } catch (error) {
@@ -440,15 +602,19 @@ async function openStore() {
 }
 
 async function load() {
-  problem.value = ''
+  failure.value = null
   try {
     page.value = await call(API + 'pagina')
   } catch (error) {
-    problem.value = errorText(
-      error,
-      __('The stores could not open. Try again.'),
-    )
+    failure.value = readFailure(error)
+    return
   }
+  if (!route.query.crear) return
+  const query = { ...route.query }
+  delete query.crear
+  // A navigation closes the sheets that are open: the address first.
+  await router.replace({ query })
+  if (page.value.primera || page.value.tiendas.length) openSheet()
 }
 onMounted(load)
 

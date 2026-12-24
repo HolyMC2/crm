@@ -34,7 +34,8 @@ import PorExplicar from '@/pages/PorExplicar.vue'
 import '@/components/dinero/TicketSheet.vue'
 import '@/components/dinero/TicketsAjustesSheet.vue'
 import Tiendas from '@/pages/Tiendas.vue'
-import { call } from 'frappe-ui'
+import { routeKey } from '@/utils/routeKey'
+import { call, toast } from 'frappe-ui'
 import TarjetasCliente from '@/components/fidelidad/TarjetasCliente.vue'
 import {
   changeArgs,
@@ -43,7 +44,8 @@ import {
   rowMeta,
 } from '@/utils/suscripciones'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import Page from '@/pages/AsistenteHerramientas.vue'
 import ToolSheet from '@/components/herramientas/ToolSheet.vue'
 import {
@@ -58,6 +60,7 @@ const state = vi.hoisted(() => ({
   call: vi.fn(),
   query: {},
   push: vi.fn(),
+  replace: vi.fn(),
   live: null,
   toast: vi.fn(),
 }))
@@ -240,8 +243,12 @@ vi.mock('@/components/ui', async (importOriginal) =>
                 }),
           },
           EmptyState: {
-            props: ['title'],
-            setup: (p) => () => h('p', { 'data-empty': '' }, p.title),
+            props: ['title', 'message', 'action'],
+            setup: (p) => () =>
+              h('p', { 'data-empty': '', 'data-action': p.action || null }, [
+                p.title,
+                p.message && h('span', p.message),
+              ]),
           },
           ListGroup: {
             setup:
@@ -348,7 +355,7 @@ vi.mock('@/composables/liveList', async () => {
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: state.query, params: {} }),
-  useRouter: () => ({ push: state.push }),
+  useRouter: () => ({ push: state.push, replace: state.replace }),
 }))
 
 const calls = []
@@ -2873,6 +2880,188 @@ describe('tiendas', () => {
     it('says when there is no store', async () => {
       await mount({ ...PAGE, tiendas: [] })
       expect($('[data-empty]').textContent).toBe('No stores yet')
+    })
+
+    describe('the first one', () => {
+      const PRIMERA = {
+        nombre: 'Abarrotes Ejemplo',
+        almacen: 'Principal - AE',
+        lugares: [
+          {
+            almacen: 'Principal - AE',
+            nombre: 'Principal',
+            tienda: 'Principal',
+            compania: 'Abarrotes Ejemplo',
+            cajas: ['Caja 1'],
+          },
+        ],
+        juntas: true,
+        equipo: 'Ana López, Luis Ruiz',
+        precios: true,
+      }
+      const NEW = { ...PAGE, tiendas: [], primera: PRIMERA }
+      const OPEN = 'doco.erp_experience.abrir_tienda.abrir'
+      const click = async (sel) => {
+        $(sel).click()
+        await flush()
+      }
+      const type = async (sel, value) => {
+        $(sel).value = value
+        $(sel).dispatchEvent(new Event('input'))
+        await flush()
+      }
+      afterEach(() => {
+        state.query = {}
+        state.replace.mockReset()
+        state.push.mockReset()
+      })
+
+      it('opens filled with what the business has, and one tap creates it', async () => {
+        await mount(NEW)
+        expect($('[data-empty]').textContent).toContain('first store')
+        expect($('[data-tiendas-abrir]').textContent).toBe('Create store')
+        await click('[data-tiendas-abrir]')
+        expect($('[data-tiendas-abrir-nombre]').value).toBe('Abarrotes Ejemplo')
+        expect($('[data-tiendas-abrir-almacen]').value).toBe('Principal - AE')
+        expect($('[data-tiendas-abrir-compania]')).toBeNull()
+        const facts = $('[data-tiendas-abrir-primera]').textContent
+        for (const said of ['Caja 1', 'Ana López, Luis Ruiz', 'missing price'])
+          expect(facts).toContain(said)
+        expect(state2.call).toHaveBeenCalledTimes(1)
+        state2.call.mockResolvedValueOnce({
+          ...PAGE,
+          abierta: { notas: ['Ana todavía no es Encargado.'] },
+        })
+        await click('[data-tiendas-abrir-boton]')
+        expect(state2.call).toHaveBeenLastCalledWith(OPEN, {
+          nombre: 'Abarrotes Ejemplo',
+          encargado: null,
+          almacen: 'Principal - AE',
+          primera: 1,
+        })
+        expect($('[data-sheet]')).toBeNull()
+        expect(toast.success.mock.lastCall[0]).toMatch(
+          /Abarrotes Ejemplo is open\..*Ana todavía no es Encargado\./,
+        )
+        expect($('[data-tiendas-abrir]').textContent).toBe('Open another store')
+      })
+
+      it('a door with ?crear=1 opens the sheet and says the way back', async () => {
+        state.query = {
+          crear: '1',
+          return_to: '/crm/resultados/documentos?tipo=ventas',
+          return_label: 'Resultados',
+        }
+        let arrived
+        state.replace.mockReturnValue(new Promise((done) => (arrived = done)))
+        await mount(NEW)
+        // A navigation closes open sheets, so this one waits for the address.
+        expect($('[data-sheet]')).toBeNull()
+        arrived()
+        await flush()
+        expect($('[data-tiendas-abrir-primera]')).not.toBeNull()
+        const query = state.replace.mock.calls[0][0].query
+        expect(query).not.toHaveProperty('crear')
+        expect(query).toHaveProperty('return_to')
+        expect($('[data-tiendas-volver]').textContent).toContain('Resultados')
+        await click('[data-tiendas-volver]')
+        expect(state.push).toHaveBeenCalledWith(
+          '/resultados/documentos?tipo=ventas',
+        )
+      })
+
+      it('the page stays when ?crear=1 leaves its address', () => {
+        const here = dirname(fileURLToPath(import.meta.url))
+        const router = readFileSync(
+          resolve(here, '../../src/router.js'),
+          'utf8',
+        )
+        const start = router.indexOf("path: '/tiendas',")
+        const block = router.slice(start, router.indexOf('\n  },', start))
+        const at = (query) => ({
+          path: '/tiendas',
+          fullPath: `/tiendas${query}`,
+          meta: { stableKey: /stableKey: true/.test(block) },
+        })
+        expect(routeKey(at('?crear=1'))).toBe(routeKey(at('')))
+      })
+
+      it('another company brings its warehouses; a warehouse without a register gets a new one', async () => {
+        const place = (almacen, compania, cajas = []) => ({
+          almacen,
+          nombre: almacen,
+          tienda: almacen,
+          compania,
+          cajas,
+        })
+        await mount({
+          ...NEW,
+          primera: {
+            ...PRIMERA,
+            almacen: 'A1',
+            juntas: false,
+            precios: false,
+            equipo: '',
+            lugares: [
+              place('A1', 'Uno'),
+              place('A2', 'Uno'),
+              place('B1', 'Dos'),
+            ],
+          },
+        })
+        await click('[data-tiendas-abrir]')
+        expect($('[data-tiendas-abrir-primera]').textContent).toContain(
+          'Abarrotes Ejemplo (new)',
+        )
+        await type('[data-tiendas-abrir-compania]', 'Dos')
+        expect($('[data-tiendas-abrir-almacen]').value).toBe('B1')
+        await type('[data-tiendas-abrir-nombre]', 'Centro')
+        await type('[data-tiendas-abrir-almacen]', 'B1')
+        expect($('[data-tiendas-abrir-nombre]').value).toBe('Centro')
+      })
+
+      it('a business that already works stores can still open a new one like them', async () => {
+        await mount({ ...PAGE, primera: PRIMERA })
+        expect($('[data-tienda="TIENDA1"]')).not.toBeNull()
+        await click('[data-tiendas-abrir]')
+        expect($('[data-tiendas-abrir-primera]')).not.toBeNull()
+        await click('[data-testid="tiendas-abrir-cual-otra"]')
+        expect($('[data-tiendas-abrir-primera]')).toBeNull()
+        await type('[data-tiendas-abrir-nombre]', 'Norte')
+        state2.call.mockResolvedValueOnce({
+          ok: true,
+          plan: { notes: [] },
+          summary: {},
+        })
+        await click('[data-tiendas-abrir-boton]')
+        expect(state2.call).toHaveBeenLastCalledWith(
+          'doco.erp_experience.abrir_tienda.preparar',
+          { nombre: 'Norte', como: 'Centro', encargado: null },
+        )
+      })
+
+      it('says in the sheet why it was not created, and keeps what was written', async () => {
+        await mount(NEW)
+        await click('[data-tiendas-abrir]')
+        await type('[data-tiendas-abrir-nombre]', 'Centro')
+        state2.call.mockRejectedValueOnce(new Error('no'))
+        await click('[data-tiendas-abrir-boton]')
+        expect($('[data-tiendas-abrir-error]').textContent).toBeTruthy()
+        expect($('[data-tiendas-abrir-nombre]').value).toBe('Centro')
+      })
+    })
+
+    it('whoever may not open it reads whom to ask, with nothing to press', async () => {
+      const refused = Object.assign(new Error('403'), {
+        exc_type: 'PermissionError',
+        messages: ['Only the owner sees and changes the stores. Ask Olga Paz.'],
+      })
+      state2.call.mockReset()
+      state2.call.mockRejectedValueOnce(refused)
+      await mount()
+      expect($('[data-empty]').textContent).toContain('Ask Olga Paz.')
+      expect($('[data-empty]').dataset.action).toBeUndefined()
+      expect($('[data-tiendas-abrir]')).toBeNull()
     })
   })
 })

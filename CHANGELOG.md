@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-23 — A new shop creates its first store in Tiendas, in two taps from Resultados (lane primera-tienda-en-la-app, with doco and mercado; not deployed)
+
+- **Why:** `/crm/tiendas` only copied a store that existed, so a new business was sent to a Desk form.
+- **Tiendas:** with no store yet, «Crear tienda» opens the same sheet as «Abrir otra tienda», filled with the company, warehouse and register the business has. It says who on the team enters the store and that a sale no longer saves a missing price by itself. One tap creates it. A business that already works stores Mercado does not know can still open a new one from the same sheet.
+- **Doors:** `?crear=1` opens the sheet. «Preparar tiendas» (Resultados) and «Crear tienda» (Mercado) use it, and the page says the way back. `ResultadosDocumentos` follows a door inside the shell without reloading.
+- **Who may:** unchanged. Whoever may not open Tiendas now reads «Tu puesto no abre esta página» and the owners' names, with no «Reintentar», instead of a red error.
+- **Tests:** `tienda.test.js` («the first one», the refusal), `resultados.test.js` (the door inside the shell). Settings: none. Migration: none. Rollback: revert the three repos together.
+
 ## 2026-12-23 — Equipo and Productos keep their title when the buttons don't fit (lane encabezado-que-cede, with muelle; not deployed)
 
 - **Why:** the header's buttons never gave way. On a computer Equipo's title read one letter per line and its last buttons were off the screen; Productos did the same on a tablet.

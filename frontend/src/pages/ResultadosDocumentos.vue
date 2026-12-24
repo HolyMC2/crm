@@ -584,13 +584,14 @@ function goBack(event) {
   router.push(local)
 }
 function openSetup() {
-  window.location.assign(
-    siblingHref(
-      { path: setup.value.action.href },
-      route.fullPath,
-      RETURN_LABEL,
-    ),
+  const href = siblingHref(
+    { path: setup.value.action.href },
+    route.fullPath,
+    RETURN_LABEL,
   )
+  const local = routerPath(href)
+  if (local) router.push(local)
+  else window.location.assign(href)
 }
 function update(patch) {
   router.replace({ query: { ...route.query, ...patch } })

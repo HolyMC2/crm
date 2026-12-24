@@ -55178,10 +55178,6 @@ msgid "{0} per card, {1} a day"
 msgstr "{0} por tarjeta, {1} al día"
 
 #: frontend/src/pages/Tiendas.vue
-msgid "The stores could not open. Try again."
-msgstr "Las tiendas no se pudieron abrir. Intenta otra vez."
-
-#: frontend/src/pages/Tiendas.vue
 msgid "no limit"
 msgstr "sin tope"
 
@@ -55228,6 +55224,47 @@ msgstr "Nombre de la tienda nueva"
 #: frontend/src/pages/Tiendas.vue
 msgid "Who runs it"
 msgstr "Quién la lleva"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Create store"
+msgstr "Crear tienda"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "The one you already work"
+msgstr "La que ya tienes"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "A new one"
+msgstr "Una nueva"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Name of the store"
+msgstr "Nombre de la tienda"
+
+#: frontend/src/pages/Tiendas.vue
+msgctxt "Tiendas"
+msgid "Register"
+msgstr "Caja"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "{0} (new)"
+msgstr "{0} (nueva)"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "They go in too"
+msgstr "También entran"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Your team"
+msgstr "Tu equipo"
+
+#: frontend/src/pages/Tiendas.vue
+msgid "A sale no longer saves a missing price: you set them in Products."
+msgstr "Una venta ya no guarda sola el precio que falta: los pones en Productos."
+
+#: frontend/src/pages/Tiendas.vue
+msgid "Your first store is still to be created"
+msgstr "Falta crear tu primera tienda"
 
 #: frontend/src/pages/Tiendas.vue
 msgid "Open the store"

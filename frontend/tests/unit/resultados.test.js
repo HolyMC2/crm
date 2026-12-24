@@ -801,6 +801,21 @@ describe('resultados', () => {
       expect(assign.mock.calls[0][0]).toMatch(/^\/mercado\/settings\?/)
     })
 
+    it('a door inside the shell opens without leaving it', async () => {
+      await open(
+        200,
+        setup({ label: 'Preparar tiendas', href: '/crm/tiendas?crear=1' }),
+      )
+      at('lens-setup-go').click()
+      expect(assign).not.toHaveBeenCalled()
+      await vi.waitFor(() =>
+        expect(page.router.currentRoute.value.path).toBe('/tiendas'),
+      )
+      const { crear, return_to: back } = page.router.currentRoute.value.query
+      expect(crear).toBe('1')
+      expect(back).toMatch(/^\/crm\/resultados\/documentos/)
+    })
+
     it('whoever may not take the step gets no door', async () => {
       await open(200, setup(null))
       expect(text(at('lens-setup'))).toContain('Aquí verás.')

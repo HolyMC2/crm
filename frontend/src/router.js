@@ -1672,6 +1672,8 @@ const routes = [
       app: 'avisos',
       title: 'Tiendas',
       ownPhoneHeader: true,
+      // ?crear=1 opens a sheet and leaves the address: the same page stays.
+      stableKey: true,
     },
   },
   {
