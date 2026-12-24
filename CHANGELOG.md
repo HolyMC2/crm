@@ -8,6 +8,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** «Música» lists the songs Meta lets a business use, most used first, with a search. The part is chosen the way Instagram does it: a fixed frame, the song slides under it and sounds again when it is let go, a circle with the seconds (5, 10, 15 or 30) and dots on the strong parts, which Muelle measures by loudness. The shop's own songs are cut the same way.
 - **What it is not:** Meta gives a business no chart hits through its API, and the panel says so when somebody searches. Those still go by hand in the app.
 - **Tests:** `musicPanel.test.js`. Settings: none. Migration: in doco_marketing. Rollback: revert.
+## 2026-12-24 — Facebook's lead forms are read with a version Meta still answers (lane graph-vigente, with doco_marketing, doco_meta_catalog and doco; not deployed)
+
+- **Why:** the lead sync asked Graph v23.0. Lead ads are Marketing API, where v23.0 ended on 2026-06-09.
+- **Change:** `lead_sync_source/facebook.py` asks v27.0, the newest. Its only change to lead ads is an optional field for verifying the phone.
+- **Tests:** `TestFacebookLeadUrls` in `test_integrations.py` (the address of the four calls), and in `scripts/ci/test_ci.py` a check that goes red when the version has under 90 days left. Meta has not dated the end of v27.0: the check counts a year from its release.
+- **Settings and migration:** none. **Rollback:** revert.
 ## 2026-12-24 — Muelle's text follows the size each person chose in their phone (lane letra-del-telefono, with taller, scanner_kit, mercado and muelle; not deployed)
 
 - **Why:** the owner set the phone's text to 130 % and Muelle did not change (F-210). The sizes were ready since the entry before.

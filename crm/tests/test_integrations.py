@@ -29,6 +29,7 @@ from crm.integrations.api import (
 	is_call_integration_enabled,
 	set_default_calling_medium,
 )
+from crm.lead_syncing.doctype.lead_sync_source import facebook
 
 
 class TestIntegrations(IntegrationTestCase):
@@ -554,6 +555,32 @@ class TestIntegrations(IntegrationTestCase):
 		# Should return None since lead is converted
 		self.assertIsNone(docname)
 		self.assertIsNone(doctype)
+
+
+class TestFacebookLeadUrls(IntegrationTestCase):
+	"""Every call of the Facebook lead sync, by the address it asks."""
+
+	ROOT = "https://graph.facebook.com/v27.0"
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def test_the_sync_asks_for_the_form_s_leads(self):
+		with patch.object(facebook, "make_get_request", return_value={"data": []}) as get:
+			self.assertEqual(facebook.FacebookSyncSource("fictional-token", "FORM-1").fetch_leads(), [])
+		self.assertEqual(get.call_args.args, (f"{self.ROOT}/FORM-1/leads",))
+		self.assertEqual(get.call_args.kwargs["params"]["fields"], "id,created_time,field_data")
+
+	def test_connecting_reads_the_person_their_pages_and_each_page_s_forms(self):
+		page = {"id": "9990077", "name": "Tienda", "category": "Retail", "access_token": "fictional-page"}
+		answers = {
+			f"{self.ROOT}/me": {"id": "9990000"},
+			f"{self.ROOT}/me/accounts": {"data": [page]},
+			f"{self.ROOT}/9990077/leadgen_forms": {"data": []},
+		}
+		with patch.object(facebook, "make_get_request", side_effect=lambda url, **_: answers[url]) as get:
+			facebook.fetch_and_store_pages_from_facebook("fictional-token")
+		self.assertEqual([call.args[0] for call in get.call_args_list], list(answers))
 
 
 def create_test_call_log(**kwargs):

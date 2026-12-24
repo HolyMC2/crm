@@ -3,7 +3,8 @@ from frappe.exceptions import ValidationError
 from frappe.integrations.utils import make_get_request
 
 FB_GRAPH_API_BASE = "https://graph.facebook.com"
-FB_GRAPH_API_VERSION = "v23.0"
+# scripts/ci/test_ci.py (LeadAdsGraphVersionTests) holds the day Meta stops answering this version.
+FB_GRAPH_API_VERSION = "v27.0"
 
 
 class DuplicateLeadError(ValidationError):

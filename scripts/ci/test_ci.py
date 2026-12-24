@@ -13,6 +13,7 @@ import sys
 import tempfile
 import types
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -358,6 +359,36 @@ class GitTests(unittest.TestCase):
 			self.assertEqual(self.run_scope(root, "doco-dev")["server"], "true")
 			outputs = self.run_scope(root, "no-such-branch")
 			self.assertEqual((outputs["server"], outputs["shell"]), ("true", "true"))
+
+
+class LeadAdsGraphVersionTests(unittest.TestCase):
+	"""Here because these tests run on every land, with or without a change that reaches the server."""
+
+	def _pinned(self):
+		source = "crm/lead_syncing/doctype/lead_sync_source/facebook.py"
+		text = (SCRIPTS.parents[1] / source).read_text(encoding="utf-8")
+		return re.search(r'^FB_GRAPH_API_VERSION = "(v\d+\.\d+)"$', text, re.M)[1]
+
+	def test_the_version_has_at_least_90_days_left(self):
+		# Lead ads are Marketing API, which retires a version about a year after its release:
+		# https://developers.facebook.com/documentation/ads-commerce/marketing-api/marketing-api-changelog
+		known_ends = {
+			"v23.0": date(2026, 6, 9),
+			"v24.0": date(2026, 11, 10),
+			"v25.0": date(2027, 2, 23),
+			# Meta has not dated these two: a year after their release, as the ones above lasted.
+			"v26.0": date(2027, 7, 29),
+			"v27.0": date(2027, 11, 4),
+		}
+		version = self._pinned()
+		ends = known_ends.get(version, date.min)
+		self.assertGreaterEqual(
+			ends - date.today(),
+			timedelta(days=90),
+			f"Meta stops answering {version} for lead ads around {ends}. Read the changelog linked above, "
+			"correct the table with the date Meta gives and move FB_GRAPH_API_VERSION to the newest version "
+			"whose lead ads changes the sync tolerates.",
+		)
 
 
 class GateTests(unittest.TestCase):
