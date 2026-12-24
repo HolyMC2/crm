@@ -1,4 +1,4 @@
-/* Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. */
+/* Vendored from muelle/workspace/packages/ui@0.9.0 (65dc97448f40). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. */
 /* The Muelle shell's look, type, motion and feel, shared by every app built on
    @muelle/ui. Import it after the @muelle/tokens CSS (0.2.0 or later: it reads
    the Material roles). It needs the frappe-ui Tailwind preset for the colour

@@ -1,9 +1,10 @@
-// Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
-// The arithmetic of a quick photo edit (PhotoEditor): quarter turns, a mirror, a crop and a
-// touch of light, kept as numbers while the worker plays and drawn once when
-// they save (`bakeEdit`). The crop is in fractions (0 to 1) of the picture as
+// Vendored from muelle/workspace/packages/ui@0.9.0 (65dc97448f40). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// The arithmetic of a quick photo edit (PhotoEditor): quarter turns, a mirror, a tilt that
+// straightens, a crop and a touch of light, kept as numbers while the worker plays and drawn
+// once when they save (`bakeEdit`). The crop is in fractions (0 to 1) of the picture as
 // it shows after the turns and the mirror, so it stays put under the finger
-// whatever the picture's real size.
+// whatever the picture's real size. A tilted picture grows until it covers its own frame
+// (`tiltScale`), so no crop ever has an empty corner.
 import { canvasBlob, canvasOf, fitWithin, MAX_SIDE, QUALITY } from './imageFiles'
 
 const FULL = Object.freeze({ x: 0, y: 0, w: 1, h: 1 })
@@ -11,9 +12,18 @@ const FULL = Object.freeze({ x: 0, y: 0, w: 1, h: 1 })
 export const MIN_CROP = 0.08
 /** Light runs from -LIGHT_RANGE (darker) to +LIGHT_RANGE (lighter). */
 export const LIGHT_RANGE = 60
+/** The most a picture is straightened, in degrees to each side. */
+export const TILT_RANGE = 15
 
 export function newEdit() {
-  return { turns: 0, flip: false, crop: { ...FULL }, light: 0, ratio: 0 }
+  return {
+    turns: 0,
+    flip: false,
+    tilt: 0,
+    crop: { ...FULL },
+    light: 0,
+    ratio: 0,
+  }
 }
 
 const near = (a, b) => Math.abs(a - b) < 1e-4
@@ -27,7 +37,22 @@ export function isFullCrop(crop) {
 /** Whether saving would change the picture. */
 export function isEdited(edit) {
   return Boolean(
-    edit.turns % 4 || edit.flip || edit.light || !isFullCrop(edit.crop),
+    edit.turns % 4 ||
+      edit.flip ||
+      edit.tilt ||
+      edit.light ||
+      !isFullCrop(edit.crop),
+  )
+}
+
+/** Whether two edits leave the same picture (the shape the crop is held to does not count). */
+export function sameEdit(a, b) {
+  return (
+    a.turns % 4 === b.turns % 4 &&
+    Boolean(a.flip) === Boolean(b.flip) &&
+    near(a.tilt || 0, b.tilt || 0) &&
+    near(a.light || 0, b.light || 0) &&
+    ['x', 'y', 'w', 'h'].every((k) => near(a.crop[k], b.crop[k]))
   )
 }
 
@@ -62,7 +87,14 @@ export function turnEdit(edit, by = 1) {
   }
 }
 
-/** Mirror the picture as it shows, left to right; the crop mirrors with it. */
+/** How much a picture of `width` × `height` grows, tilted, to cover its own frame. */
+export function tiltScale(width, height, tilt) {
+  const angle = (Math.abs(tilt || 0) * Math.PI) / 180
+  const long = Math.max(width / height, height / width)
+  return Math.cos(angle) + Math.sin(angle) * long
+}
+
+/** Mirror the picture as it shows, left to right; the crop and the tilt mirror with it. */
 export function flipEdit(edit) {
   const { x, w } = edit.crop
   return {
@@ -70,6 +102,7 @@ export function flipEdit(edit) {
     // Mirroring what shows after t turns is t turns the other way of a mirrored source.
     turns: (4 - edit.turns) % 4,
     flip: !edit.flip,
+    tilt: -edit.tilt || 0,
     crop: clampCrop({ ...edit.crop, x: 1 - (x + w) }),
   }
 }
@@ -172,6 +205,12 @@ export function dragCrop(start, handle, dx, dy, shape = 0) {
   }
 }
 
+/** Width over height of what the crop keeps. */
+export function croppedRatio(width, height, edit) {
+  const shown = shownSize(width, height, edit.turns)
+  return (shown.width * edit.crop.w) / (shown.height * edit.crop.h)
+}
+
 /** The saved picture's size in pixels: the crop, at most `maxSide` long. */
 export function outputSize(width, height, edit, maxSide = MAX_SIDE) {
   const shown = shownSize(width, height, edit.turns)
@@ -200,20 +239,25 @@ export function applyLight(pixels, light) {
 }
 
 /**
- * Paint `source` (an image or bitmap of `width` × `height`, upright) turned
- * and mirrored onto `ctx`, whose origin is the top left of the picture as it
- * shows. The preview and the saved file share it, so what shows is what saves.
+ * Paint `source` (an image or bitmap of `width` × `height`, upright) turned,
+ * straightened and mirrored onto `ctx`, whose origin is the top left of the picture
+ * as it shows. The preview and the saved file share it, so what shows is what saves.
  */
-export function paintTurned(ctx, source, width, height, turns, flip) {
+export function paintTurned(ctx, source, width, height, turns, flip, tilt = 0) {
   const shown = shownSize(width, height, turns)
   ctx.translate(shown.width / 2, shown.height / 2)
+  if (tilt) {
+    const grown = tiltScale(shown.width, shown.height, tilt)
+    ctx.rotate((tilt * Math.PI) / 180)
+    ctx.scale(grown, grown)
+  }
   ctx.rotate((turns * Math.PI) / 2)
   if (flip) ctx.scale(-1, 1)
   ctx.drawImage(source, -width / 2, -height / 2, width, height)
 }
 
 /**
- * Draw the edit once: the picture turned, mirrored, cropped and lit, as a
+ * Draw the edit once: the picture turned, straightened, mirrored, cropped and lit, as a
  * Blob. PNG stays PNG (pass its `type`); anything else is saved as JPEG.
  */
 export async function bakeEdit(
@@ -235,7 +279,7 @@ export async function bakeEdit(
   ctx.imageSmoothingQuality = 'high'
   ctx.scale(scale, scale)
   ctx.translate(-edit.crop.x * shown.width, -edit.crop.y * shown.height)
-  paintTurned(ctx, source, width, height, edit.turns, edit.flip)
+  paintTurned(ctx, source, width, height, edit.turns, edit.flip, edit.tilt)
   if (edit.light) {
     const image = ctx.getImageData(0, 0, size.width, size.height)
     applyLight(image.data, edit.light)

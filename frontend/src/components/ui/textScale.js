@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.9.0 (65dc97448f40). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // What grows when a person makes the text of their phone (or browser) larger. For an app's Tailwind config:
 //   import { textScale } from './src/vendor/muelle-ui/textScale.js'
 //   theme: { extend: { ...textScale, fontSize: { sm: [rem(13), …], … } } }

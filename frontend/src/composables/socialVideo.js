@@ -20,7 +20,7 @@ const files = new Map()
 const running = new Map()
 
 export const STORIES = ['FB Story', 'IG Story']
-const REELS = ['FB Reel', 'IG Reel']
+export const REELS = ['FB Reel', 'IG Reel']
 export const VIDEO_CHANNELS = ['FB Reel', 'FB Story', 'IG Reel', 'IG Story']
 const REEL_FOR = { 'FB Feed': 'FB Reel', 'IG Feed': 'IG Reel' }
 export const FEED_OF = { 'FB Reel': 'FB Feed', 'IG Reel': 'IG Feed' }

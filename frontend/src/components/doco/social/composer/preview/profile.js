@@ -53,6 +53,7 @@ export function profileTiles(grid, form, now = new Date()) {
         media_file: media[0]?.media_file,
         media_type: channel === 'IG Reel' ? 'Video' : 'Image',
         cover_second: media[0]?.cover_second || 0,
+        poster: media[0]?.poster || '',
         pictures: media.length,
         current: true,
         out: false,

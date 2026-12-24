@@ -2,6 +2,7 @@
 // it cuts the text, and what the Instagram profile keeps of it. Pure: the previews only draw
 // what these answer. Which pieces go out is socialVideo.js's `piecesOf`; the text repeats
 // doco_marketing's publishers (services/social/publishers/facebook.py and instagram.py).
+import { FEED_RANGE, TOLERANCE, framed } from '@/composables/socialFrame'
 import { STORIES, isVideo, piecesOf } from '@/composables/socialVideo'
 
 export { isVideo }
@@ -33,10 +34,8 @@ const TEXT = {
 export const COVERED = { top: 14, bottom: 35, side: 6 }
 
 // https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media
-// («Image Specifications», `caption`). The 1 % is the Ads Guide's tolerance.
-const TALLEST = 4 / 5
-const WIDEST = 1.91
-const TOLERANCE = 0.01
+// («Image Specifications», `caption`).
+const [TALLEST, WIDEST] = FEED_RANGE
 const MAX_TEXT = 2200
 const MAX_HASHTAGS = 30
 
@@ -50,7 +49,7 @@ export function outgoing(channel, form) {
     text: STORIES.includes(channel)
       ? ''
       : (form.captions?.[channel] || form.title || '').trim(),
-    media: piecesOf(channel, form.media),
+    media: piecesOf(channel, form.media).map((row) => framed(row, channel)),
   }
 }
 

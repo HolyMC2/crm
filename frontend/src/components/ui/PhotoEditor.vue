@@ -1,10 +1,12 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.9.0 (65dc97448f40). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The quick fixes a shop photo needs, on the worker's own device: turn it,
-       mirror it, crop it (the frame is on from the start; a shape is one tap)
-       and give it light. Nothing waits on the server: every change shows at
-       once, and «Guardar foto» draws the result once and hands it to the
-       screen that opened the editor (@save, a Blob), which uploads it.
+       mirror it, straighten it, crop it (the frame is on from the start; a shape
+       is one tap) and give it light. Nothing waits on the server: every change
+       shows at once, and «Guardar foto» draws the result once and hands it to the
+       screen that opened the editor (@save, a Blob), which uploads it. A screen
+       that keeps the original and only the numbers opens it on them (`start`),
+       says which tools and shapes it needs, and asks for no Blob (`bake` off).
        Tools and the two buttons sit at the bottom, in thumb reach. Built for
        the viewer's black (MediaViewer #editor); it fills its container. -->
   <section
@@ -44,6 +46,7 @@
         />
         <div
           class="ui-editor-crop"
+          :class="{ 'is-level': leveling }"
           :style="cropStyle"
           role="group"
           :aria-label="t('Crop area')"
@@ -72,12 +75,36 @@
     <!-- The controls keep to a column a hand covers, also on a wide screen. -->
     <div class="mx-auto w-full max-w-xl flex-none space-y-2 px-3 pb-1 pt-2">
       <p
-        class="min-h-5 text-center text-xs text-white/70"
+        class="min-h-5 text-center text-xs"
+        :class="blocked ? 'text-white' : 'text-white/70'"
+        :role="blocked ? 'status' : undefined"
         data-ui-editor-hint
       >
-        {{ edited ? '' : t('Drag the corners to crop.') }}
+        {{ blocked || (edited ? '' : t('Drag the corners to crop.')) }}
       </p>
-      <label class="flex items-center gap-3 px-1">
+      <slot name="targets" />
+      <label v-if="has('tilt')" class="flex items-center gap-3 px-1">
+        <span class="lucide-ruler size-5 flex-none" aria-hidden="true" />
+        <span class="sr-only">{{ t('Straighten') }}</span>
+        <input
+          v-model.number="edit.tilt"
+          type="range"
+          class="ui-editor-range min-w-0 flex-1"
+          :min="-TILT_RANGE"
+          :max="TILT_RANGE"
+          step="0.5"
+          :disabled="!picture"
+          :aria-valuetext="degrees"
+          data-ui-editor-tilt
+          @input="leveling = true"
+          @change="leveling = false"
+          @blur="leveling = false"
+        />
+        <span class="num w-10 flex-none text-right text-xs" aria-hidden="true">{{
+          degrees
+        }}</span>
+      </label>
+      <label v-if="has('light')" class="flex items-center gap-3 px-1">
         <span class="lucide-sun size-5 flex-none" aria-hidden="true" />
         <span class="sr-only">{{ t('Brightness') }}</span>
         <input
@@ -115,6 +142,7 @@
           <span class="lucide-rotate-cw size-5" aria-hidden="true" />
         </button>
         <button
+          v-if="has('mirror')"
           type="button"
           class="ui-editor-tool press"
           :aria-label="t('Mirror photo')"
@@ -128,7 +156,7 @@
         <span class="ui-editor-rule" aria-hidden="true" />
         <span role="group" :aria-label="t('Crop shape')" class="contents">
           <button
-            v-for="shape in SHAPES"
+            v-for="shape in shapes"
             :key="shape.key"
             type="button"
             class="ui-editor-shape press"
@@ -141,7 +169,7 @@
           </button>
         </span>
         <button
-          v-if="edited"
+          v-if="undoable"
           type="button"
           class="ui-editor-tool press"
           :aria-label="t('Undo changes')"
@@ -169,7 +197,7 @@
       <button
         type="button"
         class="ui-editor-save press"
-        :disabled="!edited || saving || !picture"
+        :disabled="!changed || saving || !picture || Boolean(blocked)"
         data-ui-editor-save
         @click="save"
       >
@@ -178,7 +206,7 @@
           class="lucide-loader-circle size-5 animate-spin"
           aria-hidden="true"
         />
-        {{ t('Save photo') }}
+        {{ saveLabel || t('Save photo') }}
       </button>
     </div>
   </section>
@@ -189,6 +217,7 @@ import { t } from './mediaWords'
 import { fitWithin, openImage } from './imageFiles'
 import {
   LIGHT_RANGE,
+  TILT_RANGE,
   bakeEdit,
   dragCrop,
   flipEdit,
@@ -196,6 +225,7 @@ import {
   lightGain,
   newEdit,
   paintTurned,
+  sameEdit,
   shapeEdit,
   shownSize,
   turnEdit,
@@ -206,17 +236,32 @@ const props = defineProps({
   src: { type: [String, Object], required: true },
   /** How to read it (tests pass their own). Resolves what openImage does. */
   reader: { type: Function, default: null },
+  /** The edit it opens on (imageEdit's shape); another one put here later replaces what shows. */
+  start: { type: Object, default: null },
+  /** What «Undo changes» goes back to; the whole picture when none is given. */
+  home: { type: Object, default: null },
+  /** The shapes offered: `ratio` is width ÷ height, 0 is free. */
+  shapes: {
+    type: Array,
+    default: () => [
+      { key: 'free', ratio: 0, label: 'Free crop' },
+      { key: 'square', ratio: 1, label: 'Square crop' },
+      { key: '4:3', ratio: 4 / 3 },
+      { key: '16:9', ratio: 16 / 9 },
+    ],
+  },
+  /** Beside the crop and the turns: 'mirror', 'light', 'tilt' (straighten). */
+  tools: { type: Array, default: () => ['mirror', 'light'] },
+  /** Why what shows cannot be saved, in the worker's words; empty when it can. */
+  blocked: { type: String, default: '' },
+  saveLabel: { type: String, default: '' },
+  /** Off: @save brings the edit and no Blob. */
+  bake: { type: Boolean, default: true },
 })
-const emit = defineEmits(['cancel', 'save'])
+const emit = defineEmits(['cancel', 'save', 'change'])
 
 const CORNERS = ['nw', 'ne', 'sw', 'se']
-// width ÷ height; 0 is free.
-const SHAPES = [
-  { key: 'free', ratio: 0, label: 'Free crop' },
-  { key: 'square', ratio: 1, label: 'Square crop' },
-  { key: '4:3', ratio: 4 / 3 },
-  { key: '16:9', ratio: 16 / 9 },
-]
+const has = (tool) => props.tools.includes(tool)
 // The preview is drawn small; the saved file is drawn from the full picture.
 const PREVIEW_SIDE = 1400
 const MARGIN = 16
@@ -226,10 +271,21 @@ const canvas = ref(null)
 const picture = ref(null)
 const problem = ref('')
 const saving = ref(false)
-const edit = ref(newEdit())
+const copied = (from) => ({
+  ...newEdit(),
+  ...from,
+  crop: { ...(from || newEdit()).crop },
+})
+const edit = ref(copied(props.start))
 const room = ref({ width: 0, height: 0 })
+const leveling = ref(false)
 
 const edited = computed(() => isEdited(edit.value))
+const undoable = computed(() => !sameEdit(edit.value, copied(props.home)))
+// Without `start` a picture is saved once something of it changed; a page that opens on an
+// edit says itself what of it is new (`blocked`), so opening on a proposed crop can be saved.
+const changed = computed(() => Boolean(props.start) || edited.value)
+const degrees = computed(() => `${edit.value.tilt || 0}°`)
 const gain = computed(() => lightGain(edit.value.light))
 const shown = computed(() =>
   picture.value
@@ -264,6 +320,12 @@ function read() {
   return props.reader ? props.reader(props.src) : openImage(props.src)
 }
 
+watch(
+  () => props.start,
+  (start) => (edit.value = copied(start)),
+)
+watch(edit, (now) => emit('change', copied(now)), { deep: true })
+
 function paint() {
   const el = canvas.value
   const pic = picture.value
@@ -283,11 +345,14 @@ function paint() {
     pic.height,
     edit.value.turns,
     edit.value.flip,
+    edit.value.tilt,
   )
 }
-watch(() => [edit.value.turns, edit.value.flip, picture.value], paint, {
-  flush: 'post',
-})
+watch(
+  () => [edit.value.turns, edit.value.flip, edit.value.tilt, picture.value],
+  paint,
+  { flush: 'post' },
+)
 
 function turn(by) {
   edit.value = turnEdit(edit.value, by)
@@ -304,7 +369,7 @@ function setShape(shape) {
   edit.value = shapeEdit(edit.value, shape.ratio, pic.width, pic.height)
 }
 function reset() {
-  edit.value = newEdit()
+  edit.value = copied(props.home)
 }
 
 // ── the crop frame under the finger ─────────────────────────────────────
@@ -340,7 +405,8 @@ function drop(event) {
 
 async function save() {
   const pic = picture.value
-  if (!pic || saving.value || !edited.value) return
+  if (!pic || saving.value || !changed.value || props.blocked) return
+  if (!props.bake) return emit('save', { edit: copied(edit.value) })
   saving.value = true
   try {
     const type = pic.type === 'image/png' ? 'image/png' : 'image/jpeg'
@@ -390,6 +456,14 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.6);
   cursor: move;
   touch-action: none;
+}
+/* Straightening: the thirds to line a wall or a shelf up with. */
+.ui-editor-crop.is-level {
+  background:
+    linear-gradient(rgb(255 255 255 / 0.7) 0 0) 33.3% 0 / 1px 100% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.7) 0 0) 66.6% 0 / 1px 100% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.7) 0 0) 0 33.3% / 100% 1px no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.7) 0 0) 0 66.6% / 100% 1px no-repeat;
 }
 /* A thumb-sized target around each visible corner. */
 .ui-editor-corner {

@@ -1,11 +1,21 @@
 <!--
   PreviewMedia — one picture or video of a post, filling the frame its preview gives it. A
   video stands on its cover second, the frame the network shows before it plays. Says the
-  file's own shape (`ratio`, width over height) as soon as it is known.
+  file's own shape (`ratio`, width over height) as soon as it is known. A reel with a photo
+  chosen as its cover shows that photo.
 -->
 <template>
+  <img
+    v-if="video && row.poster"
+    :src="row.poster"
+    class="size-full"
+    :class="fit"
+    :alt="__('Portada del reel')"
+    decoding="async"
+    data-testid="preview-cover"
+  />
   <video
-    v-if="video && src"
+    v-else-if="video && src"
     ref="player"
     :src="src"
     class="size-full"
@@ -39,7 +49,7 @@ import { videos } from '@/composables/socialVideo'
 import { isVideo } from './networks'
 
 const props = defineProps({
-  /** A media row: { media_file, media_type, cover_second, alt_text }. */
+  /** A media row: { media_file, media_type, cover_second, poster, alt_text }. */
   row: { type: Object, default: () => ({}) },
   /** 'object-cover' crops to the frame, 'object-contain' leaves blank space. */
   fit: { type: String, default: 'object-cover' },

@@ -6,6 +6,7 @@
 // helpers the grid renders with.
 import { ref, computed, watch } from 'vue'
 import { createResource, call as frappeCall, toast } from 'frappe-ui'
+import { readCrops, sentCrops } from '@/composables/socialFrame'
 import { errorText } from '@/utils/errorText'
 import { tenantLocale } from '@/utils/tenantFormat'
 
@@ -227,6 +228,7 @@ export function mapComposerMedia(doc) {
     cover_second: m.cover_second || 0,
     to_story: m.to_story ? 1 : 0,
     in_carousel: m.in_carousel ? 1 : 0,
+    crops: readCrops(m.crops),
     channels: (m.channels || []).map((t) => ({
       social_channel: t.social_channel,
     })),
@@ -258,6 +260,7 @@ export function buildPayload(form, status) {
       cover_second: m.cover_second || 0,
       to_story: m.to_story ? 1 : 0,
       in_carousel: m.in_carousel ? 1 : 0,
+      crops: sentCrops(m.crops),
       channels: m.channels || [],
     })),
     // «Más opciones»: absent until somebody touches it, and the server keeps what it has.

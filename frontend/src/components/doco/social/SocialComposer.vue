@@ -62,6 +62,7 @@
         @settled="paintPublish"
         @replaced="refreshPost"
         @leave="showComposer = false"
+        @crop="(channel) => mediaEditor?.frame(channel)"
       />
 
       <!-- sheet: body flexes inside the 70vh region so header/footer stay reachable -->
@@ -258,6 +259,7 @@
         <!-- pictures with their alt text, and the post's one video; a person's own video
              takes the place of the Reel MusicPanel makes, so the two are never offered at once -->
         <MediaEditor
+          ref="mediaEditor"
           v-model:media="form.media"
           :channels="form.channels"
           :shop="form.shop"
@@ -481,6 +483,15 @@
           data-testid="video-hold"
         >
           {{ hold }}
+          <button
+            v-if="hold === tooBig"
+            type="button"
+            class="press ml-1 min-h-10 rounded-full bg-[var(--muelle-secondary-container)] px-4 font-semibold text-[var(--muelle-on-secondary-container)]"
+            data-testid="hold-crop"
+            @click="mediaEditor?.frame()"
+          >
+            {{ __('Recortar') }}
+          </button>
         </p>
         <button
           v-if="form.name && canCancel"
@@ -588,6 +599,7 @@ import ManualPublishPanel from '@/components/doco/social/composer/ManualPublishP
 import PublishStatusPanel from '@/components/doco/social/composer/PublishStatusPanel.vue'
 import TikTokPanel from '@/components/doco/social/composer/TikTokPanel.vue'
 import { hasReel, nextStep } from '@/composables/socialDaily'
+import { pictureHold } from '@/composables/socialFrame'
 import { FEED_OF, dropUnsaved, videoHold } from '@/composables/socialVideo'
 import {
   chip,
@@ -638,8 +650,19 @@ const hasPicture = computed(() =>
   (form.value.media || []).some((m) => (m.media_type || 'Image') === 'Image'),
 )
 const ownVideo = computed(() => (form.value.media || []).some((m) => m.video))
-const hold = computed(() =>
-  videoHold(form.value.media, form.value.channels, form.value.manual_publish),
+const mediaEditor = ref(null)
+const tooBig = computed(() =>
+  form.value.manual_publish
+    ? ''
+    : pictureHold(form.value.channels, form.value.media),
+)
+const hold = computed(
+  () =>
+    videoHold(
+      form.value.media,
+      form.value.channels,
+      form.value.manual_publish,
+    ) || tooBig.value,
 )
 const step = computed(() =>
   nextStep(form.value, {
