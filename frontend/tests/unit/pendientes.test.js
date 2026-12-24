@@ -644,6 +644,15 @@ describe('pendientes', () => {
       expect(countText({ value: 3, capped: false })).toBe('3')
       expect(countText(null)).toBe('')
     })
+    it('no answer is a lost connection, whatever the browser says about it', () => {
+      expect(navigator.onLine).toBe(true)
+      for (const error of [new TypeError('Failed to fetch'), { status: 502 }])
+        expect(pendienteError(error).kind).toBe('network')
+      expect(pendienteError(new Error('Falta el título.'))).toMatchObject({
+        kind: 'error',
+        detail: 'Falta el título.',
+      })
+    })
     it('turns a version conflict into a reload action', () => {
       const error = Object.assign(new Error('El pendiente cambió.'), {
         exc_type: 'TimestampMismatchError',

@@ -1,5 +1,5 @@
-<!-- The messages typed without signal (composables/outbox.js): who each one is
-     for, its words and why it has not gone. Discarding takes the bin and then
+<!-- The messages the server has not answered (composables/outbox.js): who each one
+     is for, its words or its file, and why it has not gone. Discarding takes the bin and then
      «Discard» where the bin was. Opened from the phone's strip, the desk's top
      bar, and «Sign out» while something still waits. -->
 <template>
@@ -15,7 +15,7 @@
   >
     <ul class="divide-y divide-outline-gray-1" data-testid="outbox-queue">
       <li
-        v-for="m in outbox"
+        v-for="m in listed"
         :key="m._id"
         class="pb-3 pt-0.5"
         data-testid="outbox-message"
@@ -32,7 +32,7 @@
             formatDateTime(new Date(m._ts))
           }}</span>
           <span
-            v-if="outboxSending === m._id"
+            v-if="outboxSending === m._id || m._tab"
             class="-mr-3 flex size-11 flex-none items-center justify-center text-ink-gray-6"
             role="status"
             :aria-label="__('Sending…')"
@@ -63,7 +63,30 @@
             <span v-else class="lucide-trash-2 size-4" aria-hidden="true" />
           </button>
         </div>
-        <p class="whitespace-pre-wrap break-words text-base text-ink-gray-8">
+        <img
+          v-if="m._file && m.content_type === 'image'"
+          :src="m.attach || keptUrl(m._id)"
+          :alt="__('Photo')"
+          class="mb-1 size-20 rounded-5 object-cover"
+        />
+        <p
+          v-else-if="m._file"
+          class="flex min-w-0 items-center gap-2 text-base text-ink-gray-8"
+          data-testid="outbox-file"
+        >
+          <span
+            :class="m.content_type === 'audio' ? 'lucide-mic' : 'lucide-file'"
+            class="size-4 flex-none"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 truncate">{{
+            m.content_type === 'audio' ? __('Voice note') : m._file.name
+          }}</span>
+        </p>
+        <p
+          v-if="m.message"
+          class="whitespace-pre-wrap break-words text-base text-ink-gray-8"
+        >
           {{ m.message }}
         </p>
         <p
@@ -76,7 +99,7 @@
       </li>
     </ul>
     <template #actions>
-      <p v-if="!online" class="text-sm text-ink-gray-7">
+      <p v-if="noSignal" class="text-sm text-ink-gray-7">
         {{ __('Offline: they go out when the connection returns.') }}
       </p>
       <Button
@@ -105,7 +128,7 @@
               : __('Send now')
         "
         :loading="outboxFlushing"
-        :disabled="!online"
+        :disabled="noSignal"
         data-testid="outbox-send"
         @click="flushOutbox({ asked: true })"
       />
@@ -116,7 +139,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { useOnline } from '@vueuse/core'
 import { Button } from 'frappe-ui'
 import BottomSheet from '@/components/ui/BottomSheet.vue'
 import { formatPhone } from '@/composables/crmFormat'
@@ -128,21 +150,28 @@ import {
   outboxFlushing,
   outboxSending,
   outboxSheet,
+  outboxWaiting,
 } from '@/composables/outbox'
 import { sessionStore } from '@/stores/session'
 import { formatDateTime } from '@/utils/display'
+import { keptUrl } from '@/utils/keptFiles'
+import { noSignal } from '@/utils/signal'
 
-const online = useOnline()
 const session = sessionStore()
 
-const title = computed(() => {
-  return outbox.value.length === 1
+// Signing out also takes the ones on their way right now.
+const listed = computed(() =>
+  outboxSheet.leaving ? outbox.value : outboxWaiting.value,
+)
+const title = computed(() =>
+  listed.value.length === 1
     ? __('1 message waiting to send')
-    : __('{0} messages waiting to send', [outbox.value.length])
-})
+    : __('{0} messages waiting to send', [listed.value.length]),
+)
 
 // The person as the thread named them; one nobody has named reads as a phone number.
 function nameOf(m) {
+  if (m._for === 'muelle') return __('Muelle')
   if (/\p{L}/u.test(m._name || '')) return m._name
   return m.to ? formatPhone(m.to) : __('Customer')
 }
@@ -171,7 +200,7 @@ function leave() {
 
 // Nothing waits any more: the sheet has done its work, and a «Sign out» goes on.
 watch(
-  () => outbox.value.length,
+  () => listed.value.length,
   (waiting) => {
     if (waiting || !outboxSheet.open) return
     if (outboxSheet.leaving) leave()

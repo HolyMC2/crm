@@ -1,6 +1,7 @@
 // Idle-time warm-ups for a page the worker is about to use. Never on a phone or
 // a slow line (utils/prefetch constrainedLine): there the work loads on first use.
 import { constrainedLine } from '@/utils/prefetch'
+import { ahead } from '@/utils/signal'
 
 /** Runs `fn` in the browser's next idle slot (or within `timeout` ms). */
 export function whenIdle(fn, timeout = 2000) {
@@ -17,10 +18,8 @@ export function warmChunks(loaders, { delay = 1500 } = {}) {
   const next = () => {
     if (cancelled || i >= loaders.length) return
     const load = loaders[i++]
-    Promise.resolve()
-      .then(load)
-      .catch(() => {}) // the page imports for real when it needs the chunk
-      .finally(() => whenIdle(next))
+    // the page imports for real when it needs the chunk
+    ahead(load).finally(() => whenIdle(next))
   }
   const timer = setTimeout(() => whenIdle(next), delay)
   return () => {

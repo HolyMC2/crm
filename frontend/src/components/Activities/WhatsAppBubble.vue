@@ -81,7 +81,13 @@
       message.reaction ? 'mb-7' : 'mb-3',
     ]"
     :data-estado="
-      message._failed ? 'fallo' : message._optimistic ? 'enviando' : undefined
+      message._failed
+        ? 'fallo'
+        : message._waiting && !message._sending
+          ? 'espera'
+          : message._optimistic
+            ? 'enviando'
+            : undefined
     "
   >
     <div
@@ -313,7 +319,13 @@
             v-if="message.type == 'Outgoing' && !message._failed"
             class="flex items-end"
           >
-            <Tooltip :text="waStatusLabel(message.status)">
+            <Tooltip
+              :text="
+                message._waiting && !message._sending
+                  ? __('Waiting to send')
+                  : waStatusLabel(message.status)
+              "
+            >
               <span class="inline-flex">
                 <DoubleCheckIcon
                   v-if="message.status == 'read'"
@@ -369,6 +381,46 @@
           </Button>
         </span>
       </div>
+      <!-- kept on this device until the server answers, in the words of the
+           shell's line, which opens the same list -->
+      <div
+        v-else-if="message._waiting && !message._sending"
+        class="mt-1 flex items-center border-t border-outline-gray-1 pt-1 text-xs"
+        data-testid="send-waiting"
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          class="-ml-1.5"
+          @mousedown.prevent
+          @click="openOutbox()"
+        >
+          {{ __('Waiting to send') }}
+        </Button>
+        <Button
+          v-if="editable"
+          variant="ghost"
+          size="sm"
+          class="-mr-1.5 ml-auto"
+          @mousedown.prevent
+          @click="emit('edit')"
+        >
+          {{ __('Edit') }}
+        </Button>
+      </div>
+      <!-- a catalog card, a document or a quote with no answer: nothing sends it by itself -->
+      <p
+        v-else-if="message._unsure"
+        class="mt-1 border-t border-outline-gray-1 pt-1 text-xs text-ink-gray-7"
+        role="status"
+        data-testid="send-unsure"
+      >
+        {{
+          __(
+            'No connection. This one does not go by itself: when it returns you will see here if it was sent.',
+          )
+        }}
+      </p>
       <div
         v-else-if="
           message.native &&
@@ -434,6 +486,7 @@ import { Button } from '@/components/ui'
 import { formatDateTime, formatTimestampFull, sanitizeHTML } from '@/utils'
 import { scrollWithin } from '@/utils/scrollWithin'
 import { archivosHref } from '@/composables/useArchivos'
+import { openOutbox } from '@/composables/outbox'
 import { isWhatsappAttachment } from '@/composables/useConversationArchivos'
 import { usersStore } from '@/stores/users'
 import { Dropdown, Tooltip } from 'frappe-ui'

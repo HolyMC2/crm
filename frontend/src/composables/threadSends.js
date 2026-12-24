@@ -1,14 +1,22 @@
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import { call } from 'frappe-ui'
+import {
+  onOutboxSent,
+  outboxSending,
+  outboxWaiting,
+} from '@/composables/outbox'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { errorText, lost } from '@/utils/errorText'
+import { keptUrl } from '@/utils/keptFiles'
 
 export { lost }
 
 // A conversation's outgoing WhatsApp messages from the tap until its thread shows
 // them: a bubble at once, the sends one after another (one useTapWrites queue per
 // conversation), and the server's answer or the next read of the thread putting
-// each bubble right. A refused send keeps its bubble with the reason; a lost answer
+// each bubble right. A refused send keeps its bubble with the reason. One with no
+// answer waits in the device's queue (composables/outbox), whose bubble takes its
+// place (waitingSends); what that queue does not take (a catalog card, a document)
 // waits for a read before it says the message did not go out.
 
 export const SEND_URL = 'crm.api.whatsapp.create_whatsapp_message'
@@ -18,6 +26,7 @@ const SETTLE_MS = 5000
 // A read that failed while an answer is lost is asked again, waiting longer each time.
 const RETRY_MAX_MS = 60000
 const NONE = Object.freeze([])
+const NOTHING = new Set()
 
 const lists = reactive(new Map()) // conversation → its bubbles, in tap order
 const queues = new Map() // conversation → useTapWrites
@@ -44,8 +53,8 @@ export function onThreadRead(key, read) {
 }
 
 /** The time the browser shows, as the thread's rows carry it (`YYYY-MM-DD HH:mm:ss`). */
-export function localNow() {
-  const d = new Date()
+export function localNow(at = Date.now()) {
+  const d = new Date(at)
   const p = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
@@ -72,30 +81,87 @@ function setList(key, list) {
   else lists.delete(key)
 }
 
+/** The conversation's messages that wait in this device's queue, as bubbles, oldest first. */
+export function waitingSends(key) {
+  return outboxWaiting.value
+    .filter(
+      (m) => conversationKey(m.reference_doctype, m.reference_name) === key,
+    )
+    .map((m) => ({
+      ...bubbleOf(m),
+      attach: m.attach || (m._file ? keptUrl(m._id) : ''),
+      _outbox: true,
+      _sending: outboxSending.value === m._id,
+      _waiting: !m._held,
+      _failed: !!m._held,
+      _reason: m._reason || (m._held ? __('No answer came back.') : ''),
+    }))
+}
+
+function bubbleOf({ _id, _ts, message, attach, content_type, to }) {
+  return {
+    name: _id || `tmp-${Date.now().toString(36)}-${++made}`,
+    type: 'Outgoing',
+    message: message || '',
+    attach: attach || '',
+    content_type: content_type || 'text',
+    to: to || '',
+    creation: localNow(_ts),
+    status: '',
+    _ts: _ts || Date.now(),
+    _optimistic: true,
+    _failed: false,
+    _final: false,
+    _reason: '',
+    _hidden: false,
+    _unsure: false,
+  }
+}
+
+// One the queue just sent keeps its place in an open thread until a read shows its row.
+onOutboxSent((item, serverId) => {
+  const key = conversationKey(item.reference_doctype, item.reference_name)
+  if (!serverId || !readers.get(key)?.size || seenIds.get(key)?.has(serverId))
+    return
+  const bubble = reactive(bubbleOf({ ...item, attach: item.attach || '' }))
+  jobs.set(bubble, {
+    key,
+    known: NOTHING,
+    match: { message: item.message || '', attach: null },
+    again: null,
+    local: '',
+    serverId,
+    echoedBy: null,
+    answeredAt: Date.now(),
+    lostAt: 0,
+    lostReason: '',
+  })
+  setList(key, [...pendingSends(key), bubble])
+  queueFor(key).run(async () => {})
+})
+
+// One that another tab sent leaves the list here with nobody to say so: an open thread
+// is read again for its row.
+watch(outboxWaiting, (now, before) => {
+  const here = new Set(now.map((m) => m._id))
+  const gone = new Set(
+    before
+      .filter((m) => !here.has(m._id))
+      .map((m) => conversationKey(m.reference_doctype, m.reference_name)),
+  )
+  for (const key of gone) for (const read of readers.get(key) || []) read()
+})
+
 /**
  * Show `drafts` in the conversation's thread now and send them with `send`, after
- * the sends queued before them. A draft: { message, attach, content_type, to,
+ * the sends queued before them. A draft: { id, message, attach, content_type, to,
  * match, again }. `send(bubbles)` answers one outcome per bubble ({ ok, serverId },
- * { reason } or { drop }); `again()` sends one bubble alone for «Reintentar».
+ * { reason }, { drop } or { waits }: the device's queue has it); `again()` sends one bubble alone for «Reintentar».
  */
 export function queueSends(key, drafts, send) {
   const known = seenIds.get(key) || new Set()
   const bubbles = drafts.map((draft) => {
-    const bubble = reactive({
-      name: `tmp-${Date.now().toString(36)}-${++made}`,
-      type: 'Outgoing',
-      message: draft.message || '',
-      attach: draft.attach || '',
-      content_type: draft.content_type || 'text',
-      to: draft.to || '',
-      creation: localNow(),
-      status: '',
-      _optimistic: true,
-      _failed: false,
-      _final: false,
-      _reason: '',
-      _hidden: false,
-    })
+    const bubble = reactive(bubbleOf({ ...draft, _id: draft.id }))
     jobs.set(bubble, {
       key,
       known,
@@ -142,7 +208,7 @@ function missed(bubble, error) {
 function answered(bubble, outcome) {
   const job = jobs.get(bubble)
   if (!job) return
-  if (outcome?.drop) return remove(bubble)
+  if (outcome?.drop || outcome?.waits) return remove(bubble)
   if (!outcome?.ok) return fail(bubble, outcome?.reason || '', outcome?.final)
   job.serverId = outcome.serverId || null
   job.answeredAt = Date.now()
@@ -158,6 +224,7 @@ function fail(bubble, reason, final = false) {
   bubble._final = !!final
   bubble._reason = reason
   bubble._hidden = false
+  bubble._unsure = false
   if (job) job.echoedBy = null
 }
 
@@ -243,9 +310,11 @@ export function threadSeen(key, rows, startedAt = 0) {
  * or after a wait that doubles each time.
  */
 export function threadReadFailed(key) {
-  const waiting = pendingSends(key).some(
+  const unsure = pendingSends(key).filter(
     (b) => !b._failed && jobs.get(b)?.lostAt,
   )
+  for (const bubble of unsure) bubble._unsure = true
+  const waiting = unsure.length > 0
   const last = rereads.get(key)
   if (!waiting || last?.armed) return
   const wait = Math.min((last?.wait || SETTLE_MS / 2) * 2, RETRY_MAX_MS)

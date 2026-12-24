@@ -230,6 +230,7 @@ import {
 } from '@/components/productos/enCamino'
 import { sendUntilAnswered } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
+import { ahead } from '@/utils/signal'
 import { scrollWithin } from '@/utils/scrollWithin'
 import {
   loadProductosBoot,
@@ -461,7 +462,7 @@ onMounted(() => {
   // The product's page and the way back load while the form is filled, so
   // «Guardar producto» opens the product at the tap.
   const idle = globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 300))
-  idle(() => import('@/pages/Producto.vue').catch(() => {}))
+  idle(() => ahead(() => import('@/pages/Producto.vue')))
   if (route.query.return_to) returns().catch(() => {})
   // Back from a refusal: its reason in sight above the buttons.
   if (problem.value)

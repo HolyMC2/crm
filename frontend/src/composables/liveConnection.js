@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { globalStore } from '@/stores/global'
+import { serverAnswers } from '@/utils/signal'
 
 // Live is the normal state, so the shell marks only its absence: while the
 // tab's socket is down, every live list (liveList, Hoy, the Bandeja) keeps
@@ -17,7 +18,7 @@ const RETRY_SPIN_MS = 6_000
  */
 export function createLiveConnection(
   socket,
-  { grace = LIVE_GRACE_MS, now = () => new Date() } = {},
+  { grace = LIVE_GRACE_MS, now = () => new Date(), onDown = () => {} } = {},
 ) {
   const down = ref(false)
   const since = ref(null)
@@ -29,7 +30,10 @@ export function createLiveConnection(
     retrying.value = false
     if (since.value) return
     since.value = now()
-    graceTimer = setTimeout(() => (down.value = true), grace)
+    graceTimer = setTimeout(() => {
+      down.value = true
+      onDown()
+    }, grace)
   }
   function back() {
     clearTimeout(graceTimer)
@@ -72,7 +76,8 @@ export function liveConnection() {
     } catch {
       socket = null
     }
-    shared = createLiveConnection(socket)
+    // the live line alone, or the signal: the server says which
+    shared = createLiveConnection(socket, { onDown: serverAnswers })
   }
   return shared
 }

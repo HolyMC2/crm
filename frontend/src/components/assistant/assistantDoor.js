@@ -13,7 +13,8 @@ import {
   readCachedList,
   writeCachedList,
 } from '@/utils/listCache'
-import { afterFirstRoute } from '@/utils/prefetch'
+import { afterFirstRoute, savesData } from '@/utils/prefetch'
+import { ahead, withSignal } from '@/utils/signal'
 
 export const ASSISTANT_API = 'doco.docoutils.assistant.shell_api'
 
@@ -91,10 +92,32 @@ export function _resetAssistantDoor() {
   dropCachedList(SAVED)
 }
 
+const assistantCode = () => import('./useAssistant')
+const sheetCode = () => import('./AssistantSheet.vue')
 let loading = null
-/** useAssistant, loaded on first use. */
+/** useAssistant, loaded on first use; with no signal, when it returns. */
 export function loadAssistant() {
-  return (loading ||= import('./useAssistant'))
+  return (loading ||= withSignal(assistantCode)().catch((error) => {
+    loading = null
+    throw error
+  }))
+}
+
+export const loadVoiceNoteBar = () => import('./VoiceNoteBar.vue')
+
+const FILES_DELAY_MS = 8000
+/** The assistant's files, once the first screen has long had its own: with no signal later, the star opens and holds a note. Never on data saver or 2g. */
+export function warmAssistantFiles(router) {
+  afterFirstRoute(
+    router,
+    () => {
+      if (assistantOn.value !== true || savesData()) return
+      ahead(assistantCode)
+      ahead(loadVoiceNoteBar)
+      ahead(sheetCode)
+    },
+    { delay: FILES_DELAY_MS },
+  )
 }
 
 let warmed = false
@@ -103,11 +126,7 @@ export function warmAssistant() {
   if (assistantOn.value !== true) return
   if (!warmed) {
     warmed = true
-    import('./AssistantSheet.vue').catch(() => {
-      warmed = false
-    })
+    ahead(sheetCode).then((module) => (warmed = Boolean(module)))
   }
-  loadAssistant()
-    .then((module) => module.prefetchHistory())
-    .catch(() => {})
+  ahead(assistantCode).then((module) => module?.prefetchHistory())
 }

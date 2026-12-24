@@ -72103,3 +72103,36 @@ msgstr "Venta {0}"
 #: frontend/src/utils/saleNote.js
 msgid "Purchase of {0} on {1}"
 msgstr "Compra de {0} el {1}"
+
+msgid "No connection. This one does not go by itself: when it returns you will see here if it was sent."
+msgstr "Sin conexión. Este no sale solo: cuando vuelva verás aquí si salió."
+
+msgid "No signal"
+msgstr "Sin señal"
+
+msgid "It opens by itself when the signal returns."
+msgstr "Se abre solo cuando vuelva."
+
+msgid "Try again when the signal returns. You stay on this page."
+msgstr "Inténtalo cuando vuelva. Sigues en esta página."
+
+msgid "No signal. What you write or say here goes out when it returns."
+msgstr "Sin señal. Lo que escribas o digas aquí sale cuando vuelva."
+
+msgid "No signal. Your note goes out when it returns."
+msgstr "Sin señal. Tu nota sale cuando vuelva."
+
+msgid "No signal. The note stays here until you try again."
+msgstr "Sin señal. La nota se queda aquí hasta que reintentes."
+
+msgid "The file is no longer on this device. Send it again."
+msgstr "El archivo ya no está en este dispositivo. Envíalo de nuevo."
+
+msgid "It could not be confirmed. Check the customer's chat before you send it again."
+msgstr "No se pudo confirmar. Revisa el chat del cliente antes de enviarlo de nuevo."
+
+msgid "Look at the document before you repeat this step."
+msgstr "Revisa el documento antes de repetir este paso."
+
+msgid "This customer has no phone number."
+msgstr "Este cliente no tiene número de teléfono."

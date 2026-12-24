@@ -15,6 +15,8 @@ const api = vi.hoisted(() => ({
   sendDocument: null,
   docSend: null,
   prepare: null,
+  noSignal: null,
+  files: new Map(),
 }))
 
 vi.mock('frappe-ui', async () => {
@@ -140,9 +142,27 @@ vi.mock('@/utils/crmCapabilities', async () => {
   const { ref } = await import('vue')
   return { addonAvailable: ref(false) }
 })
-vi.mock('@/composables/outbox', () => ({
-  enqueueOutbox: vi.fn(() => true),
+vi.mock('@/composables/outbox', async (importOriginal) => ({
+  ...(await importOriginal()),
   loadOutboxSheet: vi.fn(async () => {}),
+}))
+// the server's answer about the signal, whatever `navigator.onLine` says
+vi.mock('@/utils/signal', async () => {
+  const { ref } = await import('vue')
+  api.noSignal = ref(false)
+  return {
+    noSignal: api.noSignal,
+    serverAnswers: async () => !api.noSignal.value,
+    ahead: async (load) => load(),
+  }
+})
+// the device's room for the files that wait with their message
+vi.mock('@/utils/keptFiles', () => ({
+  keepFile: async (id, file) => (api.files.set(id, file), true),
+  keptFile: async (id) => api.files.get(id) || null,
+  dropFile: async (id) => api.files.delete(id),
+  dropFilesBut: async () => {},
+  keptUrl: (id) => `blob:${id}`,
 }))
 vi.mock('@/composables/customerSignals', () => ({
   sendCustomerSignal: () => false,
@@ -224,12 +244,19 @@ import {
   sendMessage,
   threadReadFailed,
   threadSeen,
+  waitingSends,
 } from '@/composables/threadSends'
 import { toast } from 'frappe-ui'
 import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'
 import WhatsAppBox from '@/components/Activities/WhatsAppBox.vue'
 import CatalogPicker from '@/components/doco/inbox/CatalogPicker.vue'
-import { enqueueOutbox, loadOutboxSheet } from '@/composables/outbox'
+import {
+  flushOutbox,
+  forgetOutbox,
+  loadOutboxSheet,
+  outbox,
+  outboxSheet,
+} from '@/composables/outbox'
 
 const SEND = 'crm.api.whatsapp.create_whatsapp_message'
 let deals = 0
@@ -302,6 +329,9 @@ function fakeUploads() {
 }
 
 beforeEach(() => {
+  forgetOutbox()
+  api.noSignal.value = false
+  api.files.clear()
   api.call = vi.fn()
   api.times.mockClear()
 })
@@ -597,6 +627,29 @@ describe('the thread', () => {
     expect(root.querySelector('[data-testid="send-failed"]')).toBeNull()
   })
 
+  it('one that waits says so in the shell’s words, opens the list, and goes back to the box', async () => {
+    const key = newKey()
+    const [, deal] = key.split('\u0000')
+    api.noSignal.value = true
+    const { enqueueOutbox } = await import('@/composables/outbox')
+    enqueueOutbox({
+      reference_doctype: 'CRM Deal',
+      reference_name: deal,
+      message: 'Te la aparto',
+      to: '521555',
+    })
+    messages.value = waitingSends(key)
+    await mount()
+    const line = root.querySelector('[data-testid="send-waiting"]')
+    const [waits, edit] = line.querySelectorAll('button')
+    expect(waits.textContent.trim()).toBe('Waiting to send')
+    expect(edit.textContent.trim()).toBe('Edit')
+    expect(root.querySelector('[data-testid="send-failed"]')).toBeNull()
+    waits.click()
+    expect(outboxSheet.open).toBe(true)
+    outboxSheet.open = false
+  })
+
   it('a note on its way shows its clock and nothing to unpin; one not saved says why and offers «Retry» and «Edit»', async () => {
     root = document.createElement('div')
     document.body.append(root)
@@ -674,6 +727,7 @@ describe('the composer', () => {
   const reload = vi.fn()
   async function mount(
     doc = { name: `DEAL-C${++deals}`, mobile_no: '521555' },
+    props = {},
   ) {
     root = document.createElement('div')
     document.body.append(root)
@@ -685,6 +739,7 @@ describe('the composer', () => {
             modelValue: doc,
             whatsapp: reactive({ reload, attach: '', content_type: 'text' }),
             reply: {},
+            ...props,
           }),
       }),
     )
@@ -729,27 +784,75 @@ describe('the composer', () => {
   })
 
   describe('with no signal', () => {
-    beforeEach(() =>
-      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false),
-    )
     afterEach(() => vi.restoreAllMocks())
 
-    it('the reply waits with the person’s name and the box is free', async () => {
-      await mount({
+    it('under a browser that says it is online, the reply waits in the thread and goes once when the server answers', async () => {
+      expect(navigator.onLine).toBe(true)
+      const key = await mount({
         name: 'CRM-DEAL-2026-00412',
         lead_name: 'Karla Mendoza',
         mobile_no: '521555',
       })
+      api.call = vi.fn(async () => {
+        throw new TypeError('Failed to fetch')
+      })
       const box = await enter('Ya está lista')
-      expect(enqueueOutbox).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          message: 'Ya está lista',
-          _name: 'Karla Mendoza',
-          to: '521555',
-        }),
-      )
+      const [sending] = pendingSends(key)
+      expect(sending).toMatchObject({ message: 'Ya está lista' })
+      expect(waitingSends(key)).toEqual([])
+      await flush()
       expect(box.value).toBe('')
+      expect(pendingSends(key)).toEqual([])
+      expect(waitingSends(key)).toEqual([
+        expect.objectContaining({
+          // the same bubble, now waiting
+          name: sending.name,
+          message: 'Ya está lista',
+          _waiting: true,
+          _failed: false,
+        }),
+      ])
+      expect(outbox.value).toEqual([
+        expect.objectContaining({ _name: 'Karla Mendoza', to: '521555' }),
+      ])
+      const lostId = api.call.mock.calls[0][1].request_id
+      api.call = vi.fn(async () => 'WA-50')
+      const stop = onThreadRead(key, vi.fn())
+      await flushOutbox()
+      expect(api.call).toHaveBeenCalledTimes(1)
+      expect(api.call.mock.calls[0][1].request_id).toBe(lostId)
+      expect(waitingSends(key)).toEqual([])
+      // it keeps its place until the thread shows its row
+      expect(pendingSends(key)).toMatchObject([{ name: sending.name }])
+      threadSeen(key, [row('WA-50', 'Ya está lista')], Date.now())
+      expect(pendingSends(key)).toEqual([])
+      stop()
+    })
+
+    it('sent by another tab, the open thread is read again for its row', async () => {
+      const key = await mount()
+      api.noSignal.value = true
+      await enter('Lo manda la otra')
+      await flush()
+      const read = vi.fn()
+      const stop = onThreadRead(key, read)
+      // the other tab takes it off the device, and the browser says so here
+      localStorage.clear()
+      window.dispatchEvent(new StorageEvent('storage', { key: null }))
+      await flush()
+      expect(waitingSends(key)).toEqual([])
+      expect(read).toHaveBeenCalledTimes(1)
+      stop()
+    })
+
+    it('known to be gone, the reply waits at once, in order, without asking the network for each', async () => {
+      const key = await mount()
+      api.noSignal.value = true
+      await enter('uno')
+      await enter('dos')
+      await flush()
       expect(api.call).not.toHaveBeenCalled()
+      expect(waitingSends(key).map((b) => b.message)).toEqual(['uno', 'dos'])
     })
 
     it('the sheet of waiting messages is already here: it could not load now', async () => {
@@ -760,10 +863,79 @@ describe('the composer', () => {
 
     it('a device with no room to keep it leaves the words in the box', async () => {
       await mount()
-      enqueueOutbox.mockReturnValueOnce(false)
+      api.noSignal.value = true
+      const real = globalThis.localStorage
+      vi.stubGlobal('localStorage', {
+        ...real,
+        getItem: (key) => real.getItem(key),
+        setItem: () => {
+          throw new DOMException('full', 'QuotaExceededError')
+        },
+      })
       const box = await enter('No me pierdas')
+      vi.unstubAllGlobals()
       expect(box.value).toBe('No me pierdas')
       expect(toast.error).toHaveBeenCalled()
+      expect(api.call).not.toHaveBeenCalled()
+    })
+
+    it('before the record has loaded: the reply waits under the page’s record, never with another customer’s number', async () => {
+      const deal = `DEAL-C${++deals}`
+      // the record in hand is still the conversation shown before
+      const before = { name: 'OTRO-TRATO', mobile_no: '520000' }
+      await mount(before, { docname: deal, toOverride: '521555' })
+      api.noSignal.value = true
+      await enter('Ya está lista')
+      expect(outbox.value).toMatchObject([
+        { reference_name: deal, to: '521555', message: 'Ya está lista' },
+      ])
+      app.unmount()
+      root.remove()
+      forgetOutbox()
+      await mount(before, { docname: deal })
+      await enter('¿Me lees?')
+      await flush()
+      expect(waitingSends(conversationKey('CRM Deal', deal))).toMatchObject([
+        { message: '¿Me lees?', _waiting: true },
+      ])
+      // no guess: the server says which number to answer, as the open thread picks it
+      expect(outbox.value).toMatchObject([{ reference_name: deal, to: '' }])
+      api.noSignal.value = false
+      api.call = vi.fn(async (method) =>
+        method.endsWith('get_deal_whatsapp_contacts')
+          ? [
+              { phone: '520001', last_incoming: '2026-12-20 10:00:00' },
+              {
+                phone: '521555',
+                whatsapp_account: 'Centro',
+                last_incoming: '2026-12-24 09:00:00',
+              },
+            ]
+          : 'WA-60',
+      )
+      await flushOutbox()
+      const sent = api.call.mock.calls.filter(([method]) => method === SEND)
+      expect(sent).toHaveLength(1)
+      expect(sent[0][1]).toMatchObject({
+        reference_name: deal,
+        to: '521555',
+        whatsapp_account: 'Centro',
+        message: '¿Me lees?',
+      })
+      expect(outbox.value).toEqual([])
+    })
+
+    it('an unassigned number’s reply waits too, and says so', async () => {
+      await mount({ name: '', mobile_no: '521555' })
+      api.call = vi.fn(async () => {
+        throw new TypeError('Failed to fetch')
+      })
+      toast.success.mockClear()
+      const box = await enter('Hola')
+      await flush()
+      expect(box.value).toBe('')
+      expect(outbox.value.map((m) => m.message)).toEqual(['Hola'])
+      expect(toast.success).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -998,6 +1170,37 @@ describe('the composer’s files, notes and documents', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:foto')
   })
 
+  it('a photo with no signal waits with its words, cut down, and goes up when it returns', async () => {
+    const key = await mount()
+    await camera()
+    await type('Así llegó el equipo.')
+    await flush()
+    xhrs[0].fail()
+    await flush()
+    expect(pendingSends(key)).toEqual([])
+    const [waiting] = waitingSends(key)
+    expect(waiting).toMatchObject({
+      message: 'Así llegó el equipo.',
+      attach: `blob:${waiting.name}`,
+      content_type: 'image',
+      _waiting: true,
+    })
+    expect(api.files.get(waiting.name).size).toBe(10)
+    api.call = vi.fn(async () => 'WA-41')
+    const going = flushOutbox()
+    await flush()
+    xhrs[1].answer('/files/foto.jpg')
+    await going
+    expect(api.call).toHaveBeenCalledTimes(1)
+    expect(api.call.mock.calls[0][1]).toMatchObject({
+      attach: '/files/foto.jpg',
+      content_type: 'image',
+      message: 'Así llegó el equipo.',
+    })
+    expect(outbox.value).toEqual([])
+    expect(api.files.size).toBe(0)
+  })
+
   it('a refused upload keeps the photo with why; «Retry» sends the same cut-down file again', async () => {
     await mount()
     await camera()
@@ -1182,6 +1385,20 @@ describe('the composer’s files, notes and documents', () => {
       'frappe.client.insert',
       expect.anything(),
     )
+  })
+
+  it('without a thread, a photo with no signal waits with its words', async () => {
+    await mount({ name: '', mobile_no: '521555' })
+    await camera()
+    await type('Así llegó el equipo.')
+    await flush()
+    xhrs[0].fail()
+    await flush()
+    expect(chip()).toBeNull()
+    expect(outbox.value).toMatchObject([
+      { message: 'Así llegó el equipo.', content_type: 'image', to: '521555' },
+    ])
+    expect(api.files.size).toBe(1)
   })
 
   it('without a thread, a photo whose upload failed after a newer pick gives its words back and says why', async () => {
@@ -1445,6 +1662,75 @@ describe('a voice note right after another', () => {
         SEND,
         expect.objectContaining({ message: 'Te la aparto' }),
       )
+    } finally {
+      app.unmount()
+      root.remove()
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it.each([
+    ['in its conversation', { name: 'DEAL-V9', mobile_no: '521' }, {}],
+    ['of a number nobody assigned', { name: '', mobile_no: '521' }, {}],
+    [
+      'before its record loads',
+      { name: 'OTRO', mobile_no: '520' },
+      { docname: 'DEAL-V10' },
+    ],
+  ])('a note with no signal, %s: it waits', async (_, doc, props) => {
+    class Recorder {
+      static isTypeSupported = (m) => m === 'audio/mp4'
+      state = 'inactive'
+      start() {
+        this.state = 'recording'
+        this.ondataavailable({ data: new Blob(['a'.repeat(2000)]) })
+      }
+      stop() {
+        this.state = 'inactive'
+        setTimeout(() => this.onstop?.(), 0)
+      }
+    }
+    vi.stubGlobal('MediaRecorder', Recorder)
+    vi.stubGlobal('navigator', {
+      ...globalThis.navigator,
+      onLine: true,
+      mediaDevices: {
+        getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }),
+      },
+    })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:nota')
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    fakeUploads()
+    api.noSignal.value = true
+    const root = document.createElement('div')
+    document.body.append(root)
+    const app = createApp({
+      render: () =>
+        h(WhatsAppBox, {
+          doctype: 'CRM Deal',
+          modelValue: doc,
+          whatsapp: reactive({
+            reload: vi.fn(),
+            attach: '',
+            content_type: 'text',
+          }),
+          reply: {},
+          ...props,
+        }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    try {
+      app.mount(root)
+      await flush()
+      root.querySelector('[aria-label="Grabar nota de voz"]').click()
+      await flush()
+      ;[...root.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === 'Enviar')
+        .click()
+      await flush()
+      expect(outbox.value.map((m) => m.content_type)).toEqual(['audio'])
+      expect(api.files.size).toBe(1)
     } finally {
       app.unmount()
       root.remove()

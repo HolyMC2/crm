@@ -97,7 +97,7 @@
         </AppBar>
         <ExpandTransition>
           <div
-            v-if="!online"
+            v-if="noSignal"
             role="status"
             class="shrink-0 bg-surface-amber-1 px-4 py-2 text-sm text-ink-amber-8"
           >
@@ -386,7 +386,6 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useOnline } from '@vueuse/core'
 import { isMobile } from '@/composables/breakpoint'
 import { scrollWithin } from '@/utils/scrollWithin'
 import {
@@ -438,7 +437,9 @@ import {
   loadAssistant,
   bootAssistantStatus,
   loadAssistantStatus,
+  loadVoiceNoteBar,
   warmAssistant,
+  warmAssistantFiles,
 } from '@/components/assistant/assistantDoor'
 import { askLabel, askMuelleButton } from '@/components/assistant/askMuelle'
 import { voice } from '@/components/assistant/voiceNote'
@@ -478,11 +479,14 @@ import OutboxStrip from './OutboxStrip.vue'
 import SessionEnded from './SessionEnded.vue'
 import LiveSign from './LiveSign.vue'
 import ShellTopBar from './ShellTopBar.vue'
+import { noSignal, withSignal } from '@/utils/signal'
 import { dismissNotice, shellNotice } from './cuentaDoor'
 
 // The shell's sheets are not in the dictionary's first part: on a cold load
 // each one opens once the whole set is in (utils/translationsReady.js).
-const lazySheet = (load) => defineAsyncComponent(afterWholeDictionary(load))
+// Pressed with no signal, it opens when the signal returns (utils/signal.js).
+const lazySheet = (load) =>
+  defineAsyncComponent(afterWholeDictionary(withSignal(load)))
 const MoreSheet = lazySheet(() => import('./MoreSheet.vue'))
 const loadPalette = () => import('./CommandPalette.vue')
 const CommandPalette = lazySheet(loadPalette)
@@ -493,9 +497,7 @@ const OutboxDialog = lazySheet(loadOutboxSheet)
 const AssistantSheet = lazySheet(
   () => import('@/components/assistant/AssistantSheet.vue'),
 )
-const VoiceNoteBar = defineAsyncComponent(
-  () => import('@/components/assistant/VoiceNoteBar.vue'),
-)
+const VoiceNoteBar = defineAsyncComponent(withSignal(loadVoiceNoteBar))
 const CameraSheet = lazySheet(loadCameraSheet)
 // A refused module's pane, with every module's words: loaded only when one is.
 const RefusalPane = lazySheet(() => import('./RefusalPane.vue'))
@@ -505,7 +507,6 @@ const MuelleHelpSheet = lazySheet(loadHelpSheet)
 
 const route = useRoute(),
   router = useRouter()
-const online = useOnline()
 const phone = isMobile
 // 48 px, as the docked create action beside them; the kit's state layer
 // (.press) is their hover and press on the bar's tone.
@@ -737,7 +738,9 @@ usePresence()
 watch(
   shellBoot,
   (booted) => {
-    if (booted) bootAssistantStatus(router)
+    if (!booted) return
+    bootAssistantStatus(router)
+    warmAssistantFiles(router)
   },
   { immediate: true },
 )

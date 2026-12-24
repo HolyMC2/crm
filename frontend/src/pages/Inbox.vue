@@ -80,21 +80,20 @@
 <script>
 import { addonAvailable, loadCapabilities } from '@/utils/crmCapabilities'
 import { whenIdle } from '@/utils/idleWarm'
+import { ahead } from '@/utils/signal'
 // The bar warms this page's chunk (utils/prefetch warmBarChunks). What it opens inside
 // (the Ventas frame) and on («Negocios y actividad») are chunks of their own: this asks
 // for them too, so a first tap waits for its data only.
 const loadActivity = () =>
   import('@/components/Inbox/ConversationLegacyWorkspace.vue')
-whenIdle(async () => {
-  // A failure is the page's to show when it opens.
-  try {
+whenIdle(() =>
+  // A failure is the page's to show when it opens: the navigation asks again.
+  ahead(async () => {
     await (await import('@/components/Layouts/CrmRuntime.vue')).loadFrame()
     await loadCapabilities()
     if (addonAvailable.value) await loadActivity()
-  } catch {
-    // Offline or a deploy: the navigation asks again.
-  }
-})
+  }),
+)
 </script>
 <script setup>
 import { computed, defineAsyncComponent, h, ref } from 'vue'

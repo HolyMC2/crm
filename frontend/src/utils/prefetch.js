@@ -5,6 +5,7 @@
 // router.js exactly — same specifier = same chunk. On a page that mounted with
 // the dictionary's first part a warm-up waits for the whole set, like the
 // router's guard: a route chunk evaluates after it.
+import { ahead } from './signal'
 import { whenWholeDictionary } from './translationsReady'
 
 const HOT_CHUNKS = [
@@ -89,7 +90,7 @@ export function afterFirstRoute(
 /** afterFirstRoute, skipped on a constrained line: the work loads on first use. */
 export function warmAfterFirstRoute(router, work, options) {
   if (constrainedLine()) return
-  afterFirstRoute(router, work, options)
+  afterFirstRoute(router, () => ahead(work), options)
 }
 
 const DATA_SAVING_LINES = new Set(['slow-2g', '2g'])
@@ -139,8 +140,7 @@ export function warmBarChunks(router, places) {
       if (!load) return
       // A failure is the router's to show when the place opens.
       Promise.resolve(whenWholeDictionary())
-        .then(load)
-        .catch(() => {})
+        .then(() => ahead(load))
         .finally(() => idle(next))
     }
     next()
@@ -160,8 +160,7 @@ export function prefetchHotChunks(router, { delay = PREFETCH_DELAY_MS } = {}) {
     const load = chunks[i++]
     // failures are irrelevant — the router will import for real on navigation
     Promise.resolve(whenWholeDictionary())
-      .then(load)
-      .catch(() => {})
+      .then(() => ahead(load))
       .finally(() => idle(next))
   }
   setTimeout(
@@ -187,7 +186,7 @@ function warmOnEachPage(router, warmed) {
     warmed.add(view)
     idle(() =>
       Promise.resolve(whenWholeDictionary())
-        .then(view)
+        .then(() => ahead(view))
         .catch(() => {}),
     )
   })

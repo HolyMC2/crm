@@ -175,6 +175,8 @@ import { scanPickHref } from '@/composables/shellRail'
 import { openOnTheWay } from '@/components/productos/enCamino'
 import { sendUntilAnswered } from '@/composables/useTapWrites'
 import { errorText } from '@/documentos/api'
+import { lost } from '@/utils/errorText'
+import { ahead, noSignal, serverAnswers } from '@/utils/signal'
 import AltaForm from './AltaForm.vue'
 import {
   answerLost,
@@ -295,15 +297,8 @@ async function lookup(text, { scanned = false } = {}) {
   code.value = value
   problem.value = ''
   searchText.value = ''
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    problem.value = __(
-      'No connection: «{0}» could not be looked up.',
-      [value],
-      CTX,
-    )
-    phase.value = 'read'
-    return
-  }
+  // Known to be gone: said now, not when the network gives up. The server says when it is back.
+  if (noSignal.value && !(await serverAnswers())) return unread(value)
   phase.value = 'busy'
   const mine = ++ticket
   try {
@@ -312,10 +307,22 @@ async function lookup(text, { scanned = false } = {}) {
     apply(result, { scanned })
   } catch (error) {
     if (mine !== ticket) return
+    if (lost(error)) return unread(value)
     problem.value = errorText(error)
     phase.value = 'read'
     focusField()
   }
+}
+
+// No answer came, whatever the browser says about the network.
+function unread(value) {
+  problem.value = __(
+    'No connection: «{0}» could not be looked up.',
+    [value],
+    CTX,
+  )
+  phase.value = 'read'
+  focusField()
 }
 
 function apply(result, { scanned = false } = {}) {
@@ -332,7 +339,7 @@ function apply(result, { scanned = false } = {}) {
     phase.value = 'alta'
     // A create opens the product at the tap: its page loads meanwhile.
     if (result.prefill.can_create && !scan.options.onItem)
-      import('@/pages/Producto.vue').catch(() => {})
+      ahead(() => import('@/pages/Producto.vue'))
     return
   }
   problem.value = __('No product has the code «{0}».', [code.value], CTX)

@@ -2,6 +2,16 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — What is sent with no signal waits and leaves by itself, whatever the browser says about the network (lane sin-senal-de-verdad, with muelle; not deployed)
+
+- **Why (F-207, F-208):** in airplane mode with a VPN on, a WhatsApp reply said «No se envió. Sin conexión» and was in no queue. `navigator.onLine` stays true there and on a Wi-Fi with no internet, and it decided what waited. The queue had no timer. And a file that did not load read as «Hay una versión nueva de Muelle», whose «Recargar» left Muelle for the browser's error page.
+- **Signal:** `utils/signal.js` believes the server's answer, not the browser: a request with no answer asks `ping`, and asks again, later each time, until it answers. The amber line, the cloud, the sheet and the queue read it. A scan, a sales document's step and a pendiente say «Sin conexión» too; they showed an empty reason, «ERPNext stopped this step.» or «Could not save».
+- **Queue:** a reply is kept on the device from the tap. With no answer it says «Por enviar» in the conversation and goes by itself, in order, once. Also photos, files and voice notes up to 25 MB (IndexedDB), and what is said or written to Muelle's assistant. A server that was never reached does not count against the five tries. A refusal is still a refusal. A catalog card, a document or a quote does not wait: its bubble says so.
+- **Nothing is lost before the record loads:** a chat opened with no signal holds a reply under its customer. The queue asks the server which number to answer, with the thread's own rule, and the open conversation is read again when the signal returns.
+- **Once, also when our save fails:** WhatsApp is asked before the row is saved. If the save failed, the same request sent the message again. `create_whatsapp_message` now answers that repeat with a refusal for 24 h. A send whose worker died is not repeated for 10 minutes (was 2).
+- **No signal is not a new version:** Muelle stays on its page, says «Sin señal», and opens what was pressed when the signal returns. Files the app loads by itself raise no notice. The kit's watcher (live-sync 0.3.0) reloads only towards a server that has just answered. The assistant's files load in idle time, so the star opens and records with no signal.
+- **Tests:** `outbox.test.js`, `whatsappEnviar.test.js`, `assistantVoice.test.js`, `appShell.test.js`, `live.test.js`, `escaneo.test.js`, `dealModal.test.js`, `pendientes.test.js`, `test_conversations.py`. Settings: none. Migration: none. Rollback: revert; a message kept with this version waits on the device, unseen, until it returns.
+
 ## 2026-12-24 — A reply typed with no signal is not lost, and goes out once (lane shell-estado; not deployed)
 
 - **Why:** one tap on «Descartar» threw a customer's message away. It was also lost, with no word, after five failed tries and on signing out. Two open tabs could each send it, a lost answer sent it again, and a queued reply left from the shop's default number instead of the one the customer wrote to.

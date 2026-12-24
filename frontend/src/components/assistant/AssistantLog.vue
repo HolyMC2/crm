@@ -121,9 +121,11 @@
         >
           <span class="lucide-mic size-4 flex-none" aria-hidden="true" />
           <span class="num">{{ clock(message.voice.ms || 0) }}</span>
-          <span class="text-sm text-ink-gray-6">{{
-            __('Listening to your note…')
-          }}</span>
+          <span
+            v-if="!message.kept || message.pending"
+            class="text-sm text-ink-gray-6"
+            >{{ __('Listening to your note…') }}</span
+          >
         </p>
         <p v-if="message.text" class="whitespace-pre-line break-words">
           <span
@@ -133,11 +135,20 @@
             :aria-label="__('Voice note')"
           />{{ message.text }}
         </p>
+        <button
+          v-if="message.waits"
+          type="button"
+          class="-mb-1.5 min-h-9 text-sm font-medium text-ink-gray-7"
+          data-testid="assistant-waiting"
+          @click="openOutbox()"
+        >
+          {{ __('Waiting to send') }}
+        </button>
         <p
           v-if="message.failed"
           class="mt-1 flex items-center gap-2 text-sm text-ink-red-7"
         >
-          {{ __('Not sent.') }}
+          {{ __('Not sent.') }} {{ message.reason }}
           <button
             type="button"
             class="min-h-9 font-medium underline"
@@ -375,7 +386,15 @@ import { decidirArgs, mesaApi, refusalOf } from '@/utils/decidir'
 import { fileKind } from './assistantFiles'
 import { readAloud, reading } from './readAloud'
 import { clock } from './voiceNote'
-import { assistant, choose, retry, retryAnswer, tap } from './useAssistant'
+import { openOutbox } from '@/composables/outbox'
+import {
+  assistant,
+  choose,
+  retry,
+  retryAnswer,
+  tap,
+  waitingForMuelle,
+} from './useAssistant'
 
 // docked: the log scrolls itself; in the sheet the sheet's body scrolls.
 const props = defineProps({ docked: { type: Boolean, default: false } })
@@ -419,7 +438,10 @@ const end = ref(null)
 
 // What the log shows: no unreplayable answers, no progress lines, no outage
 // line a later answer has made old news (visibleMessages).
-const shown = computed(() => visibleMessages(assistant.messages))
+// What waits on this device for signal comes last.
+const shown = computed(() =>
+  visibleMessages([...assistant.messages, ...waitingForMuelle.value]),
+)
 const empty = computed(
   () =>
     !shown.value.length &&

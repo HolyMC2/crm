@@ -638,6 +638,20 @@ describe('escaneo', () => {
       }
     })
 
+    it('a lookup with no answer says there is no connection, under a browser that says it is online', async () => {
+      state.replies.resolve_scan = () => {
+        throw new TypeError('Failed to fetch')
+      }
+      openScan()
+      await mount(ScanSheet)
+      type('#shell-scan-code', '7501')
+      submit('[data-scan-read]')
+      await flush()
+      expect(navigator.onLine).toBe(true)
+      expect(text()).toContain('No connection: «7501» could not be looked up.')
+      expect(scan.open).toBe(true)
+    })
+
     it('a new request over the open sheet starts from its own code', async () => {
       state.replies.resolve_scan = (args) => ({
         kind: 'item',
@@ -932,10 +946,10 @@ describe('cameraScan', () => {
     })
     it('every door opens the same lazy sheet (no static import of it)', () => {
       const shell = source('components/shell/MuelleShell.vue')
-      // lazySheet: defineAsyncComponent(afterWholeDictionary(load)).
+      // lazySheet: defineAsyncComponent(afterWholeDictionary(withSignal(load))).
       expect(shell).toContain('lazySheet(loadCameraSheet)')
       expect(shell).toContain(
-        'defineAsyncComponent(afterWholeDictionary(load))',
+        'defineAsyncComponent(afterWholeDictionary(withSignal(load)))',
       )
       expect(shell).not.toMatch(/import CameraSheet/)
       expect(shell).toMatch(

@@ -1,9 +1,9 @@
-<!-- The phone's line about the messages typed without signal, on every page while
+<!-- The phone's line about the messages the server has not answered, on every page while
      one waits. A tap opens them (OutboxDialog). The desk says it in the top bar
      (ShellStatus). -->
 <template>
   <button
-    v-if="outbox.length"
+    v-if="outboxWaiting.length"
     type="button"
     class="state-layer flex min-h-11 w-full flex-none items-center gap-2 px-4 py-2 text-left text-sm font-medium"
     :class="
@@ -35,9 +35,9 @@
 import { computed } from 'vue'
 import {
   openOutbox,
-  outbox,
   outboxFlushing,
   outboxHeld,
+  outboxWaiting,
 } from '@/composables/outbox'
 
 const words = computed(() => {
@@ -47,8 +47,8 @@ const words = computed(() => {
     return held === 1
       ? __('1 message was not sent')
       : __('{0} messages were not sent', [held])
-  return outbox.value.length === 1
+  return outboxWaiting.value.length === 1
     ? __('1 message waiting to send')
-    : __('{0} messages waiting to send', [outbox.value.length])
+    : __('{0} messages waiting to send', [outboxWaiting.value.length])
 })
 </script>

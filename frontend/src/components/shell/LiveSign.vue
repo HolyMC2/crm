@@ -1,7 +1,7 @@
 <!-- The one sign that the lists stopped following along: a grey cloud beside
      the bell (the phone's bar, the desktop's top bar), only while the live
-     connection has been down past its grace and the browser is online (the
-     amber banner speaks for an offline browser). A tap reconnects now. -->
+     connection has been down past its grace and the server answers (the amber
+     banner speaks for a lost signal). A tap reconnects now. -->
 <template>
   <button
     v-if="shown"
@@ -36,8 +36,8 @@
 </template>
 <script setup>
 import { computed } from 'vue'
-import { useOnline } from '@vueuse/core'
 import { liveConnection } from '@/composables/liveConnection'
+import { noSignal } from '@/utils/signal'
 
 defineProps({
   /** In the desktop's top bar: the cloud and its words. */
@@ -45,8 +45,7 @@ defineProps({
 })
 
 const { down, since, retrying, retry } = liveConnection()
-const online = useOnline()
-const shown = computed(() => down.value && online.value)
+const shown = computed(() => down.value && !noSignal.value)
 
 const clock = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',

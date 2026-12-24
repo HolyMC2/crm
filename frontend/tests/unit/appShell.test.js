@@ -16,6 +16,7 @@ import {
   routeLoad,
 } from '../../scripts/verify-bundle-budget.mjs'
 import { recoverChunk, resetChunkRecoveryForTests } from '@/utils/silentUpdate'
+import { _resetSignal, ahead, opensLater, withSignal } from '@/utils/signal'
 import { refused } from '@/composables/muelleShell'
 import {
   dayDiff,
@@ -256,34 +257,123 @@ describe('chunkRecovery', () => {
   // tell the worker why their action did nothing (D5). Never a silent no-op.
   afterEach(() => resetChunkRecoveryForTests())
 
-  const watcher = (safe) => ({ recoverChunkError: vi.fn(() => safe) })
+  // `outcome`: what the kit's watcher found (vendor/muelle-shell/live-sync).
+  const watcher = (outcome) => ({ recoverChunk: vi.fn(async () => outcome) })
+  let reachable = true
+  beforeEach(() => {
+    reachable = true
+    _resetSignal()
+    vi.stubGlobal('fetch', async () => {
+      if (!reachable) throw new TypeError('Failed to fetch')
+      return { status: 200 }
+    })
+  })
+  afterEach(() => {
+    _resetSignal()
+    vi.unstubAllGlobals()
+  })
 
   describe('recoverChunk', () => {
-    it('reloads silently on the target route when the swap is safe', () => {
-      const w = watcher(true)
+    it('reloads silently on the target route when the swap is safe', async () => {
+      const w = watcher('reload')
       const notify = vi.fn()
-      expect(recoverChunk(w, '/crm/deals/D-1', notify)).toBe('reload')
-      expect(w.recoverChunkError).toHaveBeenCalledWith('/crm/deals/D-1')
+      expect(await recoverChunk(w, '/crm/deals/D-1', { notify })).toBe('reload')
+      expect(w.recoverChunk).toHaveBeenCalledWith('/crm/deals/D-1')
       expect(notify).not.toHaveBeenCalled()
       // the second report of the same failure does not restart anything
-      expect(recoverChunk(w, '/crm/deals', notify)).toBe('reload')
-      expect(w.recoverChunkError).toHaveBeenCalledTimes(1)
+      expect(await recoverChunk(w, '/crm/deals', { notify })).toBe('reload')
+      expect(w.recoverChunk).toHaveBeenCalledTimes(1)
     })
 
-    it('offers «Recargar» on the same route when the swap is blocked', () => {
-      const w = watcher(false)
+    it('offers «Recargar» on the same route when the swap is blocked', async () => {
+      const w = watcher('later')
       const notify = vi.fn()
-      expect(recoverChunk(w, '/crm/deals?view=mine', notify)).toBe('prompt')
+      expect(await recoverChunk(w, '/crm/deals?view=mine', { notify })).toBe(
+        'prompt',
+      )
       expect(notify).toHaveBeenCalledWith('/crm/deals?view=mine')
     })
 
-    it('one failure reported twice prompts once, with the first target', () => {
-      const w = watcher(false)
+    it('one failure reported twice prompts once, with the first target', async () => {
+      const w = watcher('later')
       const notify = vi.fn()
-      recoverChunk(w, '/crm/deals/D-1', notify)
-      recoverChunk(w, '/crm/deals', notify)
+      await Promise.all([
+        recoverChunk(w, '/crm/deals/D-1', { notify }),
+        recoverChunk(w, '/crm/deals', { notify }),
+      ])
+      await recoverChunk(w, '/crm/deals', { notify })
       expect(notify).toHaveBeenCalledTimes(1)
-      expect(w.recoverChunkError).toHaveBeenCalledTimes(1)
+      expect(w.recoverChunk).toHaveBeenCalledTimes(1)
+    })
+
+    it('no signal under a browser that says it is online: says so, offers no reload, and opens the page when it returns', async () => {
+      vi.useFakeTimers()
+      const w = watcher('later')
+      const [notify, offline, again] = [vi.fn(), vi.fn(), vi.fn()]
+      reachable = false
+      expect(navigator.onLine).toBe(true)
+      expect(
+        await recoverChunk(w, '/crm/deals', { notify, offline, again }),
+      ).toBe('no-signal')
+      expect(offline).toHaveBeenCalledTimes(1)
+      expect(notify).not.toHaveBeenCalled()
+      expect(w.recoverChunk).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(again).not.toHaveBeenCalled()
+      reachable = true
+      await vi.advanceTimersByTimeAsync(31000)
+      expect(again).toHaveBeenCalledTimes(1)
+      vi.useRealTimers()
+    })
+
+    it('a file loaded ahead of any press says nothing with no signal; one that was pressed for does', async () => {
+      reachable = false
+      const w = watcher('later')
+      const offline = vi.fn()
+      const failure = async (load) => {
+        let failed
+        await load(async () => {
+          throw (failed = new TypeError('Failed to fetch'))
+        })
+        return failed
+      }
+      const early = await failure(ahead)
+      const asked = { offline, pressed: true }
+      await recoverChunk(w, '/crm/hoy', { ...asked, error: early })
+      // nor does one the page loads by itself, with no press before it
+      const own = await failure((load) => load().catch(() => {}))
+      await recoverChunk(w, '/crm/hoy', { error: own, offline })
+      expect(offline).not.toHaveBeenCalled()
+      const pressed = await failure((load) => load().catch(() => {}))
+      await recoverChunk(w, '/crm/hoy', { ...asked, error: pressed })
+      expect(offline).toHaveBeenCalledTimes(1)
+      expect(offline).toHaveBeenCalledWith(false)
+      // told once: the browser's second report of the same failure adds nothing
+      await recoverChunk(w, '/crm/hoy', { ...asked, error: pressed })
+      expect(offline).toHaveBeenCalledTimes(1)
+    })
+
+    it('what was pressed with no signal opens by itself when it returns; a file the server lost still fails', async () => {
+      vi.useFakeTimers()
+      reachable = false
+      const load = vi.fn(async () => {
+        if (!reachable) throw new TypeError('Failed to fetch')
+        return 'the sheet'
+      })
+      const opening = withSignal(load)()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(opensLater()).toBe(true)
+      reachable = true
+      await vi.advanceTimersByTimeAsync(31000)
+      expect(await opening).toBe('the sheet')
+      expect(load).toHaveBeenCalledTimes(2)
+      expect(opensLater()).toBe(false)
+      vi.useRealTimers()
+      const gone = vi.fn(async () => {
+        throw new TypeError('404')
+      })
+      await expect(withSignal(gone)()).rejects.toThrow('404')
+      expect(gone).toHaveBeenCalledTimes(2)
     })
   })
 

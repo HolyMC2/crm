@@ -70,8 +70,12 @@ export function saidNo(error) {
   )
 }
 
-/** No answer at all (offline, a gateway timeout): what was sent may be on the server, so nothing says it failed before a read. */
+/** No answer at all (offline, a gateway that did not reach the server, 520-530 at Cloudflare): what was sent may be on the server, so nothing says it failed before a read. */
 export function lost(error) {
   const status = error?.status ?? error?.response?.status
-  return !status || [502, 503, 504].includes(status)
+  return (
+    !status ||
+    (status >= 502 && status <= 504) ||
+    (status >= 520 && status <= 530)
+  )
 }

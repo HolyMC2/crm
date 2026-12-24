@@ -112,7 +112,9 @@
           <span class="min-w-0 flex-1 text-sm">{{
             voice.state === 'asking'
               ? __('Allow the microphone to talk to Muelle.')
-              : __('Listening to your note…')
+              : noSignal
+                ? __('No signal. Your note goes out when it returns.')
+                : __('Listening to your note…')
           }}</span>
         </template>
       </div>
@@ -122,6 +124,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { noSignal } from '@/utils/signal'
 import { clock, discardNote, endNote, retryNote, voice } from './voiceNote'
 
 const live = computed(() => ['recording', 'locked'].includes(voice.state))

@@ -555,7 +555,15 @@ import {
   tallerPhotosRequest,
 } from '@/composables/inbox'
 import { addonAvailable } from '@/utils/crmCapabilities'
-import { enqueueOutbox, loadOutboxSheet } from '@/composables/outbox'
+import {
+  discardOutbox,
+  keepReply,
+  keepReplyFile,
+  loadOutboxSheet,
+  replyUploaded,
+  sendKept,
+  waitKept,
+} from '@/composables/outbox'
 import {
   conversationKey,
   localNow,
@@ -566,6 +574,8 @@ import {
 } from '@/composables/threadSends'
 import { displayName } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
+import { ahead, noSignal } from '@/utils/signal'
+import { uploadReply } from '@/utils/uploadReply'
 import {
   ref,
   reactive,
@@ -594,6 +604,8 @@ import {
 
 const props = defineProps({
   doctype: { type: String, default: '' },
+  // The record's name, known before the record itself (`doc`) has loaded.
+  docname: { type: String, default: '' },
   // When the Deal has multiple Contacts, the parent tab strip overrides the
   // `to` number per active tab. Falls back to doc.mobile_no for single-Contact
   // Deals + all Leads (their .mobile_no IS the chat target).
@@ -717,7 +729,7 @@ const quickTemplates = createResource({
 afterThread(() => {
   quickReplies.fetch()
   quickTemplates.fetch()
-  loadOutboxSheet().catch(() => {})
+  ahead(loadOutboxSheet)
 })
 
 // Track a quick reply dropped into an empty composer, so a verbatim send can be
@@ -877,7 +889,7 @@ function onDocumentSent(res) {
 // in the thread before it sends again. Any other channel has no bubble here: null
 // hands the send back to the dialog, which shows it going.
 function deliverDocument(payload) {
-  const key = conversationKey(props.doctype, doc.value?.name)
+  const key = conversationKey(props.doctype, recordName())
   if (payload.channel !== 'whatsapp' || !key) return null
   const known = new Set((whatsapp.value.data || []).map((row) => row.name))
   let tried = false
@@ -1078,7 +1090,7 @@ function recordingFile(blob) {
 
 async function sendRecording() {
   if (!_rec || recUploading.value) return
-  const key = conversationKey(props.doctype, doc.value?.name)
+  const key = conversationKey(props.doctype, recordName())
   if (key) {
     queueVoice(key, stopRecording())
     capture('whatsapp_voice_sent')
@@ -1088,13 +1100,8 @@ async function sendRecording() {
   try {
     const blob = await stopRecording()
     if (!blob) return
-    const file = recordingFile(blob)
-    whatsapp.value.attach = await uploadForReply(file, file.name)
-    whatsapp.value.content_type = 'audio'
-    sendWhatsAppMessage()
+    await sendVoiceWithoutThread(recordingFile(blob))
     capture('whatsapp_voice_sent')
-  } catch (e) {
-    toast.error(__('No se pudo subir la nota de voz'))
   } finally {
     recUploading.value = false
   }
@@ -1102,9 +1109,12 @@ async function sendRecording() {
 
 // In a conversation's thread the recording is a bubble at the tap and plays from
 // it as soon as the recorder hands it over; the upload and the send follow in the
-// conversation's order, and «Reintentar» sends the file already uploaded.
+// conversation's order, and «Reintentar» sends the file already uploaded. With no
+// answer it waits on this device (composables/outbox).
 function queueVoice(key, recorded) {
-  const record = { doctype: props.doctype, name: doc.value.name || '' }
+  const record = recordNow()
+  const at = Date.now()
+  const name = nameNow()
   const args = replyArgs({ attach: '', content_type: 'audio' })
   const unsent = `nota-voz-${Date.now()}`
   let file = null
@@ -1124,13 +1134,17 @@ function queueVoice(key, recorded) {
         if (!blob) return [{ drop: true }]
         file = recordingFile(blob)
       }
-      if (!url) {
-        try {
-          url = await uploadForReply(file, file.name, record)
-        } catch {
-          return [{ reason: __('No se pudo subir la nota de voz') }]
-        }
+      const uploaded = (to) => {
+        url = to
         updateSend(b, { match: { message: url, attach: url } })
+      }
+      const id = await keepWithFile({ ...args, attach: url }, file, at, name)
+      try {
+        if (id) return [await sendKept(id, { file, uploaded })]
+        if (!url) uploaded(await uploadReply(file, file.name, record))
+      } catch (error) {
+        if (url) throw error
+        return [{ reason: __('No se pudo subir la nota de voz') }]
       }
       return [await sendMessage({ ...args, message: '', attach: url })]
     },
@@ -1144,61 +1158,15 @@ function queueVoice(key, recorded) {
 // image the agent can caption before sending (NOT auto-sent).
 const cameraInput = ref(null)
 const fileInput = ref(null)
-// A file for the reply, filed on the record: its URL, or an error with the server's
-// words. `progress(0…1)` follows the bytes going up; `abort` receives the way to stop.
-function uploadForReply(
-  f,
-  fallbackName,
-  record = { doctype: props.doctype, name: doc.value.name || '' },
-  { progress = null, abort = null } = {},
-) {
-  const fd = new FormData()
-  fd.append('file', f, f.name || fallbackName)
-  fd.append('is_private', '0')
-  fd.append('doctype', record.doctype)
-  fd.append('docname', record.name)
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', '/api/method/upload_file')
-    xhr.withCredentials = true
-    xhr.setRequestHeader('Accept', 'application/json')
-    xhr.setRequestHeader('X-Frappe-CSRF-Token', window.csrf_token || '')
-    if (progress)
-      xhr.upload.onprogress = (e) =>
-        e.lengthComputable && progress(e.loaded / e.total)
-    xhr.onload = () => {
-      let answer = null
-      try {
-        answer = JSON.parse(xhr.responseText)
-      } catch {
-        // a page instead of an answer (a proxy's error): the status says enough
-      }
-      const url = answer?.message?.file_url
-      if (xhr.status === 200 && url) return resolve(url)
-      // no words of its own: what the server said, else the caller's
-      reject(
-        Object.assign(new Error(), {
-          status: xhr.status,
-          messages: serverMessages(answer),
-        }),
-      )
-    }
-    // no answer at all: errorText gives the caller's words
-    xhr.onerror = () => reject(new TypeError('Failed to fetch'))
-    xhr.onabort = () =>
-      reject(Object.assign(new Error('aborted'), { aborted: true }))
-    abort?.(() => xhr.abort())
-    xhr.send(fd)
-  })
-}
-function serverMessages(answer) {
-  try {
-    return JSON.parse(answer?._server_messages || '[]').map(
-      (m) => JSON.parse(m).message,
-    )
-  } catch {
-    return []
-  }
+const recordName = () => props.docname || doc.value?.name || ''
+const recordNow = () => ({ doctype: props.doctype, name: recordName() })
+// The customer's number, from the thread or from this conversation's record, never the
+// one shown before it. '' while neither has loaded: the queue asks the server then.
+const sendsTo = () => {
+  const loaded =
+    !props.docname ||
+    String(doc.value?.name || '').toLowerCase() === props.docname.toLowerCase()
+  return props.toOverride || (loaded && doc.value?.mobile_no) || ''
 }
 
 // The file picked for the reply (the camera, «+», a drop or a paste) shows over the
@@ -1245,7 +1213,7 @@ function pickFile(file, kind = '') {
 }
 
 function uploadPicked(item) {
-  const record = { doctype: props.doctype, name: doc.value.name || '' }
+  const record = recordNow()
   item.error = ''
   item.final = false
   item.progress = 0
@@ -1255,6 +1223,7 @@ function uploadPicked(item) {
     if (!item.file) {
       // as WhatsApp sends a photo: a JPEG, a screenshot included
       item.file = await prepareImage(item.original, { keepPng: false })
+      item.cut?.(item.file)
       if (!item.chosen) item.kind = attachKind(item.file)
     }
     const problem = attachProblem(item.file, item.kind)
@@ -1264,7 +1233,7 @@ function uploadPicked(item) {
         final: true,
       })
     try {
-      item.url = await uploadForReply(item.file, item.name, record, {
+      item.url = await uploadReply(item.file, item.name, record, {
         progress: (p) => (item.progress = p),
         abort: (stop) => (item.abort = stop),
       })
@@ -1508,9 +1477,9 @@ function sendTextMessage() {
 function replyArgs({ message = '', attach = '', content_type, canned = '' }) {
   return {
     reference_doctype: props.doctype,
-    reference_name: doc.value.name,
+    reference_name: recordName(),
     message,
-    to: props.toOverride || doc.value.mobile_no,
+    to: sendsTo(),
     attach,
     reply_to: reply.value?.name || '',
     content_type,
@@ -1537,27 +1506,15 @@ function sendWhatsAppMessage() {
     content_type: sentContentType,
     canned,
   })
-  // Offline outbox: no link + TEXT-only send → queue it instead of failing.
-  // Media sends need uploads, so they keep the normal error path.
-  if (!navigator.onLine && sentContent.trim() && !sentAttach && !item) {
-    const _name =
-      props.toName || displayName(doc.value, props.doctype, { fallback: '' })
-    if (!enqueueOutbox({ ...args, _name })) {
-      toast.error(
-        __('This device has no room to keep the message. It is still here.'),
-      )
-      return false
-    }
-    content.value = ''
-    lastCanned.value = null
-    reply.value = {}
-    toast.success(
-      __(
-        'Offline: your message waits here and goes out when the connection returns.',
-      ),
+  const says = sentContent.trim() || sentAttach
+  // Kept on this device from the tap until the server answers, whatever the browser
+  // says about the network (composables/outbox). A picked file is kept by queuePicked.
+  let kept = !item && says ? keepReply({ ...args, _name: nameNow() }) : ''
+  if (!kept && !item && says && noSignal.value) {
+    toast.error(
+      __('This device has no room to keep the message. It is still here.'),
     )
-    capture('whatsapp_outbox_queued')
-    return
+    return false
   }
   content.value = ''
   lastCanned.value = null
@@ -1568,32 +1525,68 @@ function sendWhatsAppMessage() {
   picked.value = null
   // a new empty object would render the whole thread again
   if (reply.value?.name) reply.value = {}
-  if (!sentContent.trim() && !sentAttach && !item) return
-  const key = conversationKey(props.doctype, doc.value?.name)
+  if (!says && !item) return
+  const key = conversationKey(props.doctype, recordName())
   if (!key)
     return item
       ? sendPickedWithoutThread(item, args, sentContent)
-      : sendWithoutThread(args, sentContent)
+      : sendWithoutThread(args, sentContent, kept)
   if (item) return queuePicked(key, item, args)
   // The thread shows it now and the conversation's queue sends it; the server's
   // answer or the next read of the thread puts the bubble right (threadSends).
+  const name = nameNow()
   queueSends(
     key,
     [
       {
+        id: kept,
         message: sentContent,
         attach: sentAttach,
         content_type: sentContentType,
         to: args.to,
       },
     ],
-    async () => [await sendMessage(args)],
+    // «Reintentar» on a refused one: the same words, kept again
+    async () => {
+      const id = kept || keepReply({ ...args, _name: name })
+      kept = ''
+      return [await (id ? sendKept(id) : sendMessage(args))]
+    },
   )
 }
 
+// Who the message is for, as the list of messages waiting reads it.
+const nameNow = () =>
+  props.toName || displayName(doc.value, props.doctype, { fallback: '' })
+
+/** Keep a message and its file on this device; '' when it takes only one of them. */
+async function keepWithFile(args, file, at, name) {
+  const id = keepReply(
+    { ...args, _name: name, _file: { name: file.name, type: file.type } },
+    at,
+  )
+  if (!id || (await keepReplyFile(id, file))) return id
+  discardOutbox(id)
+  return ''
+}
+
 // The picked file in the thread at the tap, its own picture on the bubble; the send
-// waits for the upload, and «Reintentar» uploads again when that is what failed.
+// waits for the upload, and «Reintentar» uploads again when that is what failed. With
+// no answer the file and its words wait on this device (composables/outbox).
 function queuePicked(key, item, args) {
+  const at = Date.now()
+  const name = nameNow()
+  // now, while the file goes up: closing Muelle meanwhile loses neither
+  let keeping = keepWithFile(
+    { ...args, content_type: item.kind },
+    item.file || item.original,
+    at,
+    name,
+  )
+  // what waits is what travels: the photo cut down, once it is
+  const first = keeping
+  if (!item.file)
+    item.cut = (file) => first.then((id) => id && keepReplyFile(id, file))
   const [bubble] = queueSends(
     key,
     [
@@ -1605,11 +1598,21 @@ function queuePicked(key, item, args) {
       },
     ],
     async ([b]) => {
+      const id = await (keeping ||= keepWithFile(
+        { ...args, attach: item.url, content_type: item.kind },
+        item.file || item.original,
+        at,
+        name,
+      ))
+      keeping = null
       let url = item.url
       if (!url) {
         try {
           url = await (item.error ? uploadPicked(item) : item.ready)
         } catch (error) {
+          if (id && answerLost(error) && !error.aborted && !error.final)
+            return [waitKept(id)]
+          if (id) discardOutbox(id)
           return [
             {
               reason: errorText(error, __('No se pudo subir el archivo')),
@@ -1620,6 +1623,10 @@ function queuePicked(key, item, args) {
       }
       b.content_type = item.kind
       updateSend(b, { match: { message: args.message || url, attach: url } })
+      if (id) {
+        replyUploaded(id, url)
+        return [await sendKept(id)]
+      }
       return [
         await sendMessage({ ...args, attach: url, content_type: item.kind }),
       ]
@@ -1640,6 +1647,19 @@ async function sendPickedWithoutThread(item, args, sentContent) {
     )
     if (item.local) URL.revokeObjectURL(item.local)
   } catch (error) {
+    // no answer: the file and its words wait together
+    if (answerLost(error) && !error.aborted && !error.final) {
+      const id = await keepWithFile(
+        { ...args, content_type: item.kind },
+        item.file || item.original,
+        0,
+        nameNow(),
+      )
+      if (id) {
+        if (item.local) URL.revokeObjectURL(item.local)
+        return sentOrWaiting(waitKept(id))
+      }
+    }
     if (sentContent)
       content.value = content.value
         ? `${sentContent}\n${content.value}`
@@ -1654,22 +1674,46 @@ async function sendPickedWithoutThread(item, args, sentContent) {
   }
 }
 
+// The recording of an unassigned number's reply bar: sent, or waiting on this device;
+// what the server refused, or the device could not keep, stays over the box as a file.
+async function sendVoiceWithoutThread(file) {
+  const args = replyArgs({ content_type: 'audio' })
+  try {
+    const id = await keepWithFile(args, file, 0, nameNow())
+    if (id) await sentOrWaiting(await sendKept(id, { file }))
+    else {
+      const attach = await uploadReply(file, file.name, recordNow())
+      await sentOrWaiting(await sendMessage({ ...args, attach }))
+    }
+  } catch (error) {
+    pickFile(file, 'audio')
+    toast.error(errorText(error, __('No se pudo subir la nota de voz')))
+  }
+}
+// No bubble shows it there: the thread is read again, or the person is told it waits.
+function sentOrWaiting({ waits }) {
+  if (!waits) return whatsapp.value.reload?.()
+  toast.success(
+    __(
+      'Offline: your message waits here and goes out when the connection returns.',
+    ),
+  )
+}
+
 // An unassigned number's reply bar has no thread of its own to show it in: send,
-// then read its thread again; a failure puts the words back.
-function sendWithoutThread(args, sentContent) {
-  createResource({
-    url: 'crm.api.whatsapp.create_whatsapp_message',
-    params: args,
-    auto: true,
-    onSuccess: () => whatsapp.value.reload?.(),
-    onError: (error) => {
-      if (sentContent)
-        content.value = content.value
-          ? `${sentContent}\n${content.value}`
-          : sentContent
-      toast.error(errorText(error, __('Failed to send WhatsApp message')))
-    },
-  })
+// then read its thread again; with no answer it waits on this device, and a refusal
+// puts the words back.
+async function sendWithoutThread(args, sentContent, kept = '') {
+  const id = kept || keepReply({ ...args, _name: nameNow() })
+  try {
+    await sentOrWaiting(await (id ? sendKept(id) : sendMessage(args)))
+  } catch (error) {
+    if (sentContent)
+      content.value = content.value
+        ? `${sentContent}\n${content.value}`
+        : sentContent
+    toast.error(errorText(error, __('Failed to send WhatsApp message')))
+  }
 }
 
 /** «Editar» on a message that did not go out: its words (and file) back in the composer, ahead of a new draft. */

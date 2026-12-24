@@ -34,13 +34,22 @@ import {
 } from '@/utils/serverMessages'
 import { useStubs } from './helpers/mockSwitch.js'
 
-const fixture = vi.hoisted(() => ({ socket: null, online: null }))
+const fixture = vi.hoisted(() => ({
+  socket: null,
+  noSignal: null,
+  asked: null,
+}))
 
 vi.mock('@/stores/global', () => ({
   globalStore: () => ({ $socket: fixture.socket }),
 }))
 
-vi.mock('@vueuse/core', () => ({ useOnline: () => fixture.online }))
+vi.mock('@/utils/signal', async () => {
+  const { ref } = await import('vue')
+  fixture.noSignal ||= ref(false)
+  fixture.asked = vi.fn(async () => !fixture.noSignal.value)
+  return { noSignal: fixture.noSignal, serverAnswers: fixture.asked }
+})
 
 const call = vi.fn()
 
@@ -99,7 +108,8 @@ describe('liveConnection', () => {
     vi.setSystemTime(new Date(2026, 10, 26, 12, 41, 30))
     vi.resetModules()
     fixture.socket = fakeSocket()
-    fixture.online = ref(true)
+    fixture.noSignal ||= ref(false)
+    fixture.noSignal.value = false
   })
 
   let app
@@ -169,14 +179,16 @@ describe('liveConnection', () => {
       expect(label(root)).toContain('12:41')
     })
 
-    it('leaves an offline browser to the amber banner', async () => {
+    it('asks the server which of the two was lost, and leaves a lost signal to the amber banner', async () => {
       const root = await shell()
-      fixture.online.value = false
+      fixture.noSignal.value = true
+      fixture.asked.mockClear()
       fixture.socket.fire('disconnect')
       vi.advanceTimersByTime(10_000)
       await nextTick()
+      expect(fixture.asked).toHaveBeenCalledTimes(1)
       expect(sign(root)).toBeNull()
-      fixture.online.value = true
+      fixture.noSignal.value = false
       await nextTick()
       expect(sign(root)).not.toBeNull()
     })

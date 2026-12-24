@@ -621,7 +621,7 @@ import { loadRecord } from '@/utils/recordPrefetch'
 import { prepareImage } from '@/components/ui/imageFiles'
 import { loadShell, shellBoot } from '@/composables/muelleShell'
 import { callError, formatDay, stableRequest } from '@/utils/contactos'
-import { errorText } from '@/utils/errorText'
+import { errorText, lost as unanswered } from '@/utils/errorText'
 import { approvalTarget } from '@/composables/useAprobaciones'
 import {
   assistant,
@@ -1086,13 +1086,14 @@ async function sendFile(entry) {
     // A reasoned «no» (too big, not allowed) meets the same file again.
     const lost = answerLost(error, reason.kind)
     // A lost answer may hide a file the server kept: one read says which.
-    if (lost && (await keptMeanwhile(entry))) return
+    const kept = lost ? await keptMeanwhile(entry) : false
+    if (kept) return
     entry.lost = lost
-    // Lost: «Reintentar» says the rest; offline, the line says so.
+    // Lost: «Reintentar» says the rest; when that read got no answer either, the line says so.
     entry.failed = !lost
       ? errorText(error) || __('Try again.')
-      : reason.kind === 'network'
-        ? reason.title
+      : kept === null
+        ? __('No connection')
         : __('Not uploaded')
   }
 }
@@ -1116,6 +1117,7 @@ function filed(entry, saved) {
   }
   toast.success(__('File attached'))
 }
+// null: that read got no answer either.
 async function keptMeanwhile(entry) {
   const name = entry.file?.name || entry.file_name
   try {
@@ -1125,8 +1127,8 @@ async function keptMeanwhile(entry) {
     )
     if (kept) filed(entry, kept)
     return Boolean(kept)
-  } catch {
-    return false
+  } catch (error) {
+    return unanswered(error) ? null : false
   }
 }
 // A read that started before an upload's answer lacks its file: it stays.

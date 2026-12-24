@@ -14,6 +14,7 @@ vi.mock('frappe-ui', () => ({
         : { enabled: true, chat_id: 'desk:ana', voice: { enabled: true } }
       : [],
   ),
+  toast: { success: vi.fn(), error: vi.fn() },
 }))
 vi.mock('@/components/assistant/readAloud', async (original) => ({
   ...(await original()),
@@ -25,16 +26,35 @@ vi.mock('@/components/assistant/voiceNote', async (original) => ({
   startNote: (options) => begun.push(options),
 }))
 
+// the device's room for the notes that wait for signal
+const files = vi.hoisted(() => new Map())
+vi.mock('@/utils/keptFiles', () => ({
+  keepFile: async (id, file) => (files.set(id, file), true),
+  keptFile: async (id) => files.get(id) || null,
+  dropFile: async (id) => files.delete(id),
+  dropFilesBut: async () => {},
+  keptUrl: () => '',
+}))
+vi.mock('@/utils/signal', async () => {
+  const { ref } = await import('vue')
+  const noSignal = ref(false)
+  return { noSignal, serverAnswers: async () => !noSignal.value }
+})
+
 const { default: AssistantMic } = await import(
   '@/components/assistant/AssistantMic.vue'
 )
 const store = await import('@/components/assistant/useAssistant')
 const { setAnswersAloud } = await import('@/components/assistant/readAloud')
-const { assistant, onMessage, send, sendVoice } = store
+const { assistant, onMessage, send, sendVoice, waitingForMuelle } = store
+const { flushOutbox, forgetOutbox } = await import('@/composables/outbox')
+const { noSignal } = await import('@/utils/signal')
 
 let answer, posted
 beforeEach(() => {
   globalThis.__ = (text) => text
+  forgetOutbox()
+  noSignal.value = false
   store._resetAssistant()
   read.mockClear()
   setAnswersAloud(false)
@@ -43,7 +63,11 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url, { body }) => {
       posted.push([url.split('.').at(-1), body])
-      return { json: async () => ({ message: await answer }) }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ message: await answer }),
+      }
     }),
   )
 })
@@ -132,10 +156,40 @@ describe('a spoken message', () => {
     answer = { ok: false, message: 'No escuché nada claro.' }
     expect(await sendVoice(note(), { ms: 900 })).toBe('No escuché nada claro.')
     expect(mine()).toHaveLength(0)
-    answer = Promise.reject(new Error('sin red'))
-    expect(await sendVoice(note(), { ms: 900 })).toBe(
-      'Muelle could not hear the note. Try again.',
-    )
+    expect(waitingForMuelle.value).toEqual([])
+  })
+
+  it('with no signal the note waits in the conversation and goes by itself, once', async () => {
+    fetch.mockImplementationOnce(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    // nothing went wrong for the person: the note is kept
+    expect(await sendVoice(note(), { ms: 7300 })).toBe('')
+    expect(mine()).toHaveLength(0)
+    expect(assistant.thinking).toBe(false)
+    expect(waitingForMuelle.value).toMatchObject([
+      { waits: true, voice: { ms: 7300 } },
+    ])
+    const [{ id }] = waitingForMuelle.value
+    answer = { ok: true, text: 'cuánto vendí hoy' }
+    await flushOutbox()
+    expect(
+      posted.map(([method, form]) => [method, form.get('client_id')]),
+    ).toEqual([['say', id]])
+    expect(waitingForMuelle.value).toEqual([])
+    expect(mine()).toMatchObject([
+      { id, text: 'cuánto vendí hoy', voice: { ms: 7300 } },
+    ])
+    expect(assistant.thinking).toBe(true)
+  })
+
+  it('a question typed with no signal waits too', async () => {
+    noSignal.value = true
+    await send('¿cuánto vendí?')
+    expect(assistant.error).toBe('')
+    expect(waitingForMuelle.value).toMatchObject([
+      { waits: true, text: '¿cuánto vendí?' },
+    ])
   })
 
   it('its answer is read aloud only where the person asked for it', async () => {

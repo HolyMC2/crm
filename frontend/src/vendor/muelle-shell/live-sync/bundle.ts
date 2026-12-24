@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/live-sync@0.2.0 (c8f2967bb3cb). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/live-sync@0.3.0 (3c763bb30672). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 /**
  * Silent bundle updates: no «nueva versión» prompt, ever.
@@ -9,13 +9,17 @@
  *  - at once while the tab is hidden, or on return before the first tap;
  *  - while visible, after `idleMs` (15 s) without input;
  *  - on the next in-app page change (the app's router glue asks `isStale`);
- *  - after a lazy chunk vanished from the server (`recoverChunkError`).
+ *  - after a lazy chunk vanished from the server (`recoverChunk`).
  * The gate blocks on anything that could lose work or leave an operation
  * half done: a registered app blocker (a sale, a payment, a print), a view
  * vetoing `beforeunload` (unsaved edits), an open dialog, typed text, input
  * in the last `idleMs`, a write request still in flight, or being offline.
  * Unknown state blocks: a blocker that throws counts as busy. A swap keeps
  * the route (with its filters) and the scroll positions.
+ *
+ * The page is left only towards a server that has just answered. The browser's
+ * `onLine` stays true behind a VPN in airplane mode and on a Wi-Fi with no
+ * internet, and a reload there ends on the browser's own error page.
  *
  * One tab that finds a new build tells its siblings; checks run at startup,
  * on return, on `online`, after a websocket reconnect (the app calls
@@ -28,6 +32,12 @@ const TYPED_FIELDS =
 const EDITABLE = `${TYPED_FIELDS}, input[type="search"], select, [contenteditable=""], [contenteditable="true"]`
 const CHUNK_RELOAD_KEY = 'live-sync:chunk-reload-at'
 const CHUNK_RELOAD_GUARD_MS = 30_000
+/** How long the server's last answer says there is signal, and for a page change the worker is making now. */
+const ANSWER_MS = 5_000
+const ANSWER_FOR_MOVE_MS = 20_000
+/** With no answer, how long before a tab that wants to swap asks again. */
+const ASK_AGAIN_MS = 15_000
+const ASK_TIMEOUT_MS = 6_000
 const SCROLL_KEY = 'live-sync:swap-scroll'
 const SCROLLERS = 'main, [data-live-scroll]'
 
@@ -185,21 +195,31 @@ export interface BundleWatcher {
   applyIfSafe(target?: string): boolean
   /** Route glue: a page change while stale becomes a full load of `target` when safe. */
   navigateIfStale(target: string): boolean
-  /** A lazy chunk vanished: load `target` when safe (at most once per 30 s), else later. */
-  recoverChunkError(target: string): boolean
+  /**
+   * A lazy chunk did not load. 'no-signal': the server does not answer, so the
+   * page stays as it is and nothing is stale. Else the chunk vanished in a
+   * deploy: 'reload' moves to `target` now (at most once per 30 s), 'later'
+   * when something on screen would be lost.
+   */
+  recoverChunk(target: string): Promise<'reload' | 'later' | 'no-signal'>
   destroy(): void
 }
 
 async function defaultFetchEntry(url: string): Promise<string | null> {
+  // A Wi-Fi with no internet can hold a request for minutes.
+  const stop = new AbortController()
+  const late = setTimeout(() => stop.abort(), ASK_TIMEOUT_MS)
   try {
     // Query-busted: Cloudflare and the browser cache /assets/* for hours.
     const sep = url.includes('?') ? '&' : '?'
-    const response = await fetch(`${url}${sep}t=${Date.now()}`, { cache: 'no-store' })
+    const response = await fetch(`${url}${sep}t=${Date.now()}`, { cache: 'no-store', signal: stop.signal })
     if (!response.ok) return null
     const data = (await response.json()) as { entry?: unknown }
     return typeof data.entry === 'string' ? data.entry : null
   } catch {
     return null
+  } finally {
+    clearTimeout(late)
   }
 }
 
@@ -228,6 +248,9 @@ export function createBundleWatcher(options: BundleWatcherOptions): BundleWatche
   let lastInput = Date.now()
   let swapping = false
   let pendingTarget: string | null = null
+  let answeredAt = -Infinity
+  let askAfter = 0
+  let asking: Promise<string | null> | null = null
   const cleanups: Array<() => void> = []
   const listen = (target: EventTarget, type: string, fn: EventListener, opts?: AddEventListenerOptions) => {
     target.addEventListener(type, fn, opts)
@@ -243,7 +266,9 @@ export function createBundleWatcher(options: BundleWatcherOptions): BundleWatche
       channel = new Channel(`live-sync-bundle:${options.app}`)
       channel.onmessage = (event: MessageEvent) => {
         const entry = event.data?.entry
-        if (event.data?.app === options.app && typeof entry === 'string' && differs(entry)) markStale(entry, false)
+        if (event.data?.app !== options.app || typeof entry !== 'string' || !differs(entry)) return
+        answeredAt = Date.now() // the server has just answered the sibling
+        markStale(entry, false)
       }
     } catch {
       channel = null
@@ -263,6 +288,33 @@ export function createBundleWatcher(options: BundleWatcherOptions): BundleWatche
     return swapBlocker(win, hidden ? Infinity : Date.now() - lastInput, idleMs)
   }
 
+  /** Ask the server for its build; null when it does not answer. */
+  function ask(): Promise<string | null> {
+    asking ??= fetchEntry(options.versionUrl)
+      .catch(() => null)
+      .then((entry) => {
+        answeredAt = entry ? Date.now() : -Infinity
+        askAfter = entry ? 0 : Date.now() + ASK_AGAIN_MS
+        return entry
+      })
+      .finally(() => {
+        asking = null
+      })
+    return asking
+  }
+
+  const answeredWithin = (ms: number) => Date.now() - answeredAt < ms
+
+  /** Run `go` now when the server has just answered, else as soon as it does; returns whether it ran now. */
+  function onceAnswered(go: () => void): boolean {
+    if (answeredWithin(ANSWER_MS)) {
+      go()
+      return true
+    }
+    if (Date.now() >= askAfter) void ask().then((entry) => entry && go())
+    return false
+  }
+
   function swap(target: string) {
     swapping = true
     saveScroll(win, target)
@@ -272,42 +324,50 @@ export function createBundleWatcher(options: BundleWatcherOptions): BundleWatche
   function applyIfSafe(target?: string): boolean {
     if (!stale || swapping) return false
     if (blocker() !== null) return false
-    swap(target ?? pendingTarget ?? win.location.href)
-    return true
+    return onceAnswered(() => {
+      if (!swapping && blocker() === null) swap(target ?? pendingTarget ?? win.location.href)
+    })
   }
 
   function navigateIfStale(target: string): boolean {
     if (!stale || swapping) return false
     // The worker just asked to move: their own click is not "recent input".
     if (swapBlocker(win, Infinity, idleMs) !== null) return false
+    // The press that asked for this page asked the server too (onPress); without
+    // a recent answer the app changes the page itself and the swap waits.
+    if (!answeredWithin(ANSWER_FOR_MOVE_MS)) return false
     swap(target)
     return true
   }
 
-  function recoverChunkError(target: string): boolean {
+  async function recoverChunk(target: string): Promise<'reload' | 'later' | 'no-signal'> {
+    // The file that did not come makes any earlier answer old news.
+    answeredAt = -Infinity
+    if (!(await ask())) return 'no-signal'
+    if (swapping) return 'reload'
     stale = true
     pendingTarget = target
     try {
       const last = Number(win.sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0)
-      if (Date.now() - last < CHUNK_RELOAD_GUARD_MS) return false
+      if (Date.now() - last < CHUNK_RELOAD_GUARD_MS) return 'later'
     } catch {
       /* private mode: no loop guard */
     }
-    if (swapping || swapBlocker(win, Infinity, idleMs) !== null) return false // retried by the tick
+    if (swapBlocker(win, Infinity, idleMs) !== null) return 'later' // retried by the tick
     try {
       win.sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()))
     } catch {
       /* ignore */
     }
     swap(target)
-    return true
+    return 'reload'
   }
 
   async function check(force = false) {
     if (!win.navigator.onLine) return
     if (!force && Date.now() - lastCheck < minGap) return
     lastCheck = Date.now()
-    const entry = await fetchEntry(options.versionUrl)
+    const entry = await ask()
     if (entry && differs(entry)) markStale(entry, true)
   }
 
@@ -317,6 +377,10 @@ export function createBundleWatcher(options: BundleWatcherOptions): BundleWatche
   for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input']) {
     listen(win, type, markInput, { capture: true, passive: true })
   }
+  const onPress = () => {
+    if (stale && !swapping && !answeredWithin(ANSWER_MS) && Date.now() >= askAfter) void ask()
+  }
+  listen(win, 'pointerdown', onPress, { capture: true, passive: true })
   listen(doc, 'visibilitychange', () => {
     if (doc.visibilityState === 'hidden') {
       applyIfSafe()
@@ -325,7 +389,11 @@ export function createBundleWatcher(options: BundleWatcherOptions): BundleWatche
     // Back at the tab, nothing touched yet: a known-stale clean page moves
     // before the first tap.
     if (stale && !swapping && swapBlocker(win, Infinity, idleMs) === null) {
-      swap(pendingTarget ?? win.location.href)
+      const untouched = lastInput
+      onceAnswered(() => {
+        if (swapping || lastInput !== untouched || swapBlocker(win, Infinity, idleMs) !== null) return
+        swap(pendingTarget ?? win.location.href)
+      })
       return
     }
     void check()
@@ -349,7 +417,7 @@ export function createBundleWatcher(options: BundleWatcherOptions): BundleWatche
     blocker,
     applyIfSafe,
     navigateIfStale,
-    recoverChunkError,
+    recoverChunk,
     destroy() {
       for (const cleanup of cleanups.splice(0)) cleanup()
       channel?.close()

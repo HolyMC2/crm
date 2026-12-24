@@ -14,6 +14,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import frappe
+from frappe.model.document import Document
 from frappe.tests import IntegrationTestCase
 from frappe.utils import CallbackManager, convert_utc_to_system_timezone, now_datetime
 from werkzeug.exceptions import HTTPException
@@ -2005,6 +2006,25 @@ class TestSendPath(unittest.TestCase):
 		with patch(_MPR, return_value={"messages": [{"id": "wamid.mock"}]}) as meta:
 			self.assertTrue(self._send(deal, rid))
 		self.assertEqual(meta.call_count, 1)
+
+	def test_what_whatsapp_took_is_not_sent_again_when_its_row_is_lost(self):
+		"""WhatsApp is asked before the row is saved: a failure after that answers the repeat with a refusal, never with a second message."""
+		rid, reference = uuid4().hex, self._deal().name
+		with patch(_MPR, return_value={"messages": [{"id": "wamid.mock"}]}) as meta:
+			with (
+				patch.object(Document, "db_insert", side_effect=frappe.QueryDeadlockError("lost")),
+				self.assertRaises(frappe.QueryDeadlockError),
+			):
+				self._send(frappe.get_doc("CRM Deal", reference), rid)
+			frappe.db.rollback()  # what the request does when it answers an error
+			self.setUp()  # the account went with it
+			deal = self._deal(reference)
+			for _again in range(2):
+				with self.assertRaisesRegex(frappe.ValidationError, "could not be confirmed"):
+					self._send(deal, rid)
+			self.assertEqual(meta.call_count, 1)
+			# a person who sends it again on purpose makes another request
+			self.assertTrue(self._send(deal, uuid4().hex))
 
 	def test_outgoing_http_failure_surfaces_not_silent(self):
 		"""A failed Meta send must raise (status Failed + throw), never be swallowed into a silent 'Sent' — the frappe_whatsapp send contract create_whatsapp_message relies on."""

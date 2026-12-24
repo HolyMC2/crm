@@ -191,6 +191,7 @@ import { sendKept } from '@/documentos/escrituras'
 import { documentRoute, floorRoute } from '@/documentos/registry'
 import { newRequestId } from '@/composables/useTapWrites'
 import { shellBoot } from '@/composables/muelleShell'
+import { ahead } from '@/utils/signal'
 import {
   ajusteComment,
   AJUSTE_REASONS,
@@ -256,7 +257,7 @@ watch(
     // «Guardar borrador» opens the ajuste at the tap: its page, its profile
     // and the panels it shows while saving («Cómo se hizo») load while the
     // worker counts (an open sheet is a likely save).
-    import('@/pages/DocumentosSplit.vue').catch(() => {})
+    ahead(() => import('@/pages/DocumentosSplit.vue'))
     import('@/documentos/profiles')
       .then(({ loadProfile }) =>
         loadProfile({ doctype: 'Stock Reconciliation' }),

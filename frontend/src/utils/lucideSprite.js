@@ -5,6 +5,8 @@
 // whole of lucide-static (~95 KB gzip). The subset is the first paint's; the
 // whole one takes its place the first time a name falls outside it (a view
 // icon a user picked, an entry a server sends) or a picker asks for it.
+import { quietly, serverAnswers, signalBack } from '@/utils/signal'
+
 const ID = 'lucide-sprite'
 const NAME = /^[a-z0-9-]+$/
 
@@ -31,13 +33,15 @@ function install(svg, full) {
 }
 
 function fetchSprite(kind, load, retry) {
-  pending[kind] ||= load[kind]().then(
+  pending[kind] ||= quietly(load[kind]).then(
     ({ default: svg }) => install(svg, kind === 'full'),
     () => {
       // Offline or mid-deploy: no unhandled error; the next icon (or the
       // return of the connection) tries again.
       pending[kind] = null
       window.addEventListener('online', retry, { once: true })
+      // the browser may never have noticed: no 'online' comes then
+      serverAnswers().then((answers) => answers || signalBack().then(retry))
     },
   )
   return pending[kind]

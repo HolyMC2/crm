@@ -1,4 +1,4 @@
-import { errorText } from '@/utils/errorText'
+import { errorText, lost } from '@/utils/errorText'
 import { callError, errorKind, requestId } from '@/utils/contactos'
 import { sourceSlugs } from '@/utils/shellRoutes'
 export { legacyTasksRoute } from '@/composables/usePendientesRoutes'
@@ -628,8 +628,9 @@ export async function pendientesApi(method, args = {}) {
 
 /** A specific reason plus the recovery the screen should offer. */
 export function pendienteError(error) {
-  const kind = errorKind(error) || (navigator.onLine === false ? 'network' : '')
   const detail = errorText(error)
+  // No answer and nothing said: the network, whatever the browser believes of it.
+  const kind = errorKind(error) || (lost(error) && !detail ? 'network' : '')
   if (kind === 'conflict')
     return {
       kind,

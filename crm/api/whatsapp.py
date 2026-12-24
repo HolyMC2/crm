@@ -357,10 +357,10 @@ def create_whatsapp_message(
 	validate_access(reference_doctype, reference_name)
 
 	name = _request_row(request_id, reference_doctype, reference_name, to)
-	if name and not _claim_send(name):
+	doc = frappe.new_doc("WhatsApp Message")
+	if name and not _claim_send(name, doc):
 		return name
 
-	doc = frappe.new_doc("WhatsApp Message")
 	# Reply from the business number the customer wrote to; default account otherwise.
 	doc.whatsapp_account = assert_send_account(whatsapp_account)
 
@@ -401,8 +401,11 @@ def create_whatsapp_message(
 	return doc.name
 
 
-# How long a send may be on its way before the same request may try again.
-CLAIM_SEC = 120
+# How long a send whose worker died is not repeated by itself: the phone's queue asks five
+# times in under four minutes, and then a person decides.
+CLAIM_SEC = 600
+# How long a request WhatsApp took is remembered when its row was not saved.
+TAKEN_SEC = 24 * 60 * 60
 
 
 def _request_row(request_id, *parts):
@@ -413,17 +416,32 @@ def _request_row(request_id, *parts):
 	return "wa-request-" + hashlib.sha256(blob.encode()).hexdigest()[:32]
 
 
-def _claim_send(name):
-	"""True when this request is the one that sends; False when its message already went out."""
+def _claim_send(name, doc):
+	"""True when this request is the one that sends `doc`; False when its message already went out."""
 	if frappe.db.exists("WhatsApp Message", name):
 		return False
 	claim = frappe.cache.make_key(f"crm:whatsapp:request:{name}")
 	# The claim is already site-prefixed by make_key; set_value has no nx, which the claim needs.
 	# nosemgrep: frappe-cache-breaks-multitenancy
-	if not frappe.cache.set(claim, 1, ex=CLAIM_SEC, nx=True):
+	if not frappe.cache.set(claim, "sending", ex=CLAIM_SEC, nx=True):
+		# nosemgrep: frappe-cache-breaks-multitenancy
+		if frappe.cache.get(claim) == b"taken":
+			frappe.throw(
+				_("It could not be confirmed. Check the customer's chat before you send it again."),
+				frappe.ValidationError,
+			)
 		frappe.throw(_("Still on its way. Try again in a moment."), frappe.TooManyRequestsError)
+
+	def rolled_back():
+		# WhatsApp is asked before the row is saved: what it took must not reach the customer twice.
+		if doc.message_id:
+			# nosemgrep: frappe-cache-breaks-multitenancy
+			frappe.cache.set(claim, "taken", ex=TAKEN_SEC)
+		else:
+			frappe.cache.delete(claim)
+
 	# After a commit the claim runs out by itself: a repeat that began before it cannot see the row yet.
-	frappe.db.after_rollback.add(lambda: frappe.cache.delete(claim))
+	frappe.db.after_rollback.add(rolled_back)
 	return True
 
 

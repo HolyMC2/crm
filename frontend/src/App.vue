@@ -13,6 +13,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ToastProvider, setConfig, useColorScheme } from 'frappe-ui'
 import { sessionStore } from '@/stores/session'
 import { Dialogs } from '@/utils/dialogs'
+import { quietly } from '@/utils/signal'
 import { isNeutralModule } from '@/composables/muelleShell'
 import { hasRegistrations } from '@/composables/gastosRegistrations'
 import { afterFirstRoute } from '@/utils/prefetch'
@@ -24,7 +25,9 @@ import { afterFirstRoute } from '@/utils/prefetch'
 // `dialog.confirm`, and a dialog opened before it mounts shows on its first
 // render (it reads the shared `dialogs` ref).
 const FrappeDialogs = defineAsyncComponent(() =>
-  import('frappe-ui-components/Dialogs.vue').then((m) => m.default),
+  quietly(() => import('frappe-ui-components/Dialogs.vue')).then(
+    (m) => m.default,
+  ),
 )
 // Its chunk loaded with the first screen's own (at 1.3 s on a phone); the
 // host mounts after the first route, or at the first touch if that is sooner.

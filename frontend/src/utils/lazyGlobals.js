@@ -1,4 +1,5 @@
 import { defineAsyncComponent } from 'vue'
+import { ahead } from '@/utils/signal'
 
 // Globally registered frappe-ui widgets the first screen does not render.
 // Each loads on first use (and is warmed at idle by prefetchGlobals), keeping
@@ -22,5 +23,5 @@ export const lazyGlobalComponents = Object.fromEntries(
 )
 
 export function prefetchGlobals() {
-  for (const loader of Object.values(loaders)) loader().catch(() => {})
+  for (const loader of Object.values(loaders)) ahead(loader)
 }

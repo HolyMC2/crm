@@ -6,7 +6,7 @@
 <template>
   <LiveSign bar />
   <button
-    v-if="outbox.length"
+    v-if="outboxWaiting.length"
     type="button"
     :class="ITEM"
     :aria-label="outboxTip"
@@ -31,7 +31,7 @@
         ? __('Sending…')
         : outboxHeld
           ? __('{0} not sent', [outboxHeld])
-          : __('{0} to send', [outbox.length])
+          : __('{0} to send', [outboxWaiting.length])
     }}</span>
   </button>
   <button
@@ -70,9 +70,9 @@ import { useRoute } from 'vue-router'
 import { barStatus, refreshBarStatus } from '@/composables/barStatus'
 import {
   openOutbox,
-  outbox,
   outboxFlushing,
   outboxHeld,
+  outboxWaiting,
 } from '@/composables/outbox'
 import { printerStatus } from '@/composables/printerStatus'
 import { siblingHref } from '@/composables/shellRail'
@@ -85,7 +85,7 @@ const ITEM =
 const WORDS = 'hidden whitespace-nowrap lg:inline'
 const SPIN = 'lucide-loader-circle animate-spin'
 
-// Messages typed without signal (composables/outbox): their sheet opens on a tap.
+// Messages the server has not answered (composables/outbox): their sheet opens on a tap.
 const outboxTip = computed(() => {
   if (outboxFlushing.value) return __('Sending…')
   if (outboxHeld.value)
@@ -94,7 +94,7 @@ const outboxTip = computed(() => {
     ])
   return __(
     '{0} messages waiting to send: they go out when the connection returns. Open them to read, send or discard them.',
-    [outbox.value.length],
+    [outboxWaiting.value.length],
   )
 })
 

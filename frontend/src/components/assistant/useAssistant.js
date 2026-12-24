@@ -4,10 +4,21 @@
 // doco's assistant through its shell adapter (doco.docoutils.assistant.
 // shell_api): same principal and gates as the Desk, staff only. Replies
 // arrive as user-addressed realtime events; history() is the backfill.
-import { httpStatus, errorText as sentenceOf } from '@/utils/errorText'
-import { computed, reactive, toRaw } from 'vue'
+import { httpStatus, lost, errorText as sentenceOf } from '@/utils/errorText'
+import { computed, reactive, toRaw, watch } from 'vue'
 import { call } from 'frappe-ui'
+import {
+  discardOutbox,
+  keepReply,
+  keepReplyFile,
+  onOutboxSent,
+  outboxSending,
+  outboxWaiting,
+  retryOutbox,
+  sendKept,
+} from '@/composables/outbox'
 import { useTapWrites } from '@/composables/useTapWrites'
+import { noSignal, serverAnswers } from '@/utils/signal'
 import {
   firstRecordLink,
   isProgress,
@@ -283,8 +294,36 @@ export async function loadHistory() {
     loadActivity(() => asked === generation)
   } catch (error) {
     assistant.error = errorText(error)
+    if (lost(error) && !(await serverAnswers()) && !assistant.loaded)
+      assistant.error = __(
+        'No signal. What you write or say here goes out when it returns.',
+      )
   }
 }
+
+watch(noSignal, (none) => {
+  if (none || !assistant.open) return
+  assistant.error = ''
+  loadHistory()
+})
+
+/** What waits on this device for doco, as the log shows it. */
+export const waitingForMuelle = computed(() =>
+  outboxWaiting.value
+    .filter((m) => m._for === 'muelle')
+    .map((m) => ({
+      id: m._id,
+      role: 'user',
+      text: m.message,
+      files: [],
+      ...(m._file ? { voice: { ms: m.ms } } : {}),
+      kept: true,
+      pending: outboxSending.value === m._id,
+      waits: !m._held && outboxSending.value !== m._id,
+      failed: !!m._held,
+      reason: m._reason || '',
+    })),
+)
 
 function errorText(error) {
   const message = sentenceOf(error)
@@ -527,7 +566,19 @@ function attachmentsOf(files) {
 export async function send(text, { context = undefined, files = [] } = {}) {
   const value = String(text || '').trim()
   if (!value && !files.length) return
-  const clientId = newClientId()
+  const ctx =
+    context !== undefined
+      ? context
+      : assistant.contextOn
+        ? assistant.context
+        : { route: assistant.context?.route || '' }
+  const said = JSON.stringify(ctx || {})
+  // Words alone are kept on this device until doco answers (composables/outbox);
+  // with files the message stays in the conversation with «Reintentar».
+  const kept = files.length
+    ? ''
+    : keepReply({ _for: 'muelle', message: value, context: said })
+  const clientId = kept || newClientId()
   const message = {
     id: clientId,
     role: 'user',
@@ -542,19 +593,19 @@ export async function send(text, { context = undefined, files = [] } = {}) {
   // from here a typing event may be this turn's
   retired.busy = false
   armWatchdog()
-  const ctx =
-    context !== undefined
-      ? context
-      : assistant.contextOn
-        ? assistant.context
-        : { route: assistant.context?.route || '' }
   try {
+    if (kept) {
+      const { waits } = await sendKept(kept)
+      if (waits) return waitsHere(clientId)
+      patchMessage(clientId, { pending: false })
+      return
+    }
     const uploaded = message.files.length
       ? await uploadedFiles(clientId, message.files)
       : []
     await call(`${ASSISTANT_API}.say`, {
       text: value,
-      context: JSON.stringify(ctx || {}),
+      context: said,
       client_id: clientId,
       attachments: uploaded.length
         ? JSON.stringify(attachmentsOf(uploaded))
@@ -568,6 +619,31 @@ export async function send(text, { context = undefined, files = [] } = {}) {
     clearTimeout(silence)
   }
 }
+
+/** No answer came: the queue holds the message, and the log shows it from there. */
+function waitsHere(id) {
+  assistant.messages = assistant.messages.filter((m) => m.id !== id)
+  assistant.thinking = false
+  clearTimeout(silence)
+}
+
+// One that waited went out: it takes its place in the conversation, and its answer comes.
+onOutboxSent((item, answer) => {
+  if (item._for !== 'muelle') return
+  assistant.messages = [
+    ...assistant.messages.filter((m) => m.id !== item._id),
+    {
+      id: item._id,
+      role: 'user',
+      text: answer?.text || item.message || '',
+      files: [],
+      ...(item._file ? { voice: { ms: item.ms } } : {}),
+    },
+  ]
+  retired.busy = false
+  assistant.thinking = true
+  armWatchdog()
+})
 
 const VOICE_API = 'doco.docoutils.assistant.voice_api'
 const unheard = () => __('Muelle could not hear the note. Try again.')
@@ -593,7 +669,14 @@ async function postNote(method, blob, fields = {}) {
 /** A note's words for the composer: {text} or {wrong}. */
 export async function hearNote(blob) {
   const out = await postNote('transcribe', blob)
-  return out?.ok ? { text: out.text } : { wrong: out?.message || unheard() }
+  if (out?.ok) return { text: out.text }
+  return {
+    wrong:
+      out?.message ||
+      (noSignal.value
+        ? __('No signal. The note stays here until you try again.')
+        : unheard()),
+  }
 }
 
 // the turn being answered was spoken: its answer may be read aloud
@@ -602,13 +685,32 @@ let spokenTurn = false
 /**
  * A recorded note as the person's message: doco hears it, logs it as spoken and
  * answers it (voice_api.say). Its words take the bubble's place as soon as they
- * are known. Resolves to '' or to why it could not be sent.
+ * are known. With no signal it waits on this device (composables/outbox) and goes
+ * by itself. Resolves to '' or to why it could not be sent.
  */
 export async function sendVoice(blob, { ms = 0 } = {}) {
-  const status = await loadStatus()
-  if (!status?.enabled) return unheard()
-  const clientId = newClientId()
   const ctx = assistant.context || screenContext(currentRoute())
+  const context = JSON.stringify(
+    assistant.contextOn ? ctx : { route: ctx?.route || '' },
+  )
+  let kept = keepReply({
+    _for: 'muelle',
+    _file: { name: noteName(blob.type), type: blob.type },
+    content_type: 'audio',
+    message: '',
+    context,
+    ms,
+  })
+  if (kept && !(await keepReplyFile(kept, blob))) {
+    discardOutbox(kept)
+    kept = ''
+  }
+  const status = await loadStatus()
+  if (!status?.enabled) {
+    if (kept) discardOutbox(kept)
+    return unheard()
+  }
+  const clientId = kept || newClientId()
   const message = {
     id: clientId,
     role: 'user',
@@ -624,14 +726,30 @@ export async function sendVoice(blob, { ms = 0 } = {}) {
   // the sheet opens on the note while it is being heard
   assistantWanted.value = true
   assistant.open = true
-  if (!assistant.loaded) await loadHistory()
+  if (!assistant.loaded) {
+    // the note does not wait for a conversation the network holds
+    const read = loadHistory()
+    if (!noSignal.value)
+      await Promise.race([
+        read,
+        new Promise((resolve) => setTimeout(resolve, 4000)),
+      ])
+  }
   assistant.messages = [...assistant.messages, message]
-  const out = await postNote('say', blob, {
-    context: JSON.stringify(
-      assistant.contextOn ? ctx : { route: ctx?.route || '' },
-    ),
-    client_id: clientId,
-  })
+  let out
+  if (kept)
+    try {
+      const { waits, serverId } = await sendKept(kept, { file: blob })
+      if (waits) {
+        drop()
+        return ''
+      }
+      out = serverId
+    } catch (error) {
+      drop()
+      return sentenceOf(error, unheard())
+    }
+  else out = await postNote('say', blob, { context, client_id: clientId })
   if (!out?.ok) {
     drop()
     return out?.message || unheard()
@@ -644,6 +762,7 @@ export async function sendVoice(blob, { ms = 0 } = {}) {
 }
 
 export function retry(message) {
+  if (message.kept) return retryOutbox(message.id)
   assistant.messages = assistant.messages.filter((m) => m.id !== message.id)
   return send(message.text, { files: message.files || [] })
 }

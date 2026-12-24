@@ -650,7 +650,7 @@ describe('assistant', () => {
         doctype: 'Contact',
         name: 'C1',
       })
-      expect(say[1].client_id).toMatch(/^shell-/)
+      expect(say[1].client_id).toMatch(/^[A-Za-z0-9_-]{1,64}$/)
       expect(assistant.thinking).toBe(true)
 
       onMessage({
@@ -799,7 +799,10 @@ describe('assistant', () => {
       mocks.call.mockImplementation((method, args) =>
         method === `${API}.say`
           ? Promise.reject(
-              new Error('El asistente está apagado en este sitio.'),
+              Object.assign(
+                new Error('El asistente está apagado en este sitio.'),
+                { status: 417, exc_type: 'ValidationError' },
+              ),
             )
           : answer(method, args),
       )

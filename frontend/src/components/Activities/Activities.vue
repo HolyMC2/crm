@@ -203,7 +203,7 @@
           @open-notes="() => changeTabTo('notes')"
           @retry="onRetry"
           @edit="onEdit"
-          @discard="discardSend"
+          @discard="onDiscard"
         />
       </div>
       <div
@@ -631,6 +631,7 @@
       v-model:reply="replyMessage"
       v-model:whatsapp="whatsappMessages"
       :doctype="doctype"
+      :docname="docname"
       :to-override="activeWhatsappContact?.phone || ''"
       :to-name="activeWhatsappContact?.name || ''"
       :whatsapp-account="activeWhatsappContact?.whatsapp_account || ''"
@@ -707,7 +708,9 @@ import {
   retrySend,
   threadReadFailed,
   threadSeen,
+  waitingSends,
 } from '@/composables/threadSends'
+import { discardOutbox, retryOutbox } from '@/composables/outbox'
 import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
 import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
@@ -746,6 +749,8 @@ import { useTelemetry } from '@framework/ui'
 import { Button, Tooltip, createResource, toast } from 'frappe-ui'
 import { useElementVisibility, useStorage } from '@vueuse/core'
 import { scrollWithin } from '@/utils/scrollWithin'
+import { answerNumber } from '@/utils/answerNumber'
+import { noSignal } from '@/utils/signal'
 import { afterThread, threadLoaded } from '@/utils/threadGate'
 import {
   ref,
@@ -825,19 +830,8 @@ const whatsappContacts = createResource({
   params: { doctype: props.doctype, name: props.docname },
   auto: false,
   onSuccess(data) {
-    // Default to the number with the newest INBOUND message — that's where the
-    // live 24h session is. The contact's primary number is often not the one
-    // the customer writes from; free-form sends to it bounce (Meta 131047).
     // Runs only on load, so a manual tab click is never overridden.
-    let best = -1
-    let bestTs = 0
-    ;(data || []).forEach((c, i) => {
-      const ts = c.last_incoming ? new Date(c.last_incoming).getTime() : 0
-      if (ts > bestTs) {
-        bestTs = ts
-        best = i
-      }
-    })
+    const best = answerNumber(data)
     if (best > 0) activeWhatsappContactIdx.value = best
   },
 })
@@ -1222,11 +1216,15 @@ function _reconcile(optimistic, real, { idOf, contentOf, attachOf, isOut }) {
   return survivors
 }
 
-// The WhatsApp bubbles this conversation is sending. On a multi-contact deal each
+// The WhatsApp bubbles this conversation is sending, and the ones that wait on this
+// device, in the order they were sent. On a multi-contact deal each
 // contact is its own chat tab (filteredWhatsappMessages): a bubble belongs ONLY to
 // the contact it was sent to. One whose row is on screen already stays hidden.
 const pendingWa = computed(() => {
-  const list = pendingSends(sendKey.value)
+  const list = [
+    ...waitingSends(sendKey.value),
+    ...pendingSends(sendKey.value),
+  ].sort((a, b) => a._ts - b._ts)
   if (!list.length) return list
   const multi = (whatsappContacts.data || []).length > 1
   const target = String(activeWhatsappContact.value?.phone || '').replace(
@@ -1261,7 +1259,8 @@ watch(
 )
 // «Editar» on a bubble that did not go out: its words go back to the composer.
 function editSend(bubble) {
-  discardSend(bubble)
+  if (bubble._outbox) discardOutbox(bubble.name)
+  else discardSend(bubble)
   whatsappBox.value?.restore?.(bubble)
 }
 
@@ -1329,7 +1328,12 @@ function composerRow(item) {
 function onRetry(item) {
   const row = composerRow(item)
   if (row) return whatsappBox.value?.retryNote?.(row)
+  if (item._outbox) return retryOutbox(item.name)
   retrySend(item)
+}
+function onDiscard(item) {
+  if (item._outbox) discardOutbox(item.name)
+  else discardSend(item)
 }
 function onEdit(item) {
   const row = composerRow(item)
@@ -1353,6 +1357,15 @@ watch(
   { immediate: true },
 )
 onBeforeUnmount(() => stopReading?.())
+// What could not be read with no signal is read when it returns.
+watch(noSignal, (none) => {
+  if (none) return
+  if (!_document.doc) _document.reload?.()
+  if (!all_activities.data) all_activities.reload()
+  if (title.value !== 'WhatsApp' || !whatsappEnabled.value) return
+  if (!whatsappContacts.data) whatsappContacts.reload()
+  whatsappMessages.reload()
+})
 
 const optimisticMsgrItems = computed(() =>
   _reconcile(optimisticMsgr.value, messengerMessages.value, {

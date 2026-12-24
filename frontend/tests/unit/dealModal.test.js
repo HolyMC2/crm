@@ -467,6 +467,25 @@ describe('commercialDocsPanel', () => {
       expect(mocks.toast.success).toHaveBeenCalled()
     })
 
+    it('a step with no answer says there is no connection, not that ERPNext stopped it', async () => {
+      const source = {
+        reload: vi.fn(),
+        act: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
+        render: vi.fn(),
+      }
+      const ui = await mount(source)
+      ui.button('Confirm order').click()
+      await flush()
+      await nextTick()
+      expect(navigator.onLine).toBe(true)
+      expect(ui.el.textContent).toContain('No connection')
+      expect(ui.el.textContent).not.toContain('ERPNext stopped')
+      ui.button('Try again').click()
+      await flush()
+      const [first, second] = source.act.mock.calls
+      expect(second[2]).toBe(first[2])
+    })
+
     it('turns a version conflict into «see current version»', async () => {
       const source = {
         reload: vi.fn(),

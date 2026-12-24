@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/live-sync@0.2.0 (c8f2967bb3cb). DO NOT EDIT:
+// Vendored from muelle/workspace/packages/live-sync@0.3.0 (3c763bb30672). DO NOT EDIT:
 // change the package, then run its scripts/vendor.mjs against this directory.
 /** The slice of a socket.io client the hub uses. */
 export interface SocketLike {

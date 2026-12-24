@@ -381,7 +381,7 @@
 </template>
 
 <script setup>
-import { errorText } from '@/utils/errorText'
+import { errorText, lost } from '@/utils/errorText'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Badge, Button, Dialog, toast } from 'frappe-ui'
@@ -519,6 +519,16 @@ function explain(error, action) {
       title: __('No connection. Nothing was changed.'),
       detail: '',
       fixes: [{ key: 'retry', label: __('Try again'), action }],
+    }
+  // No answer under a browser that says it is online: the step may have arrived.
+  if (lost(error) && !detail)
+    return {
+      title: __('No connection'),
+      detail: __('Look at the document before you repeat this step.'),
+      fixes: [
+        { key: 'view', label: __('View document') },
+        { key: 'retry', label: __('Try again'), action },
+      ],
     }
   // A native validation (delivery date, credit limit, CFDI data…): the guard
   // stays; the worker opens the document to fix it, or asks whoever can, and
