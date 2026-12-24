@@ -127,29 +127,31 @@
                   s.title
                 }}</span>
                 <span class="block truncate text-[0.75rem] text-ink-gray-7">{{
-                  opening === s.key ? __('Preparando la canción…') : s.sub
+                  opening === s.key
+                    ? __('Preparando la canción…')
+                    : [s.sub, songLength(s.seconds)].filter(Boolean).join(' · ')
                 }}</span>
               </span>
-              <span class="num text-[0.75rem]">{{
-                songLength(s.seconds)
-              }}</span>
             </button>
             <button
               type="button"
               class="press flex size-11 flex-none items-center justify-center rounded-full"
+              data-testid="hear"
               :aria-label="
-                playing === s.key
-                  ? __('Detener')
-                  : __('Escuchar {0}', [s.title])
+                playing === s.key ? __('Pausar') : __('Escuchar {0}', [s.title])
               "
-              :title="playing === s.key ? __('Detener') : __('Escuchar')"
+              :title="playing === s.key ? __('Pausar') : __('Escuchar')"
               @click="listen(s)"
             >
               <span
-                :class="playing === s.key ? 'lucide-square' : 'lucide-play'"
-                class="size-4"
-                aria-hidden="true"
-              />
+                class="flex size-8 items-center justify-center rounded-full border-2 border-[var(--muelle-on-surface-variant)]"
+              >
+                <span
+                  :class="playing === s.key ? 'lucide-pause' : 'lucide-play'"
+                  class="size-3.5"
+                  aria-hidden="true"
+                />
+              </span>
             </button>
           </li>
         </ul>
@@ -160,6 +162,7 @@
           v-model:length="length"
           class="mb-2"
           :song="song"
+          :cover="cover"
           @play="stop"
         />
         <div class="flex flex-wrap items-center gap-2">
@@ -277,7 +280,7 @@ import { errorText } from '@/utils/errorText'
 import { Segmented } from '@/components/ui'
 import SongCutter from '@/components/doco/social/composer/SongCutter.vue'
 import { songLength } from '@/composables/socialDaily'
-import { USUAL, strongStart } from '@/composables/songPart'
+import { USUAL, strongStarts } from '@/composables/songPart'
 
 const props = defineProps({
   postName: { type: String, required: true },
@@ -302,6 +305,7 @@ const searching = ref(false)
 const picked = ref('') // the row's key
 const opening = ref('')
 const song = ref(null) // the picked one, ready to cut
+const cover = ref('')
 const start = ref(0)
 const length = ref(USUAL)
 const cutter = ref(null)
@@ -388,7 +392,8 @@ async function pick(row) {
       ...row.ask,
     })
     picked.value = row.key
-    start.value = strongStart(song.value, length.value)
+    cover.value = row.cover || ''
+    start.value = strongStarts(song.value, length.value)[0] ?? 0
   } catch (e) {
     toast.error(errorText(e, __('No se pudo abrir la canción.')))
   } finally {
