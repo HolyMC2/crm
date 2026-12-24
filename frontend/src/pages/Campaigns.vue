@@ -143,7 +143,7 @@
           <span
             class="rounded-5 px-2 py-[3px] text-[11px] font-semibold"
             :class="statusChip(c.status)"
-            >{{ c.status }}</span
+            >{{ campaignState(c.status) }}</span
           >
         </div>
         <template v-if="!isMobile">
@@ -219,6 +219,7 @@ import {
 import { confirmDialog } from '@/utils/dialogs'
 import { buildCadenceScaffold } from '@/utils/cadenceScaffold'
 import { isMobile } from '@/composables/breakpoint'
+import { campaignState } from '@/utils/marketingWords'
 
 // Cadences drop the «Inscritos» (enrolled) column — they are 1:1, enrolled from
 // the deal header, so an audience-size count is meaningless for them.

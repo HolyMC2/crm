@@ -8,6 +8,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** the title says whose debts these are and opens the list of companies, as Pronóstico does. With one company nothing changes.
 - **Also:** Automatizaciones › Aprobaciones said «Nueva → Nueva → Nueva → …», once for each role that edits a state. It says each state once. The lists of deals, prospects, calls and notes ended in «Load More» and «20 of 229»: «Cargar más», «20 de 229».
 - **Tests:** `deudasLibros.test.js`, `listFooter.test.js`, `test_d12.py`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — Ventas' older screens say their states in the reader's language (lane ventas-en-su-idioma; not deployed)
+
+- **Why:** the last pass on a tablet still showed «Completed» and «Draft» in Campañas, «mobile_no is set» and «status equals Contacted» in Reglas de puntaje, and «last-touch» in Tienda en línea.
+- **Change:** a campaign, and each person in it, has its state in words; a score rule reads as a sentence with the field's label («Estado es Contactado»); «Último contacto» for the credit of a sale. What is stored does not change.
+- **Also:** in Pólizas on a wide screen, «Nueva póliza» no longer touches the edge.
+- **Tests:** `marketingWords.test.js`. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-24 — A dialect's words stay over the plain language's (lane dialecto-primero, with payment_terminals; not deployed)
 

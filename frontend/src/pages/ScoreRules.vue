@@ -87,7 +87,9 @@
             v-model="form.operator"
             class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12px]"
           >
-            <option v-for="o in operators" :key="o" :value="o">{{ o }}</option>
+            <option v-for="o in operators" :key="o" :value="o">
+              {{ operatorWord(o) }}
+            </option>
           </select>
           <input
             v-model="form.value"
@@ -137,8 +139,7 @@
               {{ r.rule_name }}
             </div>
             <div class="truncate text-[11.5px] text-ink-gray-5">
-              <span class="font-medium">{{ r.field }}</span> {{ r.operator }}
-              <span class="font-medium">{{ r.value }}</span>
+              {{ ruleText(r, leadMeta?.fields) }}
             </div>
           </div>
           <span
@@ -236,7 +237,11 @@ import {
 } from 'frappe-ui'
 import { confirmDialog } from '@/utils/dialogs'
 import { GRADE_COLORS, gradeFill } from '@/composables/crmFormat'
+import { getMeta } from '@/stores/meta'
+import { operatorWord, ruleText } from '@/utils/marketingWords'
 import ScoreBacktest from '@/components/doco/ScoreBacktest.vue'
+
+const { doctypeMeta: leadMeta } = getMeta('CRM Lead')
 
 const operators = [
   'equals',

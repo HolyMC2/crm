@@ -71956,3 +71956,71 @@ msgstr "Este enlace no abre nada"
 
 msgid "It may be incomplete, or the shop replaced it. Check the message you received or write to the shop."
 msgstr "Puede estar incompleto o el negocio lo cambió por otro. Revisa el mensaje que te llegó o escríbele al negocio."
+
+msgctxt "Campaign"
+msgid "Draft"
+msgstr "Borrador"
+
+msgctxt "Campaign"
+msgid "Active"
+msgstr "Activa"
+
+msgctxt "Campaign"
+msgid "Paused"
+msgstr "En pausa"
+
+msgctxt "Campaign"
+msgid "Completed"
+msgstr "Terminada"
+
+msgctxt "Enrollment"
+msgid "Active"
+msgstr "En curso"
+
+msgctxt "Enrollment"
+msgid "Completed"
+msgstr "Terminó"
+
+msgctxt "Enrollment"
+msgid "Exited"
+msgstr "Salió"
+
+msgctxt "Enrollment"
+msgid "Suppressed"
+msgstr "Excluido"
+
+msgctxt "Score rule"
+msgid "is"
+msgstr "es"
+
+msgctxt "Score rule"
+msgid "is not"
+msgstr "no es"
+
+msgctxt "Score rule"
+msgid "has a value"
+msgstr "tiene valor"
+
+msgctxt "Score rule"
+msgid "is empty"
+msgstr "está vacío"
+
+msgctxt "Score rule"
+msgid "contains"
+msgstr "contiene"
+
+msgctxt "Score rule"
+msgid "is more than"
+msgstr "es más de"
+
+msgctxt "Score rule"
+msgid "is less than"
+msgstr "es menos de"
+
+msgctxt "Score rule"
+msgid "is one of"
+msgstr "es uno de"
+
+msgctxt "Online store"
+msgid "Last contact"
+msgstr "Último contacto"

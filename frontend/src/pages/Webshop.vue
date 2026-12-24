@@ -50,7 +50,7 @@
           :label="__('Carritos abandonados')"
           :value="kpis.cart_abandoned ?? '—'"
         />
-        <Kpi :label="__('Atribución')" :value="kpis.attribution_model || '—'" />
+        <Kpi :label="__('Atribución')" :value="attribution" />
       </div>
 
       <div
@@ -95,6 +95,12 @@ const logsRes = createResource({
   auto: true,
 })
 const kpis = computed(() => kpisRes.data || {})
+// how a sale is credited, as the server names it
+const attribution = computed(() =>
+  kpis.value.attribution_model === 'last-touch'
+    ? __('Last contact', null, 'Online store')
+    : kpis.value.attribution_model || '—',
+)
 const logs = computed(() => logsRes.data || [])
 
 const syncing = ref(false)

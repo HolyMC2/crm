@@ -27,7 +27,7 @@
         <span
           class="rounded-5 px-2 py-[3px] text-[11px] font-semibold"
           :class="statusChip(form.status)"
-          >{{ form.status }}</span
+          >{{ campaignState(form.status) }}</span
         >
         <span
           v-if="isCadence"
@@ -242,7 +242,7 @@
           <span
             class="flex-none rounded-4 px-2 py-[2px] text-[10.5px] font-semibold"
             :class="enrStatusChip(e.status)"
-            >{{ e.status }}</span
+            >{{ enrollmentState(e.status) }}</span
           >
         </div>
       </div>
@@ -261,6 +261,7 @@ import {
 import { avatarColor, initials, timeAgo } from '@/composables/crmFormat'
 import StepCardList from '@/components/doco/flows/StepCardList.vue'
 import { cadenceToggleLocked } from '@/utils/cadenceScaffold'
+import { campaignState, enrollmentState } from '@/utils/marketingWords'
 import { stageLabel } from '@/utils/stageLabel'
 
 const props = defineProps({ campaignId: { type: String, required: true } })

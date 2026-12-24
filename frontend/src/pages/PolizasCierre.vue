@@ -15,6 +15,7 @@
     >
       <template v-if="tab === 'polizas' && canCreate && !isMobile" #actions>
         <Button
+          class="mr-3"
           variant="solid"
           size="lg"
           icon-left="lucide-plus"
