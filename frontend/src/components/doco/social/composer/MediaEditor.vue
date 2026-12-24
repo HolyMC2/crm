@@ -145,6 +145,7 @@
         (crop) => patchVideo({ crops: crop ? { cover: crop } : {} })
       "
       @ready="(url) => patchVideo({ media_file: url })"
+      @swap="patchVideo"
       @drop-channel="(c) => (channels = channels.filter((x) => x !== c))"
     />
     <div

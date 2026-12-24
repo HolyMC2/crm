@@ -89,6 +89,13 @@
         </p>
       </div>
 
+      <VideoSubtitles
+        v-if="editable && row.video"
+        :name="row.video"
+        :clock="clock"
+        @swap="$emit('swap', $event)"
+      />
+
       <ul v-if="plan.length" class="space-y-1.5" data-testid="video-networks">
         <li
           v-for="p in plan"
@@ -158,6 +165,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { toast } from 'frappe-ui'
 import ReelCover from '@/components/doco/social/composer/ReelCover.vue'
+import VideoSubtitles from '@/components/doco/social/composer/VideoSubtitles.vue'
 import {
   isSettled,
   refreshVideos,
@@ -184,6 +192,7 @@ const emit = defineEmits([
   'cover',
   'cover-photo',
   'ready',
+  'swap',
 ])
 
 const player = ref(null)
