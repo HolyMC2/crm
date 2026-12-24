@@ -24,6 +24,29 @@ export function measureKeyboard() {
   return keyboardOpen.value
 }
 
+const WRITES =
+  'input, textarea, [contenteditable]:not([contenteditable="false"])'
+
+/** The field being written, brought back when the keyboard is over it: the browser does this itself, except on a page that turned since it opened. */
+export function keepFieldInSight() {
+  const field = document.activeElement
+  if (!keyboardOpen.value || !field?.matches?.(WRITES)) return
+  const { offsetTop, height } = window.visualViewport
+  const { top, bottom } = field.getBoundingClientRect()
+  const inSight = top >= offsetTop && bottom <= offsetTop + height
+  // a page being written, taller than what is left: the browser follows its cursor
+  if (!inSight && bottom - top < height)
+    field.scrollIntoView({ block: 'center' })
+}
+
+// The browser's own scroll goes first; it ends within this time.
+const SETTLES_MS = 350
+let settling = 0
+function onResize() {
+  clearTimeout(settling)
+  if (measureKeyboard()) settling = setTimeout(keepFieldInSight, SETTLES_MS)
+}
+
 export function watchKeyboard() {
   if (bound || typeof window === 'undefined' || !window.visualViewport) return
   bound = true
@@ -33,7 +56,7 @@ export function watchKeyboard() {
   if (typeof requestAnimationFrame === 'function')
     requestAnimationFrame(measureKeyboard)
   else measureKeyboard()
-  window.visualViewport.addEventListener('resize', measureKeyboard)
+  window.visualViewport.addEventListener('resize', onResize)
 }
 
 /**

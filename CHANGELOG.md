@@ -7,6 +7,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Removed**, with Marco's yes: the 14 specs of `frontend/tests/social`, their helpers and config, and upstream's five end-to-end specs. `e2e/tests/phone-journey.mobile.spec.ts` (2026-12-17) stays on the list until it is a walk of `lane screens`. No job started them.
 - **What looks at the same screens now:** `lane screens` and `lane film`, every night on disposable sites.
 - **Rollback:** revert.
+## 2026-12-24 — The field you write in stays above the keyboard (lane campo-a-la-vista; not deployed)
+
+- **Why:** a record opened with the tablet lying down and then turned upright: a tap on «Comenta a tu equipo…» brought the keyboard up over it, and one wrote without seeing it. The browser scrolls to the field, but not on a page that turned.
+- **Change:** when the keyboard stays over the field being written, the page brings the field back. For every screen of the shell (`composables/keyboard.js`).
+- **Tests:** `keyboardField.test.js`, and seen on a Galaxy Tab A9. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-24 — Deudas with many companies can be read (lane deudas-varios-libros; not deployed)
 
