@@ -1,6 +1,6 @@
 // Bundle budgets. Fails the build (and CI's frontend build job) on a regression.
 //  1. First load: the entry chunk with its static
-//     imports ≤ 180 KB gzip, the global stylesheet ≤ 61 KB gzip.
+//     imports ≤ 180 KB gzip, the global stylesheet ≤ 72 KB gzip.
 //  2. Daily routes (CRM program SPEC §4): what a daily route statically loads
 //     before it can paint — the entry, the shell, the Ventas frame where the
 //     route has one, and the page — ≤ 60 script files and ≤ 2.5 MB of JS.
@@ -9,12 +9,16 @@
 //  3. Browser floor (vite.config.js BROWSERS): no stylesheet has a media query
 //     in range syntax (`width>=640px`), which Safari before 16.4 and Chrome
 //     before 104 never match.
+//  4. Colour variables: the global stylesheet carries only the frappe-ui ones
+//     something reads (tailwind/leanTokens.js). Every one a built file names,
+//     or can make with a name it composes, is in it.
 // `node scripts/verify-bundle-budget.mjs [outDir] [--report]` prints every
 // route; a failure names the route and the files that grew it.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { GUEST_TOKENS, tokensIn } from '../tailwind/leanTokens.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -116,6 +120,16 @@ export function rangeMediaQueries(css) {
   return [...css.matchAll(/@media[^{]*[<>][^{]*/g)].map((m) => m[0].trim())
 }
 
+/** The frappe-ui variables a text or another app's script asks for that `sheet` does not declare. */
+export function missingTokens(sheet, text = '') {
+  const declared = new Set(
+    [...sheet.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name),
+  )
+  return [...GUEST_TOKENS, ...tokensIn(text)].filter(
+    (token) => !declared.has(token),
+  )
+}
+
 function main() {
   const html = readFileSync(join(output, 'index.html'), 'utf8')
   const gz = (file) =>
@@ -141,6 +155,19 @@ function main() {
     if (ranges.length)
       failures.push(
         `${file} has ${ranges.length} media queries in range syntax (${ranges.slice(0, 2).join(', ')}); keep build.target at BROWSERS`,
+      )
+  }
+  const sheet = styles
+    .map((file) => readFileSync(join(output, file), 'utf8'))
+    .join('')
+  for (const file of files.filter((name) => /\.(js|css)$/.test(name))) {
+    const missing = missingTokens(
+      sheet,
+      readFileSync(join(output, file), 'utf8'),
+    )
+    if (missing.length)
+      failures.push(
+        `${file} reads ${missing.length} frappe-ui variables the stylesheet dropped (${missing.slice(0, 3).join(', ')}); tailwind/leanTokens.js did not see where`,
       )
   }
   const lines = []

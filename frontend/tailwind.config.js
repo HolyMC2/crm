@@ -47,9 +47,9 @@ export default {
     ),
     '!text-ink-gray-9',
   ],
-  // frappe-ui's editor names prose-xl and prose-2xl in a comment, so Tailwind
-  // generates their CSS (766 B gzip) though no crm view applies either class.
-  // Remove a name from this list if a view starts using it.
+  // frappe-ui's editor names prose-base, prose-lg, prose-xl and prose-2xl in a
+  // comment, so Tailwind generates their CSS (1.6 KB gzip) though no crm view
+  // applies them. Remove a name from this list if a view starts using it.
   // `uppercase`: the shell writes labels in sentence case (Shell SPEC §2.2.7,
   // «no all-caps labels»). Not generating the utility retires the 131 sites
   // (table heads, eyebrows, legacy FCRM chips) and frappe-ui's own in one
@@ -57,7 +57,14 @@ export default {
   // `[-:T]`: the regex /[-:T]/g in composables/useArchivos.js reads to the
   // extractor as an arbitrary property; it would generate an invalid `-:T`
   // declaration, which Lightning CSS rejects outright.
-  blocklist: ['prose-xl', 'prose-2xl', 'uppercase', '[-:T]'],
+  blocklist: [
+    'prose-base',
+    'prose-lg',
+    'prose-xl',
+    'prose-2xl',
+    'uppercase',
+    '[-:T]',
+  ],
   theme: {
     extend: {
       // frappe-ui 1.0 dropped the named radius aliases and kept the numbered

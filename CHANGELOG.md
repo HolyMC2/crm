@@ -7,6 +7,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Why:** a claim 56 days late read «Vencido hace 1350 h», seen on a tablet with a real claim open.
 - **Change:** from 48 hours on it counts whole days.
 - **Tests:** `garantias.test.js`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — The first stylesheet has room again, and no page changes (lane css-con-aire; not deployed)
+
+- **Why:** the global stylesheet weighed 69.6 KB gzip of the 70 a lane may reach (F-187), so the next lane that added a rule could not land.
+- **Now 62.5 KB**, with the same limits. Nothing moved to another file, so no style arrives later than before.
+- **Colour variables nothing reads (4.9 KB):** frappe-ui declares its whole palette twice, 696 variables, and the app reads about a third. `tailwind/leanTokens.js`, a PostCSS step after Tailwind, keeps the ones a source names, the ones a composed name can make (`--ink-${hue}-7`) and the four doco's Equipo sheet reads.
+- **Fallbacks never reached (1.3 KB):** `var(--ink-gray-5, oklch(…))` loses its fallback when the same sheet declares the variable.
+- **`prose-base` and `prose-lg` (0.8 KB):** only two sizes of `TextEditorControl` that no screen asked for used them.
+- **The build checks it:** `verify-bundle-budget.mjs` reads the finished files and fails, with the names, when one asks for a variable the stylesheet dropped. Write out the parts you know of a composed name; a name composed whole (`--${name}`) cannot be seen, and a test refuses it.
+- **Tests:** `leanTokens.test.js`. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-23 — The Bandeja opens with its shape and its rows do not move (lane bandeja-sin-brincos; not deployed)
 

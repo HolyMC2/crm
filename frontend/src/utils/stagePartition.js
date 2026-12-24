@@ -59,6 +59,19 @@ export function outcomeOf(statuses = [], current = '') {
   return ''
 }
 
+// The steps the stepper paints with, each written out: tailwind/leanTokens.js
+// keeps in the stylesheet every variable these names can make.
+const INK = Object.freeze({
+  6: (hue) => `var(--ink-${hue}-6)`,
+  7: (hue) => `var(--ink-${hue}-7)`,
+  8: (hue) => `var(--ink-${hue}-8)`,
+})
+const SURFACE = Object.freeze({
+  1: (hue) => `var(--surface-${hue}-1)`,
+  2: (hue) => `var(--surface-${hue}-2)`,
+  3: (hue) => `var(--surface-${hue}-3)`,
+})
+
 // `CRM Deal Status.color` reaches the UI in three shapes: the raw Desk select
 // value ('green'), the tailwind text class statusesStore's parseColor builds
 // ('!text-green-700'), or a hex from a custom seed. Reduce all three to a design
@@ -66,7 +79,7 @@ export function outcomeOf(statuses = [], current = '') {
 export function stageInk(color, step = 7) {
   const raw = String(color || '')
   if (HEX.test(raw)) return raw
-  return `var(--ink-${paletteOf(raw)}-${step})`
+  return INK[step](paletteOf(raw))
 }
 
 export function stageSurface(color, step = 2) {
@@ -84,7 +97,7 @@ export function stageSurface(color, step = 2) {
         : raw
     return `${six}1a`
   }
-  return `var(--surface-${paletteOf(raw)}-${step})`
+  return SURFACE[step](paletteOf(raw))
 }
 
 export function paletteOf(color) {

@@ -26,11 +26,6 @@ const props = defineProps({
     default: 'subtle',
     validator: (v) => ['outline', 'subtle', 'ghost'].includes(v),
   },
-  size: {
-    type: String,
-    default: 'sm',
-    validator: (v) => ['sm', 'md', 'lg'].includes(v),
-  },
   fixedMenu: { type: Boolean, default: true },
   bubbleMenu: { type: Boolean, default: false },
 })
@@ -51,24 +46,15 @@ const editorClasses = computed(() => {
   }
   const variantClass = variantMap[props.variant]
 
-  const sizeMap = {
-    sm: props.disabled
-      ? 'prose-sm min-h-[4rem] p-2'
-      : 'prose-sm min-h-[8rem] p-2',
-    md: props.disabled
-      ? 'prose-base min-h-[4rem] p-3'
-      : 'prose-base min-h-[10rem] p-3',
-    lg: props.disabled
-      ? 'prose-lg min-h-[4rem] p-4'
-      : 'prose-lg min-h-[12rem] p-4',
-  }
-  const sizeClasess = sizeMap[props.size]
+  const sizeClasses = props.disabled
+    ? 'prose-sm min-h-[4rem] p-2'
+    : 'prose-sm min-h-[8rem] p-2'
 
   const disableClass = props.disabled ? 'opacity-60' : ''
 
   return [
     variantClass,
-    sizeClasess,
+    sizeClasses,
     defaultClass,
     disableClass,
     props.editorClass,

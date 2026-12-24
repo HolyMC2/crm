@@ -376,7 +376,6 @@
                       >
                         <TextEditorControl
                           variant="ghost"
-                          size="sm"
                           :fixed-menu="false"
                           :bubble-menu="true"
                           editorClass="w-full !min-h-[38px] !h-[38px]"
