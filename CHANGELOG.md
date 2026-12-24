@@ -33,6 +33,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Rollout:** with or after doco_marketing. **Rollback:** revert.
 - **Tests:** `social/publishStatusPanel.test.js`, `social/socialComposer.test.js`.
 
+## 2026-12-24 — A post in Redes takes a video from the phone or the computer (lane redes-video, with doco_marketing; not deployed)
+
+- **Why:** the composer refused video, so a clip recorded in the shop had to go through another app.
+- **«Video» and «Grabar» beside «Foto».** The length and the size are read from the file's header (also a phone's HEVC, which many browsers do not play) and checked against the chosen networks before uploading. What does not fit says why and offers the network that takes it.
+- **The upload goes on by itself after a cut,** from the byte the server has, also with the composer closed. Left half way another day, the same file finishes it.
+- **The card** plays the video, its slider picks the cover, and it says what each chosen network publishes. A Feed keeps its pictures and gets its Reel beside it; without pictures the Reel takes its place.
+- **«Programar», «Publicar ahora» and «Aprobar» wait** for the video to be ready, with the reason beside them; the draft is always saved. «Música» is offered while the post has no video of the person.
+- **Also:** the ✕ of a picture shows on a phone (it needed a mouse).
+- **Tests:** `social/socialVideo.test.js`, `social/socialComposer.test.js`. Settings: none. Migration: in doco_marketing. Rollback: revert.
 ## 2026-12-24 — Muelle's text follows the size each person chose in their phone (lane letra-del-telefono, with taller, scanner_kit, mercado and muelle; not deployed)
 
 - **Why:** the owner set the phone's text to 130 % and Muelle did not change (F-210). The sizes were ready since the entry before.

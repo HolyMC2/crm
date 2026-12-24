@@ -1,21 +1,22 @@
 <!--
-  MediaEditor — the composer's photo block (W6 B3 extract from SocialComposer). Owns the
-  tile grid (multi-select add, remove, drag-to-reorder), the public unattached uploads
-  (Meta fetches the URL, so never private — save_post adopts them server-side) AND the
-  per-photo alt-text list (accesibilidad; save_post round-trips media alt_text). It emits
-  replacement media arrays through v-model so the parent form and preview stay current
-  without mutating a prop. Read-only once the post is live (canCancel=false).
+  MediaEditor — the composer's pictures and its video. Owns the tile grid (add, remove,
+  drag to reorder), the public unattached picture uploads (Meta fetches the URL, so never
+  private; save_post adopts them), the alt text of each picture (Meta takes none for a
+  video) and the one video of the post, after its pictures: recorded, picked or replaced
+  here, checked against the chosen networks before a byte travels. It emits replacement
+  arrays through v-model so the form and the preview stay current without mutating a prop.
+  Read-only once the post is live (canCancel=false).
 -->
 <template>
-  <template v-if="media.length || canCancel">
-    <label class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6">{{
-      __('Fotos')
-    }}</label>
-    <div class="mb-1 flex flex-wrap gap-2">
+  <section v-if="media.length || canCancel" class="mb-3">
+    <h3 class="mb-1 text-[0.6875rem] font-semibold text-ink-gray-6">
+      {{ __('Fotos y video') }}
+    </h3>
+    <div class="mb-2 flex flex-wrap gap-2">
       <div
-        v-for="(m, i) in media"
+        v-for="(m, i) in pictures"
         :key="m.media_file + ':' + i"
-        class="group relative size-16 overflow-hidden rounded-5 border"
+        class="relative size-20 overflow-hidden rounded-6 border"
         :class="
           mediaOver === i && mediaDrag !== i
             ? 'border-green-500 dark:border-green-400 ring-2 ring-green-300 dark:ring-green-500'
@@ -29,53 +30,123 @@
         @dragleave="mediaOver = mediaOver === i ? -1 : mediaOver"
         @drop.prevent="onMediaDrop(i)"
       >
-        <video
-          v-if="m.media_type === 'Video'"
+        <img
           :src="m.media_file"
           class="size-full object-cover"
-          muted
-          preload="metadata"
+          :alt="m.alt_text || ''"
         />
-        <img v-else :src="m.media_file" class="size-full object-cover" alt="" />
         <span
-          v-if="media.length > 1"
-          class="absolute bottom-0 left-0 rounded-tr-4 bg-black/50 px-1 text-[0.5625rem] font-bold text-white"
+          v-if="pictures.length > 1"
+          class="num absolute bottom-0 left-0 rounded-tr-4 bg-black/60 px-1.5 text-[0.6875rem] font-bold text-white"
           >{{ i + 1 }}</span
         >
         <button
           v-if="canCancel"
           type="button"
-          class="absolute right-0.5 top-0.5 hidden size-4 items-center justify-center rounded-full bg-black/60 text-[0.625rem] leading-none text-white group-hover:flex"
+          class="absolute right-0 top-0 flex size-9 items-start justify-end p-1"
+          :aria-label="__('Quitar foto')"
           :title="__('Quitar foto')"
           @click="removeMedia(i)"
         >
-          ✕
+          <span
+            class="flex size-6 items-center justify-center rounded-full bg-black/60 text-white"
+          >
+            <span class="lucide-x size-3.5" aria-hidden="true" />
+          </span>
         </button>
       </div>
-      <button
-        v-if="canCancel && media.length < 10"
-        type="button"
-        class="flex size-16 flex-col items-center justify-center gap-0.5 rounded-5 border border-dashed border-outline-gray-3 text-ink-gray-5 hover:border-green-500 dark:hover:border-green-400 hover:text-ink-green-7 disabled:opacity-50"
-        :disabled="uploadBusy > 0"
-        :title="__('Agregar fotos')"
-        @click="pickMedia"
-      >
-        <span v-if="uploadBusy" class="px-1 text-[0.59375rem] font-semibold">{{
-          __('subiendo…')
-        }}</span>
-        <template v-else>
-          <span class="text-lg leading-none">+</span>
-          <span class="text-[0.59375rem] font-semibold">{{ __('Foto') }}</span>
+      <template v-if="canCancel">
+        <button
+          v-if="pictures.length < MAX_PICTURES"
+          type="button"
+          class="press flex size-20 flex-col items-center justify-center gap-1 rounded-6 border border-dashed border-outline-gray-3 text-[0.75rem] font-semibold text-ink-gray-7 disabled:opacity-50"
+          :disabled="uploadBusy > 0"
+          @click="mediaInput?.click()"
+        >
+          <span class="lucide-image size-5" aria-hidden="true" />
+          {{ uploadBusy ? __('Subiendo…') : __('Foto') }}
+        </button>
+        <template v-if="!clip">
+          <button
+            type="button"
+            class="press flex size-20 flex-col items-center justify-center gap-1 rounded-6 border border-dashed border-outline-gray-3 text-[0.75rem] font-semibold text-ink-gray-7 disabled:opacity-50"
+            :disabled="checking"
+            data-testid="add-video"
+            @click="videoInput?.click()"
+          >
+            <span class="lucide-video size-5" aria-hidden="true" />
+            {{ checking ? __('Revisando…') : __('Video') }}
+          </button>
+          <button
+            v-if="hasCamera"
+            type="button"
+            class="press flex size-20 flex-col items-center justify-center gap-1 rounded-6 border border-dashed border-outline-gray-3 text-[0.75rem] font-semibold text-ink-gray-7 disabled:opacity-50"
+            :disabled="checking"
+            data-testid="record-video"
+            @click="cameraInput?.click()"
+          >
+            <span class="lucide-camera size-5" aria-hidden="true" />
+            {{ __('Grabar') }}
+          </button>
         </template>
-      </button>
+      </template>
     </div>
-    <p class="mb-2 text-[0.65625rem] text-ink-gray-4">
-      {{
-        __(
-          'Hasta 10 fotos (JPG/PNG). Varias fotos se publican como carrusel en FB.',
-        )
-      }}
+
+    <VideoCard
+      v-if="clip"
+      :row="clip"
+      :media="media"
+      :channels="channels"
+      :editable="canCancel"
+      @remove="removeVideo"
+      @cover="(second) => patchVideo({ cover_second: second })"
+      @ready="(url) => patchVideo({ media_file: url })"
+      @drop-channel="(c) => (channels = channels.filter((x) => x !== c))"
+    />
+    <div
+      v-else-if="refused"
+      role="alert"
+      class="mb-3 rounded-7 bg-surface-red-1 p-3 text-[0.8125rem]"
+      data-testid="video-refused"
+    >
+      <p class="font-semibold text-ink-red-8">
+        {{ __('Este video no se subió: tus redes no lo admiten.') }}
+      </p>
+      <p
+        v-for="no in refused.why"
+        :key="no.channel"
+        class="mt-1 text-ink-red-8"
+      >
+        {{ no.channel }}: {{ no.text }}
+      </p>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <button
+          v-for="c in refused.others"
+          :key="c"
+          type="button"
+          class="press min-h-10 rounded-full bg-[var(--muelle-secondary-container)] px-4 font-semibold text-[var(--muelle-on-secondary-container)]"
+          @click="useInstead(c)"
+        >
+          {{ __('Publicarlo en {0}', [c]) }}
+        </button>
+        <button
+          type="button"
+          class="press min-h-10 rounded-full px-4 font-semibold text-ink-gray-8"
+          @click="videoInput?.click()"
+        >
+          {{ __('Elegir otro') }}
+        </button>
+      </div>
+    </div>
+    <p
+      v-if="problem"
+      role="alert"
+      class="mb-3 text-[0.8125rem] text-ink-red-7"
+      data-testid="video-problem"
+    >
+      {{ problem }}
     </p>
+
     <input
       ref="mediaInput"
       type="file"
@@ -84,37 +155,39 @@
       class="hidden"
       @change="onMediaPick"
     />
+    <input
+      ref="videoInput"
+      type="file"
+      accept="video/*"
+      class="hidden"
+      data-testid="video-input"
+      @change="onVideoPick"
+    />
+    <input
+      ref="cameraInput"
+      type="file"
+      accept="video/*"
+      capture="environment"
+      class="hidden"
+      @change="onVideoPick"
+    />
 
-    <!-- per-photo alt text (accesibilidad) — round-trips through save_post -->
-    <template v-if="media.length">
-      <label
-        class="mb-0.5 block text-[0.6875rem] font-semibold text-ink-gray-6"
-        >{{ __('Texto alternativo') }}</label
-      >
-      <p class="mb-1.5 text-[0.65625rem] text-ink-gray-4">
-        {{ __('Accesibilidad — describe la imagen.') }}
-      </p>
+    <template v-if="pictures.length">
+      <h3 class="mb-1.5 text-[0.6875rem] font-semibold text-ink-gray-6">
+        {{ __('Texto alternativo') }}
+      </h3>
       <div
-        v-for="(m, i) in media"
+        v-for="(m, i) in pictures"
         :key="'alt-' + m.media_file + ':' + i"
         class="mb-1.5 flex items-center gap-2"
       >
-        <video
-          v-if="m.media_type === 'Video'"
-          :src="m.media_file"
-          class="size-8 flex-none rounded-4 object-cover"
-          muted
-          preload="metadata"
-        />
         <img
-          v-else
           :src="m.media_file"
           class="size-8 flex-none rounded-4 object-cover"
           alt=""
         />
         <input
           :value="m.alt_text"
-          @input="updateAlt(i, $event.target.value)"
           type="text"
           :disabled="!canCancel"
           :data-testid="`alt-text-input-${i}`"
@@ -122,32 +195,51 @@
           :placeholder="
             __('Foto') + ' ' + (i + 1) + ' — ' + __('describe la imagen…')
           "
+          @input="updateAlt(i, $event.target.value)"
         />
       </div>
     </template>
-    <div class="mb-3" />
-  </template>
+  </section>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { toast, FileUploadHandler } from 'frappe-ui'
+import {
+  VIDEO_CHANNELS,
+  addVideo,
+  carriesVideo,
+  channelsWithVideo,
+  dropVideo,
+  isVideo,
+} from '@/composables/socialVideo'
+import { errorText } from '@/utils/errorText'
 
-defineProps({
+const VideoCard = defineAsyncComponent(
+  () => import('@/components/doco/social/composer/VideoCard.vue'),
+)
+const MAX_PICTURES = 10
+
+const props = defineProps({
   canCancel: { type: Boolean, default: false },
+  shop: { type: String, default: '' },
 })
 
 const media = defineModel('media', { type: Array, default: () => [] })
+const channels = defineModel('channels', { type: Array, default: () => [] })
+
+const pictures = computed(() => media.value.filter((m) => !isVideo(m)))
+const clip = computed(() => media.value.find(isVideo) || null)
+// The pictures first and the video last, the order music.py leaves with its Reel.
+const setPictures = (rows) =>
+  (media.value = [...rows, ...media.value.filter(isVideo)])
 
 const mediaInput = ref(null)
 const uploadBusy = ref(0) // uploads in flight
-function pickMedia() {
-  mediaInput.value?.click()
-}
 async function onMediaPick(e) {
   const files = Array.from(e.target.files || [])
   e.target.value = '' // allow re-picking the same file
-  const room = 10 - media.value.length
+  const room = MAX_PICTURES - pictures.value.length
   if (files.length > room) toast.error(__('Máximo 10 fotos por publicación.'))
   for (const f of files.slice(0, Math.max(room, 0))) {
     if (!f.type.startsWith('image/')) {
@@ -157,10 +249,10 @@ async function onMediaPick(e) {
     uploadBusy.value++
     try {
       const up = await new FileUploadHandler().upload(f, { private: false })
-      media.value = [
-        ...media.value,
+      setPictures([
+        ...pictures.value,
         { media_file: up.file_url, media_type: 'Image', alt_text: '' },
-      ]
+      ])
     } catch {
       toast.error(__('No se pudo subir') + ': ' + f.name)
     } finally {
@@ -169,13 +261,86 @@ async function onMediaPick(e) {
   }
 }
 function removeMedia(i) {
-  media.value = media.value.filter((_, index) => index !== i)
+  setPictures(pictures.value.filter((_, index) => index !== i))
 }
 function updateAlt(i, value) {
-  media.value = media.value.map((row, index) =>
-    index === i ? { ...row, alt_text: value } : row,
+  setPictures(
+    pictures.value.map((row, index) =>
+      index === i ? { ...row, alt_text: value } : row,
+    ),
   )
 }
+
+const videoInput = ref(null)
+const cameraInput = ref(null)
+const hasCamera = globalThis.matchMedia?.('(pointer: coarse)')?.matches ?? false
+const checking = ref(false)
+const problem = ref('')
+const refused = ref(null)
+
+function onVideoPick(event) {
+  const [file] = event.target.files || []
+  event.target.value = ''
+  if (file) check(file, channelsWithVideo(channels.value, media.value))
+}
+
+async function check(file, wanted) {
+  problem.value = ''
+  refused.value = null
+  checking.value = true
+  try {
+    const aimed = wanted.filter((c) => carriesVideo(c, media.value))
+    const answer = await addVideo(file, { shop: props.shop, channels: aimed })
+    if (!answer.name) return refuse(file, wanted, answer.networks)
+    channels.value = wanted
+    media.value = [
+      ...pictures.value,
+      {
+        media_file: '',
+        media_type: 'Video',
+        video: answer.name,
+        cover_second: 0,
+      },
+    ]
+  } catch (error) {
+    problem.value = errorText(
+      error,
+      __('No se pudo revisar el video. Intenta de nuevo.'),
+    )
+  } finally {
+    checking.value = false
+  }
+}
+
+function refuse(file, wanted, networks) {
+  const chosen = wanted.filter((c) => carriesVideo(c, media.value))
+  refused.value = {
+    file,
+    wanted,
+    why: (chosen.length ? chosen : VIDEO_CHANNELS).map((channel) => ({
+      channel,
+      text: networks[channel],
+    })),
+    others: VIDEO_CHANNELS.filter((c) => !networks[c]),
+  }
+}
+
+/** Swap the networks that refused it for one that takes it, and upload. */
+function useInstead(channel) {
+  const { file, wanted, why } = refused.value
+  const out = new Set(why.map((no) => no.channel))
+  check(file, [...wanted.filter((c) => !out.has(c)), channel])
+}
+
+function removeVideo() {
+  const { video } = clip.value
+  media.value = pictures.value
+  if (video) dropVideo(video)
+}
+function patchVideo(values) {
+  media.value = media.value.map((m) => (isVideo(m) ? { ...m, ...values } : m))
+}
+
 // drag-to-reorder tiles (same idiom as the calendar's drag-reschedule)
 const mediaDrag = ref(-1)
 const mediaOver = ref(-1)
@@ -185,11 +350,10 @@ function clearDrag() {
 }
 function onMediaDrop(i) {
   const from = mediaDrag.value
-  mediaDrag.value = -1
-  mediaOver.value = -1
+  clearDrag()
   if (from < 0 || from === i) return
-  const arr = [...media.value]
+  const arr = [...pictures.value]
   arr.splice(i, 0, arr.splice(from, 1)[0])
-  media.value = arr
+  setPictures(arr)
 }
 </script>

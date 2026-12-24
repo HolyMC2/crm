@@ -47,14 +47,15 @@ vi.mock('@/components/doco/social/composer/ReviewPanel.vue', () =>
 vi.mock('@/components/doco/social/composer/TallerPhotosPanel.vue', () =>
   panel('TallerPhotosPanel'),
 )
-vi.mock('@/components/doco/social/composer/MusicPanel.vue', () =>
-  panel('MusicPanel'),
-)
+vi.mock('@/components/doco/social/composer/MusicPanel.vue', () => ({
+  default: { name: 'MusicPanel', render: () => 'MusicPanel' },
+}))
 vi.mock('@/components/doco/social/composer/ManualPublishPanel.vue', () =>
   panel('ManualPublishPanel'),
 )
 
 import SocialComposer from '@/components/doco/social/SocialComposer.vue'
+import { videos } from '@/composables/socialVideo'
 
 const POST = {
   name: 'SP-0001',
@@ -252,5 +253,45 @@ describe('SocialComposer on a post that did not go out', () => {
     )
     expect(host.textContent).not.toContain('Sale sola')
     expect(host.textContent).toContain('Se agotó Funda azul.')
+  })
+})
+
+describe("SocialComposer on a draft with the person's own video", () => {
+  const PICTURE = { media_file: '/files/a.jpg', media_type: 'Image' }
+  const CLIP = { media_file: '', media_type: 'Video', video: 'v1' }
+  const draft = (media) => ({
+    ...POST,
+    status: 'Draft',
+    can_approve: true,
+    media,
+    channels: [{ channel: 'FB Reel', status: 'Pending', caption: 'Hola' }],
+  })
+  const button = (words) =>
+    [...host.querySelectorAll('button')].find(
+      (b) => b.textContent.trim() === words,
+    )
+  afterEach(() => delete videos.v1)
+
+  it('programs and publishes only when the video is ready; the draft is always saved', async () => {
+    videos.v1 = { name: 'v1', state: 'Converting', networks: {} }
+    await open(draft([PICTURE, CLIP]))
+    expect(
+      host.querySelector('[data-testid="video-hold"]').textContent,
+    ).toContain('El video se está preparando')
+    expect(button('Programar').disabled).toBe(true)
+    expect(button('Guardar borrador').disabled).toBe(false)
+    videos.v1 = { name: 'v1', state: 'Ready', networks: {} }
+    await nextTick()
+    expect(host.querySelector('[data-testid="video-hold"]')).toBe(null)
+    expect(button('Programar').disabled).toBe(false)
+  })
+
+  it('offers the song only while no video of the person is there', async () => {
+    await open(draft([PICTURE, CLIP]))
+    expect(host.textContent).not.toContain('MusicPanel')
+    app.unmount()
+    host.remove()
+    await open(draft([PICTURE]))
+    expect(host.textContent).toContain('MusicPanel')
   })
 })

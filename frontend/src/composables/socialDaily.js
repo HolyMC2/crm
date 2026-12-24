@@ -27,7 +27,7 @@ export function nextStep(post, { canApprove = false, issues = [] } = {}) {
     return { key: 'hecho', text: __('Publicada. Ya no hay nada pendiente.') }
   if (post.status === 'Cancelado')
     return { key: 'hecho', text: __('Cancelada. No se publica.') }
-  if (!hasImage(post.media))
+  if (!hasImage(post.media) && !hasReel(post.media))
     return { key: 'fotos', text: __('Elige la foto de después del taller.') }
   if (issues.length)
     return {

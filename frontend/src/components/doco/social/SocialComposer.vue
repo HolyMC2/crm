@@ -255,10 +255,17 @@
           </div>
         </div>
 
-        <!-- S8 media — photo tiles (add/remove/reorder) + per-photo alt text -->
-        <MediaEditor v-model:media="form.media" :can-cancel="canCancel" />
+        <!-- pictures with their alt text, and the post's one video; a person's own video
+             takes the place of the Reel MusicPanel makes, so the two are never offered at once -->
+        <MediaEditor
+          v-model:media="form.media"
+          :channels="form.channels"
+          :shop="form.shop"
+          :can-cancel="canCancel"
+          @update:channels="setChannels"
+        />
         <MusicPanel
-          v-if="form.name && canCancel && hasPicture"
+          v-if="form.name && canCancel && hasPicture && !ownVideo"
           :post-name="form.name"
           :shop="form.shop"
           :track-name="form.music_track_name || ''"
@@ -475,6 +482,14 @@
       <div
         class="flex flex-wrap items-center justify-end gap-2 border-t border-outline-gray-1 px-4 py-3"
       >
+        <p
+          v-if="canCancel && hold"
+          role="status"
+          class="basis-full text-[0.8125rem] text-ink-gray-8"
+          data-testid="video-hold"
+        >
+          {{ hold }}
+        </p>
         <button
           v-if="form.name && canCancel"
           class="mr-auto rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-red-8 hover:bg-surface-red-1"
@@ -485,8 +500,8 @@
         </button>
         <button
           v-if="isPending && canApprove && !form.manual_publish"
-          class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[0.78125rem] font-semibold text-ink-base"
-          :disabled="busy"
+          class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
+          :disabled="busy || Boolean(hold)"
           data-composer-aprobar
           @click="approvePost"
         >
@@ -521,7 +536,9 @@
           <button
             v-if="!form.manual_publish"
             class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
-            :disabled="busy || !hasPicture"
+            :disabled="
+              busy || Boolean(hold) || !(hasPicture || hasReel(form.media))
+            "
             data-testid="send-for-approval"
             @click="save('Pending Approval')"
           >
@@ -543,7 +560,7 @@
           <button
             v-if="!form.manual_publish"
             class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-gray-7 disabled:opacity-50"
-            :disabled="busy"
+            :disabled="busy || Boolean(hold)"
             @click="save('Scheduled')"
           >
             {{ __('Programar') }}
@@ -551,7 +568,7 @@
           <button
             v-if="!form.manual_publish && canApprove"
             class="rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
-            :disabled="busy"
+            :disabled="busy || Boolean(hold)"
             @click="publishNow"
           >
             {{ busy ? __('…') : __('Publicar ahora') }}
@@ -563,7 +580,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { BottomSheet, Dialog, call as frappeCall, toast } from 'frappe-ui'
 import { inputDialog } from '@/utils/dialogs'
 import { isMobile } from '@/composables/breakpoint'
@@ -577,6 +594,7 @@ import MusicPanel from '@/components/doco/social/composer/MusicPanel.vue'
 import ManualPublishPanel from '@/components/doco/social/composer/ManualPublishPanel.vue'
 import PublishStatusPanel from '@/components/doco/social/composer/PublishStatusPanel.vue'
 import { hasReel, nextStep } from '@/composables/socialDaily'
+import { FEED_OF, dropUnsaved, videoHold } from '@/composables/socialVideo'
 import {
   chip,
   toDtLocal,
@@ -677,6 +695,10 @@ const canApprove = computed(() =>
 const hasPicture = computed(() =>
   (form.value.media || []).some((m) => (m.media_type || 'Image') === 'Image'),
 )
+const ownVideo = computed(() => (form.value.media || []).some((m) => m.video))
+const hold = computed(() =>
+  videoHold(form.value.media, form.value.channels, form.value.manual_publish),
+)
 const step = computed(() =>
   nextStep(form.value, {
     canApprove: canApprove.value,
@@ -701,7 +723,7 @@ const showTallerPhotos = computed(
     canCancel.value &&
     (Boolean(form.value.daily_key) ||
       Boolean(form.value.taller_photos) ||
-      !hasPicture.value),
+      !(hasPicture.value || hasReel(form.value.media))),
 )
 const heroMedia = computed(() =>
   (form.value.media || []).filter((m) => m.media_file).slice(0, 3),
@@ -953,6 +975,17 @@ function toggleChannel(c) {
     if (!(c in form.value.captions)) form.value.captions[c] = ''
   }
 }
+
+/** The channels the video asks for: a Reel added beside its feed starts with the feed's text. */
+function setChannels(next) {
+  const captions = form.value.captions
+  for (const c of next) captions[c] ||= captions[FEED_OF[c]] || ''
+  form.value.channels = next
+}
+
+watch(showComposer, (open) => {
+  if (!open) dropUnsaved(form.value.media)
+})
 
 async function save(status) {
   if (

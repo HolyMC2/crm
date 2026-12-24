@@ -213,6 +213,8 @@ export function mapComposerMedia(doc) {
     media_file: m.media_file,
     media_type: m.media_type || 'Image',
     alt_text: m.alt_text || '',
+    video: m.video || '',
+    cover_second: m.cover_second || 0,
     channels: (m.channels || []).map((t) => ({
       social_channel: t.social_channel,
     })),
@@ -240,6 +242,8 @@ export function buildPayload(form, status) {
       media_file: m.media_file,
       seq: i,
       alt_text: m.alt_text || '',
+      video: m.video || undefined,
+      cover_second: m.cover_second || 0,
       channels: m.channels || [],
     })),
   }
