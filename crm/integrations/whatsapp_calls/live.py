@@ -35,6 +35,7 @@ def push(users, *, title: str, body: str, call_id: str, urgent: bool = False) ->
 	"""Notify phones with Muelle closed; a site without worker push rings open tabs only."""
 	if not users or "doco_marketing" not in frappe.get_installed_apps():
 		return
+	missed = {} if urgent else _note_missed(users, call_id)
 	frappe.enqueue(
 		"doco_marketing.services.push.send_to_users",
 		queue="short",
@@ -50,4 +51,20 @@ def push(users, *, title: str, body: str, call_id: str, urgent: bool = False) ->
 		quiet=False,
 		urgency="high",
 		ttl=RINGING_SECONDS if urgent else None,
+		**missed,
 	)
+
+
+def _note_missed(users, call_id) -> dict:
+	"""A missed call no phone shows is told again later (doco entrega.clientes): the notice its receipts will name, for the push."""
+	try:
+		from doco.docoutils.entrega import clientes
+	except ImportError:
+		return {}
+	notice = frappe.generate_hash(length=16)
+	try:
+		clientes.anotar(users, ("CRM Call Log", call_id), url="/crm/call-logs", notice=notice)
+	except Exception:
+		# the call's own record matters more than telling it twice
+		frappe.log_error(title="Missed WhatsApp call not noted", message=frappe.get_traceback())
+	return {"notice": notice}

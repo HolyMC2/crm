@@ -184,6 +184,105 @@
             </div>
           </ListGroup>
 
+          <!-- What a customer sent and no phone showed: the switch, by where it
+               leaves, its minutes and its hours -->
+          <ListGroup v-if="page.clientes" data-avisos-clientes>
+            <div class="px-4 py-2">
+              <Switch
+                :model-value="page.clientes.activo"
+                :label="
+                  __('Unseen customers’ messages', null, 'Avisos del equipo')
+                "
+                :disabled="!page.puede_cambiar || busy.has('clientes')"
+                data-avisos-clientes-activo
+                @update:model-value="
+                  (v) => save({ clientes_sin_ver: v ? 1 : 0 }, 'clientes')
+                "
+              />
+              <p class="pb-1 text-sm text-ink-gray-7" data-avisos-clientes-por>
+                {{ way.line }}
+              </p>
+            </div>
+            <template v-if="page.clientes.activo">
+              <div
+                v-if="way.whatsapp"
+                class="flex min-h-14 flex-wrap items-center gap-x-3 px-4 py-2"
+                data-avisos-clientes-plantilla
+              >
+                <span class="min-w-0 flex-1 text-base text-ink-gray-9">{{
+                  __(
+                    'Unseen customers’ messages template',
+                    null,
+                    'Avisos del equipo',
+                  )
+                }}</span>
+                <StatusChip
+                  :label="templateLabel(page.clientes.plantilla)"
+                  :tone="templateTone(page.clientes.plantilla)"
+                />
+                <p
+                  v-if="templateTrouble(page.clientes.plantilla)"
+                  class="w-full pb-1 text-sm text-ink-gray-7"
+                >
+                  {{ templateTrouble(page.clientes.plantilla) }}
+                </p>
+              </div>
+              <div class="px-4 py-3">
+                <ChipRow
+                  :label="__('Unseen after', null, 'Avisos del equipo')"
+                  :options="
+                    locked(
+                      page.esperas.map((n) => ({
+                        value: n,
+                        label: waitLabel(n),
+                      })),
+                    )
+                  "
+                  :selected="[page.clientes.espera_minutos]"
+                  testid="avisos-clientes-espera"
+                  @pick="
+                    (keys) =>
+                      save({ clientes_espera_minutos: keys[0] }, 'clientes')
+                  "
+                />
+                <ChipRow
+                  :label="
+                    __(
+                      'During each person’s shift. Without one:',
+                      null,
+                      'Avisos del equipo',
+                    )
+                  "
+                  :options="
+                    locked(
+                      page.clientes.opciones_horas.map((h) => ({
+                        value: h,
+                        label: hoursLabel(h),
+                      })),
+                    )
+                  "
+                  :selected="[page.clientes.horas]"
+                  testid="avisos-clientes-horas"
+                  @pick="
+                    (keys) => save({ clientes_horas: keys[0] }, 'clientes')
+                  "
+                />
+                <p
+                  class="pt-1 text-sm text-ink-gray-7"
+                  data-avisos-clientes-gente
+                >
+                  {{
+                    __(
+                      '{0} of {1} get it.',
+                      [customersCount, page.personas.length],
+                      'Avisos del equipo',
+                    )
+                  }}
+                </p>
+              </div>
+            </template>
+          </ListGroup>
+
           <!-- WhatsApp for the team: this month against the cap, the template
                Muelle supplies, which notices may open a closed conversation -->
           <ListGroup
@@ -548,6 +647,13 @@
           </button>
         </div>
         <p
+          v-if="page.clientes?.activo"
+          class="text-sm text-ink-gray-7"
+          data-avisos-persona-clientes
+        >
+          {{ customersLine(person, page) }}
+        </p>
+        <p
           v-if="!person.telefono"
           class="text-sm text-ink-gray-7"
           data-avisos-sin-telefono
@@ -585,9 +691,12 @@ import {
   channelLabel,
   channelOptions,
   consentLine,
+  customersLine,
+  customersWay,
   digestLabel,
   eventChanges,
   fallbackChannel,
+  hoursLabel,
   mailState,
   personLine,
   quietLabel,
@@ -627,6 +736,12 @@ const switchable = computed(() => [
 
 const ntfyCount = computed(
   () => (page.value?.personas || []).filter((p) => p.ntfy).length,
+)
+
+const way = computed(() => customersWay(page.value))
+const customersCount = computed(
+  () =>
+    Object.values(page.value?.clientes?.personas || {}).filter(Boolean).length,
 )
 
 async function load() {

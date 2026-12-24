@@ -140,6 +140,144 @@ export function stateLabel(row) {
   )
 }
 
+// «Mensajes de clientes sin ver» (doco entrega.clientes): one line an hour at
+// most about what no phone showed, by the channel each person has.
+export function hoursLabel(value) {
+  return value
+    ? quietLabel(value)
+    : __('Outside quiet hours', null, 'Avisos del equipo')
+}
+
+// The owner's page: by which channel it leaves this business, and what is
+// missing when it cannot.
+export function customersWay(page) {
+  const on = page?.canales || {}
+  const whatsapp = on.WhatsApp && page?.clientes?.numero
+  if (whatsapp)
+    return {
+      line: __(
+        'By WhatsApp from the business’s number. Meta bills each one to the business, and it counts in the monthly cap.',
+        null,
+        'Avisos del equipo',
+      ),
+      whatsapp: true,
+    }
+  const other = ['Telegram', 'Email'].find((channel) => on[channel])
+  const why = on.WhatsApp
+    ? __(
+        'This business has no WhatsApp number connected.',
+        null,
+        'Avisos del equipo',
+      )
+    : __('WhatsApp is off.', null, 'Avisos del equipo')
+  return {
+    line: `${why} ${
+      other
+        ? __('It goes by {0}.', [channelLabel(other)], 'Avisos del equipo')
+        : __(
+            'It has no way out: turn on WhatsApp or Email above.',
+            null,
+            'Avisos del equipo',
+          )
+    }`,
+    whatsapp: false,
+  }
+}
+
+// One person's line in the owner's sheet: by where it reaches them, or why not.
+export function customersLine(person, page) {
+  const taken = page?.clientes?.personas?.[person?.user]
+  if (taken)
+    return __(
+      'Unseen customers’ messages: by {0}',
+      [channelLabel(taken)],
+      'Avisos del equipo',
+    )
+  return taken === ''
+    ? __(
+        'Turned off the notice of unseen customers’ messages.',
+        null,
+        'Avisos del equipo',
+      )
+    : __(
+        'The notice of unseen customers’ messages has no way to reach them yet.',
+        null,
+        'Avisos del equipo',
+      )
+}
+
+// «Cómo me avisan»: what will happen with a message this phone shows late.
+export function customersSentence(page) {
+  const mine = page?.clientes
+  if (!mine?.encendido) return ''
+  if (!mine.activo)
+    return __(
+      'If your phone shows a customer’s message late, you find out when you open Muelle.',
+      null,
+      'Avisos del equipo',
+    )
+  if (!mine.canal)
+    return __(
+      'Link your WhatsApp and you will hear there of what your phone does not show you.',
+      null,
+      'Avisos del equipo',
+    )
+  return __(
+    'If your phone has not shown you a customer’s message in {0}, you get how many there are and the link by {1}. One an hour at most, {2}.',
+    [
+      waitLabel(mine.espera_minutos),
+      channelLabel(mine.canal),
+      customersHours(page),
+    ],
+    'Avisos del equipo',
+  )
+}
+
+function customersHours(page) {
+  const { turno, horas } = page.clientes
+  if (turno) return __('only during your shift', null, 'Avisos del equipo')
+  if (horas) return __('from {0}', [quietLabel(horas)], 'Avisos del equipo')
+  return page.silencio && page.silencio !== 'sin'
+    ? __('never from {0}', [quietLabel(page.silencio)], 'Avisos del equipo')
+    : __('at any hour', null, 'Avisos del equipo')
+}
+
+// What to offer a person whose phone held a notice: {kind, label, line}. `on`
+// turns their notice on, `whatsapp` links their number; `line` alone says it is
+// already so, or who can turn it on.
+export function customersOffer(page) {
+  const mine = page?.clientes
+  if (!mine) return null
+  if (!mine.encendido)
+    return {
+      line: __(
+        'Whoever runs the business can turn on a WhatsApp for the customers’ messages you have not seen: Team notices.',
+        null,
+        'Avisos del equipo',
+      ),
+    }
+  if (!mine.canal)
+    return page.canales?.WhatsApp && page.whatsapp?.numero
+      ? {
+          kind: 'whatsapp',
+          label: __('Tell me by WhatsApp', null, 'Avisos del equipo'),
+        }
+      : null
+  const channel = channelLabel(mine.canal)
+  return mine.activo
+    ? {
+        line: __(
+          'The customers’ messages it does not show you reach you by {0}.',
+          [channel],
+          'Avisos del equipo',
+        ),
+      }
+    : {
+        kind: 'on',
+        label: __('Tell me by {0}', [channel], 'Avisos del equipo'),
+      }
+}
+
 // iPhone and iPad (iPadOS reports a Mac with touch): web push only once Muelle
 // is on the home screen.
 export function isAppleMobile(nav = globalThis.navigator) {

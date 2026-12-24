@@ -4,7 +4,8 @@
 // buzzing their phone. A site without doco answers «no such method» once and
 // the heartbeat stops for the visit.
 import { call } from 'frappe-ui'
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 export const PRESENCE_METHOD = 'doco.docoutils.entrega.api.presente'
 export const PRESENCE_MS = 60_000
@@ -24,8 +25,13 @@ export function deviceId(storage = globalThis.localStorage) {
   }
 }
 
+// Where a person sees what customers sent: being there ends the notice of what
+// they have not seen (doco entrega.clientes).
+const INBOX = ['Inbox', 'Call Logs', 'Calls List']
+export const onInbox = (route) => INBOX.includes(route?.name)
+
 // The hide must reach the server even as the page goes away: a keepalive fetch.
-function sendHidden(device) {
+function sendHidden(device, inbox) {
   try {
     fetch(`/api/method/${PRESENCE_METHOD}`, {
       method: 'POST',
@@ -35,7 +41,7 @@ function sendHidden(device) {
         'Content-Type': 'application/json',
         'X-Frappe-CSRF-Token': globalThis.window?.csrf_token || '',
       },
-      body: JSON.stringify({ dispositivo: device, visible: 0 }),
+      body: JSON.stringify({ dispositivo: device, visible: 0, ...inbox }),
     }).catch(() => {})
   } catch {
     // nothing to do: the server forgets the device on its own
@@ -47,14 +53,18 @@ export function startPresence({
   send = (args) => call(PRESENCE_METHOD, args),
   hide = sendHidden,
   every = PRESENCE_MS,
+  atInbox = () => false,
 } = {}) {
   const device = deviceId()
   let timer = null
   let stopped = false
   const visible = () => doc?.visibilityState === 'visible'
+  const place = () => (atInbox() ? { bandeja: 1 } : {})
   const ping = () => {
     if (stopped || !visible()) return
-    Promise.resolve(send({ dispositivo: device, visible: 1 })).catch(() => {
+    Promise.resolve(
+      send({ dispositivo: device, visible: 1, ...place() }),
+    ).catch(() => {
       stopped = true
       clearInterval(timer)
     })
@@ -62,24 +72,31 @@ export function startPresence({
   const onChange = () => {
     if (stopped) return
     if (visible()) ping()
-    else hide(device)
+    else hide(device, place())
   }
   ping()
   timer = setInterval(ping, every)
   doc?.addEventListener?.('visibilitychange', onChange)
   globalThis.window?.addEventListener?.('pagehide', onChange)
-  return () => {
+  const stop = () => {
     stopped = true
     clearInterval(timer)
     doc?.removeEventListener?.('visibilitychange', onChange)
     globalThis.window?.removeEventListener?.('pagehide', onChange)
   }
+  stop.ping = ping
+  return stop
 }
 
 export function usePresence() {
+  const route = useRoute()
   let stop = null
   onMounted(() => {
-    stop = startPresence()
+    stop = startPresence({ atInbox: () => onInbox(route) })
   })
+  watch(
+    () => onInbox(route),
+    (there) => there && stop?.ping(),
+  )
   onBeforeUnmount(() => stop?.())
 }

@@ -1,9 +1,9 @@
-"""Pure URL classification for the Avisos entry gate (bench-free tests)."""
+"""Pure URL classification for the Avisos entry gate (bench-free tests). `sin-ver` is the door a «Tienes mensajes de clientes sin ver» opens: the SPA goes on to the inbox, or to Avisos for whoever has none."""
 
 import re
 from urllib.parse import urlsplit
 
-_AVISOS_PATH = re.compile(r"^/crm/(?:avisos|notifications|asistente/avisos)/*$")
+_AVISOS_PATH = re.compile(r"^/crm/(?:avisos|notifications|asistente/avisos|sin-ver)/*$")
 
 
 def is_avisos_path(path):

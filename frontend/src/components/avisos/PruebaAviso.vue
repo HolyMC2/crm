@@ -19,6 +19,13 @@
         @click="$emit('locked')"
       />
     </div>
+    <p
+      v-if="held && worth"
+      class="pb-1 pl-8 text-base text-ink-gray-8"
+      data-como-prueba-alcance
+    >
+      {{ worth }}
+    </p>
     <ol
       v-if="held"
       class="list-decimal space-y-1 pb-2 pl-12 text-base text-ink-gray-8"
@@ -26,6 +33,17 @@
     >
       <li v-for="step in steps" :key="step">{{ step }}</li>
     </ol>
+    <div v-if="held && offer" class="pb-2 pl-8" data-como-prueba-oferta>
+      <Button
+        v-if="offer.kind"
+        class="min-h-11"
+        icon-left="lucide-message-circle"
+        :label="offer.label"
+        :data-como-prueba-avisar="offer.kind"
+        @click="$emit('offer', offer.kind)"
+      />
+      <p v-else class="text-base text-ink-gray-8">{{ offer.line }}</p>
+    </div>
   </div>
 </template>
 <script setup>
@@ -36,6 +54,7 @@ import {
   makerOf,
   phoneModel,
   phoneSteps,
+  stepsWorth,
   testLine,
 } from '@/utils/avisoTelefono'
 import { isAppleMobile } from '@/utils/avisosEquipo'
@@ -45,8 +64,10 @@ const props = defineProps({
   test: { type: Object, required: true },
   // a phone can be locked; a computer cannot run that test
   canLock: { type: Boolean, default: false },
+  // what to offer a person whose phone held it (avisosEquipo customersOffer)
+  offer: { type: Object, default: null },
 })
-defineEmits(['locked'])
+defineEmits(['locked', 'offer'])
 
 const ICONS = {
   sending: 'lucide-bell-ring text-ink-gray-7',
@@ -61,6 +82,7 @@ const done = computed(() => held.value || props.test.step === 'shown')
 const model = ref('')
 onMounted(async () => (model.value = await phoneModel()))
 const kind = isAppleMobile() ? 'apple' : isPhone.value ? 'android' : 'computer'
+const worth = computed(() => stepsWorth({ maker: makerOf(model.value), kind }))
 const steps = computed(() =>
   phoneSteps({
     maker: makerOf(model.value),

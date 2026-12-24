@@ -74664,3 +74664,106 @@ msgstr "Ya tenemos el número de este cliente."
 
 msgid "You can ask within 24 hours of their last message."
 msgstr "Puedes pedirlo dentro de las 24 horas de su último mensaje."
+msgctxt "Avisos del equipo"
+msgid "Outside quiet hours"
+msgstr "Fuera del horario de silencio"
+
+msgctxt "Avisos del equipo"
+msgid "By WhatsApp from the business’s number. Meta bills each one to the business, and it counts in the monthly cap."
+msgstr "Por WhatsApp, desde el número del negocio. Meta le cobra cada uno al negocio y cuenta en el tope del mes."
+
+msgctxt "Avisos del equipo"
+msgid "WhatsApp is off."
+msgstr "WhatsApp está apagado."
+
+msgctxt "Avisos del equipo"
+msgid "It goes by {0}."
+msgstr "Sale por {0}."
+
+msgctxt "Avisos del equipo"
+msgid "It has no way out: turn on WhatsApp or Email above."
+msgstr "No tiene por dónde salir: enciende WhatsApp o Correo arriba."
+
+msgctxt "Avisos del equipo"
+msgid "Unseen customers’ messages: by {0}"
+msgstr "Mensajes de clientes sin ver: por {0}"
+
+msgctxt "Avisos del equipo"
+msgid "Turned off the notice of unseen customers’ messages."
+msgstr "Apagó el aviso de mensajes de clientes sin ver."
+
+msgctxt "Avisos del equipo"
+msgid "The notice of unseen customers’ messages has no way to reach them yet."
+msgstr "El aviso de mensajes de clientes sin ver aún no tiene por dónde llegarle."
+
+msgctxt "Avisos del equipo"
+msgid "If your phone shows a customer’s message late, you find out when you open Muelle."
+msgstr "Si tu teléfono muestra tarde el mensaje de un cliente, te enteras al abrir Muelle."
+
+msgctxt "Avisos del equipo"
+msgid "Link your WhatsApp and you will hear there of what your phone does not show you."
+msgstr "Liga tu WhatsApp y ahí te enteras de lo que tu teléfono no te muestre."
+
+msgctxt "Avisos del equipo"
+msgid "If your phone has not shown you a customer’s message in {0}, you get how many there are and the link by {1}. One an hour at most, {2}."
+msgstr "Si en {0} tu teléfono no te ha mostrado el mensaje de un cliente, te llega por {1} cuántos hay y el enlace. Uno por hora como máximo, {2}."
+
+msgctxt "Avisos del equipo"
+msgid "only during your shift"
+msgstr "solo en tu turno"
+
+msgctxt "Avisos del equipo"
+msgid "from {0}"
+msgstr "de {0}"
+
+msgctxt "Avisos del equipo"
+msgid "never from {0}"
+msgstr "nunca de {0}"
+
+msgctxt "Avisos del equipo"
+msgid "at any hour"
+msgstr "a cualquier hora"
+
+msgctxt "Avisos del equipo"
+msgid "Whoever runs the business can turn on a WhatsApp for the customers’ messages you have not seen: Team notices."
+msgstr "Quien administra el negocio puede encender un WhatsApp para los mensajes de clientes que no has visto: Avisos del equipo."
+
+msgctxt "Avisos del equipo"
+msgid "Tell me by WhatsApp"
+msgstr "Avisarme por WhatsApp"
+
+msgctxt "Avisos del equipo"
+msgid "The customers’ messages it does not show you reach you by {0}."
+msgstr "Los mensajes de clientes que no te muestre te llegan por {0}."
+
+msgctxt "Avisos del equipo"
+msgid "Tell me by {0}"
+msgstr "Avisarme por {0}"
+
+msgctxt "Avisos del equipo"
+msgid "A vivo can hold notices until the screen goes on, and no setting makes sure it does not. You can try this:"
+msgstr "Un vivo puede guardar los avisos hasta que prendes la pantalla, y ningún ajuste asegura que no lo haga. Puedes probar esto:"
+
+msgctxt "Avisos del equipo"
+msgid "You can try this. It is not always enough: some phones hold notices until the screen goes on."
+msgstr "Puedes probar esto. No siempre basta: hay teléfonos que guardan los avisos hasta que prendes la pantalla."
+
+msgctxt "Avisos del equipo"
+msgid "Unseen customers’ messages"
+msgstr "Mensajes de clientes sin ver"
+
+msgctxt "Avisos del equipo"
+msgid "Unseen customers’ messages template"
+msgstr "Plantilla de clientes sin ver"
+
+msgctxt "Avisos del equipo"
+msgid "Unseen after"
+msgstr "Sin ver después de"
+
+msgctxt "Avisos del equipo"
+msgid "During each person’s shift. Without one:"
+msgstr "En el turno de cada quien. Si no tiene:"
+
+msgctxt "Avisos del equipo"
+msgid "{0} of {1} get it."
+msgstr "Lo reciben {0} de {1}."

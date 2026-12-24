@@ -1833,6 +1833,23 @@ const routes = [
     redirect: () => ({ path: '/avisos' }),
   },
   {
+    // The door of «Tienes mensajes de clientes sin ver» (doco entrega.clientes):
+    // Meta keeps the address of an approved template's button, so it names no
+    // page. The inbox, or Avisos for whoever has no Ventas (a técnico asked
+    // about an order).
+    path: '/sin-ver',
+    name: 'Sin ver',
+    beforeEnter: async () => {
+      const boot = shellBoot.value || (await loadShell().catch(() => null))
+      return {
+        path: moduleEnabled(boot, 'ventas') ? '/inbox' : '/avisos',
+        replace: true,
+      }
+    },
+    component: { render: () => null },
+    meta: { app: 'avisos', title: 'Avisos' },
+  },
+  {
     path: '/dashboard',
     name: 'Dashboard',
     component: () => import('@/pages/Dashboard.vue'),

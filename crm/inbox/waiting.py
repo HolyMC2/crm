@@ -123,6 +123,108 @@ def media_waiting(doc, replies):
 	return None if reply and reply >= get_datetime(since) else since
 
 
+def unanswered(doctype, names, user):
+	"""The ones of these customer messages that still wait for `user`: nobody replied, no colleague holds the conversation, and no assistant that has it answered. A person of the team writing to the business's number is not a customer."""
+	from crm.api import conversation_threads as threads
+	from crm.integrations.events import message_identity
+
+	out, conversations = set(), {}
+	for name in names:
+		identity = message_identity(doctype, name)
+		if not identity or threads._private_peer(identity[0], identity[2]):
+			continue
+		at = frappe.db.get_value(doctype, name, "creation")
+		if identity not in conversations:
+			conversations[identity] = _held_by(*identity)
+		doc = conversations[identity]
+		if doc and not _waits_for(doc, user, at):
+			continue
+		if doc and (reply := last_replies([doc.name]).get(doc.name)) and reply >= at:
+			continue
+		by_anyone = not doc or doc.control_state == BOT
+		if doctype == "WhatsApp Message" and _wrote_back(name, at, by_anyone):
+			continue
+		out.add(name)
+	return out
+
+
+def _held_by(provider, account_id, peer_id):
+	from crm.integrations.events import _existing_conversation
+
+	name = _existing_conversation(provider, account_id, peer_id)
+	fields = ["name", "control_state", "human_owner", "modified"]
+	return frappe.db.get_value(CONVERSATION, name, fields, as_dict=True) if name else None
+
+
+def _waits_for(doc, user, at=None):
+	"""It is not in a colleague's hands, and nobody closed it since `at`: what a customer writes on a closed one waits like any other."""
+	if doc.control_state == "Closed":
+		return bool(at and doc.modified < at)
+	return not (doc.control_state == "Human" and doc.human_owner and doc.human_owner != user)
+
+
+def _wrote_back(name, at, by_anyone):
+	"""A message left for the same customer after this one: a person's, or also an automatic one (`by_anyone`: the assistant holds the conversation, or CRM has none of it to tell them apart)."""
+	row = frappe.db.get_value("WhatsApp Message", name, ["from", "whatsapp_account"], as_dict=True)
+	peer = "".join(c for c in str(row["from"] or "") if c.isdigit())[-10:]
+	filters = {
+		"type": "Outgoing",
+		"whatsapp_account": row.whatsapp_account,
+		"to": ["like", f"%{peer}"],
+		"creation": [">", at],
+	}
+	if not by_anyone:
+		filters["owner"] = ["not in", ["Administrator", "Guest"]]
+	return bool(peer and frappe.db.exists("WhatsApp Message", filters))
+
+
+def calls_unanswered(names, user):
+	"""The ones of these missed calls that nobody returned: no later call with that number was talked, and no person wrote to it."""
+	out = set()
+	for name in names:
+		log = frappe.db.get_value("CRM Call Log", name, ["from", "creation"], as_dict=True)
+		peer = "".join(c for c in str((log and log["from"]) or "") if c.isdigit())[-10:]
+		if not peer or _talked(peer, log.creation) or _reply_to(peer, log.creation):
+			continue
+		out.add(name)
+	return out
+
+
+def _talked(peer, at):
+	return any(
+		frappe.db.exists(
+			"CRM Call Log",
+			{
+				side: ["like", f"%{peer}"],
+				"status": ["in", ["Completed", "In Progress"]],
+				"creation": [">", at],
+			},
+		)
+		for side in ("from", "to")
+	)
+
+
+def _reply_to(peer, at):
+	names = frappe.get_all(
+		CONVERSATION, filters={"provider": "WhatsApp", "peer_id": ["like", f"%{peer}"]}, pluck="name", limit=5
+	)
+	return any(reply >= at for reply in last_replies(names).values())
+
+
+def record_waits(reference_doctype, reference_name, user):
+	"""A customer of this deal or lead waits for `user`; True as well when CRM keeps no conversation of it."""
+	docs = frappe.get_all(
+		CONVERSATION,
+		filters={"reference_doctype": reference_doctype, "reference_name": reference_name},
+		fields=["name", "human_owner", *people_fields(), *(["awaiting_since"] if ready() else [])],
+		limit=20,
+	)
+	if not docs or not ready():
+		return True
+	replies = last_replies([doc.name for doc in docs])
+	return any(_waits_for(doc, user) and waiting_since(doc, replies) for doc in docs)
+
+
 def customer_wrote(conversation, at):
 	values = {"last_customer_message_at": at}
 	if ready():

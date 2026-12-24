@@ -207,3 +207,50 @@ describe('a business without phone notifications or WhatsApp', () => {
     )
   })
 })
+
+describe('a phone that held the test', () => {
+  const customers = {
+    encendido: true,
+    activo: true,
+    canal: 'WhatsApp',
+    espera_minutos: 10,
+    horas: '',
+    turno: false,
+  }
+  const held = async (page) => {
+    answer('mi_pagina', { ...PAGE, whatsapp: { numero: true }, ...page })
+    answer('arrivals', [{ este: true, ms: 168000 }])
+    await open()
+    await press('probar')
+    await vi.advanceTimersByTimeAsync(800)
+  }
+  const offer = () => find('[data-como-prueba-oferta]')
+
+  it('says its steps may not be enough, and that the customers’ messages come by WhatsApp', async () => {
+    await held({ clientes: customers })
+    expect(find('[data-como-prueba-alcance]')).not.toBeNull()
+    expect(offer().textContent).toContain('reach you by WhatsApp')
+    expect(offer().querySelector('button')).toBeNull()
+  })
+
+  it('turns it on, or links the number, right there', async () => {
+    await held({ clientes: { ...customers, activo: false } })
+    answer('guardar_clientes', { ...PAGE, clientes: customers })
+    offer().querySelector('button').click()
+    await settle()
+    expect(asked('guardar_clientes')[0][1]).toEqual({ activo: 1 })
+    expect(offer().textContent).toContain('reach you by WhatsApp')
+    app.unmount()
+    await held({ clientes: { ...customers, canal: '' } })
+    answer('whatsapp_enlace', { url: '#wa', minutos: 30 })
+    offer().querySelector('button').click()
+    await settle()
+    expect(asked('whatsapp_enlace')).toHaveLength(1)
+  })
+
+  it('shows no switch while the business has it off, and says who turns it on', async () => {
+    await held({ clientes: { encendido: false } })
+    expect(find('[data-como-clientes]')).toBeNull()
+    expect(offer().textContent).toContain('Whoever runs the business')
+  })
+})

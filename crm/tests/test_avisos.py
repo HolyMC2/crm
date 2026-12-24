@@ -492,6 +492,8 @@ class TestAvisosPaths(TestCase):
 			"/crm/avisos/",
 			# «Avisos del asistente» (doco assistant/ronda): every staff account, each its own part
 			"/crm/asistente/avisos",
+			# the door of «Tienes mensajes de clientes sin ver»: a técnico without Ventas opens it too
+			"/crm/sin-ver",
 		):
 			with self.subTest(path=path):
 				self.assertTrue(is_avisos_path(path))

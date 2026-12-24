@@ -1,6 +1,8 @@
 """Customers' calls to the shop's WhatsApp number: who rings, who answers, what the log keeps, the owner's switch."""
 
 import json
+import sys
+import types
 import unittest
 from datetime import date, datetime, time, timedelta
 from unittest.mock import MagicMock, patch
@@ -166,16 +168,23 @@ class WhatsAppCallCase(IntegrationTestCase):
 
 class TestThePhoneNotice(unittest.TestCase):
 	def test_a_call_wakes_the_phone_and_a_ringing_one_is_dropped_when_it_ends(self):
+		noted = []
+
 		def pushed(urgent):
+			router = types.SimpleNamespace(anotar=lambda *args, **more: noted.append((*args, more["notice"])))
 			with (
 				patch.object(frappe, "get_installed_apps", return_value=["crm", "doco_marketing"]),
 				patch.object(frappe, "enqueue") as enqueue,
+				patch.dict(sys.modules, {"doco.docoutils.entrega": types.SimpleNamespace(clientes=router)}),
 			):
 				live.push([ANSWERS], title="Llamada", body="Tere", call_id="c-1", urgent=urgent)
 			return enqueue.call_args.kwargs
 
 		self.assertEqual([pushed(True)[k] for k in ("urgency", "ttl")], ["high", live.RINGING_SECONDS])
-		self.assertEqual([pushed(False)[k] for k in ("urgency", "ttl")], ["high", None])
+		self.assertEqual(noted, [], "a ringing one is not told again")
+		missed = pushed(False)
+		self.assertEqual([missed[k] for k in ("urgency", "ttl")], ["high", None])
+		self.assertEqual(noted, [([ANSWERS], ("CRM Call Log", "c-1"), missed["notice"])])
 
 
 class TestIncoming(WhatsAppCallCase):

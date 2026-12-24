@@ -173,7 +173,9 @@
               v-if="test"
               :test="test"
               :can-lock="isPhone && pushState === 'on'"
+              :offer="customersOffer(page)"
               @locked="tryNow(true)"
+              @offer="takeOffer"
             />
           </ListGroup>
 
@@ -220,6 +222,25 @@
                 >
                   {{ __('Ask Muelle', null, 'Avisos del equipo') }}
                 </button>
+              </p>
+            </div>
+          </ListGroup>
+
+          <!-- A customer's message my phone did not show me: whether I get it by
+               my channel, and in words what happens either way -->
+          <ListGroup v-if="page.clientes?.encendido" data-como-clientes>
+            <div class="px-4 py-2">
+              <Switch
+                :model-value="page.clientes.activo"
+                :label="
+                  __('Unseen customers’ messages', null, 'Avisos del equipo')
+                "
+                :disabled="customersBusy"
+                data-como-clientes-activo
+                @update:model-value="saveCustomers"
+              />
+              <p class="pb-1 text-sm text-ink-gray-7" data-como-clientes-linea>
+                {{ customersSentence(page) }}
               </p>
             </div>
           </ListGroup>
@@ -728,6 +749,8 @@ import { errorText } from '@/utils/errorText'
 import {
   channelLabel,
   channelOptions,
+  customersOffer,
+  customersSentence,
   isAppleMobile,
   isStandalone,
   linkQuestion,
@@ -749,6 +772,7 @@ const { test, send: sendTest } = usePruebaAviso()
 const installed = ref(isStandalone())
 const apple = isAppleMobile()
 const waBusy = ref(false)
+const customersBusy = ref(false)
 const ntfyMine = ref(null)
 const ntfyBusy = ref(false)
 const ntfyRemoving = ref(false)
@@ -897,6 +921,32 @@ async function saveMine(channel) {
       ),
     )
   }
+}
+
+async function saveCustomers(on) {
+  if (customersBusy.value) return
+  customersBusy.value = true
+  try {
+    page.value = await call(API + 'guardar_clientes', { activo: on ? 1 : 0 })
+  } catch (error) {
+    toast.error(
+      errorText(
+        error,
+        __('It was not saved. Try again.', null, 'Avisos del equipo'),
+      ),
+    )
+    await load()
+  } finally {
+    customersBusy.value = false
+  }
+}
+
+// Under a test this phone held: their number first, or just the switch.
+async function takeOffer(kind) {
+  if (kind === 'on') return saveCustomers(true)
+  if (page.value?.clientes && !page.value.clientes.activo)
+    await saveCustomers(true)
+  return startWhatsApp()
 }
 
 // The verdict shows under this phone's switch; a toast only when nothing can say

@@ -544,6 +544,48 @@ class TestWaiting(_Inbox):
 		with self.assertRaises(frappe.ValidationError):
 			queue.list_queue("mine", sort="oldest")
 
+	def test_a_message_waits_for_me_until_somebody_replies_or_has_it(self):
+		message = (control.DOCTYPE, self.conversation)  # any stored row has its moment
+		identity = ("Webchat", self.account, self.peer)
+
+		def waits_for(user):
+			with patch("crm.integrations.events.message_identity", return_value=identity):
+				return bool(waiting.unanswered(message[0], [message[1]], user))
+
+		self.assertTrue(waits_for(self.one), "nobody has it")
+
+		def closed(when):
+			frappe.db.set_value(
+				control.DOCTYPE,
+				self.conversation,
+				{"control_state": "Closed", "modified": when},
+				update_modified=False,
+			)
+			return waits_for(self.one)
+
+		self.assertTrue(closed(self.doc().creation - timedelta(days=1)), "written on a closed one")
+		self.assertFalse(closed(now_datetime() + timedelta(minutes=1)), "somebody closed it since")
+		frappe.db.set_value(control.DOCTYPE, self.conversation, "control_state", "Human")
+		self.take(self.one)
+		self.assertEqual((waits_for(self.one), waits_for(self.two)), (True, False), "one of them does")
+		self.reply(self.one, now_datetime() - timedelta(hours=2))
+		self.assertTrue(waits_for(self.one), "that reply was to something older")
+		self.reply(self.one, now_datetime() + timedelta(minutes=1))
+		self.assertFalse(waits_for(self.one))
+		with patch("crm.api.conversation_threads._private_peer", return_value=True):
+			self.assertFalse(waits_for(self.one), "a person of the team is no customer")
+
+	def test_a_record_waits_while_one_of_its_conversations_does(self):
+		self.assertTrue(waiting.record_waits("CRM Deal", "D-FICTICIO", self.one), "nothing says otherwise")
+		self.take(self.one)
+		reference = {"reference_doctype": "CRM Deal", "reference_name": "D-FICTICIO"}
+		frappe.db.set_value(control.DOCTYPE, self.conversation, reference)
+		waiting.customer_wrote(self.conversation, now_datetime() - timedelta(minutes=30))
+		self.assertTrue(waiting.record_waits("CRM Deal", "D-FICTICIO", self.one))
+		self.assertFalse(waiting.record_waits("CRM Deal", "D-FICTICIO", self.two))
+		frappe.db.set_value(control.DOCTYPE, self.conversation, "last_reply_at", now_datetime())
+		self.assertFalse(waiting.record_waits("CRM Deal", "D-FICTICIO", self.one))
+
 	def test_a_late_reply_alerts_the_owner_once_per_wait(self):
 		self.configure(sla_alerts_enabled=1, first_response_minutes=15)
 		self.take(self.one)

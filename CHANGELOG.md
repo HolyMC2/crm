@@ -118,6 +118,16 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **«FB Story»** is a network like the others, and Instagram's carousel takes up to 20 photos.
 - **The story** publishes the video when there is one and it fits, and the card of the video says so. The previews follow the same rule, show the video inside the carousel and have Facebook's story. The cover can no longer be set past the last frame, which Meta refuses.
 - **Tests:** `networkOptions.test.js` (new), `socialVideo.test.js`. Settings: the place, empty at first. Migration: in doco_marketing. Rollback: revert.
+## 2026-12-24 — «Mensajes de clientes sin ver»: the switch, each person's own, and what a phone really does (lane mensajes-sin-ver-por-whatsapp, with doco and doco_marketing; not landed)
+
+- **Why (F-238):** «Cómo me avisan» told a vivo's owner to change the battery setting. It was already changed and the notice still waited for the screen.
+- **«Avisos del equipo»:** a switch, off at first, that says by which channel it leaves, who pays and how many people get it; its minutes and its hours.
+- **«Cómo me avisan»:** each person's switch, with what will happen on a phone that shows notices late. After a test the phone held, the page says the steps may not be enough and offers WhatsApp there.
+- **`/crm/sin-ver`:** the door the notice opens. The inbox, or Avisos for whoever has no Ventas.
+- **Presence** says when the person is in the inbox or the calls; that ends the notice.
+- **`crm.inbox.waiting`:** `unanswered`, `calls_unanswered` and `record_waits` say what still waits for a person. A missed WhatsApp call goes to doco's router.
+- **Tests:** `avisosClientes.test.js`, `pruebaAviso.test.js`, `test_inbox.py`, `test_whatsapp_calls.py`, `test_avisos.py`. Migration: none. Rollback: revert.
+
 ## 2026-12-24 — A chat looks and works like WhatsApp, on the phone and on the desk (lane chat-como-whatsapp; not deployed)
 
 - **Why:** the owner compared the Bandeja with WhatsApp side by side. The messages worked; the screen spent its room on bars, grey boxes and tiny icons.

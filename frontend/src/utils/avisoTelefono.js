@@ -69,6 +69,24 @@ export async function phoneModel(nav = globalThis.navigator) {
   }
 }
 
+// What the steps below are worth, said before them: a phone may hold a notice
+// until its screen goes on whatever its settings say. A vivo does it with its
+// battery limit off and the browser exempt, so for it the line is stronger.
+export function stepsWorth({ maker = '', kind = 'android' }) {
+  if (kind !== 'android') return ''
+  return maker === 'vivo'
+    ? __(
+        'A vivo can hold notices until the screen goes on, and no setting makes sure it does not. You can try this:',
+        null,
+        'Avisos del equipo',
+      )
+    : __(
+        'You can try this. It is not always enough: some phones hold notices until the screen goes on.',
+        null,
+        'Avisos del equipo',
+      )
+}
+
 // What to do on a phone that holds its notices. A menu is named only where its
 // maker documents it, in the maker's own words:
 // - vivo, «Introducción y Guía de inicio rápido» (2024), Batería: «En
