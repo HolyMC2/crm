@@ -4248,6 +4248,7 @@ describe('deudas', () => {
     })
     const mount = () => {
       app = createApp({ render: () => h(Deudas) })
+      app.config.globalProperties.__ = (text) => text
       app.mount(host)
     }
 
