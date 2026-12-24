@@ -35,6 +35,7 @@ import {
   scanDrafts,
   sourceLink,
   withReturn,
+  onboardingSteps,
 } from '@/composables/useHoy'
 import { PULL_THRESHOLD, pullDistance } from '@/composables/usePullRefresh'
 import {
@@ -2841,6 +2842,64 @@ describe('primerosPasos', () => {
       expect(
         state2.call.mock.calls.filter(([m]) => m.endsWith('.hoy.todos')).length,
       ).toBe(2)
+    })
+
+    it('opens with the steps Hoy already shows, and the rest joins them once read', async () => {
+      let answer
+      state2.call.mockReturnValue(new Promise((done) => (answer = done)))
+      const known = onboardingSteps({
+        available: true,
+        sources: [
+          {
+            key: 'abordo.primeros_pasos',
+            detail: '1 de 3 listos',
+            count: 2,
+            rows: [
+              {
+                name: 'productos',
+                title: 'Sube tus productos',
+                detail: 'Todavía no tienes artículos a la venta.',
+                url: '/crm/hoy?paso=producto',
+              },
+              { name: 'venta', title: 'Haz tu primera venta', url: null },
+            ],
+          },
+        ],
+      })
+      const events = await mount(PrimerosPasosSheet, { known })
+      const steps = () =>
+        [...root.querySelectorAll('[data-paso]')].map((li) => li.dataset.paso)
+      // No loader: the steps, and how many are done, are there from the start.
+      expect(root.querySelector('[role="status"]')).toBeNull()
+      expect(steps()).toEqual(['productos', 'venta'])
+      expect(root.querySelector('[data-subtitle]').textContent).toBe(
+        '1 of 3 done',
+      )
+      root.querySelector('[data-paso="productos"] [data-ui-list-row]').click()
+      expect(events).toEqual([['hoja', 'producto']])
+      // What only the whole list says waits for it.
+      expect(root.querySelector('[data-testid="primeros-en-hoy"]')).toBeNull()
+      answer(TODOS)
+      await flush()
+      expect(steps()).toEqual(['productos', 'negocio', 'equipo'])
+      expect(
+        root.querySelector('[data-testid="primeros-en-hoy"]'),
+      ).not.toBeNull()
+    })
+
+    it('says so and offers to try again when only the known steps could be shown', async () => {
+      state2.call.mockRejectedValueOnce(new Error('offline'))
+      await mount(PrimerosPasosSheet, {
+        known: { partial: true, hechos: 1, total: 3, pasos: [TODOS.pasos[1]] },
+      })
+      expect(root.querySelector('[data-paso="productos"]')).not.toBeNull()
+      state2.call.mockResolvedValue(TODOS)
+      ;[...root.querySelectorAll('[role="alert"] button')]
+        .find((button) => button.textContent.includes('Retry'))
+        .click()
+      await flush()
+      expect(root.querySelector('[role="alert"]')).toBeNull()
+      expect(root.querySelector('[data-paso="negocio"]')).not.toBeNull()
     })
 
     it('a done step keeps its row and leaves its other ways out', async () => {

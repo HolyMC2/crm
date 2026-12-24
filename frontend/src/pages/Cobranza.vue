@@ -1093,14 +1093,15 @@ function copyWhatsappRequest() {
   )
 }
 
-function openFromNotice() {
-  // Avisos opens /crm/cobranza?ajustes=<company> to fix paused reminders.
+async function openFromNotice() {
+  // Avisos opens /crm/cobranza?ajustes=<company> to fix paused reminders. The
+  // address is cleaned first: a navigation closes the open sheets.
   const target = route.query.ajustes
   if (typeof target !== 'string' || !target) return
-  openSetup(target)
   const query = { ...route.query }
   delete query.ajustes
-  router.replace({ query })
+  await router.replace({ query })
+  openSetup(target)
 }
 
 const entries = computed(() =>
@@ -1431,10 +1432,11 @@ async function remindRow(row) {
   }
 }
 
-function runRow(action, row) {
+async function runRow(action, row) {
   if (!row) return
-  focusRow(row)
   sheetRow.value = row
+  // The address first: a navigation closes the open sheets.
+  await focusRow(row)
   if (action === 'remind') {
     if (!caps.value.remind)
       return toast.error(

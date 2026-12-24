@@ -1011,6 +1011,7 @@
     <PrimerosPasosSheet
       v-if="hojasMounted.has('todos')"
       :open="hoja === 'todos'"
+      :known="onboardingSteps(continuar)"
       @close="closeHoja"
       @hoja="openHoja"
       @changed="sectionChanged"
@@ -1117,6 +1118,7 @@ import {
   loadHoySales,
   loadHoySummary,
   onboardingHero,
+  onboardingSteps,
   runSourceAction,
   runSourceLater,
   salesToday,

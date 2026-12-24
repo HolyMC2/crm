@@ -77,37 +77,42 @@
               />
             </div>
             <!-- Other ways to the same step, while it is still open. -->
-            <div
-              v-if="step.otras.length && !step.oculto && !step.hecho"
-              class="-mt-1 flex flex-wrap gap-x-3 pb-1 pl-16 pr-4"
-            >
-              <template v-for="other in step.otras" :key="other.url">
-                <RouterLink
-                  v-if="linkOf(other).to"
-                  :to="linkOf(other).to"
-                  class="flex min-h-11 items-center text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9 sm:min-h-8"
-                  >{{ other.label }}</RouterLink
-                >
-                <button
-                  v-else-if="linkOf(other).hoja"
-                  type="button"
-                  class="flex min-h-11 items-center text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9 sm:min-h-8"
-                  @click="emit('hoja', linkOf(other).hoja)"
-                >
-                  {{ other.label }}
-                </button>
-                <a
-                  v-else
-                  :href="linkOf(other).href"
-                  class="flex min-h-11 items-center text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9 sm:min-h-8"
-                  >{{ other.label }}</a
-                >
-              </template>
-            </div>
+            <ExpandTransition>
+              <div
+                v-if="step.otras.length && !step.oculto && !step.hecho"
+                class="-mt-1 flex flex-wrap gap-x-3 pb-1 pl-16 pr-4"
+              >
+                <template v-for="other in step.otras" :key="other.url">
+                  <RouterLink
+                    v-if="linkOf(other).to"
+                    :to="linkOf(other).to"
+                    class="flex min-h-11 items-center text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9 sm:min-h-8"
+                    >{{ other.label }}</RouterLink
+                  >
+                  <button
+                    v-else-if="linkOf(other).hoja"
+                    type="button"
+                    class="flex min-h-11 items-center text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9 sm:min-h-8"
+                    @click="emit('hoja', linkOf(other).hoja)"
+                  >
+                    {{ other.label }}
+                  </button>
+                  <a
+                    v-else
+                    :href="linkOf(other).href"
+                    class="flex min-h-11 items-center text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9 sm:min-h-8"
+                    >{{ other.label }}</a
+                  >
+                </template>
+              </div>
+            </ExpandTransition>
           </li>
         </ul>
       </template>
-      <div class="mt-2 border-t border-outline-gray-1 px-4 pt-3">
+      <div
+        v-if="!answer.partial"
+        class="mt-2 border-t border-outline-gray-1 px-4 pt-3"
+      >
         <p class="text-sm text-ink-gray-6">
           {{
             answer.en_hoy
@@ -132,9 +137,15 @@
           @click="toggleHoy"
         />
       </div>
-      <p v-if="problem" role="alert" class="px-4 pt-2 text-sm text-ink-red-7">
-        {{ problem }}
-      </p>
+      <div v-if="problem" role="alert" class="space-y-2 px-4 pt-2">
+        <p class="text-sm text-ink-red-7">{{ problem }}</p>
+        <Button
+          v-if="answer.partial"
+          class="min-h-11"
+          :label="__('Retry', null, 'Primeros pasos')"
+          @click="load"
+        />
+      </div>
     </div>
   </BottomSheet>
 </template>
@@ -142,7 +153,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Button } from 'frappe-ui'
-import { BottomSheet, ListRow } from '@/components/ui'
+import { BottomSheet, ExpandTransition, ListRow } from '@/components/ui'
 import { sourceLink } from '@/composables/useHoy'
 import { errorText } from '@/utils/errorText'
 import {
@@ -155,12 +166,16 @@ import {
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  /** The steps the page already shows (useHoy `onboardingSteps`): the sheet
+   *  opens with them at its height, and the rest joins them once read. */
+  known: { type: Object, default: null },
 })
 // hoja: open another of Hoy's sheets; changed: Hoy's card changed (re-read Hoy).
 const emit = defineEmits(['close', 'hoja', 'changed'])
 
 const CTX = 'Primeros pasos'
-const answer = ref(null)
+const read = ref(null)
+const answer = computed(() => read.value || props.known)
 const loading = ref(false)
 const problem = ref('')
 const busy = ref('')
@@ -191,8 +206,8 @@ async function load() {
   loading.value = true
   problem.value = ''
   try {
-    const read = await loadTodos()
-    if (mine === ticket) answer.value = read
+    const todos = await loadTodos()
+    if (mine === ticket) read.value = todos
   } catch (error) {
     if (mine === ticket)
       problem.value = errorText(

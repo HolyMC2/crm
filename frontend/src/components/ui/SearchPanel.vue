@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.1 (2ab5f319d15c). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- A phone list's search (WhatsApp pattern, Marco 2026-10-28): only the
      search pill shows. Focusing it slides open the panel (channel or view
      toggles, filters, recent records: the default slot) over the greyed list.
@@ -21,7 +21,11 @@
     ref="rootEl"
     v-bind="$attrs"
     class="relative z-20 bg-surface-base px-3.5"
-    :class="docked ? 'empty:hidden [&:has(>*)]:pb-2.5' : 'pb-2.5 pt-2'"
+    :class="
+      docked
+        ? 'empty:hidden [&:has(>:not([hidden]))]:pb-2.5'
+        : 'pb-2.5 pt-2'
+    "
     :data-search-panel-docked="docked ? '' : undefined"
   >
     <Transition name="fade">
@@ -147,7 +151,7 @@
     </ExpandTransition>
   </div>
   <Teleport v-if="docked" to="#shell-page-panel" defer>
-    <div ref="dockPanel" data-search-panel-dock>
+    <div ref="dockPanel" class="relative" data-search-panel-dock>
       <Transition name="tool-scrim">
         <div
           v-if="open && !query"
@@ -157,7 +161,7 @@
           @click="close"
         />
       </Transition>
-      <ExpandTransition>
+      <ExpandTransition rise>
         <div
           v-if="open && !folded && $slots.default"
           class="tool-dock-panel !block space-y-3"

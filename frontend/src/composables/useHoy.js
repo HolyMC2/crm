@@ -474,6 +474,34 @@ export function onboardingHero(continuar) {
   }
 }
 
+/**
+ * The steps Hoy already shows, as «Primeros pasos» reads its whole list, for the
+ * sheet to open with; `partial`: the done and the hidden ones are still to come.
+ */
+export function onboardingSteps(continuar) {
+  const hero = onboardingHero(continuar)
+  if (!hero) return null
+  const { rows = [] } = continuar.sources.find(
+    (s) => s.key === CHECKLIST_SOURCE && Number(s.count) > 0,
+  )
+  return {
+    partial: true,
+    hechos: hero.done,
+    total: hero.total,
+    siguiente: rows[0]?.name || '',
+    pasos: rows.map((row) => ({
+      key: row.name,
+      titulo: row.title || row.name,
+      detalle: row.detail || '',
+      hecho: false,
+      oculto: false,
+      bloqueado: !row.url,
+      accion: row.url ? { url: row.url } : null,
+      otras: [],
+    })),
+  }
+}
+
 // Mi cuenta's trial card (doco plan_state.hoy_source), for whoever may activate.
 export const TRIAL_SOURCE = 'doco.cuenta'
 /** The trial's days and its «Activar», above the day; null outside a trial. */

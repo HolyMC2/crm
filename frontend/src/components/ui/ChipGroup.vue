@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.1 (2ab5f319d15c). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- One labelled row of toggle chips, for a search panel or a setting: the
      kit's chip (32 px in a 44 px target), wrapping, never scrolling sideways;
      the one that is on takes the secondary container and a check (shell.css,

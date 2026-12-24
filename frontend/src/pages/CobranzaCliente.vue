@@ -1059,9 +1059,11 @@ async function load() {
   }
 }
 
+/** Answers once the address names the invoice: a sheet opened before that would close. */
 function focusInvoice(inv, { reveal = false } = {}) {
   if (!inv) return
-  if (route.query.factura !== inv.name)
+  const named =
+    route.query.factura !== inv.name &&
     router.replace({ query: { ...route.query, factura: inv.name } })
   if (reveal)
     nextTick(() =>
@@ -1069,12 +1071,13 @@ function focusInvoice(inv, { reveal = false } = {}) {
         ?.querySelector(`[data-invoice="${cssValue(inv.name)}"]`)
         ?.scrollIntoView?.({ block: 'nearest' }),
     )
+  return named
 }
 
 async function run(inv, action, manual = false) {
   if (!inv) return
-  focusInvoice(inv)
   target.value = inv
+  await focusInvoice(inv)
   sendManual.value = manual
   if (action.key === 'promise') {
     promiseOpen.value = true
@@ -1200,13 +1203,13 @@ async function confirmManual() {
 }
 
 /** Cobranza's list hands over an action: «Log call» (llamar), a promise (promesa), a reminder (recordar), a payment (pagar). */
-function handleAction() {
+async function handleAction() {
   const action = route.query.accion
   if (typeof action !== 'string' || !action) return
   const inv = focused.value
   const query = { ...route.query }
   delete query.accion
-  router.replace({ query })
+  await router.replace({ query })
   if (!inv) return
   const keys = {
     llamar: 'call',

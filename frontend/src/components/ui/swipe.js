@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.6.1 (2ab5f319d15c). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 import { computed, onBeforeUnmount, reactive } from 'vue'
 
 // A card that follows the finger and decides on release: the decision deck
@@ -31,7 +31,12 @@ export const SPRINGS = Object.freeze({
   release: { damping: 0.8, response: 0.3 },
   home: { damping: 1, response: 0.4 },
   next: { damping: 1, response: 0.3 },
+  // a panel that opens in place, a sheet that grows with its content
+  room: { damping: 1, response: 0.2 },
 })
+/** What a sheet tells the panels inside it (provide/inject): `give(px)`, the
+ * height it is about to lose, so it goes down with them (BottomSheet). */
+export const SHEET_ROOM = Symbol('ui-sheet-room')
 export const NEXT_SCALE = 0.96
 export const NEXT_OFFSET = 10 // px
 
@@ -121,7 +126,8 @@ export function settled({ value, velocity }, to) {
   return Math.abs(value - to) < 0.5 && Math.abs(velocity) < 20
 }
 
-function reducedMotion() {
+/** The person asked their device for less motion. */
+export function reducedMotion() {
   return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 }
 

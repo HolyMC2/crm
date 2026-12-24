@@ -1,4 +1,4 @@
-/* Vendored from muelle/workspace/packages/ui@0.6.1 (2ab5f319d15c). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. */
+/* Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. */
 /* The Muelle shell's look, type, motion and feel, shared by every app built on
    @muelle/ui. Import it after the @muelle/tokens CSS (0.2.0 or later: it reads
    the Material roles). It needs the frappe-ui Tailwind preset for the colour
@@ -403,7 +403,9 @@ a,
    .dock-pill on its search field's label and .dock-icon on the 48 px icon
    buttons beside it while the `docked` slot prop is on; .dock-badge on an
    icon counts the active filters. The panel rises above the bar over the
-   scrim, capped so the bar and the nav stay in reach. */
+   scrim, capped so the bar and the nav stay in reach; it hangs over the page
+   (its slot, #shell-page-panel, is positioned), so the list behind keeps its
+   room and its place. */
 .dock-pill {
   display: flex;
   flex: 1 1 0;
@@ -512,7 +514,8 @@ a,
   background: rgb(0 0 0 / 0.56);
 }
 .tool-dock-panel {
-  position: relative;
+  position: absolute;
+  inset: auto 0 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -70,13 +70,8 @@
   </AppBar>
 
   <!-- The lists, in a sheet from the app bar's title. -->
-  <BottomSheet
-    :open="listSheet"
-    :title="''"
-    :aria-label="__('Choose a list')"
-    @update:open="(value) => (listSheet = value)"
-  >
-    <nav class="px-3 pb-6" :aria-label="__('Choose a list')">
+  <BottomSheet v-model:open="listSheet" :aria-label="__('Choose a list')" flush>
+    <nav class="px-3 pb-4" :aria-label="__('Choose a list')">
       <button
         v-for="entry in entries"
         :key="entry.value"
@@ -106,8 +101,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { BottomSheet } from 'frappe-ui'
-import { AppBar } from '@/components/ui'
+import { AppBar, BottomSheet } from '@/components/ui'
 import Icon from '@/components/Icon.vue'
 import LucideChevronDown from '~icons/lucide/chevron-down'
 

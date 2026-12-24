@@ -71,7 +71,12 @@ import { useStubs } from './helpers/mockSwitch.js'
 const state = vi.hoisted(() => ({
   api: vi.fn(),
   route: null,
-  router: { push: vi.fn(), replace: vi.fn(), back: vi.fn() },
+  router: {
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn(),
+    beforeEach: vi.fn(),
+  },
 }))
 
 vi.mock('vue-router', async (importOriginal) =>
@@ -101,6 +106,7 @@ vi.mock('vue-router', async (importOriginal) =>
             state2.route.query = { ...query }
           }),
           back: vi.fn(),
+          beforeEach: vi.fn(),
         }
         return { useRoute: () => state2.route, useRouter: () => state2.router }
       },
@@ -1747,6 +1753,31 @@ describe('cobranzaPage', () => {
       expect(root.querySelector('[data-sheet="followup"]').dataset.focus).toBe(
         'followup',
       )
+    })
+
+    // Any navigation closes the open sheets (sheetHistory.js).
+    it('opens its sheet once the address names the customer, never before', async () => {
+      const { replace } = state2.router
+      const usual = replace.getMockImplementation()
+      let landed
+      replace.mockImplementation((to) => {
+        return new Promise((done) => (landed = () => done(usual(to))))
+      })
+      try {
+        mount(Cobranza)
+        await flush()
+        press('j')
+        press('p')
+        await flush()
+        expect(root.querySelector('[data-sheet="promise"]')).toBeNull()
+        landed()
+        await flush()
+        expect(
+          root.querySelector('[data-sheet="promise"]').dataset.invoice,
+        ).toBe('SINV-Laura')
+      } finally {
+        replace.mockImplementation(usual)
+      }
     })
 
     it('after a click on a chip, j takes the keyboard back to the list and Enter opens the row', async () => {

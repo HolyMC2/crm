@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.1 (2ab5f319d15c). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- A list page's search and the buttons beside it, at the thumb on a phone
      (Marco 2026-11-08). While the phone command bar is mounted (primaryDock)
      `#bar` teleports into its #shell-page-tools slot and `#panel`, the page's
@@ -24,7 +24,7 @@
           @click="close"
         />
       </Transition>
-      <ExpandTransition>
+      <ExpandTransition rise>
         <div v-if="open" class="tool-dock-panel" data-tool-dock-panel>
           <slot name="panel" :docked="true" :close="close" />
         </div>

@@ -172,54 +172,56 @@
         (value) => value !== state.segment && selectSegment(value)
       "
     />
-    <div v-if="mobileActions" class="c-mobile-actions">
-      <Button
-        v-if="state.segment !== 'followups'"
-        label="Guardar segmento"
-        :icon-left="LucideBookmark"
-        @click="openFromMobileMenu('segment')"
-      /><Button
-        label="Personalizar"
-        :icon-left="LucideSlidersVertical"
-        @click="openFromMobileMenu('customize')"
-      /><Button
-        v-if="canImport"
-        label="Importar clientes"
-        data-testid="contactos-importar"
-        @click="router.push('/contactos/importar')"
-      >
-        <template #prefix>
-          <span class="lucide-upload size-4" aria-hidden="true" />
-        </template> </Button
-      ><Button
-        v-if="capabilities.manager"
-        label="En los teléfonos"
-        data-testid="contactos-telefonos"
-        @click="router.push('/contactos/telefonos')"
-      >
-        <template #prefix>
-          <span class="lucide-smartphone size-4" aria-hidden="true" />
-        </template> </Button
-      ><Button
-        v-if="capabilities.manager"
-        label="Importar del teléfono"
-        data-testid="contactos-importar-telefono"
-        @click="router.push('/contactos/importar/telefono')"
-      >
-        <template #prefix>
-          <span class="lucide-contact size-4" aria-hidden="true" />
-        </template> </Button
-      ><Button
-        v-if="canImportHistory"
-        label="Importar de Intercom o Freshdesk"
-        data-testid="contactos-importar-historial"
-        @click="router.push('/contactos/importar/historial')"
-      >
-        <template #prefix>
-          <span class="lucide-messages-square size-4" aria-hidden="true" />
-        </template>
-      </Button>
-    </div>
+    <ExpandTransition>
+      <div v-if="mobileActions" class="c-mobile-actions">
+        <Button
+          v-if="state.segment !== 'followups'"
+          label="Guardar segmento"
+          :icon-left="LucideBookmark"
+          @click="openFromMobileMenu('segment')"
+        /><Button
+          label="Personalizar"
+          :icon-left="LucideSlidersVertical"
+          @click="openFromMobileMenu('customize')"
+        /><Button
+          v-if="canImport"
+          label="Importar clientes"
+          data-testid="contactos-importar"
+          @click="router.push('/contactos/importar')"
+        >
+          <template #prefix>
+            <span class="lucide-upload size-4" aria-hidden="true" />
+          </template> </Button
+        ><Button
+          v-if="capabilities.manager"
+          label="En los teléfonos"
+          data-testid="contactos-telefonos"
+          @click="router.push('/contactos/telefonos')"
+        >
+          <template #prefix>
+            <span class="lucide-smartphone size-4" aria-hidden="true" />
+          </template> </Button
+        ><Button
+          v-if="capabilities.manager"
+          label="Importar del teléfono"
+          data-testid="contactos-importar-telefono"
+          @click="router.push('/contactos/importar/telefono')"
+        >
+          <template #prefix>
+            <span class="lucide-contact size-4" aria-hidden="true" />
+          </template> </Button
+        ><Button
+          v-if="canImportHistory"
+          label="Importar de Intercom o Freshdesk"
+          data-testid="contactos-importar-historial"
+          @click="router.push('/contactos/importar/historial')"
+        >
+          <template #prefix>
+            <span class="lucide-messages-square size-4" aria-hidden="true" />
+          </template>
+        </Button>
+      </div>
+    </ExpandTransition>
     <div
       v-if="filtersOpen && state.segment !== 'followups'"
       class="c-filter-panel"
@@ -737,7 +739,7 @@ import { call } from 'frappe-ui'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useElementSize } from '@vueuse/core'
 import ContactosLayout from '@/components/contactos/ContactosLayout.vue'
-import { Fab, ListRow } from '@/components/ui'
+import { ExpandTransition, Fab, ListRow } from '@/components/ui'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
 import AccionesMenu from '@/components/documentos/AccionesMenu.vue'
 import RecentPicks from '@/components/ui/RecentPicks.vue'

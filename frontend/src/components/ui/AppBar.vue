@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.6.1 (2ab5f319d15c). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one phone top app bar (Shell SPEC §2.2.1), grown from PowerAppBar:
        up/back · title (optionally a scope picker) · ≤3 icon actions · bell.
@@ -194,14 +194,17 @@
         <slot name="active" />
       </div>
     </ExpandTransition>
-    <!-- What matters in this list, in sight while it scrolls. -->
-    <div
-      v-if="$slots.summary && !panelOpen"
-      class="flex flex-wrap gap-x-6 gap-y-1 px-4 pb-2.5 pt-1 text-xs text-ink-gray-6"
-      data-appbar-summary
-    >
-      <slot name="summary" />
-    </div>
+    <!-- What matters in this list, in sight while it scrolls. The search's
+         panel takes its room here; docked, that panel hangs over the page. -->
+    <ExpandTransition>
+      <div
+        v-if="$slots.summary && (docked || !panelOpen)"
+        class="flex flex-wrap gap-x-6 gap-y-1 px-4 pb-2.5 pt-1 text-xs text-ink-gray-6"
+        data-appbar-summary
+      >
+        <slot name="summary" />
+      </div>
+    </ExpandTransition>
     <!-- On a phone with the shell's command bar the list's search is the bar's
          pill, at the thumb (Marco 2026-11-23: a search at the top is hard to
          reach, and two searches on one screen are one too many). The field
@@ -249,7 +252,7 @@
       </button>
     </Teleport>
     <Teleport v-if="docked" to="#shell-page-panel" defer>
-      <div ref="dockPanel" data-appbar-dock-panel>
+      <div ref="dockPanel" class="relative" data-appbar-dock-panel>
         <Transition name="tool-scrim">
           <div
             v-if="panelOpen && !search"
@@ -259,7 +262,7 @@
             @click="closeSearch"
           />
         </Transition>
-        <ExpandTransition>
+        <ExpandTransition rise>
           <div
             v-if="panelOpen"
             class="tool-dock-panel !block space-y-3"

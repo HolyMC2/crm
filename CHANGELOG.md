@@ -10,6 +10,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Who may:** unchanged. Whoever may not open Tiendas now reads «Tu puesto no abre esta página» and the owners' names, with no «Reintentar», instead of a red error.
 - **Tests:** `tienda.test.js` («the first one», the refusal), `resultados.test.js` (the door inside the shell). Settings: none. Migration: none. Rollback: revert the three repos together.
 
+## 2026-12-23 — Sheets and panels move as one thing (lane hojas-que-no-brincan, with muelle and taller; not deployed)
+
+- **«Primeros pasos»** opens with the steps Hoy already shows, at its height; the done and the hidden ones join when the server answers. It opened as a sliver with a loader and jumped.
+- **Every sheet** grows and shrinks from the size it had, with its buttons in place. Thrown down, a finger catches it on its way and can pull it back up.
+- **Panels that open in place** (searches, filters, a row's detail, the Agenda's month on a phone) slide what is under them without laying the page out on each frame. A docked search's filters hang over the list, whose figures stay in sight. Contactos' «Más acciones» slide too.
+- **The lists' «Elegir lista» and the forms of Cobranza, Gastos, Compras and Garantías** (`PowerAppBar`, `PowerSheet`) are the kit's sheet on a phone: their buttons stay at the foot, the phone's back closes them, and what a press answers at the end of a long form (a refused payment) is brought into sight. A navigation closes the kit's sheets, so Cobranza names the customer or the invoice in the address before it opens the form.
+- **How:** `components/ui` is `@muelle/ui` 0.7.0. **Tests:** `kitMotion.test.js`, `powerSheet.test.js`, `hoy.test.js`, `cobranza.test.js`. **Migration:** none. **Rollback:** revert.
 ## 2026-12-23 — Equipo and Productos keep their title when the buttons don't fit (lane encabezado-que-cede, with muelle; not deployed)
 
 - **Why:** the header's buttons never gave way. On a computer Equipo's title read one letter per line and its last buttons were off the screen; Productos did the same on a tablet.

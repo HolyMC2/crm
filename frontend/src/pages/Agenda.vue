@@ -214,7 +214,7 @@
         <span class="ag-todaybtn__num">{{ Number(todayDate.slice(8)) }}</span>
       </button>
     </header>
-    <Transition name="ag-drop">
+    <ExpandTransition>
       <div v-if="phone && picker" class="ag-picker" data-no-swipe>
         <AgendaMonthStrip
           v-if="state.view === 'month'"
@@ -235,7 +235,7 @@
           @pick="pickDate"
         />
       </div>
-    </Transition>
+    </ExpandTransition>
 
     <div class="ag-main">
       <aside v-if="!phone && prefs.sidebar" class="ag-sidebar">
@@ -819,6 +819,7 @@ import {
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { BottomSheet, Button, Dialog, toast } from 'frappe-ui'
 import AvisosBell from '@/components/avisos/AvisosBell.vue'
+import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { primaryDock } from '@/components/ui/primaryDock'
 import AgendaEventPanel from '@/components/agenda/AgendaEventPanel.vue'
 import AgendaGuard from '@/components/agenda/AgendaGuard.vue'
@@ -3847,18 +3848,6 @@ onBeforeUnmount(() => {
   margin: 0 auto;
   padding: 0 12px 8px;
 }
-.ag-drop-enter-active,
-.ag-drop-leave-active {
-  transition:
-    max-height 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 0.2s;
-  max-height: 340px;
-}
-.ag-drop-enter-from,
-.ag-drop-leave-to {
-  max-height: 0;
-  opacity: 0;
-}
 .ag-viewin {
   display: flex;
   flex: 1 1 auto;
@@ -4073,8 +4062,6 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .ag-viewin,
   .ag-drawer__panel,
-  .ag-drop-enter-active,
-  .ag-drop-leave-active,
   .ag-dial-enter-active,
   .ag-dial-leave-active {
     animation: none;

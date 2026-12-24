@@ -1,25 +1,22 @@
 <template>
-  <!-- One container for a power app's forms: a bottom sheet on a phone (big
-       tap targets, the actions at the thumb), a dialog on wider screens. -->
+  <!-- One container for a power app's forms: the kit's sheet on a phone (big
+       tap targets, the actions at the thumb), a dialog on wider screens. A
+       navigation closes the kit's sheets: a page that also changes its address
+       does that first. -->
   <BottomSheet
     v-if="phone"
     :open="modelValue"
-    :title="''"
+    :title="title"
+    :subtitle="subtitle"
     @update:open="(value) => $emit('update:modelValue', value)"
   >
-    <div class="px-5 pb-6" :data-power-sheet="kind">
-      <h2 class="pb-1 text-xl font-semibold text-ink-gray-9">{{ title }}</h2>
-      <p v-if="subtitle" class="pb-3 text-sm text-ink-gray-6">
-        {{ subtitle }}
-      </p>
-      <div class="space-y-3 text-base">
-        <slot />
-      </div>
-      <!-- The actions full width under the form, 44 px each (their own min-h-11). -->
-      <div class="mt-4 grid gap-2 border-t border-outline-gray-1 pt-3">
-        <slot name="actions" />
-      </div>
+    <div ref="form" class="space-y-3 text-base" :data-power-sheet="kind">
+      <slot />
     </div>
+    <!-- Full width at the foot, 44 px each (their own min-h-11). -->
+    <template v-if="$slots.actions" #actions>
+      <slot name="actions" />
+    </template>
   </BottomSheet>
   <Dialog
     v-else
@@ -42,8 +39,12 @@
   </Dialog>
 </template>
 <script setup>
-import { BottomSheet, Dialog } from 'frappe-ui'
+import { onBeforeUnmount, ref, watch } from 'vue'
+import { Dialog } from 'frappe-ui'
+import { BottomSheet } from '@/components/ui'
+import { reducedMotion } from '@/components/ui/swipe'
 import { isMobile } from '@/composables/breakpoint'
+import { scrollWithin } from '@/utils/scrollWithin'
 
 defineProps({
   modelValue: { type: Boolean, default: false },
@@ -54,4 +55,50 @@ defineProps({
 })
 defineEmits(['update:modelValue'])
 const phone = isMobile
+
+// A form says how a press went at its end (a refusal, what is missing, «copied»),
+// and its buttons stay at the foot: in a long form that line would be out of
+// sight. What a press brings is shown; typing or ticking never moves the form.
+const MESSAGE = '[role="alert"], [role="status"]'
+const form = ref(null)
+let pressed = false
+let answers = null
+function messageOf({ target, addedNodes }) {
+  // A new text in a message already there, or a message that arrives.
+  const at =
+    target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement
+  const same = at?.closest(MESSAGE)
+  if (same) return same
+  return [...addedNodes]
+    .filter((node) => node.nodeType === Node.ELEMENT_NODE)
+    .map((node) =>
+      node.matches(MESSAGE) ? node : node.querySelector('[role="alert"]'),
+    )
+    .filter(Boolean)
+    .pop()
+}
+function showAnswer(changes) {
+  if (!pressed) return
+  const message = changes.map(messageOf).filter(Boolean).pop()
+  if (message?.isConnected)
+    scrollWithin(message, {
+      block: 'nearest',
+      behavior: reducedMotion() ? 'auto' : 'smooth',
+    })
+}
+watch(
+  form,
+  (el) => {
+    answers?.disconnect()
+    pressed = false
+    if (!el) return
+    const sheet = el.closest('[data-ui-sheet]')
+    sheet?.addEventListener('click', () => (pressed = true), true)
+    sheet?.addEventListener('input', () => (pressed = false), true)
+    answers = new MutationObserver(showAnswer)
+    answers.observe(el, { childList: true, characterData: true, subtree: true })
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => answers?.disconnect())
 </script>

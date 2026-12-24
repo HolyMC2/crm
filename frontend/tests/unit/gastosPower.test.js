@@ -29,6 +29,7 @@ vi.mock('vue-router', async () => {
       state.route.query = { ...query }
     }),
     back: vi.fn(),
+    beforeEach: vi.fn(),
   }
   const RouterLink = {
     props: ['to'],
