@@ -57,7 +57,7 @@
       </div>
       <template v-if="canCancel">
         <button
-          v-if="pictures.length < MAX_PICTURES"
+          v-if="pictures.length < most"
           type="button"
           class="press flex size-20 flex-col items-center justify-center gap-1 rounded-6 border border-dashed border-outline-gray-3 text-[0.75rem] font-semibold text-ink-gray-7 disabled:opacity-50"
           :disabled="uploadBusy > 0"
@@ -208,17 +208,17 @@ import { toast, FileUploadHandler } from 'frappe-ui'
 import {
   VIDEO_CHANNELS,
   addVideo,
-  carriesVideo,
   channelsWithVideo,
   dropVideo,
   isVideo,
+  mostPictures,
+  needsVideo,
 } from '@/composables/socialVideo'
 import { errorText } from '@/utils/errorText'
 
 const VideoCard = defineAsyncComponent(
   () => import('@/components/doco/social/composer/VideoCard.vue'),
 )
-const MAX_PICTURES = 10
 
 const props = defineProps({
   canCancel: { type: Boolean, default: false },
@@ -230,6 +230,7 @@ const channels = defineModel('channels', { type: Array, default: () => [] })
 
 const pictures = computed(() => media.value.filter((m) => !isVideo(m)))
 const clip = computed(() => media.value.find(isVideo) || null)
+const most = computed(() => mostPictures(channels.value, media.value))
 // The pictures first and the video last, the order music.py leaves with its Reel.
 const setPictures = (rows) =>
   (media.value = [...rows, ...media.value.filter(isVideo)])
@@ -239,8 +240,9 @@ const uploadBusy = ref(0) // uploads in flight
 async function onMediaPick(e) {
   const files = Array.from(e.target.files || [])
   e.target.value = '' // allow re-picking the same file
-  const room = MAX_PICTURES - pictures.value.length
-  if (files.length > room) toast.error(__('Máximo 10 fotos por publicación.'))
+  const room = most.value - pictures.value.length
+  if (files.length > room)
+    toast.error(__('Máximo {0} fotos por publicación.', [most.value]))
   for (const f of files.slice(0, Math.max(room, 0))) {
     if (!f.type.startsWith('image/')) {
       toast.error(__('Solo imágenes (JPG/PNG)') + ': ' + f.name)
@@ -289,7 +291,7 @@ async function check(file, wanted) {
   refused.value = null
   checking.value = true
   try {
-    const aimed = wanted.filter((c) => carriesVideo(c, media.value))
+    const aimed = wanted.filter((c) => needsVideo(c, media.value))
     const answer = await addVideo(file, { shop: props.shop, channels: aimed })
     if (!answer.name) return refuse(file, wanted, answer.networks)
     channels.value = wanted
@@ -313,7 +315,7 @@ async function check(file, wanted) {
 }
 
 function refuse(file, wanted, networks) {
-  const chosen = wanted.filter((c) => carriesVideo(c, media.value))
+  const chosen = wanted.filter((c) => needsVideo(c, media.value))
   refused.value = {
     file,
     wanted,
@@ -321,7 +323,7 @@ function refuse(file, wanted, networks) {
       channel,
       text: networks[channel],
     })),
-    others: VIDEO_CHANNELS.filter((c) => !networks[c]),
+    others: VIDEO_CHANNELS.filter((c) => networks[c] === ''),
   }
 }
 

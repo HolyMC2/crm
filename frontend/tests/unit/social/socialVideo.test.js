@@ -21,6 +21,8 @@ import {
   carriesVideo,
   channelsWithVideo,
   dropUnsaved,
+  mostPictures,
+  piecesOf,
   resumeVideo,
   retryVideo,
   sentPercent,
@@ -34,7 +36,7 @@ import { readVideoFacts } from '@/utils/videoFacts'
 
 const API = 'doco_marketing.api.social_media.'
 const PICTURE = { media_file: '/files/a.jpg', media_type: 'Image' }
-const OK = { 'FB Reel': '', 'IG Reel': '', 'IG Story': '' }
+const OK = { 'FB Reel': '', 'FB Story': '', 'IG Reel': '', 'IG Story': '' }
 const clip = (over) => ({
   media_file: '',
   media_type: 'Video',
@@ -183,6 +185,40 @@ describe('what each network does with the video', () => {
     expect(carriesVideo('IG Story', [PICTURE])).toBe(false)
   })
 
+  it('a story takes the chosen piece, then the video that fits, then the first photo', () => {
+    const long = { 'FB Story': '', 'IG Story': 'Dura 1:20' }
+    const second = { ...PICTURE, media_file: '/files/b.jpg' }
+    const told = (media, channel = 'IG Story', networks = OK) =>
+      piecesOf(channel, media, networks)[0]
+    const video = clip()
+    expect(told([PICTURE, video])).toBe(video)
+    expect(told([PICTURE, video], 'IG Story', long)).toBe(PICTURE)
+    expect(told([PICTURE, video], 'FB Story', long)).toBe(video)
+    const chosen = { ...second, to_story: 1 }
+    expect(told([PICTURE, chosen, video])).toBe(chosen)
+    const forced = clip({ to_story: 1 })
+    expect(told([PICTURE, forced], 'IG Story', long)).toBe(forced)
+    expect(told([])).toBeUndefined()
+  })
+
+  it('the carousel of Instagram takes the video when asked, and the photos each feed takes', () => {
+    const mixed = [PICTURE, clip({ in_carousel: 1 })]
+    expect(piecesOf('IG Feed', mixed)).toEqual(mixed)
+    expect(piecesOf('FB Feed', mixed)).toEqual([PICTURE])
+    expect(videoPlan(['IG Feed'], mixed, OK)[0].text).toBe(
+      'Lleva las fotos y el video',
+    )
+    expect(mostPictures(['IG Feed'], [PICTURE])).toBe(20)
+    expect(mostPictures(['IG Feed'], mixed)).toBe(19)
+    expect(mostPictures(['IG Feed', 'FB Feed'], mixed)).toBe(10)
+    expect(mostPictures([], [])).toBe(10)
+    const eleven = Array(11).fill(PICTURE)
+    expect(videoHold(eleven, ['IG Feed'])).toBe('')
+    expect(videoHold(eleven, ['IG Feed', 'FB Feed'])).toContain(
+      'FB Feed lleva hasta 10 fotos',
+    )
+  })
+
   it('holds the post until the video is ready and fits', () => {
     const hold = (channels = ['FB Reel'], manual) =>
       videoHold([clip()], channels, manual)
@@ -204,12 +240,13 @@ describe('what each network does with the video', () => {
   })
 
   it('travels with the post, and a post with only a video has its next step', () => {
-    const doc = { media: [{ ...clip({ cover_second: 2.5 }), idx: 1 }] }
+    const chosen = { cover_second: 2.5, to_story: 1, in_carousel: 1 }
+    const doc = { media: [{ ...clip(chosen), idx: 1 }] }
     const media = mapComposerMedia(doc)
     const form = { channels: [], captions: {}, media }
     expect(buildPayload(form, 'Draft').media[0]).toMatchObject({
       video: 'v1',
-      cover_second: 2.5,
+      ...chosen,
       seq: 0,
     })
     expect(nextStep({ name: 'SP-1', status: 'Draft', media }).key).toBe(

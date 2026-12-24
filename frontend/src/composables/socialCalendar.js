@@ -127,6 +127,16 @@ export function channelFamily(ch) {
   return CHANNEL_FAMILIES.find((f) => name.startsWith(f.key)) || null
 }
 
+/** «Reel de Instagram», «Historia de Facebook»: a channel in the worker's words. */
+export function channelName(ch) {
+  const network = channelFamily(ch)?.label
+  if (!network) return String(ch || '')
+  if (String(ch).endsWith('Reel')) return __('Reel de {0}', [network])
+  return String(ch).endsWith('Story')
+    ? __('Historia de {0}', [network])
+    : network
+}
+
 export const channelEmoji = (ch) => channelFamily(ch)?.emoji || '•'
 
 function chanName(c) {
@@ -215,6 +225,8 @@ export function mapComposerMedia(doc) {
     alt_text: m.alt_text || '',
     video: m.video || '',
     cover_second: m.cover_second || 0,
+    to_story: m.to_story ? 1 : 0,
+    in_carousel: m.in_carousel ? 1 : 0,
     channels: (m.channels || []).map((t) => ({
       social_channel: t.social_channel,
     })),
@@ -244,8 +256,12 @@ export function buildPayload(form, status) {
       alt_text: m.alt_text || '',
       video: m.video || undefined,
       cover_second: m.cover_second || 0,
+      to_story: m.to_story ? 1 : 0,
+      in_carousel: m.in_carousel ? 1 : 0,
       channels: m.channels || [],
     })),
+    // «Más opciones»: absent until somebody touches it, and the server keeps what it has.
+    options: form.options || undefined,
   }
 }
 
@@ -560,6 +576,7 @@ export function useSocialCalendar() {
       channelsRes.data || [
         'FB Feed',
         'FB Reel',
+        'FB Story',
         'IG Feed',
         'IG Reel',
         'IG Story',

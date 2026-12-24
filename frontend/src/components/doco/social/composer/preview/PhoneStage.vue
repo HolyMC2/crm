@@ -135,7 +135,7 @@ const BOXES = [
 ]
 
 const shaded = ref(false)
-const story = computed(() => props.channel === 'IG Story')
+const story = computed(() => props.channel.endsWith('Story'))
 const facebook = computed(() => props.channel.startsWith('FB'))
 const initial = computed(() => props.name.slice(0, 1).toUpperCase())
 </script>

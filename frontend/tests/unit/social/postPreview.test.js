@@ -59,9 +59,18 @@ describe('what goes out to each network', () => {
     expect(files('IG Feed', form)).toEqual(['/files/a.jpg', '/files/b.jpg'])
     expect(files('IG Reel', form)).toEqual(['/files/reel.mp4'])
     expect(files('FB Reel', form)).toEqual(['/files/reel.mp4'])
-    expect(files('IG Story', form)).toEqual(['/files/a.jpg'])
-    form.music_track_name = 'Batucada'
-    expect(files('IG Story', form)).toEqual(['/files/reel.mp4'])
+    for (const story of ['IG Story', 'FB Story']) {
+      expect(files(story, form)).toEqual(['/files/reel.mp4'])
+      expect(outgoing(story, form).text).toBe('')
+      const chosen = {
+        ...form,
+        media: [photo('a'), photo('b', { to_story: 1 }), clip()],
+      }
+      expect(files(story, chosen)).toEqual(['/files/b.jpg'])
+    }
+    form.media.at(-1).in_carousel = 1
+    expect(files('IG Feed', form)).toHaveLength(3)
+    expect(files('FB Feed', form)).toHaveLength(2)
   })
 
   it('leaves out a picture meant for another network', () => {
@@ -237,13 +246,13 @@ describe('PostPreview', () => {
 
   it('offers one picture per chosen network, and the profile when Instagram gets one', async () => {
     const form = await open({ channels: ['IG Story', 'FB Feed'] })
-    expect(chips()).toEqual(['Facebook', 'Historia'])
+    expect(chips()).toEqual(['Facebook', 'Historia de Instagram'])
     form.channels.push('IG Reel')
     await nextTick()
     expect(chips()).toEqual([
       'Facebook',
       'Reel de Instagram',
-      'Historia',
+      'Historia de Instagram',
       'Perfil',
     ])
     form.channels = []

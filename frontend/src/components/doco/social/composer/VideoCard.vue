@@ -206,8 +206,9 @@ const source = computed(
     ) || '',
 )
 const length = computed(() => video.value?.seconds || seen.value)
+// A cover has to be inside the video: at its very end there is no frame.
 const lastFrame = computed(() =>
-  Math.max(0, Math.floor(length.value * 10) / 10),
+  Math.max(0, Math.ceil(length.value * 10 - 1) / 10),
 )
 const cover = computed(() =>
   Math.min(props.row.cover_second || 0, lastFrame.value),

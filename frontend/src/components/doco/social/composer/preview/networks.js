@@ -1,15 +1,19 @@
 // What each network does with a post: the picture or video it takes, how it frames it, where
 // it cuts the text, and what the Instagram profile keeps of it. Pure: the previews only draw
-// what these answer. Which media and which text go out repeats doco_marketing's publishers
-// (services/social/publishers/facebook.py and instagram.py).
+// what these answer. Which pieces go out is socialVideo.js's `piecesOf`; the text repeats
+// doco_marketing's publishers (services/social/publishers/facebook.py and instagram.py).
+import { STORIES, isVideo, piecesOf } from '@/composables/socialVideo'
+
+export { isVideo }
 
 /** The networks with a preview, in the order they are offered. */
 export const NETWORKS = [
   { channel: 'FB Feed', label: () => __('Facebook') },
   { channel: 'IG Feed', label: () => __('Instagram') },
   { channel: 'IG Reel', label: () => __('Reel de Instagram') },
-  { channel: 'IG Story', label: () => __('Historia') },
+  { channel: 'IG Story', label: () => __('Historia de Instagram') },
   { channel: 'FB Reel', label: () => __('Reel de Facebook') },
+  { channel: 'FB Story', label: () => __('Historia de Facebook') },
 ]
 /** What Instagram puts on the profile: a story never goes there. */
 export const PROFILE_CHANNELS = ['IG Feed', 'IG Reel']
@@ -38,27 +42,15 @@ const MAX_HASHTAGS = 30
 
 /** A reel and a story fill a phone. */
 export const FULL_SCREEN = 9 / 16
-export const isVideo = (m) => m?.media_type === 'Video'
-
-function reaches(m, channel) {
-  const only = (m.channels || []).map((t) => t.social_channel)
-  return !only.length || only.includes(channel)
-}
 
 /** What the publisher sends to `channel`: { text, media }. A network with no text of its own sends the title. */
 export function outgoing(channel, form) {
-  const rows = (form.media || []).filter((m) => reaches(m, channel))
-  const videos = rows.filter(isVideo)
-  if (channel === 'IG Story') {
-    // Instagram takes no text on a story, and a post with a song tells it with the video.
-    const first = (form.music_track_name && videos[0]) || rows[0]
-    return { text: '', media: first ? [first] : [] }
-  }
   return {
-    text: (form.captions?.[channel] || form.title || '').trim(),
-    media: channel.endsWith('Reel')
-      ? videos.slice(0, 1)
-      : rows.filter((m) => !isVideo(m)).slice(0, 10),
+    // No network takes a text on a story.
+    text: STORIES.includes(channel)
+      ? ''
+      : (form.captions?.[channel] || form.title || '').trim(),
+    media: piecesOf(channel, form.media),
   }
 }
 

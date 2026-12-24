@@ -9,8 +9,8 @@
   fields (page tokens) round-trip safely — Frappe only touches __Auth when a new
   truthy value is typed.
 
-  Before them, the choice that belongs to each branch and not to the site: what to do
-  with a post whose products ran out (SocialStockHold).
+  Before them, the choices that belong to each branch and not to the site: what to do with
+  a post whose products ran out (SocialStockHold) and the place its posts show (SocialPlaces).
 -->
 <template>
   <SettingsPage
@@ -18,10 +18,14 @@
     :title="__('Social (redes)')"
     class="p-8"
   >
-    <template #before><SocialStockHold class="mb-6" /></template>
+    <template #before>
+      <SocialStockHold class="mb-6" />
+      <SocialPlaces class="mb-6" />
+    </template>
   </SettingsPage>
 </template>
 <script setup>
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
+import SocialPlaces from '@/components/Settings/SocialPlaces.vue'
 import SocialStockHold from '@/components/Settings/SocialStockHold.vue'
 </script>

@@ -50,6 +50,9 @@ vi.mock('@/components/doco/social/composer/TallerPhotosPanel.vue', () =>
 vi.mock('@/components/doco/social/composer/MusicPanel.vue', () => ({
   default: { name: 'MusicPanel', render: () => 'MusicPanel' },
 }))
+vi.mock('@/components/doco/social/composer/NetworkOptions.vue', () =>
+  panel('NetworkOptions'),
+)
 vi.mock('@/components/doco/social/composer/ManualPublishPanel.vue', () =>
   panel('ManualPublishPanel'),
 )
@@ -134,7 +137,6 @@ describe('SocialComposer on a post that is live', () => {
     expect(host.textContent).toContain(
       'Publicación traída de TikTok — solo lectura.',
     )
-    expect(host.textContent).not.toContain('Despublica desde la cola')
     expect(host.textContent).not.toContain('Ver en Facebook')
   })
 
@@ -151,7 +153,9 @@ describe('SocialComposer on a post that is live', () => {
     expect(link.textContent).toContain('🟦')
     expect(link.textContent).toContain('Ver en Facebook')
     expect(host.querySelector('[data-testid="post-preview"]')).not.toBe(null)
-    expect(host.textContent).toContain('Despublica desde la cola')
+    expect(host.textContent).toContain(
+      'Publicación en vivo o cancelada — solo lectura.',
+    )
   })
 })
 

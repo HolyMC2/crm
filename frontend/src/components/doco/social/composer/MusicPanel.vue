@@ -451,7 +451,7 @@ async function makeReel() {
       seconds: song.value ? length.value : undefined,
     })
     toast.success(
-      song.value && r?.channels?.includes('IG Story')
+      song.value && r?.channels?.some((c) => c.endsWith('Story'))
         ? __('Listo: el reel y la historia llevan la canción')
         : __('Reel listo'),
     )

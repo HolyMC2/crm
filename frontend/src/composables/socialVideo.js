@@ -19,16 +19,62 @@ export const videos = reactive({})
 const files = new Map()
 const running = new Map()
 
-export const VIDEO_CHANNELS = ['FB Reel', 'IG Reel', 'IG Story']
+export const STORIES = ['FB Story', 'IG Story']
+const REELS = ['FB Reel', 'IG Reel']
+export const VIDEO_CHANNELS = ['FB Reel', 'FB Story', 'IG Reel', 'IG Story']
 const REEL_FOR = { 'FB Feed': 'FB Reel', 'IG Feed': 'IG Reel' }
 export const FEED_OF = { 'FB Reel': 'FB Feed', 'IG Reel': 'IG Feed' }
+// Pieces in one post; the server's limit (doco_marketing services/social/pieces.py).
+const MOST = { 'FB Feed': 10, 'IG Feed': 20 }
 
 export const isVideo = (row) => row?.media_type === 'Video'
 const hasPictures = (media) => (media || []).some((m) => !isVideo(m))
-/** Whether this channel publishes the video. The Story takes the post's first row, and the pictures come first. */
-export const carriesVideo = (channel, media) =>
-  VIDEO_CHANNELS.includes(channel) &&
-  !(channel === 'IG Story' && hasPictures(media))
+
+function aimedAt(channel, media) {
+  return (media || []).filter((m) => {
+    const only = (m.channels || []).map((t) => t.social_channel)
+    return !only.length || only.includes(channel)
+  })
+}
+
+/** Why each network does not take the post's own video: {channel: reason}. */
+const refusals = (media) =>
+  videos[(media || []).find(isVideo)?.video]?.networks || {}
+
+/** What `channel` publishes of the post, in order: the rule of the server's pieces.py. */
+export function piecesOf(channel, media, networks = refusals(media)) {
+  const rows = aimedAt(channel, media)
+  const video = rows.find(isVideo)
+  const pictures = rows.filter((m) => !isVideo(m))
+  if (REELS.includes(channel)) return video ? [video] : []
+  if (STORIES.includes(channel)) {
+    const chosen = rows.find((m) => m.to_story)
+    const takesIt = video && (!pictures.length || !networks[channel])
+    const piece = chosen || (takesIt ? video : pictures[0])
+    return piece ? [piece] : []
+  }
+  if (channel === 'IG Feed' && pictures.length)
+    return rows.filter((m) => !isVideo(m) || m.in_carousel)
+  return pictures
+}
+
+/** Whether this channel publishes the video. */
+export const carriesVideo = (channel, media, networks) =>
+  piecesOf(channel, media, networks).some(isVideo)
+
+/** Whether a video this channel refuses is of no use there: a story with a photo goes out with it. */
+export const needsVideo = (channel, media) =>
+  REELS.includes(channel) || (STORIES.includes(channel) && !hasPictures(media))
+
+/** How many photos the chosen feeds take, the video of a carousel counted. */
+export function mostPictures(channels, media) {
+  const feeds = channels.filter((c) => MOST[c])
+  if (!feeds.length) return MOST['FB Feed']
+  const room = feeds.map(
+    (c) => MOST[c] - (carriesVideo(c, media) && c === 'IG Feed' ? 1 : 0),
+  )
+  return Math.min(...room)
+}
 
 /** The channels once a video joins the post: a feed keeps its pictures and gets its Reel beside it; with no picture the Reel takes its place. */
 export function channelsWithVideo(channels, media) {
@@ -43,25 +89,39 @@ export function channelsWithVideo(channels, media) {
 
 /** What each chosen channel publishes of a post with a video: [{ channel, ok, text }]. */
 export function videoPlan(channels, media, networks = {}) {
-  const pictures = hasPictures(media)
   return channels.map((channel) => {
-    if (carriesVideo(channel, media)) {
+    const pieces = piecesOf(channel, media, networks)
+    if (pieces.some(isVideo)) {
       const why = networks[channel]
-      return { channel, ok: !why, text: why || __('Lleva el video') }
+      const both = pieces.length > 1
+      return {
+        channel,
+        ok: !why,
+        text:
+          why ||
+          (both ? __('Lleva las fotos y el video') : __('Lleva el video')),
+      }
     }
-    if (channel === 'IG Story')
+    if (STORIES.includes(channel))
       return { channel, ok: true, text: __('Lleva la foto') }
-    if (pictures) return { channel, ok: true, text: __('Lleva las fotos') }
+    if (pieces.length) return { channel, ok: true, text: __('Lleva las fotos') }
     return channel === 'IG Feed'
       ? { channel, ok: false, text: __('Necesita una foto') }
       : { channel, ok: true, text: __('Sale solo el texto') }
   })
 }
 
-/** Why the post cannot be programmed or published yet because of its video, or ''. */
+/** Why the post cannot be programmed or published yet because of its pictures or its video, or ''. */
 export function videoHold(media, channels, manual = false) {
+  if (manual) return ''
+  const full = channels.find((c) => piecesOf(c, media).length > MOST[c])
+  if (full)
+    return __('{0} lleva hasta {1} fotos: quita fotos o quita {0}.', [
+      full,
+      MOST[full],
+    ])
   const row = (media || []).find((m) => isVideo(m) && m.video)
-  if (!row || manual) return ''
+  if (!row) return ''
   const video = videos[row.video]
   const state = video?.state || (row.media_file ? 'Ready' : 'Queued')
   if (state === 'Failed')

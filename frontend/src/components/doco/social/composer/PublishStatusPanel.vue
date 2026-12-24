@@ -124,7 +124,7 @@
         class="flex items-center gap-2 rounded-5 bg-surface-green-2 px-2.5 py-1.5 text-[0.75rem] font-semibold text-ink-green-8 hover:brightness-95"
       >
         <span>{{ channelEmoji(c.channel) }}</span>
-        <span>{{ __('Publicado') }} · {{ nameOf(c.channel) }}</span>
+        <span>{{ __('Publicado') }} · {{ channelName(c.channel) }}</span>
         <span class="ml-auto underline">{{ chLabel(c.channel) }} ↗</span>
       </a>
       <div
@@ -132,7 +132,9 @@
         class="flex items-center gap-2 rounded-5 bg-surface-blue-2 px-2.5 py-1.5 text-[0.75rem] font-semibold text-ink-blue-9"
       >
         <span>{{ channelEmoji(c.channel) }}</span>
-        <span>{{ __('Programado en Meta') }} · {{ nameOf(c.channel) }}</span>
+        <span
+          >{{ __('Programado en Meta') }} · {{ channelName(c.channel) }}</span
+        >
         <span class="ml-auto text-[0.6875rem] font-normal text-ink-gray-6">{{
           __('el enlace aparece al publicarse')
         }}</span>
@@ -147,7 +149,7 @@
           class="lucide-loader-circle size-4 flex-none animate-spin motion-reduce:animate-none"
           aria-hidden="true"
         />
-        {{ __('{0}: enviando…', [nameOf(c.channel)]) }}
+        {{ __('{0}: enviando…', [channelName(c.channel)]) }}
       </p>
       <div
         v-else
@@ -169,8 +171,8 @@
               {{ channelEmoji(c.channel) }}
               {{
                 c.state === 'waiting'
-                  ? __('{0}: espera su turno', [nameOf(c.channel)])
-                  : __('{0}: no salió', [nameOf(c.channel)])
+                  ? __('{0}: espera su turno', [channelName(c.channel)])
+                  : __('{0}: no salió', [channelName(c.channel)])
               }}
             </p>
             <p v-if="c.why" class="text-ink-gray-8">
@@ -187,7 +189,7 @@
               v-model="texts[c.channel]"
               rows="3"
               class="max-h-36 w-full rounded-6 bg-surface-base px-3 py-2 text-[0.875rem] text-ink-gray-9"
-              :aria-label="__('Texto para {0}', [nameOf(c.channel)])"
+              :aria-label="__('Texto para {0}', [channelName(c.channel)])"
               :data-testid="`text-${c.channel}`"
             />
             <p
@@ -216,7 +218,7 @@
               class="min-h-11"
               :label="__('Reintentar')"
               :disabled="c.fix_text && !fits(c)"
-              :aria-label="__('Reintentar en {0}', [nameOf(c.channel)])"
+              :aria-label="__('Reintentar en {0}', [channelName(c.channel)])"
               :data-testid="`retry-${c.channel}`"
               @click="retry(c)"
             />
@@ -246,7 +248,11 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { call, toast } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import Button from '@/components/ui/Button.vue'
-import { chLabel, channelEmoji } from '@/composables/socialCalendar'
+import {
+  chLabel,
+  channelEmoji,
+  channelName,
+} from '@/composables/socialCalendar'
 import { activeSettingsPage, showSettings } from '@/composables/settings'
 import { errorText } from '@/utils/errorText'
 import { formatNumber } from '@/utils/tenantFormat'
@@ -258,14 +264,6 @@ const props = defineProps({
 const emit = defineEmits(['settled', 'replaced', 'leave'])
 
 const API = 'doco_marketing.api.social_retry.'
-const NAMES = {
-  'FB Feed': 'Facebook',
-  'FB Reel': __('Reel de Facebook'),
-  'IG Feed': 'Instagram',
-  'IG Reel': __('Reel de Instagram'),
-  'IG Story': __('Historia de Instagram'),
-}
-const nameOf = (channel) => NAMES[channel] || channel
 // Instagram's own limit; Facebook has none a shop would reach.
 const limitOf = (channel) => (channel.startsWith('IG') ? 2200 : 0)
 const fits = (c) => {

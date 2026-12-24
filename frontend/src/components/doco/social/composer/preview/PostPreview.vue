@@ -49,7 +49,7 @@
         :name="name"
         :text="text"
         :row="
-          post.media[0] || { media_type: view === 'IG Story' ? '' : 'Video' }
+          post.media[0] || { media_type: view.endsWith('Story') ? '' : 'Video' }
         "
         :song="form.music_track_name || ''"
       />

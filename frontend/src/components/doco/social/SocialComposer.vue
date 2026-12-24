@@ -415,6 +415,11 @@
           :permalink="primaryPermalink"
         />
       </div>
+      <NetworkOptions
+        v-model="form"
+        :editable="canCancel"
+        @changed="refreshPost"
+      />
       <div
         v-if="form.name && !canCancel"
         class="border-t border-outline-gray-1 px-4 pt-2 text-[0.6875rem] text-ink-gray-5"
@@ -422,9 +427,7 @@
         {{
           fromTikTok
             ? __('Publicación traída de TikTok — solo lectura.')
-            : __(
-                'Publicación en vivo o cancelada — solo lectura. Despublica desde la cola si hace falta.',
-              )
+            : __('Publicación en vivo o cancelada — solo lectura.')
         }}
       </div>
       <!-- evergreen / reuse — the only UI path into the rotation pool for an existing post; both calls are manager+branch-gated server-side -->
@@ -580,6 +583,7 @@ import MediaEditor from '@/components/doco/social/composer/MediaEditor.vue'
 import ReviewPanel from '@/components/doco/social/composer/ReviewPanel.vue'
 import TallerPhotosPanel from '@/components/doco/social/composer/TallerPhotosPanel.vue'
 import MusicPanel from '@/components/doco/social/composer/MusicPanel.vue'
+import NetworkOptions from '@/components/doco/social/composer/NetworkOptions.vue'
 import ManualPublishPanel from '@/components/doco/social/composer/ManualPublishPanel.vue'
 import PublishStatusPanel from '@/components/doco/social/composer/PublishStatusPanel.vue'
 import TikTokPanel from '@/components/doco/social/composer/TikTokPanel.vue'

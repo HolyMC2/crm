@@ -19,6 +19,16 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **The document viewer** in «Documentos de venta» changes format too.
 - **The choice stays** per person and kind of document on the device; a format that is gone falls back to the shop's own. With a server that names no format, nothing is offered and it sends as before.
 - **Tests:** `composer.test.js`, `cotizacionAlToque.test.js`. Settings: none, the formats are the shop's (Ajustes › Formatos de impresión). Migration: none. Rollback: revert.
+## 2026-12-24 — «Más opciones» of a post, and deleting it from the networks (lane instagram-completo, with doco_marketing; not deployed)
+
+- **Why:** the composer offered the same few things for every network, and a post that was out could not be taken back from here; the note at its foot sent people to a queue that does not exist.
+- **«Más opciones»** is one row over the composer's buttons, with what the post already carries. Its sheet shows only what the chosen networks take: which photo or video goes to the story, the video in Instagram's carousel, the branch's place, up to three collaborators, and a poll or a question.
+- **The place of a branch** is chosen there or in Ajustes › Social (redes), once, for every post of the branch.
+- **«Borrar de las redes»** lists the networks that have the post. Each says what it answered: a post that a network did not delete stays published, with what is missing.
+- **What went out without something** says it on the post («Salió sin colaboradores…»).
+- **«FB Story»** is a network like the others, and Instagram's carousel takes up to 20 photos.
+- **The story** publishes the video when there is one and it fits, and the card of the video says so. The previews follow the same rule, show the video inside the carousel and have Facebook's story. The cover can no longer be set past the last frame, which Meta refuses.
+- **Tests:** `networkOptions.test.js` (new), `socialVideo.test.js`. Settings: the place, empty at first. Migration: in doco_marketing. Rollback: revert.
 ## 2026-12-24 — A chat looks and works like WhatsApp, on the phone and on the desk (lane chat-como-whatsapp; not deployed)
 
 - **Why:** the owner compared the Bandeja with WhatsApp side by side. The messages worked; the screen spent its room on bars, grey boxes and tiny icons.
