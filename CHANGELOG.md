@@ -14,6 +14,16 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** `lead_sync_source/facebook.py` asks v27.0, the newest. Its only change to lead ads is an optional field for verifying the phone.
 - **Tests:** `TestFacebookLeadUrls` in `test_integrations.py` (the address of the four calls), and in `scripts/ci/test_ci.py` a check that goes red when the version has under 90 days left. Meta has not dated the end of v27.0: the check counts a year from its release.
 - **Settings and migration:** none. **Rollback:** revert.
+## 2026-12-24 — Redes on a phone: move a post, find the drafts with no date, duplicate to other branches (lane redes-telefono, with doco_marketing; not deployed)
+
+- **Why:** dragging needs a mouse, so a phone could not move a post; drafts with no date did not show there; and repeating a post in another branch meant writing it again.
+- **«⋯» on every post** opens one sheet. «Mover a…» offers the best hours of its branch, Hoy, Mañana, En una semana or any day and hour. A draft with no date opens on the best hour, so it is one tap more. A blocked day or an hour gone by says so beside the button.
+- **«Duplicar»** makes a draft with no date in the same branch, in the ones picked or in all of them, among those the person works in.
+- **«Sin fecha»** leads the list, on the phone and on a desktop.
+- **Keyboard:** on the month and the week, Shift and the arrows carry the focused post and letting go drops it (Esc leaves it); «m» opens the sheet. Alt+H lists both.
+- **After a move** the notice says where the post went, with «Deshacer», and the calendar is not read again. A drop on today at an hour already gone takes the next half hour; it was refused before.
+- **With several branches on screen** each post in the list names its own.
+- **Tests:** `calendarPlan.test.js` (new), `socialCalendar.composable.test.js`, `socialCalendar.pure.test.js`. Settings: none. Migration: none. Rollback: revert.
 ## 2026-12-24 — Muelle's text follows the size each person chose in their phone (lane letra-del-telefono, with taller, scanner_kit, mercado and muelle; not deployed)
 
 - **Why:** the owner set the phone's text to 130 % and Muelle did not change (F-210). The sizes were ready since the entry before.

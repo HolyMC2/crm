@@ -24,6 +24,11 @@ import {
   pillarChip,
   statusDot,
   channelBadges,
+  moveBlock,
+  moveWords,
+  slotOn,
+  stepDay,
+  whenWords,
 } from '@/composables/socialCalendar'
 
 describe('chip', () => {
@@ -177,5 +182,45 @@ describe('blankForm', () => {
     expect(f.media).toEqual([])
     // each call is a fresh object (no shared reference between forms)
     expect(blankForm().channels).not.toBe(f.channels)
+  })
+})
+
+describe('a post on another day', () => {
+  const NOW = new Date(2026, 11, 24, 15, 10)
+
+  it('keeps its hour, and an hour already gone today becomes the next half hour', () => {
+    expect(slotOn('2026-12-26', '09:30', NOW)).toBe('2026-12-26 09:30:00')
+    expect(slotOn('2026-12-26', '', NOW)).toBe('2026-12-26 10:00:00')
+    expect(slotOn('2026-12-24', '19:00', NOW)).toBe('2026-12-24 19:00:00')
+    expect(slotOn('2026-12-24', '10:00', NOW)).toBe('2026-12-24 16:00:00')
+    expect(slotOn('2026-12-24', '', new Date(2026, 11, 24, 23, 40))).toBe('')
+  })
+
+  it('says the day the way a person does', () => {
+    expect(whenWords('2026-12-24 16:00:00', NOW)).toBe('hoy, 16:00')
+    expect(moveWords('2026-12-25 10:00:00', NOW)).toBe('Mover a mañana, 10:00')
+    expect(moveWords('2026-12-26 19:00:00', NOW)).toMatch(
+      /^Mover al sáb 26( de)? dic, 19:00$/,
+    )
+  })
+
+  it('keeps the date of a post already out or handed to Meta', () => {
+    const on = (status) => [{ channel: 'FB Feed', status }]
+    expect(moveBlock({ status: 'Published' })).not.toBe('')
+    expect(
+      moveBlock({ status: 'Scheduled', channels: on('Scheduled') }),
+    ).toContain('Meta')
+    expect(moveBlock({ status: 'Scheduled', channels: on('Pending') })).toBe('')
+    expect(moveBlock({ status: 'Failed', channels: on('Failed') })).toBe('')
+  })
+
+  it('steps over the days that take no post and stops at the edge', () => {
+    const keys = ['d1', 'd2', 'd3', 'd4', 'd5']
+    const takes = (key) => !['d1', 'd3'].includes(key)
+    expect(stepDay(keys, 'd2', 1, takes)).toBe('d4')
+    expect(stepDay(keys, 'd4', -1, takes)).toBe('d2')
+    expect(stepDay(keys, 'd2', -1, takes)).toBeNull()
+    expect(stepDay(keys, 'd5', 1, takes)).toBeNull()
+    expect(stepDay(keys, '', 1, takes)).toBe('d2')
   })
 })

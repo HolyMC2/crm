@@ -299,8 +299,10 @@
       :cal-view="effectiveView"
       :season-by-day="seasonByDay"
       :today-key="todayKey"
+      :shop-label="!shop && shopOptions.length > 1 ? shopLabel : null"
       @open-new="openNewPost"
       @open-edit="openEditPost"
+      @plan="planPost"
       @reschedule="onReschedule"
     />
     <MetricsPanel v-else :dash="dash" :lb="lb" :lb-totals="lbTotals" />
@@ -621,6 +623,16 @@
       @open-post="(name) => openEditPost({ name })"
     />
 
+    <PostPlanSheet
+      v-if="planned"
+      v-model:open="showPlan"
+      :post="planned"
+      :shop-options="shopOptions"
+      :duplicate="duplicatePost"
+      @move="({ post, when }) => movePost(post, when)"
+      @duplicated="onDuplicated"
+    />
+
     <!-- composer modal (create/edit) -->
     <SocialComposer
       ref="composerRef"
@@ -760,6 +772,7 @@ import {
   toast,
 } from 'frappe-ui'
 import { isMobile } from '@/composables/breakpoint'
+import { registerPageShortcuts } from '@/composables/shellKeyboard'
 import {
   useSocialCalendar,
   KIND_EMOJI,
@@ -792,6 +805,8 @@ const {
   agendaDays,
   visibleDrafts,
   reschedulePost,
+  movePost,
+  duplicatePost,
   paintPost,
   seasonByDay,
   filterKinds,
@@ -804,6 +819,7 @@ const {
   channels,
   isManager,
   shopOptions,
+  shopLabel,
   shop,
   onShopChange,
 } = sc
@@ -867,6 +883,39 @@ function openEditPost(p) {
 function onReschedule({ post, dayKey }) {
   reschedulePost(post, dayKey)
 }
+
+// «Mover a…» and «Duplicar» of one post; the sheet loads on its first open.
+const PostPlanSheet = defineAsyncComponent(
+  () => import('@/components/doco/social/PostPlanSheet.vue'),
+)
+const planned = ref(null)
+const showPlan = ref(false)
+function planPost(post) {
+  planned.value = post
+  showPlan.value = true
+}
+function onDuplicated(made) {
+  if (made.length > 1) {
+    toast.success(__('{0} borradores creados, sin fecha', [made.length]))
+    return
+  }
+  const [draft] = made
+  const several = shopOptions.value.length > 1
+  toast.success(
+    several
+      ? __('Borrador creado en {0}, sin fecha', [shopLabel(draft.shop)])
+      : __('Borrador creado, sin fecha'),
+    { action: { label: __('Abrir'), onClick: () => openEditPost(draft) } },
+  )
+}
+registerPageShortcuts(null, [
+  { id: 'social.plan', keys: ['m'], description: __('Mover o duplicar') },
+  {
+    id: 'social.carry',
+    keys: ['shift+←', 'shift+→', 'shift+↑', 'shift+↓'],
+    description: __('Llevar la publicación a otro día'),
+  },
+])
 
 const bulkBusy = ref(false)
 async function bulkDraft() {

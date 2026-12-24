@@ -3,79 +3,97 @@
   · agenda LIST (calView 'list' or mobile) — days with posts,
   · WEEK row (7 cells) or MONTH grid (42 cells) — same markup, `days` length differs.
   Tiles are colored by PILLAR (post_kind); each channel shows a status-colored dot;
-  evergreen posts get ♻, recycled get ↺; season ribbons band the grid cells. Drag state
-  is self-contained and past days are not droppable. Emits open-new(day) / open-edit(post)
-  and reschedule({ post, dayKey }) up to the page; the page owns the resources + filters.
+  evergreen posts get ♻, recycled get ↺; season ribbons band the grid cells. A post is
+  carried to another day by dragging it or with Shift held and the arrows (letting Shift
+  go drops it, Esc leaves it), and past or blocked days take none; «⋯» or «m» opens
+  «Mover o duplicar» anywhere, a phone included. The list starts with the drafts that
+  have no date. Emits open-new(day), open-edit(post), plan(post) and
+  reschedule({ post, dayKey }) up to the page; the page owns the resources + filters.
 -->
 <template>
   <!-- agenda / list (also the mobile default): the 7-col grid is unreadable at 390px -->
-  <div v-if="isList" class="p-3">
+  <div v-if="isList" class="p-3" @keydown="onKeydown">
+    <section
+      v-if="drafts.length"
+      class="mb-3"
+      :aria-label="__('Sin fecha')"
+      data-testid="undated"
+    >
+      <div class="mb-1 flex items-baseline gap-1.5 px-1 text-sm">
+        <span class="font-semibold text-ink-gray-9">{{ __('Sin fecha') }}</span>
+        <span class="tabular-nums text-ink-gray-6">{{ drafts.length }}</span>
+      </div>
+      <div class="flex flex-col gap-1">
+        <CalendarPost
+          v-for="p in shownDrafts"
+          :key="p.name"
+          :post="p"
+          shape="row"
+          :branch="branchOf(p)"
+          @open="emit('open-edit', p)"
+          @plan="emit('plan', p)"
+        />
+        <button
+          v-if="drafts.length > shownDrafts.length"
+          type="button"
+          class="press min-h-11 self-start rounded-full px-3 text-sm font-medium text-ink-gray-7"
+          @click="allDrafts = true"
+        >
+          {{ __('+{0} more', [drafts.length - shownDrafts.length]) }}
+        </button>
+      </div>
+    </section>
     <div
       v-if="!agendaDays.length"
-      class="py-10 text-center text-[0.75rem] text-ink-gray-4"
+      class="py-10 text-center text-sm text-ink-gray-6"
     >
-      {{ __('Sin publicaciones — toca + para crear una') }}
+      {{ __('Sin publicaciones este mes') }}
     </div>
     <div
       v-for="day in agendaDays"
       :key="day.key"
       class="mb-2 rounded-6 border border-outline-gray-2 bg-surface-base p-2"
     >
-      <div class="mb-1 flex items-center justify-between">
+      <div class="flex items-center justify-between">
         <span
-          class="text-[0.71875rem] font-bold"
-          :class="day.isToday ? 'text-ink-green-7' : 'text-ink-gray-6'"
+          class="text-sm font-semibold"
+          :class="day.isToday ? 'text-ink-green-7' : 'text-ink-gray-7'"
         >
           {{ day.label }}<span v-if="day.isToday"> · {{ __('hoy') }}</span>
         </span>
         <button
-          class="press px-1 text-[0.8125rem] text-ink-gray-5"
+          type="button"
+          class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
           :aria-label="__('Nueva publicación este día')"
+          :title="__('Nueva publicación este día')"
           @click="emit('open-new', day)"
         >
-          +
+          <span class="lucide-plus size-5" aria-hidden="true" />
         </button>
       </div>
-      <button
-        v-for="p in postsByDay[day.key] || []"
-        :key="p.name"
-        class="press mb-0.5 block w-full truncate rounded-4 px-2 py-1 text-left text-[0.71875rem] font-medium"
-        :class="[
-          pillarChip(p.post_kind),
-          p.status === 'Cancelado' ? 'line-through opacity-60' : '',
-        ]"
-        @click="emit('open-edit', p)"
-      >
-        <span class="mr-0.5 inline-flex items-center gap-px align-middle">
-          <span v-if="p.evergreen" :title="__('Evergreen (rotable)')">♻</span>
-          <span
-            v-if="p.recycled_from"
-            class="opacity-60"
-            :title="__('Reciclado')"
-            >↺</span
-          >
-          <span
-            v-for="cb in channelBadges(p.channels)"
-            :key="cb.channel"
-            class="inline-flex items-center"
-            :title="cb.channel + ' · ' + cb.status"
-          >
-            <span>{{ cb.emoji }}</span>
-            <span
-              class="ml-px inline-block size-1.5 shrink-0 rounded-full"
-              :class="cb.dot"
-            />
-          </span> </span
-        ><span
-          v-if="hm(p)"
-          class="mr-1 tabular-nums text-[0.6875rem] opacity-75"
-          >{{ hm(p) }}</span
-        >{{ p.title || p.name }}
-      </button>
+      <div class="flex flex-col gap-1">
+        <CalendarPost
+          v-for="p in postsByDay[day.key] || []"
+          :key="p.name"
+          :post="p"
+          shape="row"
+          :branch="branchOf(p)"
+          @open="emit('open-edit', p)"
+          @plan="emit('plan', p)"
+        />
+      </div>
     </div>
   </div>
 
-  <div v-else class="p-4">
+  <div
+    v-else
+    ref="grid"
+    class="p-4"
+    @keydown="onKeydown"
+    @keyup="onKeyup"
+    @focusout="byKeys && putBack()"
+  >
+    <p class="sr-only" role="status">{{ said }}</p>
     <!-- weekday header -->
     <div
       class="grid grid-cols-7 gap-1 text-center text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-4"
@@ -133,53 +151,17 @@
           >{{ day.n }}
         </div>
         <div class="flex flex-col gap-0.5">
-          <button
+          <CalendarPost
             v-for="p in cellPosts(day)"
             :key="p.name"
-            draggable="true"
-            class="truncate rounded-4 px-1 py-0.5 text-left text-[0.65625rem] font-medium"
-            :class="[
-              pillarChip(p.post_kind),
-              p.status === 'Cancelado' ? 'line-through opacity-60' : '',
-            ]"
-            :title="
-              p.title +
-              ' · ' +
-              p.status +
-              ' · ' +
-              __('arrastra para reprogramar')
-            "
-            @click.stop="emit('open-edit', p)"
-            @dragstart="dragged = p"
-            @dragend="dragged = null"
-          >
-            <span class="mr-0.5 inline-flex items-center gap-px align-middle">
-              <span v-if="p.evergreen" :title="__('Evergreen (rotable)')"
-                >♻</span
-              >
-              <span
-                v-if="p.recycled_from"
-                class="opacity-60"
-                :title="__('Reciclado')"
-                >↺</span
-              >
-              <span
-                v-for="cb in channelBadges(p.channels)"
-                :key="cb.channel"
-                class="inline-flex items-center"
-                :title="cb.channel + ' · ' + cb.status"
-              >
-                <span>{{ cb.emoji }}</span>
-                <span
-                  class="ml-px inline-block size-1.5 shrink-0 rounded-full"
-                  :class="cb.dot"
-                />
-              </span> </span
-            ><span v-if="hm(p)" class="mr-0.5 tabular-nums opacity-70">{{
-              hm(p)
-            }}</span
-            >{{ p.title || p.name }}
-          </button>
+            :post="p"
+            :branch="branchOf(p)"
+            draggable
+            @open="emit('open-edit', p)"
+            @plan="emit('plan', p)"
+            @lift="dragged = p"
+            @drop="dragged = null"
+          />
           <button
             v-if="hiddenCount(day)"
             class="rounded-4 px-1 py-0.5 text-left text-[0.625rem] font-semibold text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8"
@@ -226,59 +208,35 @@
         {{ __('Borradores sin programar') }}
       </div>
       <div class="flex flex-wrap gap-1.5">
-        <button
+        <CalendarPost
           v-for="p in drafts"
           :key="p.name"
-          draggable="true"
-          class="rounded-5 px-2 py-1 text-[0.71875rem] font-medium"
-          :class="[
-            pillarChip(p.post_kind),
-            p.status === 'Cancelado' ? 'line-through opacity-60' : '',
-          ]"
-          :title="__('arrastra a un día para fecharlo')"
-          @click="emit('open-edit', p)"
-          @dragstart="dragged = p"
-          @dragend="dragged = null"
-        >
-          <span class="mr-0.5 inline-flex items-center gap-px align-middle">
-            <span v-if="p.evergreen" :title="__('Evergreen (rotable)')"
-              >♻</span
-            >
-            <span
-              v-if="p.recycled_from"
-              class="opacity-60"
-              :title="__('Reciclado')"
-              >↺</span
-            >
-            <span
-              v-for="cb in channelBadges(p.channels)"
-              :key="cb.channel"
-              class="inline-flex items-center"
-              :title="cb.channel + ' · ' + cb.status"
-            >
-              <span>{{ cb.emoji }}</span>
-              <span
-                class="ml-px inline-block size-1.5 shrink-0 rounded-full"
-                :class="cb.dot"
-              />
-            </span> </span
-          >{{ p.title || p.name }}
-        </button>
+          :post="p"
+          shape="tray"
+          :branch="branchOf(p)"
+          draggable
+          @open="emit('open-edit', p)"
+          @plan="emit('plan', p)"
+          @lift="dragged = p"
+          @drop="dragged = null"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, nextTick, watch } from 'vue'
 import { createResource } from 'frappe-ui'
+import CalendarPost from '@/components/doco/social/CalendarPost.vue'
 import { isMobile } from '@/composables/breakpoint'
 import {
   WEEKDAYS,
   PILLARS,
-  pillarChip,
-  channelBadges,
+  canMove,
+  dayWords,
   statusDot,
+  stepDay,
 } from '@/composables/socialCalendar'
 
 const props = defineProps({
@@ -289,14 +247,23 @@ const props = defineProps({
   calView: { type: String, default: 'month' },
   seasonByDay: { type: Object, default: () => ({}) },
   todayKey: { type: String, default: '' },
+  /** (shop) → its name, while the calendar shows several branches; null otherwise. */
+  shopLabel: { type: Function, default: null },
 })
-const emit = defineEmits(['open-new', 'open-edit', 'reschedule'])
+const emit = defineEmits(['open-new', 'open-edit', 'plan', 'reschedule'])
 
 // list view (explicit) OR mobile (the grid is unreadable at phone widths)
 const isList = computed(() => props.calView === 'list' || isMobile.value)
 
-// HH:MM off the stored site-tz string — same no-Date rule as postsByDay bucketing
-const hm = (p) => (p.scheduled_time || '').slice(11, 16)
+const branchOf = (p) => (props.shopLabel ? props.shopLabel(p.shop) : '')
+
+// The list opens on the month, so its drafts take three rows until asked for more.
+const allDrafts = ref(false)
+const shownDrafts = computed(() =>
+  allDrafts.value || props.drafts.length <= 4
+    ? props.drafts
+    : props.drafts.slice(0, 3),
+)
 
 // ── month-cell overflow: cap at 4 tiles, «+N más» expands the day in place ──
 // (week cells have room; list view shows everything by design)
@@ -355,16 +322,84 @@ const DOT_LEGEND = [
   { status: 'Skipped', label: __('Omitido'), dot: statusDot('Skipped') },
 ]
 
+const takesPosts = (key) => key >= props.todayKey && !blackoutSet.value.has(key)
 const dragged = ref(null)
 const dragOver = ref('')
 function onDragOver(day) {
-  if (day.key >= props.todayKey && !isBlackout(day)) dragOver.value = day.key
+  if (takesPosts(day.key)) dragOver.value = day.key
 }
 function onDrop(day) {
   dragOver.value = ''
   const p = dragged.value
   dragged.value = null
-  if (!p || day.key < props.todayKey || isBlackout(day)) return
+  if (!p || !takesPosts(day.key)) return
   emit('reschedule', { post: p, dayKey: day.key })
+}
+
+// ── the same carry from the keyboard ──
+const STEP = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
+const grid = ref(null)
+const byKeys = ref(false)
+const said = ref('')
+const dayOf = (p) => (p.scheduled_time || '').slice(0, 10)
+
+function focusedPost(event) {
+  const name = event.target?.closest?.('[data-post]')?.dataset.post
+  if (!name) return null
+  return [...Object.values(props.postsByDay).flat(), ...props.drafts].find(
+    (p) => p.name === name,
+  )
+}
+
+function onKeydown(event) {
+  if (event.key === 'Escape' && byKeys.value) {
+    event.stopPropagation()
+    putBack()
+    return
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const post = focusedPost(event)
+  if (!post) return
+  if (event.key.toLowerCase() === 'm') {
+    event.preventDefault()
+    emit('plan', post)
+    return
+  }
+  const step = STEP[event.key]
+  if (!step || !event.shiftKey || isList.value || !canMove(post)) return
+  event.preventDefault()
+  const from = byKeys.value ? dragOver.value : dayOf(post)
+  const to = stepDay(
+    props.days.map((d) => d.key),
+    from,
+    step,
+    takesPosts,
+  )
+  if (!to) return
+  byKeys.value = true
+  dragged.value = post
+  dragOver.value = to
+  said.value = dayWords(to)
+}
+
+async function onKeyup(event) {
+  if (event.key !== 'Shift' || !byKeys.value) return
+  const { name } = dragged.value
+  const day = { key: dragOver.value }
+  byKeys.value = false
+  onDrop(day)
+  // The post is another day's now: the focus goes with it, past a full day's «+N más».
+  expand(day)
+  await nextTick()
+  grid.value
+    ?.querySelector(`[data-post="${CSS.escape(name)}"]`)
+    ?.focus({ preventScroll: true })
+}
+
+function putBack() {
+  byKeys.value = false
+  dragged.value = null
+  dragOver.value = ''
+  said.value = ''
 }
 </script>

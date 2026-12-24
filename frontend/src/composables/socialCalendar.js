@@ -6,6 +6,7 @@
 // helpers the grid renders with.
 import { ref, computed, watch } from 'vue'
 import { createResource, call as frappeCall, toast } from 'frappe-ui'
+import { errorText } from '@/utils/errorText'
 import { tenantLocale } from '@/utils/tenantFormat'
 
 // Monday-first weekday header labels.
@@ -244,6 +245,102 @@ export function buildPayload(form, status) {
   }
 }
 
+// ── a post on another day ──
+/** «19:30» of a stored naive datetime ('' without one), with no Date in between. */
+export const hourOf = (when) => (when || '').slice(11, 16)
+const clock = (d) =>
+  `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+
+/** Why a post keeps its date, '' when it may move: what the server refuses, said before the try. */
+export function moveBlock(post) {
+  if (['Published', 'Partially Published', 'Cancelado'].includes(post?.status))
+    return __('Ya salió: su fecha no cambia.')
+  const handed = (post?.channels || []).some((c) =>
+    ['Published', 'Scheduled'].includes(c?.status),
+  )
+  return handed
+    ? __(
+        'Esta publicación ya fue entregada a Meta y no se puede reprogramar aquí.',
+      )
+    : ''
+}
+
+/**
+ * The slot a post takes on `dayKey`: the hour it had, 10:00 when it had none. An
+ * hour already gone today becomes the next half hour, 30 minutes away at least;
+ * '' when today has none left.
+ */
+export function slotOn(dayKey, hour = '', now = new Date()) {
+  const own = hour || '10:00'
+  if (dayKey !== ymd(now) || own > clock(now)) return `${dayKey} ${own}:00`
+  const soon = new Date(now.getTime() + 30 * 60000)
+  soon.setMinutes(Math.ceil(soon.getMinutes() / 30) * 30, 0, 0)
+  return ymd(soon) === dayKey ? `${dayKey} ${clock(soon)}:00` : ''
+}
+
+/** It has a place on another day: its date is still ours to change. */
+export const canMove = (post) => !moveBlock(post)
+
+/** The slot has not gone by. */
+export const isAhead = (when, now = new Date()) =>
+  (when || '').slice(0, 16) > `${ymd(now)} ${clock(now)}`
+
+function nearDay(when, now) {
+  const day = (when || '').slice(0, 10)
+  if (day === ymd(now)) return __('hoy')
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  return day === ymd(next) ? __('mañana') : ''
+}
+
+/** «hoy», «mañana», «sáb 26 de dic». */
+export function dayWords(when, now = new Date()) {
+  const [y, m, d] = when.slice(0, 10).split('-').map(Number)
+  return (
+    nearDay(when, now) ||
+    new Date(y, m - 1, d)
+      .toLocaleDateString(tenantLocale(), {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      })
+      .replace(',', '')
+  )
+}
+
+/** «hoy, 16:00», «sáb 26 de dic, 19:00». */
+export const whenWords = (when, now = new Date()) =>
+  `${dayWords(when, now)}, ${hourOf(when)}`
+
+/** «Mover a hoy, 16:00», «Mover al sáb 26 de dic, 19:00». */
+export function moveWords(when, now = new Date()) {
+  const words = [whenWords(when, now)]
+  return nearDay(when, now)
+    ? __('Mover a {0}', words)
+    : __('Mover al {0}', words)
+}
+
+function movedWords(when, now = new Date()) {
+  if (!when) return __('Quedó sin fecha')
+  const words = [whenWords(when, now)]
+  return nearDay(when, now)
+    ? __('Movida a {0}', words)
+    : __('Movida al {0}', words)
+}
+
+/**
+ * The day a keyboard step lands on: `step` days at a time from `from`, past the
+ * ones that take no post, inside the visible `keys`; null at their edge. A post
+ * with no day there starts on the first one that takes it.
+ */
+export function stepDay(keys, from, step, takes) {
+  let at = keys.indexOf(from)
+  if (at < 0) return keys.find(takes) || null
+  for (at += step; at >= 0 && at < keys.length; at += step)
+    if (takes(keys[at])) return keys[at]
+  return null
+}
+
+const PLANNER = 'doco_marketing.api.social_planner.'
 const CAL_VIEW_KEY = 'social:calView'
 function readLS(key, fallback) {
   try {
@@ -554,25 +651,74 @@ export function useSocialCalendar() {
     return m
   })
 
+  /** A drop on a day, by mouse or keyboard: the post keeps its hour. */
   async function reschedulePost(post, dayKey) {
-    if (!post) return
-    if (dayKey < todayKey) return // past days aren't droppable (guard mirrors the grid)
-    if ((post.scheduled_time || '').slice(0, 10) === dayKey) return // dropped on its own day — no-op
-    const prev = post.scheduled_time
-    const t = (prev || '').slice(11, 16) || '10:00'
-    const next = `${dayKey} ${t}:00`
-    post.scheduled_time = next // optimistic — the tile jumps immediately
+    if (!post || dayKey < todayKey) return false
+    if ((post.scheduled_time || '').slice(0, 10) === dayKey) return false
+    const when = slotOn(dayKey, hourOf(post.scheduled_time))
+    if (when) return movePost(post, when)
+    toast.error(__('Hoy ya no queda tiempo para publicar. Elige otro día.'))
+    return false
+  }
+
+  /** The post at `when` (null: a draft back to no date), on the screen at once; a refusal puts it back and says why. */
+  async function movePost(post, when, { undo = true } = {}) {
+    const before = post.scheduled_time || null
+    const { name, status } = post
+    post.scheduled_time = when
+    place({ name, scheduled_time: when })
     try {
-      await frappeCall('doco_marketing.api.social.reschedule', {
-        name: post.name,
-        scheduled_time: next,
+      const row = await frappeCall(PLANNER + 'move', {
+        name,
+        scheduled_time: when,
       })
-      toast.success(__('Reprogramado'))
-      cal.reload()
+      if (row?.name) place(row)
+      const back = before
+        ? isAhead(before)
+        : ['Draft', 'Pending Approval'].includes(status)
+      toast.success(
+        movedWords(when),
+        undo && back
+          ? {
+              action: {
+                label: __('Undo'),
+                onClick: () => movePost(post, before, { undo: false }),
+              },
+            }
+          : undefined,
+      )
+      return true
     } catch (e) {
-      post.scheduled_time = prev // revert; surface the es-MX server guard (Meta-handed / past slot)
-      toast.error(e?.messages?.[0] || __('No se pudo reprogramar'))
+      post.scheduled_time = before
+      place({ name, scheduled_time: before })
+      toast.error(errorText(e, __('No se pudo mover')))
+      return false
     }
+  }
+
+  /** A draft of the post in each branch of `shops`; the ones this view shows join its drafts. */
+  async function duplicatePost(post, shops) {
+    const made = await frappeCall(PLANNER + 'duplicate', {
+      name: post.name,
+      shops: JSON.stringify(shops),
+    })
+    const here = made.filter((row) => !shop.value || row.shop === shop.value)
+    if (cal.data) cal.data.drafts = [...here, ...(cal.data.drafts || [])]
+    return made
+  }
+
+  /** `post`'s fields over the calendar's copy, in the list its date puts it in. */
+  function place(post) {
+    if (!cal.data) return
+    paintPost(post)
+    const { scheduled = [], drafts = [] } = cal.data
+    const row = [...scheduled, ...drafts].find((r) => r.name === post.name)
+    if (!row) return
+    const listed = scheduled.includes(row)
+    if (listed === Boolean(row.scheduled_time)) return
+    const without = (list) => list.filter((r) => r.name !== row.name)
+    cal.data.scheduled = listed ? without(scheduled) : [...scheduled, row]
+    cal.data.drafts = listed ? [row, ...drafts] : without(drafts)
   }
 
   /** A decision on a post painted in place (the composer's tap, then the server's answer): its fields over the calendar's copy, with no read. */
@@ -604,6 +750,8 @@ export function useSocialCalendar() {
     agendaDays,
     visibleDrafts,
     reschedulePost,
+    movePost,
+    duplicatePost,
     paintPost,
     seasonByDay,
     // filters

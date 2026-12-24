@@ -257,45 +257,53 @@ describe('view persistence', () => {
   })
 })
 
+const MOVE = 'doco_marketing.api.social_planner.move'
+const DRAFT = { name: 'SP-1', status: 'Draft', scheduled_time: null }
+
 describe('reschedulePost', () => {
-  it('success: calls reschedule (time preserved), moves optimistically, toasts + reloads', async () => {
+  it('moves the post at once, keeps its hour and paints the answer with no second read', async () => {
     const { sc, cal } = setup()
-    h.call.mockResolvedValue({})
     const post = { name: 'SP-1', scheduled_time: '2030-07-10 09:30:00' }
-    await sc.reschedulePost(post, '2030-07-15')
-    expect(h.call).toHaveBeenCalledWith(
-      'doco_marketing.api.social.reschedule',
-      { name: 'SP-1', scheduled_time: '2030-07-15 09:30:00' },
-    )
-    expect(post.scheduled_time).toBe('2030-07-15 09:30:00')
-    expect(h.toast.success).toHaveBeenCalled()
-    expect(cal.reload).toHaveBeenCalled()
+    cal.data = { scheduled: [post], drafts: [] }
+    let answer
+    h.call.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const moving = sc.reschedulePost(cal.data.scheduled[0], '2030-07-15')
+    expect(sc.postsByDay.value['2030-07-15'].map((p) => p.name)).toEqual([
+      'SP-1',
+    ])
+    answer({ ...post, scheduled_time: '2030-07-15 09:30:00', title: 'Nueva' })
+    expect(await moving).toBe(true)
+    expect(h.call).toHaveBeenCalledWith(MOVE, {
+      name: 'SP-1',
+      scheduled_time: '2030-07-15 09:30:00',
+    })
+    expect(sc.postsByDay.value['2030-07-15'][0].title).toBe('Nueva')
+    expect(h.toast.success.mock.calls[0][0]).toMatch(/^Movida al .*, 09:30$/)
+    expect(cal.reload).not.toHaveBeenCalled()
   })
 
   it('defaults the slot time to 10:00 when the post had none', async () => {
     const { sc } = setup()
     h.call.mockResolvedValue({})
-    const post = { name: 'SP-3', scheduled_time: '' }
-    await sc.reschedulePost(post, '2030-07-15')
-    expect(h.call).toHaveBeenCalledWith(
-      'doco_marketing.api.social.reschedule',
-      { name: 'SP-3', scheduled_time: '2030-07-15 10:00:00' },
-    )
+    await sc.reschedulePost({ name: 'SP-3', scheduled_time: '' }, '2030-07-15')
+    expect(h.call).toHaveBeenCalledWith(MOVE, {
+      name: 'SP-3',
+      scheduled_time: '2030-07-15 10:00:00',
+    })
   })
 
   it('guard throw: reverts the optimistic move and surfaces the es-MX message', async () => {
-    const { sc } = setup()
-    h.call.mockRejectedValue({
-      messages: [
-        'Esta publicación ya fue entregada a Meta y no se puede reprogramar aquí.',
-      ],
-    })
-    const post = { name: 'SP-2', scheduled_time: '2030-07-10 09:30:00' }
-    await sc.reschedulePost(post, '2030-07-20')
+    const { sc, cal } = setup()
+    const why = 'Ese día está bloqueado para publicar. Elige otro.'
+    h.call.mockRejectedValue({ messages: [why] })
+    cal.data = {
+      scheduled: [{ name: 'SP-2', scheduled_time: '2030-07-10 09:30:00' }],
+      drafts: [],
+    }
+    const post = cal.data.scheduled[0]
+    expect(await sc.reschedulePost(post, '2030-07-20')).toBe(false)
     expect(post.scheduled_time).toBe('2030-07-10 09:30:00') // reverted
-    expect(h.toast.error).toHaveBeenCalledWith(
-      'Esta publicación ya fue entregada a Meta y no se puede reprogramar aquí.',
-    )
+    expect(h.toast.error).toHaveBeenCalledWith(why)
     expect(h.toast.success).not.toHaveBeenCalled()
   })
 
@@ -305,5 +313,54 @@ describe('reschedulePost', () => {
     await sc.reschedulePost(post, '2000-01-01')
     expect(h.call).not.toHaveBeenCalled()
     expect(post.scheduled_time).toBe('2030-07-10 09:30:00')
+  })
+})
+
+describe('movePost', () => {
+  it('a draft with no date leaves the drafts for its day, and «Deshacer» sends it back', async () => {
+    const { sc, cal } = setup()
+    h.call.mockResolvedValue({})
+    cal.data = { scheduled: [], drafts: [{ ...DRAFT }] }
+    await sc.movePost(cal.data.drafts[0], '2030-07-15 19:00:00')
+    expect(sc.visibleDrafts.value).toEqual([])
+    expect(names(sc.postsByDay.value)).toEqual(['SP-1'])
+    const { action } = h.toast.success.mock.calls[0][1]
+    await action.onClick()
+    expect(h.call).toHaveBeenLastCalledWith(MOVE, {
+      name: 'SP-1',
+      scheduled_time: null,
+    })
+    expect(sc.visibleDrafts.value.map((p) => p.name)).toEqual(['SP-1'])
+    expect(names(sc.postsByDay.value)).toEqual([])
+    expect(h.toast.success.mock.calls[1][1]).toBeUndefined()
+  })
+
+  it('offers no way back to a slot that has gone by', async () => {
+    const { sc } = setup()
+    h.call.mockResolvedValue({})
+    const late = { ...DRAFT, scheduled_time: '2020-01-01 10:00:00' }
+    await sc.movePost(late, '2030-07-15 19:00:00')
+    expect(h.toast.success.mock.calls[0][1]).toBeUndefined()
+  })
+})
+
+describe('duplicatePost', () => {
+  it('asks once for every branch and shows the drafts of the branch on screen', async () => {
+    const { sc, cal } = setup()
+    cal.data = { scheduled: [], drafts: [{ ...DRAFT, name: 'SP-0' }] }
+    sc.shop.value = 'Norte'
+    const made = [
+      { ...DRAFT, name: 'SP-8', shop: 'Centro' },
+      { ...DRAFT, name: 'SP-9', shop: 'Norte' },
+    ]
+    h.call.mockResolvedValue(made)
+    expect(await sc.duplicatePost(DRAFT, ['Centro', 'Norte'])).toEqual(made)
+    expect(h.call.mock.calls).toEqual([
+      [
+        'doco_marketing.api.social_planner.duplicate',
+        { name: 'SP-1', shops: '["Centro","Norte"]' },
+      ],
+    ])
+    expect(sc.visibleDrafts.value.map((p) => p.name)).toEqual(['SP-9', 'SP-0'])
   })
 })
