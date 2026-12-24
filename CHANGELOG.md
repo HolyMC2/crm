@@ -128,6 +128,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Ventas, Canales:** a switch for the drafts, off, and «Dar permiso» on an account that connected before it existed.
 - **Who sees it:** nobody until TikTok approves Muelle's app and the shop turns it on.
 - **Tests:** `tiktokPanel.test.js` (new), `canales.test.js`. Settings and migration: in doco_marketing. Rollback: revert.
+## 2026-12-24 — Redes › Enlaces: the page for the link of the profile, arranged beside how it looks (lane enlace-en-bio, with doco_marketing and doco; not deployed)
+
+- **Why:** Instagram allows one link and the shop had to choose where it went.
+- **Change:** «Enlaces» in the toolbar of Redes, for whoever manages every branch. One sheet: the list (drag, hide with the eye, «Agregar enlace») beside the page as a phone shows it, drawn again after each change; the switch that turns it on; its address to copy or share and its QR to print. With several branches a chip per page. What no record says («Falta el teléfono») is written there once, on the branch's own record. «Cómo llegar» takes a map link of the shop's own, which wins, and turning the page on first shows where each map takes a customer. Every change is kept as it is made, and a refusal puts the screen back.
+- **Métricas:** one block with visits, taps of each link, who wrote and the paid orders of the store that came from the page. No amounts.
+- **`ArrangeList`:** a row may carry a second line and a pencil.
+- **Tests:** `social/linkPage.test.js`. Settings: the page starts off. Migration: in doco_marketing. Rollback: revert.
 ## 2026-12-24 — A Reel or a story takes Meta's music, from the part the person chooses (lane musica-redes, with doco_marketing; not deployed)
 
 - **Why:** the owner asked for music on Reels and stories in the social calendar, with help to choose the part of the song.

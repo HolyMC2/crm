@@ -41,8 +41,24 @@
       <span
         class="min-w-0 flex-1 truncate"
         :class="isHidden(key) ? 'text-ink-gray-5' : ''"
-        >{{ labelOf(key) }}</span
+        >{{ labelOf(key)
+        }}<span
+          v-if="itemOf(key)?.note"
+          class="block truncate text-sm text-ink-gray-6"
+          >{{ itemOf(key).note }}</span
+        ></span
       >
+      <button
+        v-if="itemOf(key)?.edit"
+        type="button"
+        :class="ACTION"
+        :aria-label="itemOf(key).edit"
+        :title="itemOf(key).edit"
+        data-action="edit"
+        @click="$emit('edit', key)"
+      >
+        <span class="lucide-pencil size-4" aria-hidden="true" />
+      </button>
       <button
         v-if="move"
         type="button"
@@ -84,7 +100,8 @@ const props = defineProps({
   /** The list's name for useReorder's drop ({ list, keys }). */
   list: { type: String, required: true },
   keys: { type: Array, default: () => [] },
-  /** key → { label, icon } (icon: a lucide-* class or a component). */
+  /** key → { label, icon, note?, edit? } (icon: a lucide-* class or a component;
+   *  note: a second line; edit: what the row's pencil says, no pencil without it). */
   itemOf: { type: Function, required: true },
   /** Keys flagged hidden (a Set); they stay in place, dimmed. */
   hidden: { type: Set, default: () => new Set() },
@@ -93,7 +110,7 @@ const props = defineProps({
   /** The row's move to the other part: { icon, title, action, label(name) }. */
   move: { type: Object, default: null },
 })
-const emit = defineEmits(['update:keys', 'move', 'toggle', 'lit'])
+const emit = defineEmits(['update:keys', 'move', 'toggle', 'edit', 'lit'])
 
 const labelOf = (key) => props.itemOf(key)?.label || key
 const iconOf = (key) => props.itemOf(key)?.icon || ''

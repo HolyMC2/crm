@@ -11,6 +11,10 @@ vi.mock('frappe-ui', async (original) => ({
 vi.mock('@/components/doco/social/SocialHeatmap.vue', () => ({
   default: { props: ['shop'], template: '<div data-testid="heatmap" />' },
 }))
+// It asks its own numbers; linkPage.test.js covers it.
+vi.mock('@/components/doco/social/LinkPageResults.vue', () => ({
+  default: { props: ['query'], template: '<div />' },
+}))
 vi.mock('@/composables/useTableWidth', async () => {
   const { ref } = await import('vue')
   return { useTableWidth: () => ref(true) }

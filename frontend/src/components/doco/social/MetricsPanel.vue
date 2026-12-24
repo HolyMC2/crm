@@ -131,6 +131,8 @@
         </div>
       </div>
 
+      <LinkPageResults :query="query" />
+
       <Segmented
         v-model="view"
         class="sm:max-w-2xl"
@@ -215,6 +217,7 @@ import {
   chipClass,
 } from '@/components/ui'
 import FollowersTrend from '@/components/doco/social/FollowersTrend.vue'
+import LinkPageResults from '@/components/doco/social/LinkPageResults.vue'
 import ResultsList from '@/components/doco/social/ResultsList.vue'
 import SocialHeatmap from '@/components/doco/social/SocialHeatmap.vue'
 import {

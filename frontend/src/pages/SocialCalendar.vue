@@ -130,6 +130,7 @@
         >
           🏪 {{ __('Sucursales') }}
         </button>
+        <LinkPageDoor v-if="isManager" :shop="shop" />
         <button
           v-if="isManager"
           class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7 disabled:opacity-50"
@@ -783,6 +784,7 @@ import {
   chip,
 } from '@/composables/socialCalendar'
 import CalendarGrid from '@/components/doco/social/CalendarGrid.vue'
+import LinkPageDoor from '@/components/doco/social/LinkPageDoor.vue'
 import MetricsPanel from '@/components/doco/social/MetricsPanel.vue'
 import SocialComposer from '@/components/doco/social/SocialComposer.vue'
 
