@@ -9,6 +9,7 @@ from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs
 from frappe.model.document import get_controller
 from frappe.utils import make_filter_tuple
 
+from crm.api import costs
 from crm.api.list_columns import (
 	enrich_rows,
 	is_virtual,
@@ -299,6 +300,13 @@ def get_data(
 	# and a sort on one falls back to the view's native default.
 	native_order_by = _native_order_by(doctype, order_by, custom_view_name)
 
+	asked = costs.query(doctype, filters=filters, or_filters=or_filters, order_by=native_order_by)
+	filters, or_filters, native_order_by = asked["filters"], asked["or_filters"], asked["order_by"]
+	hidden = costs.hidden_fields(doctype)
+	column_field, title_field, group_by_field = (
+		None if field in hidden else field for field in (column_field, title_field, group_by_field)
+	)
+
 	is_default = True
 	data = []
 	_list = get_controller(doctype)
@@ -358,6 +366,8 @@ def get_data(
 		if group_by_field and group_by_field not in rows:
 			rows.append(group_by_field)
 
+		rows = _without_costs(doctype, rows)
+		columns = [c for c in columns if c.get("key") not in hidden]
 		live_virtual = _live_virtual_keys(doctype, rows, columns)
 		# a virtual column whose provider is not installed is hidden, not an empty column
 		columns = [c for c in columns if not is_virtual(c.get("key")) or c.get("key") in live_virtual]
@@ -407,10 +417,12 @@ def get_data(
 			if hasattr(_list, "default_kanban_settings"):
 				kanban_fields = json.loads(_list.default_kanban_settings().get("kanban_fields"))
 
+		kanban_fields = [field for field in kanban_fields if field not in hidden]
 		for field in kanban_fields:
 			if field not in rows:
 				rows.append(field)
 
+		rows = _without_costs(doctype, rows)
 		live_virtual = _live_virtual_keys(doctype, rows)
 		sql_rows, virtual_rows = split_virtual(rows)
 		if virtual_rows and "name" not in sql_rows:
@@ -428,6 +440,7 @@ def get_data(
 			# Add the column-specific filter
 			if column_field and kc.get("name"):
 				column_filters.append([doctype, column_field, "=", kc.get("name")])
+			column_filters = costs.query(doctype, filters=column_filters)["filters"]
 
 			order = kc.get("order")
 			if kc.get("delete"):
@@ -467,7 +480,9 @@ def get_data(
 			data.append({"column": kc, "fields": kanban_fields, "data": column_data})
 
 	fields = frappe.get_meta(doctype).fields
-	fields = [field for field in fields if field.fieldtype not in no_value_fields]
+	fields = [
+		field for field in fields if field.fieldtype not in no_value_fields and field.fieldname not in hidden
+	]
 	fields = [
 		{
 			"label": _(field.label),
@@ -568,6 +583,10 @@ def get_data(
 		"list_script": get_form_script(doctype, "List"),
 		"view_type": view_type,
 	}
+
+
+def _without_costs(doctype, rows):
+	return costs.query(doctype, fields=rows)["fields"] or ["name"]
 
 
 def _native_order_by(doctype, order_by, view_name=None):

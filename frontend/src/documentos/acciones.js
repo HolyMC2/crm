@@ -46,7 +46,9 @@ function profileGroup(profile, ctx) {
 
 function listGroup(profile, ctx) {
   const items = []
-  const sorts = profile.sorts || []
+  const sorts = (profile.sorts || []).filter(
+    (s) => !s.cost || ctx.costs !== false,
+  )
   if (sorts.length > 1) {
     const current = sorts.find((s) => s.value === (ctx.sort || '')) || sorts[0]
     items.push(

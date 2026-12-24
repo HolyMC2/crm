@@ -62,7 +62,12 @@ class TestTablas(IntegrationTestCase):
 
 @skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
 class TestCosts(TestCase):
-	def doc(self, doctype="Stock Ledger Entry", submittable=False):
+	def setUp(self):
+		names = patch.object(costs, "_fields", return_value=frozenset({"valuation_rate", "incoming_rate"}))
+		names.start()
+		self.addCleanup(names.stop)
+
+	def doc(self, doctype="Stock Ledger Entry", **values):
 		class Part(SimpleNamespace):
 			def set(self, field, value):
 				setattr(self, field, value)
@@ -70,11 +75,10 @@ class TestCosts(TestCase):
 			def get(self, field, default=None):
 				return getattr(self, field, default)
 
-		meta = SimpleNamespace(
-			get_table_fields=lambda: [SimpleNamespace(fieldname="entries")], is_submittable=submittable
-		)
-		row = Part(qty=1, incoming_rate=80)
-		return Part(doctype=doctype, meta=meta, docstatus=0, actual_qty=-1, valuation_rate=80, entries=[row])
+		meta = SimpleNamespace(get_table_fields=lambda: [SimpleNamespace(fieldname="entries")])
+		row = Part(doctype=f"{doctype} Item", qty=1, rate=200, incoming_rate=80)
+		own = {"docstatus": 0, "actual_qty": -1, "valuation_rate": 80, "entries": [row], **values}
+		return Part(doctype=doctype, meta=meta, **own)
 
 	def test_who_may_not_see_costs_reads_the_pieces_only(self):
 		doc = self.doc()
@@ -83,22 +87,32 @@ class TestCosts(TestCase):
 		self.assertEqual((doc.actual_qty, doc.valuation_rate), (-1, None))
 		self.assertEqual((doc.entries[0].qty, doc.entries[0].incoming_rate), (1, None))
 
-	def test_everyone_else_and_a_sale_keep_their_figures(self):
-		for doctype, hidden in (("Stock Ledger Entry", False), ("Sales Invoice", True)):
-			doc = self.doc(doctype)
-			with patch.object(costs, "hidden", return_value=hidden):
-				costs.strip(doc)
-			self.assertEqual(doc.valuation_rate, 80)
+	def test_everyone_else_keeps_them(self):
+		doc = self.doc()
+		with patch.object(costs, "hidden", return_value=False):
+			costs.strip(doc)
+		self.assertEqual((doc.valuation_rate, doc.entries[0].incoming_rate), (80, 80))
 
-	def test_who_writes_a_draft_sees_the_cost_they_type(self):
-		for writes, rate in ((True, 80), (False, None)):
-			doc = self.doc("BOM", submittable=True)
-			with (
-				patch.object(costs, "hidden", return_value=True),
-				patch.object(frappe, "has_permission", return_value=writes),
-			):
+	def test_a_sale_keeps_its_price_and_loses_what_it_cost(self):
+		doc = self.doc("Sales Invoice", owner=frappe.session.user)
+		with patch.object(costs, "hidden", return_value=True):
+			costs.strip(doc)
+		self.assertEqual((doc.entries[0].rate, doc.entries[0].incoming_rate), (200, None))
+
+	def test_only_their_own_draft_shows_the_cost_they_type(self):
+		me = frappe.session.user
+		for doctype, values, rate in (
+			("BOM", {"owner": me}, 80),
+			("Stock Entry", {"owner": me}, 80),
+			("Stock Entry", {"owner": "ana@example.com"}, None),
+			("Stock Entry", {"owner": me, "docstatus": 1}, None),
+			("Stock Entry", {"owner": me, "__islocal": 1}, None),
+			("Item", {"owner": me}, None),
+		):
+			doc = self.doc(doctype, **values)
+			with patch.object(costs, "hidden", return_value=True):
 				costs.strip(doc)
-			self.assertEqual(doc.valuation_rate, rate)
+			self.assertEqual(doc.valuation_rate, rate, (doctype, values))
 
 	def test_a_broken_hook_hides(self):
 		with (

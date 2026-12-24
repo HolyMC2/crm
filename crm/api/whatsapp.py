@@ -7,6 +7,7 @@ from frappe import _
 from frappe.permissions import add_permission, update_permission_property
 
 from crm import whatsapp_peer
+from crm.api import costs
 from crm.api.doc import _assigned_users_for_document as get_assigned_users
 from crm.api.outbox_bridge import assert_send_account, person_reply
 from crm.fcrm.doctype.crm_notification.crm_notification import notify_user
@@ -716,7 +717,9 @@ def _token_allowed(reference_doctype: str, token: str) -> bool:
 			return False
 		return any(k in (sub or "") for k in ("name", "mobile", "phone", "email"))
 	df = meta.get_field(token)
-	return bool(df and df.fieldtype in _MAPPABLE_FIELDTYPES and not df.get("hidden"))
+	if not df or df.fieldtype not in _MAPPABLE_FIELDTYPES or df.get("hidden"):
+		return False
+	return token not in costs.hidden_fields(reference_doctype)
 
 
 def _resolve_dotted(reference_doctype: str, reference_name: str, token: str) -> str:
