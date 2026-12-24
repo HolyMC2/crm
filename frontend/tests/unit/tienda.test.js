@@ -263,13 +263,14 @@ vi.mock('@/components/ui', async (importOriginal) =>
                 h('div', { ...attrs }, slots.default?.()),
           },
           Switch: {
-            props: ['modelValue', 'label', 'disabled'],
+            props: ['modelValue', 'label', 'description', 'disabled'],
             emits: ['update:modelValue'],
             setup:
               (p, { emit, attrs }) =>
               () =>
                 h('label', { ...attrs }, [
                   h('span', p.label),
+                  h('span', p.description),
                   h('button', {
                     role: 'switch',
                     'aria-checked': String(Boolean(p.modelValue)),
@@ -2864,6 +2865,59 @@ describe('tiendas', () => {
         { nombre: 'Mazatlán', como: 'Centro', encargado: null },
       )
       expect($('[data-sheet]')).toBeNull()
+    })
+
+    it('asks whether whoever runs the new store enters it in Mercado, on, and sends the answer', async () => {
+      const review = {
+        ok: true,
+        plan: {
+          notes: [],
+          entra: {
+            user: 'ana@example.com',
+            nombre: 'Ana López',
+            level: 'Shop Manager',
+            si: true,
+          },
+        },
+        summary: {},
+      }
+      for (const leaves of [false, true]) {
+        await mount()
+        $('[data-tiendas-abrir]').click()
+        await flush()
+        const name = $('[data-tiendas-abrir-nombre]')
+        name.value = 'Norte'
+        name.dispatchEvent(new Event('input'))
+        await flush()
+        expect($('[data-tiendas-abrir-entra]')).toBeNull()
+        state2.call.mockResolvedValueOnce(review)
+        $('[data-tiendas-abrir-boton]').click()
+        await flush()
+        const row = $('[data-tiendas-abrir-entra]')
+        expect(row.textContent).toContain('Ana López')
+        expect(row.textContent).toContain('Runs the shop')
+        expect(row.textContent).not.toContain('ana@example.com')
+        const sw = row.querySelector('[role="switch"]')
+        expect(sw.getAttribute('aria-checked')).toBe('true')
+        if (leaves) {
+          sw.click()
+          await flush()
+        }
+        state2.call.mockResolvedValueOnce(PAGE)
+        $('[data-tiendas-abrir-boton]').click()
+        await flush()
+        expect(state2.call).toHaveBeenLastCalledWith(
+          'doco.erp_experience.abrir_tienda.abrir',
+          {
+            nombre: 'Norte',
+            como: 'Centro',
+            encargado: null,
+            entra: leaves ? 0 : 1,
+          },
+        )
+        app.unmount()
+        host.remove()
+      }
     })
 
     it('says why a store cannot be opened', async () => {

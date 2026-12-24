@@ -168,12 +168,32 @@ export function loadInvitar() {
   return call('abordo.api.invitar_opciones')
 }
 
+const TIENDAS = 'doco.erp_experience.equipo_tiendas'
+
+/** The Mercado shops the owner may place the invited person in (null: none to ask for). */
+export function loadTiendas() {
+  return call(`${TIENDAS}.oferta`).catch(() => null)
+}
+
+/** The invitation; with a shop, the account and its place there are saved together. */
 export function invitar(values) {
-  return call('abordo.api.invitar_usuario', values)
+  return call(
+    values.tienda ? `${TIENDAS}.invitar` : 'abordo.api.invitar_usuario',
+    values,
+  )
+}
+
+/** Whether this puesto is asked for a shop: one that sees them all is not. */
+export function asksShop(perfil, tiendas) {
+  return Boolean(
+    perfil &&
+      tiendas?.shops?.length &&
+      !tiendas.ven_todas?.includes(perfil.name),
+  )
 }
 
 /** What the invitation sends: the register only for a puesto that sells. */
-export function invitePayload(form, opciones = {}) {
+export function invitePayload(form, opciones = {}, tiendas = null) {
   const perfil = (opciones.perfiles || []).find((p) => p.name === form.perfil)
   const values = {
     nombre: String(form.nombre || '').trim(),
@@ -188,6 +208,7 @@ export function invitePayload(form, opciones = {}) {
     const pos = form.pos_profile || opciones.pos_default || ''
     if (pos) values.pos_profile = pos
   }
+  if (form.tienda && asksShop(perfil, tiendas)) values.tienda = form.tienda
   return values
 }
 

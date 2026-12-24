@@ -1196,21 +1196,36 @@ export function shopGrant(tiendas, shop) {
   return grants.find((grant) => grant.enabled) || grants[0] || null
 }
 
-/** The shop the sheet opens on: their default or first shop that can be chosen, else the only one. */
+/** The shop the sheet opens on: their default or first shop that can be chosen, else the only one, else the one doco suggests to somebody without any (`sugerida`). */
 export function shopPreselect(tiendas) {
   const shops = tiendas?.shops || []
   const open = new Set(shops.map((shop) => shop.name))
   const first = shopGrants(tiendas).find((grant) => open.has(grant.shop))
   if (first) return first.shop
-  return shops.length === 1 ? shops[0].name : ''
+  if (shops.length === 1) return shops[0].name
+  const offered = tiendas?.sugerida?.shop
+  return open.has(offered) ? offered : ''
 }
 
-/** The level offered first for a shop: a grant's that is on (or one handed out here), else «Vende y cobra». */
+/** The level offered first for a shop: a grant's that is on, the one doco suggests to somebody without any, a grant's that is off, else «Vende y cobra». */
 export function shopLevelFor(tiendas, shop) {
   const grant = shopGrant(tiendas, shop)
-  if (grant && (grant.enabled || SHOP_LEVELS.includes(grant.level)))
-    return grant.level || 'User'
-  return 'User'
+  if (grant?.enabled) return grant.level || 'User'
+  if (SHOP_LEVELS.includes(tiendas?.sugerida?.level))
+    return tiendas.sugerida.level
+  return SHOP_LEVELS.includes(grant?.level) ? grant.level : 'User'
+}
+
+/** What TiendaSheet opens on for a list row whose person reads no shop (doco `sin_tienda`: the level they would get), from the list's `tiendas`. */
+export function rowShops(row, tiendas) {
+  if (!row?.sin_tienda || !tiendas) return null
+  return {
+    can_change: true,
+    reason: null,
+    shops: tiendas.shops,
+    grants: [],
+    sugerida: { shop: tiendas.shop, level: row.sin_tienda },
+  }
 }
 
 /** Territory-wide grants that are on (a region manager sees every shop of the region). */

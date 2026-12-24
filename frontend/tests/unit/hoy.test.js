@@ -2762,7 +2762,10 @@ describe('primerosPasos', () => {
       type('[data-field="email"] input', 'karla@laguera.mx')
       root.querySelector('form').dispatchEvent(new Event('submit'))
       await flush()
-      expect(state2.call).toHaveBeenCalledTimes(1) // only the read
+      expect(state2.call.mock.calls.map(([method]) => method)).toEqual([
+        'abordo.api.invitar_opciones',
+        'doco.erp_experience.equipo_tiendas.oferta',
+      ]) // only the reads
       expect(root.textContent).toContain('Choose their puesto.')
     })
   })

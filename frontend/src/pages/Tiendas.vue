@@ -322,6 +322,15 @@
             {{ note }}
           </li>
         </ul>
+        <Switch
+          v-if="preview?.ok && preview.plan.entra"
+          v-model="draft.entra"
+          :label="
+            __('{0} works in this shop in Mercado', [preview.plan.entra.nombre])
+          "
+          :description="shopLevelLabel(preview.plan.entra.level)"
+          data-tiendas-abrir-entra
+        />
         <p
           v-if="preview && !preview.ok"
           role="alert"
@@ -374,6 +383,7 @@ import {
 } from '@/components/ui'
 import ChipRow from '@/components/asistente/ChipRow.vue'
 import { isMobile as isPhone } from '@/composables/breakpoint'
+import { shopLevelLabel } from '@/composables/useEquipo'
 import { errorText } from '@/utils/errorText'
 import { formatMoney } from '@/utils/display'
 import { readFailure } from '@/utils/readFailure'
@@ -470,6 +480,8 @@ const draft = reactive({
   como: '',
   encargado: '',
   almacen: '',
+  // Whoever runs the new store enters it in Mercado: asked in the review, on.
+  entra: true,
 })
 
 // The first store (`page.primera`): the server fills the sheet with what the
@@ -542,6 +554,7 @@ function start(cual) {
   draft.como = page.value?.tiendas?.[0]?.label || ''
   draft.almacen = page.value?.primera?.almacen || ''
   draft.nombre = isFirst.value ? page.value.primera.nombre : ''
+  draft.entra = true
   preview.value = null
 }
 function openSheet() {
@@ -584,7 +597,10 @@ async function openStore() {
   if (busy.has('abrir')) return
   busy.add('abrir')
   try {
-    page.value = await call(OPEN + 'abrir', args())
+    const asked = preview.value?.plan?.entra
+      ? { entra: draft.entra ? 1 : 0 }
+      : {}
+    page.value = await call(OPEN + 'abrir', { ...args(), ...asked })
     const left = page.value.abierta?.notas || []
     toast.success(
       [__('{0} is open.', [draft.nombre.trim()]), ...left].join(' '),

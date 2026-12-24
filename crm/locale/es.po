@@ -51515,6 +51515,13 @@ msgctxt "Equipo"
 msgid "Add to a shop"
 msgstr "Agregar a una tienda"
 
+msgctxt "Equipo"
+msgid "No shop"
+msgstr "Sin tienda"
+
+msgid "{0} works in this shop in Mercado"
+msgstr "{0} entra a esta tienda en Mercado"
+
 #: frontend/src/components/equipo/TiendaSheet.vue
 msgctxt "Equipo"
 msgid "Shop of {0}"

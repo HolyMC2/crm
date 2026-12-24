@@ -17,6 +17,13 @@
       <p class="text-base text-ink-gray-9" data-testid="invitar-resultado">
         {{ resultLine }}
       </p>
+      <p
+        v-if="result.tienda"
+        class="text-base text-ink-gray-9"
+        data-testid="invitar-en-tienda"
+      >
+        {{ result.tienda }}
+      </p>
       <p class="text-sm text-ink-gray-6">
         {{
           __(
@@ -170,6 +177,23 @@
           </option>
         </select>
       </label>
+      <label v-if="asksShop(perfil, tiendas)" class="block" data-field="tienda">
+        <span class="text-sm text-ink-gray-7">{{
+          __('Shop', null, 'Equipo')
+        }}</span>
+        <select
+          v-model="form.tienda"
+          class="mt-1 h-11 w-full rounded-6 border-0 bg-surface-gray-2 px-3 text-base text-ink-gray-9"
+          data-testid="invitar-tienda"
+        >
+          <option value="">
+            {{ __('No shop: does not see stock or prices') }}
+          </option>
+          <option v-for="s in tiendas.shops" :key="s.name" :value="s.name">
+            {{ s.label }}
+          </option>
+        </select>
+      </label>
       <div class="space-y-1.5">
         <p class="text-xs font-medium text-ink-gray-6">
           {{ __('Send the invitation by', null, 'Equipo') }}
@@ -224,10 +248,12 @@ import { Button } from 'frappe-ui'
 import { BottomSheet, ChipGroup, Segmented } from '@/components/ui'
 import { errorText } from '@/utils/errorText'
 import {
+  asksShop,
   invitar,
   invitePayload,
   inviteProblems,
   loadInvitar,
+  loadTiendas,
 } from './primerosPasos'
 
 const props = defineProps({
@@ -278,9 +304,11 @@ const blank = () => ({
   telefono: '',
   perfil: '',
   pos_profile: '',
+  tienda: '',
   entrega: 'correo',
 })
 const opciones = ref(null)
+const tiendas = ref(null)
 const form = ref(blank())
 const loading = ref(false)
 const loadProblem = ref('')
@@ -327,10 +355,12 @@ async function load() {
   loading.value = true
   loadProblem.value = ''
   try {
-    const answer = await loadInvitar()
+    const [answer, shops] = await Promise.all([loadInvitar(), loadTiendas()])
     if (mine !== ticket) return
     opciones.value = answer
+    tiendas.value = shops
     form.value.pos_profile = answer.pos_default || ''
+    form.value.tienda = shops?.shop || ''
   } catch (error) {
     if (mine === ticket)
       loadProblem.value = errorText(
@@ -377,7 +407,9 @@ async function send() {
   saving.value = true
   problem.value = ''
   try {
-    const answer = await invitar(invitePayload(form.value, opciones.value))
+    const answer = await invitar(
+      invitePayload(form.value, opciones.value, tiendas.value),
+    )
     if (answer?.accion) {
       emit('tecnico')
       return

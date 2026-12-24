@@ -16,6 +16,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** kit 0.7.2: on a short screen a sheet takes the room there is and its buttons share a row; a text grows with its words, also in frappe-ui's dialogs. Editing a WhatsApp template shows the message with the new words in their place; a whole message is a text area.
 - **Tiendas:** the sentence about the shared cost center has its own line. **Notas:** «Crear» is at the thumb on a phone; a sale the POS linked reads «Compra de $1,800.00 el 4 nov», whatever language it was kept in.
 - **Tests:** `escribirConTeclado.test.js`, `notas.test.js`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — Hiring somebody, or opening a store, asks for their store in Mercado (lane equipo-entra-a-su-tienda, with doco and mercado; not landed)
+## 2026-12-24 — Hiring somebody, or opening a store, asks for their store in Mercado (lane equipo-entra-a-su-tienda, with doco and mercado; not deployed)
+
+- **Why:** somebody hired after the first store opened Mercado and found it empty until the owner placed them in Equipo (F-183).
+- **Invitar a alguien:** «Tienda» comes with the only store, or the owner's own. It can be changed or left as «Sin tienda». A puesto that sees every store is not asked, and a business without stores sees the sheet it had.
+- **Equipo:** whoever reads no store says «Sin tienda» on their row, with «Agregar a una tienda»: the sheet opens on the store and level to give.
+- **Tiendas:** the review of a new store asks whether whoever runs it enters it in Mercado, on.
+- **Tests:** `equipoEntraTienda`, `tienda`, `equipoPersona`, `hoy`. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-24 — Tests that proved nothing any more are gone (lane `pruebas-viejas-fuera`)
 

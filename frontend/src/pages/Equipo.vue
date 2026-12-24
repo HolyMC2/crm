@@ -322,6 +322,12 @@
                       theme="blue"
                       :label="row.state_label"
                     />
+                    <Badge
+                      v-if="row.sin_tienda"
+                      theme="orange"
+                      :label="__('No shop', null, 'Equipo')"
+                      data-testid="equipo-row-sin-tienda"
+                    />
                     <!-- Read-only, for the owner: who signs in with a code. -->
                     <Badge
                       v-if="row.two_step"
@@ -349,6 +355,25 @@
                 class="min-h-11 shrink-0 sm:min-h-8"
                 @click="openShift(row)"
               />
+              <!-- A phone keeps the row for the name: the icon, beside «Sin tienda». -->
+              <button
+                v-else-if="row.sin_tienda && isPhone"
+                type="button"
+                class="press flex size-11 flex-none items-center justify-center rounded-full bg-surface-gray-3 text-ink-gray-8"
+                :aria-label="__('Add to a shop', null, 'Equipo')"
+                :title="__('Add to a shop', null, 'Equipo')"
+                data-testid="equipo-dar-tienda"
+                @click="openShop(row)"
+              >
+                <span class="lucide-store size-5" aria-hidden="true" />
+              </button>
+              <Button
+                v-else-if="row.sin_tienda"
+                :label="__('Add to a shop', null, 'Equipo')"
+                class="min-h-11 shrink-0 sm:min-h-8"
+                data-testid="equipo-dar-tienda"
+                @click="openShop(row)"
+              />
             </li>
           </ul>
         </div>
@@ -365,6 +390,14 @@
       />
     </div>
     <SeatStepSheet v-if="seatStep" :step="seatStep" />
+    <TiendaSheet
+      v-if="shopRow"
+      v-model:open="shopOpen"
+      :user="shopRow.user"
+      :who="rowName(shopRow)"
+      :tiendas="shopRow.tiendas"
+      @saved="afterShop"
+    />
     <InvitarSheet
       v-if="inviteMounted"
       :open="inviteOpen"
@@ -398,6 +431,7 @@ import {
   personRoute,
   rememberPerson,
   problemOf,
+  rowShops,
   segmentLabel,
   segmentsFor,
   todayLabel,
@@ -426,6 +460,10 @@ const InvitarSheet = defineAsyncComponent(
   () => import('@/components/primeros/InvitarSheet.vue'),
 )
 
+const TiendaSheet = defineAsyncComponent(
+  () => import('@/components/equipo/TiendaSheet.vue'),
+)
+
 const route = useRoute()
 const router = useRouter()
 const boot = equipoBoot
@@ -441,6 +479,10 @@ const asked = ref('')
 const hrDismissed = ref(false)
 const limit = ref(null)
 const noAccess = ref(false)
+// The shops to offer whoever has none, and the row whose sheet is open.
+const stores = ref(null)
+const shopRow = ref(null)
+const shopOpen = ref(false)
 // Without access to the team the banner is the whole answer: no FAB.
 const fab = computed(
   () =>
@@ -561,6 +603,7 @@ const listCache = createListCache('equipo', () => [
 function showPage(page) {
   rows.value = page.rows || []
   counts.value = page.counts || {}
+  stores.value = page.tiendas || null
   // No access to employee records: the backend guard is an English role name
   // and admin copy. The page says it in worker words instead (see noAccess).
   noAccess.value = page.guard?.code === 'no_employee_access'
@@ -671,6 +714,14 @@ function openShift(row) {
       },
     }),
   )
+}
+function openShop(row) {
+  shopRow.value = { ...row, tiendas: rowShops(row, stores.value) }
+  shopOpen.value = true
+}
+function afterShop(answer) {
+  notice.value = answer?.message || ''
+  load({ quiet: true })
 }
 async function liftLimit() {
   lifting.value = true

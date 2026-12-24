@@ -1736,6 +1736,26 @@ describe('equipoTienda', () => {
       expect(shopChanged(on, 'DOCO-CENTRO', 'Shop Manager')).toBe(true)
     })
 
+    it('offers somebody without a shop the one doco suggests, at the level of their puesto', () => {
+      const sugerida = { shop: 'DOCO-NORTE', level: 'Shop Manager' }
+      const none = tiendas({ shops: [CENTRO, NORTE], sugerida })
+      expect(shopPreselect(none)).toBe('DOCO-NORTE')
+      expect(shopLevelFor(none, 'DOCO-CENTRO')).toBe('Shop Manager')
+      // A shop that closed since is not offered.
+      expect(
+        shopPreselect(
+          tiendas({ shops: [CENTRO, NORTE], sugerida: { shop: 'VIEJA' } }),
+        ),
+      ).toBe('')
+      // Whoever is in a shop keeps what they have.
+      const placed = tiendas({
+        shops: [CENTRO, NORTE],
+        grants: [grant(CENTRO)],
+      })
+      expect(shopPreselect(placed)).toBe('DOCO-CENTRO')
+      expect(shopLevelFor(placed, 'DOCO-CENTRO')).toBe('User')
+    })
+
     it('never preselects a closed shop nor offers a region level on a grant that is off', () => {
       const CERRADA = { name: 'DOCO-VIEJA', label: 'Doco Vieja' }
       const view = tiendas({
