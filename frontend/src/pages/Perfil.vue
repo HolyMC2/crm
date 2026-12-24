@@ -141,7 +141,7 @@
           <ListRow
             v-if="seguridad?.passkeys"
             class="-mx-4"
-            icon="lucide-fingerprint"
+            icon="lucide-fingerprint-pattern"
             :title="__('Sign in with fingerprint', null, 'Perfil')"
             :subtitle="devicesLine(seguridad.passkeys.count)"
             data-testid="perfil-huella-row"
