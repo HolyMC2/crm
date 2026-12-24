@@ -1199,6 +1199,46 @@ class TestCadenaERPNext(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 
+	def _confirmed(self, doctype):
+		"""A confirmed Purchase Order or Material Request: one of this site, or one made here."""
+		if name := frappe.db.get_value(doctype, {"docstatus": 1}, "name"):
+			return name
+		company = frappe.db.get_single_value("Global Defaults", "default_company") or frappe.db.get_value(
+			"Company", {}, "name"
+		)
+		tag, later = frappe.generate_hash(length=6), add_days(nowdate(), 3)
+		item = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": f"CADENA-{tag}",
+				"item_group": frappe.db.get_value("Item Group", {"is_group": 0}, "name"),
+				"stock_uom": "Nos",
+				"is_stock_item": 0,
+			}
+		).insert(ignore_permissions=True)
+		doc = frappe.get_doc({"doctype": doctype, "company": company, "schedule_date": later})
+		if doctype == "Purchase Order":
+			supplier = {
+				"doctype": "Supplier",
+				"supplier_name": f"Proveedor {tag}",
+				"supplier_type": "Company",
+			}
+			doc.supplier = frappe.get_doc(supplier).insert(ignore_permissions=True).name
+		else:
+			doc.material_request_type = "Purchase"
+		doc.append(
+			"items",
+			{
+				"item_code": item.name,
+				"qty": 1,
+				"rate": 10,
+				"schedule_date": later,
+				"warehouse": frappe.db.get_value("Warehouse", {"company": company, "is_group": 0}, "name"),
+			},
+		)
+		doc.insert(ignore_permissions=True).submit()
+		return doc.name
+
 	def test_every_chain_link_is_a_real_field(self):
 		for child, parent, field, target in documentos_compras.EDGES:
 			meta = frappe.get_meta(child)
@@ -1214,17 +1254,13 @@ class TestCadenaERPNext(IntegrationTestCase):
 		self.assertEqual(documentos_compras.chain("Sales Invoice", "X")["stages"], [])
 
 	def test_a_guest_cannot_read_a_chain(self):
-		name = frappe.db.get_value("Purchase Order", {}, "name")
-		if not name:
-			self.skipTest("No purchase order on this site")
+		name = self._confirmed("Purchase Order")
 		frappe.set_user("Guest")
 		with self.assertRaises(frappe.PermissionError):
 			documentos_compras.cadena("Purchase Order", name)
 
 	def test_an_order_stands_in_its_own_stage(self):
-		name = frappe.db.get_value("Purchase Order", {"docstatus": ("<", 2)}, "name")
-		if not name:
-			self.skipTest("No purchase order on this site")
+		name = self._confirmed("Purchase Order")
 		answer = documentos_compras.cadena("Purchase Order", name)
 		orden = next(s for s in answer["stages"] if s["key"] == "orden")
 		here = [d for d in orden["docs"] if d["here"]]
@@ -1235,9 +1271,7 @@ class TestCadenaERPNext(IntegrationTestCase):
 					self.assertNotIn("@", person["name"])
 
 	def test_a_mapper_step_needs_create_on_its_target(self):
-		name = frappe.db.get_value("Material Request", {"docstatus": 1}, "name")
-		if not name:
-			self.skipTest("No confirmed material request on this site")
+		name = self._confirmed("Material Request")
 		actions = documentos._actions(frappe.get_doc("Material Request", name))
 		self.assertTrue(actions["make_purchase_order"]["allowed"])
 		self.assertIn("make_supplier_quotation", actions)
@@ -1279,9 +1313,7 @@ class TestCadenaERPNext(IntegrationTestCase):
 		self.assertFalse(documentos._may_make("Purchase Invoice", "payment", "Payment Entry"))
 
 	def test_hidden_counts_live_documents_the_caller_cannot_read(self):
-		name = frappe.db.get_value("Purchase Order", {"docstatus": 1}, "name")
-		if not name:
-			self.skipTest("No confirmed purchase order on this site")
+		name = self._confirmed("Purchase Order")
 		self.assertEqual(documentos_compras._hidden("Purchase Order", {name}, set()), 1)
 		self.assertEqual(documentos_compras._hidden("Purchase Order", {name}, {name}), 0)
 		self.assertEqual(documentos_compras._hidden("Purchase Order", {"NO-EXISTE"}, set()), 0)

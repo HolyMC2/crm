@@ -546,6 +546,9 @@ class TestImportar(IntegrationTestCase):
 		self._answers(
 			**{"catalog.serial_numbers": True, "catalog.batches": False, "catalog.valuation": "FIFO"}
 		)
+		from abordo.setup import serial_batch
+
+		serial_batch.enable()  # as abordo leaves every shop: ERPNext takes serial numbers
 		review = importar.revisar(archivo=self._stocked_products("serie"), que="productos")
 		self.assertTrue(any("serial number" in line for line in review["avisos"]), review["avisos"])
 		self.assertFalse(any("draft opening stock" in line for line in review["avisos"]), review["avisos"])

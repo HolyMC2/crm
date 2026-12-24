@@ -26,10 +26,12 @@
 #   Upgrade     migrates and verifies. Skipped when the change holds nothing migrate applies. Its own
 #               run of the suite, on the upgraded site, is the nightly's and --native's: in the 67
 #               native runs of 2026-12-11 to 12-23 no red was ever its alone.
+# A test that skips on that site and is not on skipped_tests.toml is red.
 # The installed site is kept by what an install applies (schema_key_for): only a change to that
 # installs one again.
 #
-# --nightly (devflow-crm-nightly.timer, on doco-dev's head) catches what those skips missed. It
+# --nightly (devflow-crm-nightly.timer, on doco-dev's head) catches what those skips missed. After the
+# jobs it runs the tests of skipped_tests.toml on a full-retail lease of mainline. It
 # writes its verdict to last-full.json in the cache folder; the runs after a red one print it.
 #
 # The base is $DEVFLOW_CI_BASE (devflow sets it to the merge base with doco-dev), else the merge
@@ -133,9 +135,13 @@ show_failure() {  # show_failure <log>
 }
 
 step() {  # step <name> <command...>: run in the fast tree, log to logs/<name>.log
-	local name=$1 t0=$SECONDS rc
-	shift
-	(cd "$fast" && "$@") > "$logs/$name.log" 2>&1
+	step_in "$fast" "$@"
+}
+
+step_in() {  # step_in <tree> <name> <command...>
+	local tree=$1 name=$2 t0=$SECONDS rc
+	shift 2
+	(cd "$tree" && "$@") > "$logs/$name.log" 2>&1
 	rc=$?
 	if [ "$rc" -eq 0 ]; then
 		printf '  ok    %-20s %4ss\n' "$name" "$((SECONDS - t0))"
@@ -306,6 +312,8 @@ unit_tests() {
 }
 semgrep_run() { SEMGREP_BASELINE_REF="$base" ci_step linters.yml "Run Semgrep rules" "$semgrep_pin"; }
 start_fast ci-selftest "$fast" python3 -m unittest discover -s scripts/ci -p 'test_*.py'
+start_fast performance-contract "$fast/scripts/performance" python3 -m unittest test_performance
+start_fast test-runs "$fast" python3 scripts/ci/check_test_runs.py
 start_fast undefined-names "$fast" ci_step server-tests.yml "Check for undefined names" "$ruff_pin"
 start_fast pre-commit "$fast" env SKIP="$precommit_skip" uvx --quiet --from pre-commit==4.3.0 pre-commit run "${precommit_args[@]}"
 start_fast semgrep "$fast" semgrep_run
@@ -466,6 +474,11 @@ while [ "${#left[@]}" -gt 0 ]; do
 	fi
 done
 native_pids=()
+if [ -n "$nightly" ]; then
+	clone "$run/trees/lease" "$sha"
+	step_in "$run/trees/lease" skipped-tests lane test mainline --mainline --profile full-retail --sites 4 --ttl 1h -- \
+		'env/bin/python apps/crm/scripts/ci/skipped_tests.py --sites "$SITES"'
+fi
 
 if [ "${#failed[@]}" -gt 0 ]; then
 	echo "local ci: RED, native job(s) failed: ${failed[*]}"

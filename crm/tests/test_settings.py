@@ -1256,6 +1256,10 @@ class TestCrmCurrencyFollowsCompany(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
 		company = frappe.defaults.get_global_default("company")
+		if not company and "erpnext" in frappe.get_installed_apps():
+			company = frappe.db.get_value("Company", {}, "name")
+			frappe.defaults.set_global_default("company", company)
+			self.addCleanup(frappe.clear_cache)
 		self.target = frappe.get_cached_value("Company", company, "default_currency") if company else None
 		if not self.target:
 			self.skipTest("needs a default company with a currency")

@@ -187,7 +187,7 @@ of them is deleted and none is accepted.
 
 ## Mandatory standalone conversation cohort
 
-The Muelle roadmap runner explicitly executes
+The Muelle roadmap runner (a GitHub workflow, idle since the local gate) explicitly executes
 `crm.tests.standalone_conversations` on its isolated Frappe+CRM-only site. Its
 three native tests check private conversation schema, rejection of absent
 channel adapters, and rejection of forged service records. Every test first
@@ -250,7 +250,18 @@ for the native suite.
 - **Nightly.** `scripts/ci/local.sh --nightly` (`devflow-crm-nightly.timer`, 04:10) runs every
   job on doco-dev's head whatever changed, and upgrades from the last nightly that was
   green, so it covers what the two skips above miss. Its verdict is in
-  `~/.cache/muelle-ci-local/crm/last-full.json`; every run after a red one prints it.
+  `~/.cache/muelle-ci-local/crm/last-full.json`; every run after a red one prints it, and
+  whoever lands next reads it and opens a lane for it.
+- **What runs each test.** `scripts/ci/test_runs.toml` says it for every test file, and names
+  those nothing runs, with the reason. `check_test_runs.py` holds it in the fast tier: a test file
+  no run covers is red, with the line that says where to add it. A new `test_*.py` under `crm/`
+  and a new `*.test.js` under `frontend/` need no line.
+- **Tests that skip.** `scripts/ci/skipped_tests.toml` names the ones that skip on the Tests job's
+  site. A skip that is not there is red, at its landing and at night. Make the test bring what it
+  needs; when it needs an app that site lacks, list it under `[[lease]]`: the nightly runs those on a
+  `full-retail` lease of mainline, where a skip is red. `[[nowhere]]` is for the rest, with why. By
+  hand: `lane test <slug> --profile full-retail --sites 4 --
+  'env/bin/python apps/crm/scripts/ci/skipped_tests.py --sites "$SITES"'`.
 - **Gates.** Each of the two workflows ends with an always-run job, `Server gate` and
   `Migration gate`; they are the required checks in devflow's `repos.toml`.
   `scripts/ci/gate.py` passes a job that the change did not need only when it was

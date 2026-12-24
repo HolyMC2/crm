@@ -1,0 +1,51 @@
+# What runs each test file of the repo (scripts/ci/check_test_runs.py checks it at every landing; --list
+# names the files). A [[run]] has the files a job runs and the line of the repo that starts the job. An
+# [[out]] has the files nothing runs, and why. A test that is run and skips itself is another list:
+# skipped_tests.toml.
+# A new test_*.py under crm/ and a new *.test.js under frontend/ need nothing here.
+
+ignore = [
+	"crm/forms/test_run.py", # product code: a form's test run
+	"frontend/playwright.config.js", "frontend/tests/social/helpers.js", # what the specs below share
+]
+advice = "A site test is a test_*.py under crm/, a frontend one a *.test.js in frontend/tests/ or beside its file in frontend/src/."
+
+[[run]]
+name = "every night, and the landings that reach them: the site modules"
+files = ["crm/**/test_*.py"]
+started_by = "scripts/ci/parallel_tests.py"
+text = "discovery.discover_all_tests([APP], None)"
+
+[[run]]
+name = "landing of a frontend change, and every night: the frontend's tests"
+files = ["frontend/tests/**/*.test.js", "frontend/src/**/*.test.js"]
+started_by = "scripts/ci/local.sh"
+text = "suite=(yarn test:run)"
+
+[[run]]
+name = "landing: the checks' own tests"
+files = ["scripts/ci/test_*.py"]
+started_by = "scripts/ci/local.sh"
+text = "python3 -m unittest discover -s scripts/ci -p 'test_*.py'"
+
+[[run]]
+name = "landing: the contract of the performance scripts"
+files = ["scripts/performance/test_performance.py"]
+started_by = "scripts/ci/local.sh"
+text = "python3 -m unittest test_performance"
+
+[[out]]
+files = ["crm/tests/standalone_conversations.py"]
+reason = "it wants a bench where no companion app can even be imported. Only muelle's crm-roadmap workflow builds one, on GitHub, which no longer runs our jobs."
+
+[[out]]
+files = ["frontend/tests/social/*.spec.js"]
+reason = "they sign in to a live lab site, write records there and read its data. `lane screens mainline` and `lane film mainline` open crm's pages and press every control each night on a disposable site."
+
+[[out]]
+files = ["e2e/tests/*.spec.ts"]
+reason = "upstream's end-to-end specs, for a site of its own with a server beside it; no job starts one."
+
+[[out]]
+files = ["frontend/scripts/kbd-walk.mjs"]
+reason = "the keyboard walk wants this checkout's build in front of a browser lease (its first lines say how): run by hand."

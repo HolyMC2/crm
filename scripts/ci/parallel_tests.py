@@ -161,18 +161,39 @@ def run_shard(site: str, modules_file: str, record_to: str = "") -> None:
 	modules = Path(modules_file).read_text().split()
 	# As `bench --site … run-tests` does before main(): main reads the site path first thing.
 	frappe.init(site)
-	if not record_to:
-		main(site=site, app=APP, module=modules)
-		return
-	from reach import Recorder, watch
+	import skipped_tests
 
-	recorder = Recorder(Path(frappe.get_app_path(APP)).parent)
-	watch(recorder)
-	recorder.start()
+	listing = Path(modules_file)
+	skips = skipped_tests.Watch()
 	try:
-		main(site=site, app=APP, module=modules)
+		if not record_to:
+			main(site=site, app=APP, module=modules)
+			return
+		from reach import Recorder, watch
+
+		recorder = Recorder(Path(frappe.get_app_path(APP)).parent)
+		watch(recorder)
+		recorder.start()
+		try:
+			main(site=site, app=APP, module=modules)
+		finally:
+			Path(record_to).write_text(json.dumps(recorder.result()))
 	finally:
-		Path(record_to).write_text(json.dumps(recorder.result()))
+		skips.write(listing.with_name(listing.stem.replace("test-shard-", "test-skips-") + ".json"))
+
+
+def report_skips(logs: Path, whole: bool) -> int:
+	"""Print the tests that skipped and are not on skipped_tests.toml; how many they are."""
+	import skipped_tests
+
+	skips, table = skipped_tests.read_skips(logs), skipped_tests.load()
+	new = skipped_tests.unlisted(skips, table)
+	for line in new:
+		print(f"skipped-tests: RED: {line}", flush=True)
+	for pattern in skipped_tests.stale(skips, table) if whole else ():
+		print(f"skipped-tests: {pattern} skips no more: take it off {skipped_tests.WHERE}", flush=True)
+	print(f"skipped-tests: {len(skips)} test(s) skipped here, {len(new)} not listed", flush=True)
+	return len(new)
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -279,8 +300,11 @@ def main_() -> None:
 		sha = (logs / "candidate-sha.txt").read_text().strip()
 		kept = keep([logs / f"reach-{index}.json" for index, _, _ in runs], reach_dir, sha)
 		print(f"parallel-tests: what each module ran is in {kept}", flush=True)
+	new = report_skips(logs, whole=not args.modules)
 	if failed:
 		sys.exit(f"parallel-tests: shard(s) {', '.join(str(index) for index in failed)} failed")
+	if new:
+		sys.exit(f"parallel-tests: {new} test(s) skip and nothing else runs them (named above)")
 
 
 if __name__ == "__main__":

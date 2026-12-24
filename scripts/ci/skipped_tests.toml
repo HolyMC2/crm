@@ -1,0 +1,32 @@
+# The tests that skip on the Tests job's site (skipped_tests.py). One that skips and is not here is red,
+# at its landing and at night.
+#   [[lease]]    what the Tests job's site lacks; the nightly runs them on a full-retail lease of mainline,
+#                where a skip is red
+#   [[nowhere]]  why nothing runs them
+
+[[lease]]
+reason = "the frappe_whatsapp there carries no calls"
+tests = [
+	"crm.tests.test_whatsapp_calls.TestIncoming.*",
+	"crm.tests.test_whatsapp_calls.TestOutgoing.*",
+	"crm.tests.test_whatsapp_calls.TestRecording.*",
+	"crm.tests.test_whatsapp_calls.TestSwitch.*",
+]
+
+[[lease]]
+reason = "abordo is not installed there, and its doco is older than the importer, the code steps and the Contador's page"
+tests = [
+	"crm.tests.test_importar.TestExportarLista.*",
+	"crm.tests.test_importar.TestImportar.test_series_answered_reach_the_products_the_screen_imports",
+	"crm.tests.test_importar.TestImportarDatos.*",
+	"crm.tests.test_d12.TestCambiosDelDueno.test_the_code_tab_lists_doco_code_steps_owner_only_and_says_when_they_are_off",
+	"crm.tests.test_avisos.TestAvisosResolve.test_the_contador_tool_carries_the_global_invoice_page",
+]
+
+[[nowhere]]
+reason = "it borrows the outbox case for its records, and that case's own tests run as TestOutbox"
+tests = ["crm.tests.test_outbox.TestOutboxCards.*"]
+
+[[nowhere]]
+reason = "it compares who may see the card terminals with payment_terminals' own list, and no test profile holds that app beside crm"
+tests = ["crm.tests.test_settings.TestTerminalesPage.test_the_roles_are_the_apps"]
