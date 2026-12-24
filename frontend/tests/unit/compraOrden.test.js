@@ -270,7 +270,7 @@ describe('compraOrdenCambios', () => {
         ),
       ).toHaveLength(1)
       expect(sheet.textContent).toContain(
-        '1 Pza arrived: it cannot go under that.',
+        '1 pza arrived: it cannot go under that.',
       )
 
       const funda = sheet.querySelector('[data-linea="FUNDA-A17"]')

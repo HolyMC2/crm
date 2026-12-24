@@ -1044,6 +1044,7 @@ import { Button, FormControl, toast } from 'frappe-ui'
 import { Fab, FilterChips, PageHeader } from '@/components/ui'
 import { etiquetasHref } from '@/composables/useEtiquetas'
 import { preciosHref } from '@/composables/preciosLink'
+import { formatQty } from '@/utils/display'
 import { hasApp, loadCapabilities } from '@/utils/crmCapabilities'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
 import RecentPicks from '@/components/ui/RecentPicks.vue'
@@ -1631,8 +1632,7 @@ function actionsOf(row) {
   })
 }
 function rowFigure(row) {
-  if (row.kind === 'stock')
-    return `${qty(row.actual_qty)} ${row.uom || ''}`.trim()
+  if (row.kind === 'stock') return formatQty(row.actual_qty, row.uom)
   if (row.kind === 'conteo')
     return `${row.diff_qty > 0 ? '+' : ''}${qty(row.diff_qty)}`
   if (row.kind === 'task') return `${row.items_completed}/${row.items_count}`

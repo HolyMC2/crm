@@ -51,6 +51,7 @@
   </ul>
 </template>
 <script setup>
+import { formatQty } from '@/utils/display'
 import { computed } from 'vue'
 import {
   money,
@@ -93,9 +94,7 @@ function stockOf(hit) {
   if (!badge || badge.kind === 'service') return null
   if (props.noStore && badge.kind === 'out') return null
   const text =
-    badge.kind === 'out'
-      ? badge.text
-      : [qty(hit.stock.qty), hit.uom].filter(Boolean).join(' ')
+    badge.kind === 'out' ? badge.text : formatQty(hit.stock.qty, hit.uom)
   return { text, title: badge.text, ...(INK[badge.theme] || INK.green) }
 }
 function priceOf(hit) {

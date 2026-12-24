@@ -6,6 +6,7 @@ import {
   completeReturn,
 } from '@/vendor/muelle-shell/contracts'
 import { createModuleBoot } from '@/utils/moduleBoot'
+import { unitLabel } from '@/utils/display'
 import { formatCurrency, formatNumber } from '@/utils/tenantFormat'
 
 // Compras: prepare a purchase, receive what arrived (Escáner), come back to
@@ -155,7 +156,7 @@ export function progressLabel(row) {
   if (row.ordered_qty !== null && row.ordered_qty !== undefined) {
     const ordered = Number(row.ordered_qty)
     const received = Number(row.received_qty || 0)
-    const unit = row.uom ? ` ${row.uom}` : ''
+    const unit = row.uom ? ` ${unitLabel(row.uom, ordered)}` : ''
     if (received <= 0)
       return tr('Nothing received of {0}', [qty(ordered) + unit])
     const missing = Math.max(ordered - received, 0)

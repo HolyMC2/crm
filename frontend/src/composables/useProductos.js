@@ -1,6 +1,6 @@
 import { toast } from 'frappe-ui'
 import { errorText } from '@/utils/errorText'
-import { formatDate } from '@/utils/display'
+import { formatDate, unitLabel } from '@/utils/display'
 import { documentRoute } from '@/documentos/registry'
 import { errorKind } from '@/utils/contactos'
 import {
@@ -208,20 +208,20 @@ export function salesReportUrl(item) {
   return `/app/query-report/Item-wise Sales Register?item_code=${encodeURIComponent(item)}&from_date=${HISTORY_FROM}`
 }
 
-/** «5 Pza · 2 stores» from the row's stock in the chosen stores. */
+/** «5 pzas · 2 stores» from the row's stock in the chosen stores. */
 export function stockLabel(row) {
   const stock = row.stock || {}
-  const unit = row.uom ? ` ${row.uom}` : ''
+  const said = (n) => qty(n) + (row.uom ? ` ${unitLabel(row.uom, n)}` : '')
   if (row.warehouse)
     return tr('{0} on hand in {1} · minimum {2}', [
-      qty(row.actual_qty) + unit,
+      said(row.actual_qty),
       row.warehouse,
       qty(row.reorder_level),
     ])
   if (!stock.stores) return row.stock_item === false ? '' : tr('No stock')
   return stock.stores > 1
-    ? tr('{0} in {1} stores', [qty(stock.qty) + unit, stock.stores])
-    : qty(stock.qty) + unit
+    ? tr('{0} in {1} stores', [said(stock.qty), stock.stores])
+    : said(stock.qty)
 }
 
 export { money }

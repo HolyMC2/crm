@@ -102,10 +102,10 @@ describe('compras', () => {
     it('says received and missing in the order unit', () => {
       expect(
         progressLabel({ ordered_qty: 3, received_qty: 1, uom: 'Pza' }),
-      ).toBe('Received 1 of 3 Pza · 2 missing')
+      ).toBe('Received 1 of 3 pzas · 2 missing')
       expect(
-        progressLabel({ ordered_qty: 3, received_qty: 3, uom: 'Pza' }),
-      ).toBe('Received 3 of 3 Pza')
+        progressLabel({ ordered_qty: 3, received_qty: 3, uom: 'Nos' }),
+      ).toBe('Received 3 of 3 pzas')
       expect(progressLabel({ ordered_qty: 3, received_qty: 0 })).toBe(
         'Nothing received of 3',
       )

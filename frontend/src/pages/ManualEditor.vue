@@ -4,7 +4,7 @@
     data-testid="manual-editor-page"
   >
     <div class="mx-auto w-full max-w-3xl px-4 pb-10 pt-4 sm:px-6">
-      <nav class="mb-3">
+      <nav v-if="!isPhone" class="mb-3">
         <button
           class="flex min-h-11 items-center gap-1 text-sm text-ink-gray-7 hover:text-ink-gray-9"
           @click="leave"
@@ -276,6 +276,7 @@ import {
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { Button, FormControl } from 'frappe-ui'
 import { TextEditor } from 'frappe-ui/experimental'
+import { isMobile as isPhone } from '@/composables/breakpoint'
 import AudienceChips from '@/components/manual/AudienceChips.vue'
 import PlacePicker from '@/components/manual/PlacePicker.vue'
 import { uploadFile } from '@/components/editor/config'

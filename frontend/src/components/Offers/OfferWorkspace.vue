@@ -399,7 +399,8 @@
           <ul>
             <li v-for="(row, index) in state.erp.items" :key="index">
               {{ row.item_name || row.item_code }} · {{ row.qty }}
-              {{ row.uom }} × {{ amount(row.rate, state.erp.currency) }}
+              {{ unitLabel(row.uom, row.qty) }} ×
+              {{ amount(row.rate, state.erp.currency) }}
             </li>
           </ul>
           <p>
@@ -458,6 +459,7 @@ import OfferDraft from './OfferDraft.vue'
 import OfferShare from './OfferShare.vue'
 import { draftValues } from './offerState'
 import { offerDecisionTime } from './offerPresentation'
+import { unitLabel } from '@/utils/display'
 import { usersStore } from '@/stores/users'
 const props = defineProps({
   deal: { type: Object, required: true },

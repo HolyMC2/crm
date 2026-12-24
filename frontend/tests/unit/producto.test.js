@@ -4101,10 +4101,10 @@ describe('productos', () => {
   describe('list rows', () => {
     it('says stock in the chosen stores, or the store of a shortage', () => {
       expect(stockLabel({ uom: 'Pza', stock: { qty: 5, stores: 2 } })).toBe(
-        '5 Pza in 2 stores',
+        '5 pzas in 2 stores',
       )
       expect(stockLabel({ uom: 'Pza', stock: { qty: 3, stores: 1 } })).toBe(
-        '3 Pza',
+        '3 pzas',
       )
       expect(stockLabel({ stock: { qty: 0, stores: 0 } })).toBe('No stock')
       expect(
@@ -4114,7 +4114,7 @@ describe('productos', () => {
           actual_qty: 0,
           reorder_level: 10,
         }),
-      ).toBe('0 Pza on hand in Centro · minimum 10')
+      ).toBe('0 pzas on hand in Centro · minimum 10')
     })
   })
 
@@ -6303,7 +6303,7 @@ describe('productosPage', () => {
           [...a.children].map((cell) => cell.textContent.trim())
         expect(cells(lines[0])).toEqual([
           'Huawei Y8s',
-          '14 Pza',
+          '14 pzas',
           expect.stringMatching(/50/),
         ])
         expect(cells(lines[1])).toEqual([
@@ -6311,7 +6311,7 @@ describe('productosPage', () => {
           'Sold out',
           expect.stringMatching(/55/),
         ])
-        expect(cells(lines[2])).toEqual(['Huawei Y8a', '2 Pza', 'No price'])
+        expect(cells(lines[2])).toEqual(['Huawei Y8a', '2 pzas', 'No price'])
         expect(lines[3].textContent.trim()).toBe('See all 5 variants')
         expect(lines).toHaveLength(4)
         expect(lines[0].getAttribute('href')).toContain('/productos/IPN940-Y8S')

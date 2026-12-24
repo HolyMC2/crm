@@ -263,7 +263,7 @@
                         @change="updateQuantity(line, $event)"
                       /><span v-else>{{ line.qty }}</span>
                       <div class="mt-1 text-xs text-ink-gray-5">
-                        {{ line.uom }}
+                        {{ unitLabel(line.uom, line.qty) }}
                       </div>
                     </td>
                     <td
@@ -617,6 +617,7 @@ import LucideRefreshCw from '~icons/lucide/refresh-cw'
 import LucidePlus from '~icons/lucide/plus'
 import LucideX from '~icons/lucide/x'
 import LucideLink from '~icons/lucide/link'
+import { unitLabel } from '@/utils/display'
 
 const props = defineProps({
   deal: String,

@@ -8,6 +8,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** the dictionary crm's pages load has crm's own words on top, under the ones a shop saved itself, as the till's already did. A set built before the last change of words is built again.
 - **Corrected first,** because other apps were hiding them: «Revenue» was «Ganancia» and is «Ingresos»; «Tú» for «Usted», «Moneda» for «Divisa», «Ocultar» for «Esconder», and about twenty more. «Open» alone is the state, «Abierto»; the buttons say «Abrir» by their context.
 - **Tests:** `test_install.py` (own words under the saved ones, a set older than the words). Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — Units as people say them, and one way back in the Manual (lane restos-del-pase, with doco; not deployed)
+
+- **Why:** a purchase request read «Recibido 10 de 10 Nos» where the same page says «pzas» (F-194), and on a phone Manual › Nuevo artículo had two arrows back, one over the other (F-181).
+- **Change:** orders, requests, the lines of an order, the product list and the offers say «pza» or «pzas» as the rest of the shell does (`unitLabel`). The Manual's editor leaves the way back to the top bar on a phone, as an article does.
+- **Tests:** `compras`, `compraOrden` and `producto` unit tests. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-24 — A late warranty claim counts in days (lane nuevos-y-dias, with mercado; not deployed)
 

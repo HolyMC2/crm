@@ -1164,7 +1164,7 @@ import {
 import { useTapWrites } from '@/composables/useTapWrites'
 import { can } from '@/vendor/muelle-shell/contracts'
 import { formatDay } from '@/utils/contactos'
-import { dayDiff, formatQty, parseServerDate } from '@/utils/display'
+import { dayDiff, formatQty, parseServerDate, unitLabel } from '@/utils/display'
 import StageSteps from '@/components/documentos/StageSteps.vue'
 import RecordKit from '@/components/documentos/compras/RecordKit.vue'
 import { useRecordKit } from '@/components/documentos/compras/recordKit'
@@ -2006,7 +2006,7 @@ const summaryLine = computed(() => {
       qty(s.per_received),
       s.rows_pending,
     ])
-  const unit = s.uom ? ` ${s.uom}` : ''
+  const unit = s.uom ? ` ${unitLabel(s.uom, s.ordered_qty)}` : ''
   return s.remaining_qty > 0
     ? __('Received {0} of {1}; {2} missing', [
         qty(s.received_qty),
@@ -2034,7 +2034,7 @@ const draftKey = computed(
 )
 
 function rowProgress(row) {
-  const unit = row.uom ? ` ${row.uom}` : ''
+  const unit = row.uom ? ` ${unitLabel(row.uom, row.qty)}` : ''
   const parts = [
     __('Received {0} of {1}', [qty(row.received_qty), qty(row.qty) + unit]),
   ]

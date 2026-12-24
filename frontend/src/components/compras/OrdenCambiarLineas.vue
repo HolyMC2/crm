@@ -128,6 +128,7 @@ import {
   rowPrice,
 } from '@/composables/useCompras'
 import { tenantCurrency } from '@/utils/tenantFormat'
+import { unitLabel } from '@/utils/display'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -187,15 +188,16 @@ function addItem(option) {
 }
 
 function lineNote(row) {
-  const unit = row.uom ? ` ${row.uom}` : ''
-  if (!row.name) return __('New line') + (row.uom ? ` · ${row.uom}` : '')
+  const unit = row.uom ? ` ${unitLabel(row.uom, row.received_qty)}` : ''
+  const inUnits = row.uom ? ` · ${unitLabel(row.uom, 2)}` : ''
+  if (!row.name) return __('New line') + inUnits
   if (row.received_qty)
     return __('{0} arrived: it cannot go under that.', [
       qty(row.received_qty) + unit,
     ])
   if (row.billed_amt)
     return __('Billed {0}: it stays.', [money(row.billed_amt, props.currency)])
-  return __('Nothing arrived yet') + (row.uom ? ` · ${row.uom}` : '')
+  return __('Nothing arrived yet') + inUnits
 }
 function lineProblem(row) {
   const amount = Number(row.qty)
