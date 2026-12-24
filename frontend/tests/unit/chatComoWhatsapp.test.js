@@ -360,7 +360,9 @@ describe('the composer', () => {
         ['Que Muelle lo haga', 'Cotizar lo que pide'],
       ])
       sheet.querySelectorAll('section button')[2].click()
-      expect(inbox.openThreadTool).toHaveBeenCalledWith('pedir:cotizar')
+      await vi.waitFor(() =>
+        expect(inbox.openThreadTool).toHaveBeenCalledWith('pedir:cotizar'),
+      )
     } finally {
       inbox.threadTools.value = []
     }
@@ -405,26 +407,56 @@ describe('the composer', () => {
 })
 
 describe('the phone’s «Adjuntar»', () => {
-  it('runs the tile inside the tap, so the browser opens its picker, then closes', async () => {
-    const open = ref(true)
+  async function sheetWith(options) {
     const told = []
-    await mount(ChatAttachSheet, {
-      get open() {
-        return open.value
-      },
-      'onUpdate:open': (v) => (told.push(`open ${v}`), (open.value = v)),
-      options: [
-        {
-          label: 'Cámara',
-          icon: 'lucide-camera',
-          onClick: () => told.push('camera'),
-        },
-      ],
-    })
-    const tile = [...document.querySelectorAll('button')].find(
-      (b) => b.textContent.trim() === 'Cámara',
+    const isOpen = ref(true)
+    root = document.createElement('div')
+    document.body.append(root)
+    app = createApp(
+      defineComponent({
+        setup: () => () =>
+          h(ChatAttachSheet, {
+            open: isOpen.value,
+            'onUpdate:open': (v) => (
+              told.push(`open ${v}`), (isOpen.value = v)
+            ),
+            options: options(told),
+          }),
+      }),
     )
-    tile.click()
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(root)
+    await flush()
+    const tile = (name) =>
+      [...document.querySelectorAll('button')]
+        .find((b) => b.textContent.trim() === name)
+        .click()
+    return { told, tile }
+  }
+
+  it('opens the browser’s picker inside the tap', async () => {
+    const { told, tile } = await sheetWith((told) => [
+      {
+        label: 'Cámara',
+        icon: 'lucide-camera',
+        file: true,
+        onClick: () => told.push('camera'),
+      },
+    ])
+    tile('Cámara')
     expect(told).toEqual(['camera', 'open false'])
+  })
+
+  it('what takes the field or opens over it waits for the sheet to go', async () => {
+    const { told, tile } = await sheetWith((told) => [
+      {
+        label: 'Respuestas',
+        icon: 'lucide-message-square-text',
+        onClick: () => told.push('replies'),
+      },
+    ])
+    tile('Respuestas')
+    expect(told).toEqual(['open false'])
+    await vi.waitFor(() => expect(told).toEqual(['open false', 'replies']))
   })
 })

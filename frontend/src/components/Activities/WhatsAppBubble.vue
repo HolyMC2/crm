@@ -612,7 +612,12 @@ const messageOptions = computed(() => {
     { label: __('Reply'), icon: 'lucide-reply', onClick: quoteIt },
   ]
   if (said.value)
-    options.push({ label: __('Copiar'), icon: 'lucide-copy', onClick: copyIt })
+    options.push({
+      label: __('Copiar'),
+      icon: 'lucide-copy',
+      now: true,
+      onClick: copyIt,
+    })
   if (props.archivos && isWhatsappAttachment(message)) {
     options.push(
       {

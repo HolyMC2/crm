@@ -2,7 +2,11 @@
      done with it, and who sent it and when. -->
 <template>
   <BottomSheet v-model:open="open" :aria-label="__('Mensaje')">
-    <div class="flex justify-between pb-2" data-testid="chat-reactions">
+    <div
+      ref="mark"
+      class="flex justify-between pb-2"
+      data-testid="chat-reactions"
+    >
       <button
         v-for="e in REACTIONS"
         :key="e"
@@ -41,7 +45,9 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import { BottomSheet } from '@/components/ui'
+import { afterSheet } from './afterSheet'
 
 defineProps({
   /** `{ message, options, at, status, sentBy }` (WhatsAppBubble's «menu»). */
@@ -53,12 +59,15 @@ const open = defineModel('open', { type: Boolean, default: false })
 // WhatsApp's own six
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
 
+const mark = ref(null)
 function react(emoji) {
   open.value = false
   emit('react', emoji)
 }
 function run(option) {
+  // «Copiar» needs the tap; «Responder» takes the field, so it waits
+  if (option.now) option.onClick()
+  else afterSheet(mark.value, option.onClick)
   open.value = false
-  option.onClick()
 }
 </script>

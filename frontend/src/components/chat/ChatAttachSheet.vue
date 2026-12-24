@@ -3,6 +3,7 @@
 <template>
   <BottomSheet v-model:open="open" :aria-label="__('Adjuntar')">
     <ul
+      ref="mark"
       class="grid grid-cols-4 gap-x-2 gap-y-4 pb-2 pt-1 large-text:grid-cols-3 max-[359px]:grid-cols-3"
       data-testid="chat-attach"
     >
@@ -29,18 +30,25 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import { BottomSheet } from '@/components/ui'
+import { afterSheet } from './afterSheet'
 
 defineProps({
-  /** `[{ label, icon, tone, onClick }]`, literal class names both. */
+  /**
+   * `[{ label, icon, tone, onClick, file }]`, literal class names both; `file` for
+   * one that opens the browser's picker.
+   */
   options: { type: Array, default: () => [] },
 })
 const open = defineModel('open', { type: Boolean, default: false })
 
-// The tap that picks a file has to open the browser's picker itself, so the
-// option runs before the sheet goes.
+// The browser opens its picker only inside the tap, so that one runs at once; the
+// rest wait for the sheet to go (afterSheet).
+const mark = ref(null)
 function run(option) {
-  option.onClick()
+  if (option.file) option.onClick()
+  else afterSheet(mark.value, option.onClick)
   open.value = false
 }
 </script>

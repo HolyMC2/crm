@@ -49,6 +49,7 @@
       <section
         v-for="g in groups"
         :key="g.group"
+        ref="mark"
         class="pb-2"
         :aria-label="g.group"
       >
@@ -77,6 +78,7 @@
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { Dropdown } from 'frappe-ui'
 import { warmAssistant } from '@/components/assistant/assistantDoor'
+import { afterSheet } from './afterSheet'
 import { isMobile } from '@/composables/breakpoint'
 import { openThreadTool, threadTools } from '@/composables/inbox'
 
@@ -119,6 +121,7 @@ function warm() {
   if (threadTools.value.some((t) => t.does)) warmAssistant()
 }
 
+const mark = ref(null)
 const mounted = ref(false)
 const open = ref(false)
 function show() {
@@ -126,7 +129,7 @@ function show() {
   open.value = true
 }
 function run(option) {
+  afterSheet(mark.value?.[0], option.onClick)
   open.value = false
-  option.onClick()
 }
 </script>

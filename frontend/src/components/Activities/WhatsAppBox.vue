@@ -1589,6 +1589,11 @@ function onEnter(event) {
 
 function dispatchSend() {
   if (maybeCatalog()) return
+  // a «/» alone is the menu asked for, never a message
+  if (slashEnabled.value && content.value.trim() === '/') {
+    focusComposer(1)
+    return nextTick(() => syncSlash(composerEl()))
+  }
   if (mode.value === 'reply') return sendTextMessage()
   if (mode.value === 'note') {
     if (!content.value.trim()) return
@@ -2054,18 +2059,21 @@ const attachOptions = computed(() =>
       label: __('Fotos y videos'),
       icon: 'lucide-images',
       tone: 'text-ink-blue-7',
+      file: true,
       onClick: () => openPicker('', 'image/*,video/*'),
     },
     {
       label: __('Cámara'),
       icon: 'lucide-camera',
       tone: 'text-ink-red-6',
+      file: true,
       onClick: () => cameraInput.value?.click(),
     },
     {
       label: __('Document'),
       icon: 'lucide-file-text',
       tone: 'text-ink-violet-7',
+      file: true,
       onClick: () => openPicker('document'),
     },
     tallerPhotosOn.value && {
