@@ -12,7 +12,6 @@
     <GlobalModals />
   </div>
   <div v-else class="flex h-full w-full min-w-0 flex-col overflow-x-hidden">
-    <OutboxStrip />
     <CallUI class="mx-3 empty:hidden" />
     <!-- min-w-0 + overflow-x-hidden: chip rows scroll inside, never the shell.
          The scroll position resets per page, with the same key the runtime
@@ -31,7 +30,6 @@ import { isMobile } from '@/composables/breakpoint'
 import { routeKey } from '@/utils/routeKey'
 import AppHeader from '@/components/Layouts/AppHeader.vue'
 import GlobalModals from '@/components/Modals/GlobalModals.vue'
-import OutboxStrip from '@/components/shell/OutboxStrip.vue'
 import CallUI from '@/components/Telephony/CallUI.vue'
 import VentasSidebar from './VentasSidebar.vue'
 </script>

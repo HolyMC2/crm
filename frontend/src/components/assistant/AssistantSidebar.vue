@@ -17,7 +17,7 @@
     <div class="flex-none space-y-0.5 px-2 pb-2">
       <button
         type="button"
-        class="press flex min-h-9 w-full items-center gap-2.5 rounded-6 px-2.5 text-sm text-ink-gray-9 hover:bg-surface-gray-3 disabled:opacity-50"
+        class="press flex min-h-9 w-full items-center gap-2.5 rounded-6 px-2.5 text-sm text-ink-gray-9 disabled:opacity-50"
         :title="__('New conversation (settles what is finished)')"
         :disabled="sessions.busy"
         data-testid="assistant-sidebar-new"
@@ -45,7 +45,7 @@
         <button
           v-if="agenda.available"
           type="button"
-          class="press flex min-h-9 w-full items-center gap-2.5 rounded-6 px-2.5 text-left text-sm text-ink-gray-9 hover:bg-surface-gray-3"
+          class="press flex min-h-9 w-full items-center gap-2.5 rounded-6 px-2.5 text-left text-sm text-ink-gray-9"
           :aria-label="agendaLabel"
           data-testid="assistant-sidebar-agenda"
           @click="showView('agenda')"
@@ -64,7 +64,7 @@
         </button>
         <button
           type="button"
-          class="press flex min-h-9 w-full items-center gap-2.5 rounded-6 px-2.5 text-left text-sm text-ink-gray-9 hover:bg-surface-gray-3"
+          class="press flex min-h-9 w-full items-center gap-2.5 rounded-6 px-2.5 text-left text-sm text-ink-gray-9"
           :aria-label="openLabel"
           data-testid="assistant-sidebar-open"
           @click="showView('open')"
@@ -84,7 +84,7 @@
         <button
           v-if="canvas.available"
           type="button"
-          class="press flex min-h-9 w-full items-center gap-2.5 rounded-6 px-2.5 text-left text-sm hover:bg-surface-gray-3"
+          class="press flex min-h-9 w-full items-center gap-2.5 rounded-6 px-2.5 text-left text-sm"
           :class="
             sessions.view === 'canvas'
               ? 'bg-surface-gray-3 text-ink-gray-9'

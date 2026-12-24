@@ -72032,3 +72032,60 @@ msgstr "es uno de"
 msgctxt "Online store"
 msgid "Last contact"
 msgstr "Último contacto"
+
+msgid "Signing out deletes what has not been sent."
+msgstr "Al cerrar sesión se borra lo que no ha salido."
+
+msgid "Discard the message to {0}"
+msgstr "Descartar el mensaje para {0}"
+
+msgid "Offline: they go out when the connection returns."
+msgstr "Sin conexión: salen cuando vuelva."
+
+msgid "Yes, delete and sign out"
+msgstr "Sí, borrar y cerrar sesión"
+
+msgid "Delete and sign out"
+msgstr "Borrar y cerrar sesión"
+
+msgid "Send and sign out"
+msgstr "Enviar y cerrar sesión"
+
+msgid "Send now"
+msgstr "Enviar ahora"
+
+msgid "1 message waiting to send"
+msgstr "1 mensaje por enviar"
+
+msgid "{0} messages waiting to send"
+msgstr "{0} mensajes por enviar"
+
+msgid "1 message was not sent"
+msgstr "1 mensaje no salió"
+
+msgid "{0} messages were not sent"
+msgstr "{0} mensajes no salieron"
+
+msgid "{0} not sent"
+msgstr "{0} sin salir"
+
+msgid "{0} messages were not sent. Open them to see why."
+msgstr "{0} mensajes no salieron. Ábrelos para ver por qué."
+
+msgid "The waiting message was sent"
+msgstr "Salió el mensaje que esperaba"
+
+msgid "{0} waiting messages were sent"
+msgstr "Salieron los {0} mensajes que esperaban"
+
+msgid "A waiting message could not be sent. It is still here."
+msgstr "Un mensaje en espera no pudo salir. Sigue aquí."
+
+msgid "This device has no room to keep the message. It is still here."
+msgstr "Este dispositivo no tiene espacio para guardar el mensaje. Sigue aquí."
+
+msgid "Offline: your message waits here and goes out when the connection returns."
+msgstr "Sin conexión: tu mensaje espera aquí y sale cuando vuelva."
+
+msgid "This conversation is gone, or you can no longer write in it."
+msgstr "Esta conversación ya no existe o ya no puedes escribir en ella."

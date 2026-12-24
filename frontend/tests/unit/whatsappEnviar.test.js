@@ -140,7 +140,10 @@ vi.mock('@/utils/crmCapabilities', async () => {
   const { ref } = await import('vue')
   return { addonAvailable: ref(false) }
 })
-vi.mock('@/composables/outbox', () => ({ enqueueOutbox: vi.fn() }))
+vi.mock('@/composables/outbox', () => ({
+  enqueueOutbox: vi.fn(() => true),
+  loadOutboxSheet: vi.fn(async () => {}),
+}))
 vi.mock('@/composables/customerSignals', () => ({
   sendCustomerSignal: () => false,
 }))
@@ -226,6 +229,7 @@ import { toast } from 'frappe-ui'
 import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'
 import WhatsAppBox from '@/components/Activities/WhatsAppBox.vue'
 import CatalogPicker from '@/components/doco/inbox/CatalogPicker.vue'
+import { enqueueOutbox, loadOutboxSheet } from '@/composables/outbox'
 
 const SEND = 'crm.api.whatsapp.create_whatsapp_message'
 let deals = 0
@@ -722,6 +726,45 @@ describe('the composer', () => {
       }),
     )
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  describe('with no signal', () => {
+    beforeEach(() =>
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false),
+    )
+    afterEach(() => vi.restoreAllMocks())
+
+    it('the reply waits with the person’s name and the box is free', async () => {
+      await mount({
+        name: 'CRM-DEAL-2026-00412',
+        lead_name: 'Karla Mendoza',
+        mobile_no: '521555',
+      })
+      const box = await enter('Ya está lista')
+      expect(enqueueOutbox).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message: 'Ya está lista',
+          _name: 'Karla Mendoza',
+          to: '521555',
+        }),
+      )
+      expect(box.value).toBe('')
+      expect(api.call).not.toHaveBeenCalled()
+    })
+
+    it('the sheet of waiting messages is already here: it could not load now', async () => {
+      loadOutboxSheet.mockClear()
+      await mount()
+      await vi.waitFor(() => expect(loadOutboxSheet).toHaveBeenCalled())
+    })
+
+    it('a device with no room to keep it leaves the words in the box', async () => {
+      await mount()
+      enqueueOutbox.mockReturnValueOnce(false)
+      const box = await enter('No me pierdas')
+      expect(box.value).toBe('No me pierdas')
+      expect(toast.error).toHaveBeenCalled()
+    })
   })
 
   it('a refused reply stays in the thread with its words, not back in the box', async () => {

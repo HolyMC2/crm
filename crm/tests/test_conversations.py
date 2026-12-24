@@ -1925,10 +1925,10 @@ class TestSendPath(unittest.TestCase):
 	def tearDown(self):
 		frappe.db.rollback()
 
-	def _deal(self):
+	def _deal(self, name=None):
 		deal = frappe.get_doc({"doctype": "CRM Deal", "status": _open_status()})
 		deal.flags.ignore_permissions = True
-		return deal.insert()
+		return deal.insert(set_name=name)
 
 	def test_create_whatsapp_message_persists_reference_and_provenance(self):
 		"""The composer send stores the reference + recipient + Human provenance and dispatches through the (mocked) Meta layer, ending Success with a message_id."""
@@ -1955,6 +1955,56 @@ class TestSendPath(unittest.TestCase):
 		if frappe.db.has_column("WhatsApp Message", "doco_sent_by_type"):
 			self.assertEqual(doc.doco_sent_by_type, "Human")
 			self.assertEqual(doc.doco_actor_user, "Administrator")
+
+	def _send(self, deal, request_id="", message="Hola mundo"):
+		return create_whatsapp_message(
+			reference_doctype="CRM Deal",
+			reference_name=deal.name,
+			message=message,
+			to="5215551110000",
+			attach="",
+			reply_to="",
+			request_id=request_id,
+		)
+
+	def test_a_request_sent_again_goes_out_once(self):
+		"""The phone's queue sends again what got no answer: the same request id answers the first message, and another one is another message."""
+		deal, rid = self._deal(), uuid4().hex
+		with patch(_MPR, return_value={"messages": [{"id": "wamid.mock"}]}) as meta:
+			first = self._send(deal, rid)
+			self.assertEqual(self._send(deal, rid), first)
+			self.assertEqual(meta.call_count, 1)
+			self.assertNotEqual(self._send(deal, uuid4().hex), first)
+			self.assertNotEqual(self._send(deal), self._send(deal))
+			self.assertEqual(meta.call_count, 4)
+
+	def test_a_request_still_on_its_way_is_not_sent_beside_itself(self):
+		deal, rid = self._deal(), uuid4().hex
+
+		def meanwhile(*args, **kwargs):
+			with self.assertRaises(frappe.TooManyRequestsError):
+				self._send(deal, rid)
+			return {"messages": [{"id": "wamid.mock"}]}
+
+		with patch(_MPR, side_effect=meanwhile) as meta:
+			self._send(deal, rid)
+		self.assertEqual(meta.call_count, 1)
+
+	def test_a_refused_request_may_be_sent_again(self):
+		rid = uuid4().hex
+		orig_flag = getattr(frappe.flags, "integration_request", None)
+		frappe.flags.integration_request = frappe._dict(json=lambda: {"error": {"message": "network down"}})
+		self.addCleanup(setattr, frappe.flags, "integration_request", orig_flag)
+		deal = self._deal()
+		reference = deal.name
+		with patch(_MPR, side_effect=Exception("network down")), self.assertRaises(Exception):
+			self._send(deal, rid)
+		frappe.db.rollback()  # what the request does when it answers an error
+		self.setUp()  # the account went with it
+		deal = self._deal(reference)
+		with patch(_MPR, return_value={"messages": [{"id": "wamid.mock"}]}) as meta:
+			self.assertTrue(self._send(deal, rid))
+		self.assertEqual(meta.call_count, 1)
 
 	def test_outgoing_http_failure_surfaces_not_silent(self):
 		"""A failed Meta send must raise (status Failed + throw), never be swallowed into a silent 'Sent' — the frappe_whatsapp send contract create_whatsapp_message relies on."""

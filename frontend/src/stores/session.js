@@ -40,7 +40,6 @@ export const sessionStore = defineStore('crm-session', () => {
         for (const k of Object.keys(localStorage)) {
           if (
             k.startsWith('doco-inbox-queue-') ||
-            k.startsWith('doco-wa-outbox-') ||
             // composer field memory: recipients / subjects / captions typed before
             k.startsWith('doco-composer-memory:') ||
             // saved views / column layouts — their search terms can hold customer
@@ -75,6 +74,10 @@ export const sessionStore = defineStore('crm-session', () => {
       } catch {
         /* storage unavailable — nothing to purge */
       }
+      // This person's replies that never left; whoever else used this device keeps theirs.
+      await import('@/composables/outbox')
+        .then((m) => m.forgetOutbox())
+        .catch(() => 0)
       // On demand: utils/contactos is ~4 KB gzip the entry chunk never needs.
       await import('@/utils/contactos')
         .then((m) => m.purgeContact360Cache())

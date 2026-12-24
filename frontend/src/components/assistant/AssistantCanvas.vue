@@ -29,9 +29,7 @@
           type="button"
           class="press flex min-h-12 w-full items-center gap-3 rounded-6 px-2 py-1.5 text-left text-sm"
           :class="
-            selected?.file === file.file
-              ? 'bg-[var(--muelle-accent-soft)]'
-              : 'hover:bg-surface-gray-2'
+            selected?.file === file.file ? 'bg-[var(--muelle-accent-soft)]' : ''
           "
           :aria-pressed="selected?.file === file.file"
           :data-canvas="file.file"

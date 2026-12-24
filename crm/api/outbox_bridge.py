@@ -45,6 +45,9 @@ def refuse(reason_code, owner=None):
 		frappe.throw(reason_message(reason_code, owner), NativeSendRefused, title=_("Mensaje no enviado"))
 	except NativeSendRefused as error:
 		error.reason_code = reason_code
+		if reason_code == "conversation_busy":
+			# Not a «no»: the same message may go in a moment, and a phone's queue sends it again.
+			error.http_status_code = 429
 		raise
 
 

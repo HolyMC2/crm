@@ -99,9 +99,6 @@ vi.mock('@/components/shell/VentasSidebar.vue', () => ({
   default: { render: () => h('nav', { 'data-testid': 'desktop-rail' }) },
 }))
 vi.mock('@/components/Telephony/CallUI.vue', () => ({
-  default: { render: () => null },
-}))
-vi.mock('@/components/shell/OutboxStrip.vue', () => ({
   default: { render: () => h('header', { 'data-testid': 'mobile-header' }) },
 }))
 vi.mock('@/components/Controls/Link.vue', () => ({

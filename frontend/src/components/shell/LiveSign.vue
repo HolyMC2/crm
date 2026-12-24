@@ -6,7 +6,7 @@
   <button
     v-if="shown"
     type="button"
-    class="press flex flex-none items-center text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-8"
+    class="press flex flex-none items-center text-ink-gray-6 hover:text-ink-gray-8"
     :class="
       bar
         ? 'h-7 gap-1.5 rounded-full px-2.5 text-sm'

@@ -358,11 +358,7 @@
             <VentasSections v-if="ventas" part="rest" @navigate="close" />
           </div>
         </ExpandTransition>
-        <button
-          type="button"
-          :class="[ROW, 'text-ink-red-8']"
-          @click="session.logout.submit()"
-        >
+        <button type="button" :class="[ROW, 'text-ink-red-8']" @click="leave">
           <span class="lucide-log-out size-4" aria-hidden="true" />
           {{ __('Sign out') }}
         </button>
@@ -389,6 +385,7 @@ import {
 } from '@/components/assistant/useAssistant'
 import { useRoute, useRouter } from 'vue-router'
 import { sessionStore } from '@/stores/session'
+import { signOut } from '@/composables/outbox'
 import {
   moduleKeyFor,
   openLayoutSheet,
@@ -541,6 +538,10 @@ function customize(mode) {
 }
 function close() {
   emit('update:modelValue', false)
+}
+function leave() {
+  close()
+  signOut(() => session.logout.submit())
 }
 // The shell's layer keys: Tab cycles inside the sheet and Esc answers from
 // wherever the focus went (the sheet's element is the one with the layer name).

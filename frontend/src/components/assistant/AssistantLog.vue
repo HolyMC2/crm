@@ -24,7 +24,7 @@
       <button
         v-if="sessions.settled.closed || sessions.settled.archived.length"
         type="button"
-        class="press min-h-11 flex-none rounded-full px-3 font-medium text-ink-gray-9 hover:bg-surface-gray-2 disabled:opacity-50"
+        class="press min-h-11 flex-none rounded-full px-3 font-medium text-ink-gray-9 disabled:opacity-50"
         :disabled="sessions.busy"
         data-testid="assistant-settled-undo"
         @click="undoSettle"
@@ -70,10 +70,17 @@
     <template v-for="message in shown" :key="message.id">
       <div
         v-if="message.role === 'user'"
-        class="ml-auto w-fit max-w-[85%] rounded-8 bg-surface-gray-2 px-4 py-2.5 text-base text-ink-gray-9"
-        :class="{ 'opacity-60': message.pending }"
+        class="relative ml-auto w-fit max-w-[85%] rounded-8 bg-surface-gray-2 px-4 py-2.5 text-base text-ink-gray-9"
         data-role="user"
       >
+        <!-- On its way: said beside the bubble, whose words keep their ink. -->
+        <span
+          v-if="message.pending"
+          class="absolute -left-6 bottom-3 lucide-loader-circle size-4 animate-spin text-ink-gray-6"
+          role="status"
+          :aria-label="__('Sending…')"
+          data-testid="assistant-sending"
+        />
         <!-- The files it went with: one photo large, several as square
              thumbnails, any other file by its icon and name. -->
         <div
@@ -195,7 +202,7 @@
           <button
             v-if="message.answer?.id"
             type="button"
-            class="press inline-flex min-h-11 items-center gap-1.5 rounded-6 px-2 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9"
+            class="press inline-flex min-h-11 items-center gap-1.5 rounded-6 px-2 text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9"
             data-testid="add-to-board"
             @click="pinning = message"
           >
@@ -286,7 +293,7 @@
             v-for="choice in view(message).choices"
             :key="choice.data"
             type="button"
-            class="press min-h-11 rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3"
+            class="press min-h-11 rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-8"
             data-testid="assistant-choice"
             @click="choose(message, choice)"
           >

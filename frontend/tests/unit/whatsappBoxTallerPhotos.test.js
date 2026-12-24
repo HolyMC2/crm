@@ -95,7 +95,10 @@ vi.mock('@/utils/crmCapabilities', async () => {
   api.addon = ref(false)
   return { addonAvailable: api.addon }
 })
-vi.mock('@/composables/outbox', () => ({ enqueueOutbox: vi.fn() }))
+vi.mock('@/composables/outbox', () => ({
+  enqueueOutbox: vi.fn(),
+  loadOutboxSheet: vi.fn(async () => {}),
+}))
 vi.mock('@/composables/composerCommands', async () => {
   const { reactive, ref } = await import('vue')
   return {

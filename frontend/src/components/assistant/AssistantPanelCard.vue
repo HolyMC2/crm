@@ -6,7 +6,7 @@
     <h3>
       <button
         type="button"
-        class="press flex min-h-12 w-full items-center gap-2.5 px-4 text-left text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-1"
+        class="press flex min-h-12 w-full items-center gap-2.5 px-4 text-left text-sm font-medium text-ink-gray-9"
         :aria-expanded="open"
         @click="$emit('update:open', !open)"
       >

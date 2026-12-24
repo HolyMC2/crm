@@ -31,7 +31,7 @@
         }}</span>
         <button
           type="button"
-          class="press flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:bg-surface-gray-3 hover:text-ink-gray-9"
+          class="press flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:text-ink-gray-9"
           :aria-label="__('Hide conversations')"
           :title="__('Hide conversations')"
           aria-pressed="true"
@@ -49,7 +49,7 @@
         <template v-if="!layout.sidebar">
           <button
             type="button"
-            class="press flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9"
+            class="press flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:text-ink-gray-9"
             :aria-label="__('Show conversations')"
             :title="__('Show conversations')"
             aria-pressed="false"
@@ -60,7 +60,7 @@
           </button>
           <button
             type="button"
-            class="press flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9 disabled:opacity-50"
+            class="press flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:text-ink-gray-9 disabled:opacity-50"
             :aria-label="__('New conversation')"
             :title="__('New conversation')"
             :disabled="sessions.busy"
@@ -73,7 +73,7 @@
         <button
           v-if="sessions.view !== 'chat'"
           type="button"
-          class="press flex min-h-9 min-w-0 items-center gap-1.5 rounded-6 pl-2 pr-3 hover:bg-surface-gray-2"
+          class="press flex min-h-9 min-w-0 items-center gap-1.5 rounded-6 pl-2 pr-3"
           :aria-label="__('Back to the chat')"
           data-testid="assistant-back"
           @click="showView('chat')"
@@ -94,7 +94,7 @@
         <span class="flex-1" />
         <button
           type="button"
-          class="press relative flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9"
+          class="press relative flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:text-ink-gray-9"
           :aria-label="
             layout.panels ? __('Hide side panels') : __('Show side panels')
           "
@@ -115,7 +115,7 @@
         </button>
         <button
           type="button"
-          class="press flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9"
+          class="press flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:text-ink-gray-9"
           :aria-label="__('Exit full screen')"
           :title="__('Exit full screen')"
           data-testid="assistant-minimize"
@@ -125,7 +125,7 @@
         </button>
         <button
           type="button"
-          class="press flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9"
+          class="press flex size-9 flex-none items-center justify-center rounded-6 text-ink-gray-6 hover:text-ink-gray-9"
           :aria-label="__('Close')"
           :title="`${__('Close')} (Esc)`"
           data-testid="assistant-close"

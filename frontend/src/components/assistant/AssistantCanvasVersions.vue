@@ -27,11 +27,7 @@
         <button
           type="button"
           class="press flex min-h-12 w-full items-center gap-3 rounded-6 px-2 py-1.5 text-left text-sm"
-          :class="
-            row.version === shown
-              ? 'bg-[var(--muelle-accent-soft)]'
-              : 'hover:bg-surface-gray-2'
-          "
+          :class="row.version === shown ? 'bg-[var(--muelle-accent-soft)]' : ''"
           :aria-pressed="row.version === shown"
           :data-version="row.version"
           @click="pick(row)"
@@ -65,7 +61,7 @@
               <button
                 v-if="hasBefore(index)"
                 type="button"
-                class="press min-h-11 rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3"
+                class="press min-h-11 rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-8"
                 :aria-expanded="changes.open"
                 data-testid="canvas-compare"
                 @click="toggleChanges(row)"
@@ -75,7 +71,7 @@
               <button
                 v-if="!isCurrent(row)"
                 type="button"
-                class="press min-h-11 rounded-full bg-surface-gray-10 px-4 text-sm font-medium text-ink-base hover:bg-surface-gray-9 disabled:opacity-50"
+                class="press min-h-11 rounded-full bg-surface-gray-10 px-4 text-sm font-medium text-ink-base disabled:opacity-50"
                 :disabled="restoring"
                 data-testid="canvas-restore"
                 @click="restore(row)"

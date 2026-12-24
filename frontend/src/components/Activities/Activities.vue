@@ -632,6 +632,7 @@
       v-model:whatsapp="whatsappMessages"
       :doctype="doctype"
       :to-override="activeWhatsappContact?.phone || ''"
+      :to-name="activeWhatsappContact?.name || ''"
       :whatsapp-account="activeWhatsappContact?.whatsapp_account || ''"
       @scroll="scroll"
       @pick-template="(t) => openTemplateReview(t)"

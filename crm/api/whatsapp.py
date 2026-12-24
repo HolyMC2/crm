@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 
@@ -351,8 +352,13 @@ def create_whatsapp_message(
 	content_type: str = "text",
 	canned: str = "",
 	whatsapp_account: str = "",
+	request_id: str = "",
 ):
 	validate_access(reference_doctype, reference_name)
+
+	name = _request_row(request_id, reference_doctype, reference_name, to)
+	if name and not _claim_send(name):
+		return name
 
 	doc = frappe.new_doc("WhatsApp Message")
 	# Reply from the business number the customer wrote to; default account otherwise.
@@ -391,8 +397,34 @@ def create_whatsapp_message(
 		# Sent verbatim from a saved quick reply — still Human, but tagged canned.
 		doc.doco_automation_source = f"canned:{canned}"
 	with person_reply():
-		doc.insert(ignore_permissions=True)
+		doc.insert(ignore_permissions=True, set_name=name)
 	return doc.name
+
+
+# How long a send may be on its way before the same request may try again.
+CLAIM_SEC = 120
+
+
+def _request_row(request_id, *parts):
+	"""The row a request writes: the same one each time this person sends it, however late."""
+	if not request_id:
+		return None
+	blob = json.dumps([frappe.session.user, *parts, request_id])
+	return "wa-request-" + hashlib.sha256(blob.encode()).hexdigest()[:32]
+
+
+def _claim_send(name):
+	"""True when this request is the one that sends; False when its message already went out."""
+	if frappe.db.exists("WhatsApp Message", name):
+		return False
+	claim = frappe.cache.make_key(f"crm:whatsapp:request:{name}")
+	# The claim is already site-prefixed by make_key; set_value has no nx, which the claim needs.
+	# nosemgrep: frappe-cache-breaks-multitenancy
+	if not frappe.cache.set(claim, 1, ex=CLAIM_SEC, nx=True):
+		frappe.throw(_("Still on its way. Try again in a moment."), frappe.TooManyRequestsError)
+	# After a commit the claim runs out by itself: a repeat that began before it cannot see the row yet.
+	frappe.db.after_rollback.add(lambda: frappe.cache.delete(claim))
+	return True
 
 
 @frappe.whitelist(methods=["POST"])

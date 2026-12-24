@@ -12,10 +12,9 @@
     <template v-if="sessions.view === 'chat'">
       <button
         type="button"
-        class="press relative flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+        class="press relative flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7"
         :aria-label="conversationsLabel"
         :title="conversationsLabel"
-        aria-pressed="false"
         data-testid="assistant-conversations"
         @click="showView('list')"
       >
@@ -36,7 +35,7 @@
     <button
       v-else
       type="button"
-      class="press flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-full pl-2.5 pr-3 text-ink-gray-9 hover:bg-surface-gray-2"
+      class="press flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-full pl-2.5 pr-3 text-ink-gray-9"
       :aria-label="__('Back to the chat')"
       data-testid="assistant-back"
       @click="back"
@@ -50,7 +49,7 @@
     <div class="ml-auto flex flex-none items-center">
       <button
         type="button"
-        class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
+        class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 disabled:opacity-50"
         :aria-label="__('New conversation')"
         :title="__('New conversation (settles what is finished)')"
         :disabled="sessions.busy"
@@ -64,7 +63,7 @@
       <button
         v-if="docked"
         type="button"
-        class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+        class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
         :aria-label="__('Full screen')"
         :title="__('Full screen')"
         data-testid="assistant-fullscreen"
@@ -75,7 +74,7 @@
       <button
         v-if="closable"
         type="button"
-        class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+        class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
         :class="docked ? '' : '-mr-2'"
         :aria-label="__('Close')"
         :title="docked ? `${__('Close')} (${closeKey})` : __('Close')"

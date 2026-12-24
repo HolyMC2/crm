@@ -19,8 +19,6 @@ vi.mock('@/components/Layouts/AppHeader.vue', () => stub('AppHeader'))
 
 vi.mock('@/components/Modals/GlobalModals.vue', () => stub('GlobalModals'))
 
-vi.mock('@/components/shell/OutboxStrip.vue', () => stub('OutboxStrip'))
-
 vi.mock('@/components/Telephony/CallUI.vue', () => stub('CallUI'))
 
 vi.mock('@/components/shell/VentasSidebar.vue', () => stub('VentasSidebar'))

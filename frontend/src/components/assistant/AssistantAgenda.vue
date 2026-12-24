@@ -108,7 +108,7 @@
                 </p>
                 <button
                   type="button"
-                  class="press mt-1 min-h-11 rounded-full border border-outline-gray-2 px-3 text-sm text-ink-gray-8 hover:bg-surface-gray-2 disabled:opacity-50"
+                  class="press mt-1 min-h-11 rounded-full border border-outline-gray-2 px-3 text-sm text-ink-gray-8 disabled:opacity-50"
                   :disabled="Boolean(agenda.busy[row.encargo])"
                   data-testid="encargo-continue"
                   @click="continueEncargo(row)"
@@ -120,7 +120,7 @@
             <div class="flex flex-none items-center">
               <button
                 type="button"
-                class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
+                class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 disabled:opacity-50"
                 :aria-label="__('Done', null, 'Encargo')"
                 :title="__('Done', null, 'Encargo')"
                 :disabled="Boolean(agenda.busy[row.encargo])"
@@ -131,7 +131,7 @@
               </button>
               <button
                 type="button"
-                class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
+                class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 disabled:opacity-50"
                 :class="{ 'bg-surface-gray-2': agenda.picking === row.encargo }"
                 :aria-label="__('Snooze')"
                 :title="__('Snooze')"
@@ -145,7 +145,7 @@
               <button
                 v-if="agenda.confirming === row.encargo"
                 type="button"
-                class="press min-h-11 rounded-full px-3 text-sm font-medium text-ink-red-7 hover:bg-surface-gray-2"
+                class="press min-h-11 rounded-full px-3 text-sm font-medium text-ink-red-7"
                 :disabled="Boolean(agenda.busy[row.encargo])"
                 data-testid="encargo-cancel-confirm"
                 @click="cancelEncargo(row)"
@@ -155,7 +155,7 @@
               <button
                 v-else
                 type="button"
-                class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
+                class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 disabled:opacity-50"
                 :aria-label="__('Cancel')"
                 :title="__('Cancel')"
                 :disabled="Boolean(agenda.busy[row.encargo])"
@@ -176,7 +176,7 @@
                 v-for="pick in picks"
                 :key="pick.key"
                 type="button"
-                class="press min-h-11 rounded-full border border-outline-gray-2 px-3 text-sm text-ink-gray-8 hover:bg-surface-gray-2"
+                class="press min-h-11 rounded-full border border-outline-gray-2 px-3 text-sm text-ink-gray-8"
                 :data-pick="pick.key"
                 @click="snooze(row, pick.at)"
               >

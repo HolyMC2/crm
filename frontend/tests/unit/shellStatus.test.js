@@ -15,7 +15,7 @@ vi.mock('@/stores/global', () => ({ globalStore: () => ({ $socket: null }) }))
 
 import { createPrinterStatus } from '@/composables/printerStatus'
 import { resetBarStatusForTests } from '@/composables/barStatus'
-import { outbox } from '@/composables/outbox'
+import { outbox, outboxSheet } from '@/composables/outbox'
 
 const settle = async () => {
   for (let i = 0; i < 4; i++) await Promise.resolve()
@@ -124,6 +124,7 @@ describe('the top bar’s status items', () => {
     root?.remove()
     document.body.innerHTML = ''
     outbox.value = []
+    Object.assign(outboxSheet, { open: false, wanted: false })
     vi.useRealTimers()
   })
 
@@ -142,9 +143,17 @@ describe('the top bar’s status items', () => {
     await mountStatus()
     expect(item('outbox').textContent).toContain('2 to send')
     item('outbox').click()
-    await vi.dynamicImportSettled()
-    await settle()
-    expect(document.body.textContent).toContain('Ya está')
+    expect(outboxSheet).toMatchObject({ open: true, leaving: false })
+  })
+
+  it('says when one could not be sent, over the ones that only wait', async () => {
+    outbox.value = [
+      { _id: 'a', _ts: 1, message: 'Ya está', _held: true },
+      { _id: 'b', _ts: 2, message: 'Gracias' },
+    ]
+    await mountStatus()
+    expect(item('outbox').textContent).toContain('1 not sent')
+    expect(item('outbox').getAttribute('aria-label')).toContain('see why')
   })
 
   it('names the caja the worker left open and opens the POS to close it', async () => {

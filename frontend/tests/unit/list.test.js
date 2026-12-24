@@ -344,6 +344,9 @@ describe('listCache', () => {
         'utf8',
       )
       expect(session).toContain("k.startsWith('muelle:list:')")
+      // Unsent replies: this person's only (composables/outbox forgetOutbox).
+      expect(session).toContain('forgetOutbox()')
+      expect(session).not.toContain('doco-wa-outbox')
     })
   })
 

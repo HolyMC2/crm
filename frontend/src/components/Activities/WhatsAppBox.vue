@@ -555,7 +555,7 @@ import {
   tallerPhotosRequest,
 } from '@/composables/inbox'
 import { addonAvailable } from '@/utils/crmCapabilities'
-import { enqueueOutbox } from '@/composables/outbox'
+import { enqueueOutbox, loadOutboxSheet } from '@/composables/outbox'
 import {
   conversationKey,
   localNow,
@@ -564,6 +564,7 @@ import {
   sendMessage,
   updateSend,
 } from '@/composables/threadSends'
+import { displayName } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
 import {
   ref,
@@ -597,6 +598,8 @@ const props = defineProps({
   // `to` number per active tab. Falls back to doc.mobile_no for single-Contact
   // Deals + all Leads (their .mobile_no IS the chat target).
   toOverride: { type: String, default: '' },
+  // Whom that number belongs to, as the thread names them; empty = the record's name.
+  toName: { type: String, default: '' },
   // The business number the customer wrote to; empty = the default outgoing account.
   whatsappAccount: { type: String, default: '' },
   channelLabel: { type: String, default: 'WhatsApp' },
@@ -714,6 +717,7 @@ const quickTemplates = createResource({
 afterThread(() => {
   quickReplies.fetch()
   quickTemplates.fetch()
+  loadOutboxSheet().catch(() => {})
 })
 
 // Track a quick reply dropped into an empty composer, so a verbatim send can be
@@ -1492,7 +1496,7 @@ function dispatchSend() {
 }
 
 function sendTextMessage() {
-  sendWhatsAppMessage()
+  if (sendWhatsAppMessage() === false) return
   content.value = ''
   // Keep the cursor in the box: operators fire several messages in a row, and
   // the old blur() forced a click back into the field after every Enter.
@@ -1515,6 +1519,7 @@ function replyArgs({ message = '', attach = '', content_type, canned = '' }) {
   }
 }
 
+// False when nothing was sent or queued and the words are still in the box.
 function sendWhatsAppMessage() {
   const canned =
     lastCanned.value && content.value.trim() === lastCanned.value.text.trim()
@@ -1535,11 +1540,22 @@ function sendWhatsAppMessage() {
   // Offline outbox: no link + TEXT-only send → queue it instead of failing.
   // Media sends need uploads, so they keep the normal error path.
   if (!navigator.onLine && sentContent.trim() && !sentAttach && !item) {
-    enqueueOutbox(args)
+    const _name =
+      props.toName || displayName(doc.value, props.doctype, { fallback: '' })
+    if (!enqueueOutbox({ ...args, _name })) {
+      toast.error(
+        __('This device has no room to keep the message. It is still here.'),
+      )
+      return false
+    }
     content.value = ''
     lastCanned.value = null
     reply.value = {}
-    toast.success(__('Sin conexión — mensaje en cola, se envía al reconectar'))
+    toast.success(
+      __(
+        'Offline: your message waits here and goes out when the connection returns.',
+      ),
+    )
     capture('whatsapp_outbox_queued')
     return
   }

@@ -12,7 +12,7 @@
     }}</span>
     <button
       type="button"
-      class="press -ml-1 flex min-h-11 max-w-full items-center gap-2 rounded-6 px-1 text-left hover:bg-surface-gray-1"
+      class="press -ml-1 flex min-h-11 max-w-full items-center gap-2 rounded-6 px-1 text-left"
       :class="
         live ? 'text-ink-gray-8' : '-my-2 text-ink-gray-5 hover:text-ink-gray-8'
       "

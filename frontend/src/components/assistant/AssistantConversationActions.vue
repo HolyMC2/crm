@@ -75,7 +75,7 @@ const props = defineProps({ row: { type: Object, required: true } })
 const emit = defineEmits(['close', 'rename'])
 
 const ITEM =
-  'press flex min-h-10 w-full items-center gap-2 rounded-6 px-2 text-left text-sm text-ink-gray-8 hover:bg-surface-gray-2'
+  'press flex min-h-10 w-full items-center gap-2 rounded-6 px-2 text-left text-sm text-ink-gray-8'
 
 const snoozing = ref(false)
 const root = ref(null)

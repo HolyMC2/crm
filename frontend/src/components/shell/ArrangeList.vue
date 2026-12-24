@@ -121,5 +121,5 @@ const GRIP =
   'flex h-11 w-8 flex-none cursor-grab items-center justify-center rounded-6 text-ink-gray-5 touch-none'
 const ICON = 'size-5 flex-none'
 const ACTION =
-  'press flex size-11 flex-none items-center justify-center rounded-6 text-ink-gray-7 hover:bg-surface-gray-3'
+  'press flex size-11 flex-none items-center justify-center rounded-6 text-ink-gray-7'
 </script>

@@ -25,7 +25,7 @@
         v-for="chip in chips"
         :key="chip.label"
         type="button"
-        class="press min-h-11 flex-none whitespace-nowrap rounded-full border border-outline-gray-2 bg-surface-base px-4 text-sm text-ink-gray-8 hover:bg-surface-gray-2 disabled:opacity-50 sm:min-h-9"
+        class="press min-h-11 flex-none whitespace-nowrap rounded-full border border-outline-gray-2 bg-surface-base px-4 text-sm text-ink-gray-8 disabled:opacity-50 sm:min-h-9"
         :disabled="assistant.thinking"
         @click="useChip(chip)"
       >

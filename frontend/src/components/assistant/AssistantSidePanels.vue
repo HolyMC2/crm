@@ -33,7 +33,7 @@
           v-for="chip in chips"
           :key="chip.label"
           type="button"
-          class="press min-h-9 rounded-full border border-outline-gray-2 px-3.5 text-sm text-ink-gray-8 hover:bg-surface-gray-2 disabled:opacity-50"
+          class="press min-h-9 rounded-full border border-outline-gray-2 px-3.5 text-sm text-ink-gray-8 disabled:opacity-50"
           :disabled="assistant.thinking"
           @click="useChip(chip)"
         >
@@ -83,7 +83,7 @@
         <li v-for="file in recentFiles" :key="file.file">
           <button
             type="button"
-            class="press -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-6 px-2 py-1.5 text-left text-sm hover:bg-surface-gray-2"
+            class="press -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-6 px-2 py-1.5 text-left text-sm"
             :data-canvas="file.file"
             @click="openFile(file)"
           >

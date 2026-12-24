@@ -30,7 +30,7 @@
     />
     <button
       type="button"
-      class="press num ml-1 flex h-7 flex-none items-center whitespace-nowrap rounded-full px-2.5 text-ink-gray-8 hover:bg-surface-gray-2"
+      class="press num ml-1 flex h-7 flex-none items-center whitespace-nowrap rounded-full px-2.5 text-ink-gray-8"
       :class="
         widgetsOpen
           ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'

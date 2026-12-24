@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — A reply typed with no signal is not lost, and goes out once (lane shell-estado; not deployed)
+
+- **Why:** one tap on «Descartar» threw a customer's message away. It was also lost, with no word, after five failed tries and on signing out. Two open tabs could each send it, a lost answer sent it again, and a queued reply left from the shop's default number instead of the one the customer wrote to.
+- **Change:** «Mensajes por enviar» is the kit's sheet, with the person's name, the message and, when the server refused it, why. Discarding is the bin and then «Descartar». The phone says it on every page, not only in Ventas. What was refused, or got no answer five times, stays until a person sends or discards it. «Cerrar sesión» asks first while something waits, and takes only that person's messages off the device.
+- **Once:** each message is its own entry on the device and carries an id; `create_whatsapp_message` takes it as `request_id` and answers a repeat with the message it already sent. A conversation busy with another send answers 429: try again, not a refusal.
+- **Also:** signing out from «Más» on the phone left a blank page instead of the sign-in page. The sheet now closes first.
+- **Look:** in the shell and the assistant `.press` paints the hover alone, and a chat message on its way shows a spinner instead of fading. `muelleUiLook.test.js` guards both.
+- **Tests:** `outbox.test.js`, `whatsappEnviar.test.js`, `shellStatus.test.js`, `muelleUiLook.test.js`, `test_conversations.py`, `test_outbox.py`. Settings: none. Migration: none; a queue saved by the version before is taken over. Rollback: revert; a message queued with this version waits on the device, unseen, until it returns.
+
 ## 2026-12-24 — Tests that proved nothing any more are gone (lane `pruebas-viejas-fuera`)
 
 - **Removed**, with Marco's yes: the 14 specs of `frontend/tests/social`, their helpers and config, and upstream's five end-to-end specs. `e2e/tests/phone-journey.mobile.spec.ts` (2026-12-17) stays on the list until it is a walk of `lane screens`. No job started them.

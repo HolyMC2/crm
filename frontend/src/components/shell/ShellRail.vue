@@ -280,7 +280,7 @@
       />
       <button
         type="button"
-        class="press flex size-10 flex-none items-center justify-center rounded-full text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-8"
+        class="press flex size-10 flex-none items-center justify-center rounded-full text-ink-gray-6 hover:text-ink-gray-8"
         :class="expanded ? 'mt-1' : ''"
         :aria-label="__('Help and report a problem')"
         :title="expanded ? __('Help and report a problem') : undefined"

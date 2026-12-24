@@ -7,7 +7,7 @@
       </h2>
       <button
         type="button"
-        class="press -mr-1 flex min-h-11 items-center gap-1.5 rounded-6 px-2 text-sm text-ink-gray-7 hover:bg-surface-gray-2"
+        class="press -mr-1 flex min-h-11 items-center gap-1.5 rounded-6 px-2 text-sm text-ink-gray-7"
         :aria-label="__('Arrange {0}', [__('Ventas')])"
         data-testid="ventas-arrange"
         @click="arrangeLists"

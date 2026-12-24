@@ -437,6 +437,56 @@ describe('muelleUiLook', () => {
       // the scan can see: it finds a class a stylesheet paints, and the layer's tags
       expect(withImage.size).toBeGreaterThan(0)
     })
+
+    // The shell's chrome and the assistant: swept whole, so none comes back.
+    const SWEPT = ['components/shell', 'components/assistant']
+    const sweptFiles = () =>
+      SWEPT.flatMap((dir) => sourceFiles(path.join(src, dir), ['.vue', '.js']))
+
+    /** The pieces of a file that hold classes: its tags and its scripts' strings. */
+    const pieces = (text) => [
+      ...tags(text),
+      ...[...text.matchAll(/'[^'\n]*'/g)].map((m) => ({
+        text: m[0],
+        line: text.slice(0, m.index).split('\n').length,
+      })),
+    ]
+    const PRESS = /(?<![\w-])press(?![\w-])/
+    const HOVER_FILL = /(?<![\w-])hover:bg-/
+
+    it('in the shell and the assistant, .press paints the hover alone', () => {
+      const both = (text) => PRESS.test(text) && HOVER_FILL.test(text)
+      const found = sweptFiles().flatMap((file) =>
+        pieces(read(file))
+          .filter((piece) => both(piece.text))
+          .map((piece) => `${path.relative(src, file)}:${piece.line}`),
+      )
+      expect(found).toEqual([])
+      // the scan can see both homes of a class
+      const seen = (text) => pieces(text).some((piece) => both(piece.text))
+      expect(seen('<button class="press hover:bg-surface-gray-2">')).toBe(true)
+      expect(seen("const ROW = 'press flex hover:bg-surface-gray-2'")).toBe(
+        true,
+      )
+    })
+
+    it('in the shell and the assistant, a state never fades the words', () => {
+      // An icon may dim (a hidden row's) and a control may be hidden until the
+      // pointer comes (0 / 100); a tag or a state binding never holds text at 60 %.
+      const FADED = /(?<![\w:-])opacity-(?!0(?!\d)|100)\d+/
+      const ICON = /lucide-|\bICON\b|\biconOf\(/
+      const found = sweptFiles()
+        .filter((file) => file.endsWith('.vue'))
+        .flatMap((file) =>
+          tags(read(file))
+            .filter((tag) => FADED.test(tag.text) && !ICON.test(tag.text))
+            .map((tag) => `${path.relative(src, file)}:${tag.line}`),
+        )
+      expect(found).toEqual([])
+      expect(FADED.test(`:class="{ 'opacity-60': message.pending }"`)).toBe(
+        true,
+      )
+    })
   })
 
   const state = { phone: ref(true) }

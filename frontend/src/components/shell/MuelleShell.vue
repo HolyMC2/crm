@@ -108,6 +108,7 @@
             }}
           </div>
         </ExpandTransition>
+        <OutboxStrip v-if="phone" />
         <!-- Mi cuenta's one notice, from the plan summary in the boot: an invoice
            past due or a suspension within days. Not on Mi cuenta itself, nor
            the trial's on Hoy, whose trial card says it. -->
@@ -354,6 +355,7 @@
       <CameraSheet v-if="camera.wanted" />
       <ScanSheet v-if="scan.wanted" />
       <MuelleHelpSheet v-if="helpSheet.wanted" />
+      <OutboxDialog v-if="outboxSheet.wanted" />
       <MoreSheet
         v-if="moreOpen"
         v-model="moreOpen"
@@ -452,6 +454,7 @@ import {
 } from '@/components/captura/cameraDoor'
 import { loadScanSheet, openScan, scan } from '@/components/escaneo/scanDoor'
 import { helpSheet, loadHelpSheet } from './helpDoor'
+import { loadOutboxSheet, outboxSheet } from '@/composables/outbox'
 import {
   primaryDock,
   primaryDockExtended,
@@ -471,6 +474,7 @@ import { currentApp, openApps, showShell } from '@/composables/appStrip'
 import AppFrames from './AppFrames.vue'
 import ShellRail from './ShellRail.vue'
 import ShellBottomNav from './ShellBottomNav.vue'
+import OutboxStrip from './OutboxStrip.vue'
 import SessionEnded from './SessionEnded.vue'
 import LiveSign from './LiveSign.vue'
 import ShellTopBar from './ShellTopBar.vue'
@@ -485,6 +489,7 @@ const CommandPalette = lazySheet(loadPalette)
 const ShortcutSheet = lazySheet(() => import('./ShortcutSheet.vue'))
 const LayoutSheet = lazySheet(() => import('./LayoutSheet.vue'))
 const SectionsSheet = lazySheet(() => import('./SectionsSheet.vue'))
+const OutboxDialog = lazySheet(loadOutboxSheet)
 const AssistantSheet = lazySheet(
   () => import('@/components/assistant/AssistantSheet.vue'),
 )

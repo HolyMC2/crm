@@ -29,7 +29,7 @@
         <button
           v-if="query"
           type="button"
-          class="press absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-9"
+          class="press absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-gray-6 hover:text-ink-gray-9"
           :aria-label="__('Clear search')"
           data-testid="help-search-clear"
           @click="clearSearch"
@@ -63,7 +63,7 @@
             :href="guideUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-6 bg-surface-base px-3 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-9"
+            class="press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-6 bg-surface-base px-3 text-sm font-medium text-ink-gray-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-9"
             data-testid="help-screen-guide-link"
           >
             {{ __('Open guide') }}
@@ -156,7 +156,7 @@
                 :href="safeUrl(item.route)"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="press flex min-h-11 items-center gap-2.5 rounded-6 border border-outline-gray-1 bg-surface-gray-1 px-3.5 py-2 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
+                class="press flex min-h-11 items-center gap-2.5 rounded-6 border border-outline-gray-1 bg-surface-gray-1 px-3.5 py-2 text-sm font-medium text-ink-gray-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
                 data-testid="help-wiki-link"
               >
                 <span
@@ -264,7 +264,7 @@ import { closeHelpSheet, helpSheet } from './helpDoor'
 
 const DEBOUNCE_MS = 250
 const ACTION_ROW =
-  'press flex min-h-11 w-full items-center gap-2.5 rounded-6 bg-surface-gray-1 px-3.5 text-left text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link'
+  'press flex min-h-11 w-full items-center gap-2.5 rounded-6 bg-surface-gray-1 px-3.5 text-left text-sm font-medium text-ink-gray-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link'
 
 const route = useRoute()
 const searchField = ref(null)

@@ -107,5 +107,5 @@ watch(
 onBeforeUnmount(() => window.clearTimeout(timer))
 
 const ROW =
-  'press flex min-h-12 w-full items-center gap-2.5 rounded-6 px-2 py-1.5 text-left text-base hover:bg-surface-gray-2 disabled:opacity-60'
+  'press flex min-h-12 w-full items-center gap-2.5 rounded-6 px-2 py-1.5 text-left text-base disabled:opacity-60'
 </script>

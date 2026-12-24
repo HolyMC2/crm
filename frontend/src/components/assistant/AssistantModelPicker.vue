@@ -8,7 +8,7 @@
   <div v-if="models.available" ref="root" class="relative min-w-0">
     <button
       type="button"
-      class="press flex min-h-11 w-full max-w-[11rem] items-center gap-1 rounded-full px-2 text-sm text-ink-gray-7 hover:bg-surface-gray-2"
+      class="press flex min-h-11 w-full max-w-[11rem] items-center gap-1 rounded-full px-2 text-sm text-ink-gray-7"
       :aria-label="__('Model: {0}', [chipText])"
       :title="__('Model of this conversation')"
       :aria-expanded="open"
@@ -44,7 +44,7 @@
           <li v-for="entry in models.list" :key="entry.model">
             <button
               type="button"
-              class="press flex min-h-11 w-full items-center gap-2 rounded-6 px-2 text-left text-sm hover:bg-surface-gray-2 disabled:opacity-50"
+              class="press flex min-h-11 w-full items-center gap-2 rounded-6 px-2 text-left text-sm disabled:opacity-50"
               :class="
                 entry.model === models.current.model
                   ? 'bg-surface-gray-2 font-medium text-ink-gray-9'
@@ -86,7 +86,7 @@
         <button
           v-if="models.chosen"
           type="button"
-          class="press min-h-11 w-full rounded-6 px-2 text-left text-sm text-ink-gray-8 hover:bg-surface-gray-2 disabled:opacity-50"
+          class="press min-h-11 w-full rounded-6 px-2 text-left text-sm text-ink-gray-8 disabled:opacity-50"
           :disabled="models.busy"
           data-testid="assistant-model-reset"
           @click="resetModel"

@@ -13,17 +13,27 @@
     :title="outboxTip"
     :aria-busy="outboxFlushing ? 'true' : undefined"
     data-testid="status-outbox"
-    @click="openQueue"
+    @click="openOutbox()"
   >
     <span
-      :class="[outboxFlushing ? SPIN : 'lucide-send', 'size-4 flex-none']"
+      :class="[
+        outboxFlushing
+          ? SPIN
+          : outboxHeld
+            ? 'lucide-triangle-alert'
+            : 'lucide-send',
+        'size-4 flex-none',
+      ]"
       aria-hidden="true"
     />
     <span :class="WORDS" aria-hidden="true">{{
-      outboxFlushing ? __('Sending…') : __('{0} to send', [outbox.length])
+      outboxFlushing
+        ? __('Sending…')
+        : outboxHeld
+          ? __('{0} not sent', [outboxHeld])
+          : __('{0} to send', [outbox.length])
     }}</span>
   </button>
-  <OutboxDialog v-if="queueWanted" v-model="queueOpen" />
   <button
     v-if="printerState !== 'ok'"
     type="button"
@@ -55,44 +65,38 @@
   </a>
 </template>
 <script setup>
-import {
-  computed,
-  defineAsyncComponent,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-} from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { barStatus, refreshBarStatus } from '@/composables/barStatus'
-import { outbox, outboxFlushing } from '@/composables/outbox'
+import {
+  openOutbox,
+  outbox,
+  outboxFlushing,
+  outboxHeld,
+} from '@/composables/outbox'
 import { printerStatus } from '@/composables/printerStatus'
 import { siblingHref } from '@/composables/shellRail'
 import { formatDateTime } from '@/utils/display'
 import LiveSign from './LiveSign.vue'
 
-const OutboxDialog = defineAsyncComponent(() => import('./OutboxDialog.vue'))
-
-// LiveSign's bar shape: grey words on the bar, a tone on hover.
+// LiveSign's bar shape: grey words on the bar; the press layer is the hover.
 const ITEM =
-  'press flex h-7 flex-none items-center gap-1.5 rounded-full px-2.5 text-sm text-ink-gray-6 hover:bg-surface-gray-2 hover:text-ink-gray-8'
+  'press flex h-7 flex-none items-center gap-1.5 rounded-full px-2.5 text-sm text-ink-gray-6'
 const WORDS = 'hidden whitespace-nowrap lg:inline'
 const SPIN = 'lucide-loader-circle animate-spin'
 
-// Messages typed without signal (composables/outbox): the queue opens on a tap.
-const queueWanted = ref(false)
-const queueOpen = ref(false)
-function openQueue() {
-  queueWanted.value = true
-  queueOpen.value = true
-}
-const outboxTip = computed(() =>
-  outboxFlushing.value
-    ? __('Sending…')
-    : __(
-        '{0} messages waiting to send: they go out when the connection returns. Open them to read, send or discard them.',
-        [outbox.value.length],
-      ),
-)
+// Messages typed without signal (composables/outbox): their sheet opens on a tap.
+const outboxTip = computed(() => {
+  if (outboxFlushing.value) return __('Sending…')
+  if (outboxHeld.value)
+    return __('{0} messages were not sent. Open them to see why.', [
+      outboxHeld.value,
+    ])
+  return __(
+    '{0} messages waiting to send: they go out when the connection returns. Open them to read, send or discard them.',
+    [outbox.value.length],
+  )
+})
 
 // This computer's label printer (composables/printerStatus).
 const printer = printerStatus()

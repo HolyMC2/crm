@@ -7,11 +7,7 @@
     v-if="on"
     type="button"
     class="press flex size-11 flex-none touch-none select-none items-center justify-center rounded-full"
-    :class="
-      recording
-        ? 'bg-surface-red-2 text-ink-red-7'
-        : 'text-ink-gray-7 hover:bg-surface-gray-2'
-    "
+    :class="recording ? 'bg-surface-red-2 text-ink-red-7' : 'text-ink-gray-7'"
     :aria-label="__('Hold to talk')"
     :title="__('Hold to talk')"
     :aria-pressed="recording"

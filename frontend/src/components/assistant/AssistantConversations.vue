@@ -66,7 +66,7 @@
         <button
           v-if="agenda.available"
           type="button"
-          class="press flex min-h-11 w-full items-center gap-3 rounded-6 px-2 text-left text-ink-gray-9 hover:bg-surface-gray-2"
+          class="press flex min-h-11 w-full items-center gap-3 rounded-6 px-2 text-left text-ink-gray-9"
           :aria-label="agendaLabel"
           data-testid="assistant-agenda"
           @click="showView('agenda')"
@@ -85,7 +85,7 @@
         </button>
         <button
           type="button"
-          class="press flex min-h-11 w-full items-center gap-3 rounded-6 px-2 text-left text-ink-gray-9 hover:bg-surface-gray-2"
+          class="press flex min-h-11 w-full items-center gap-3 rounded-6 px-2 text-left text-ink-gray-9"
           :aria-label="openLabel"
           data-testid="assistant-open-work"
           @click="showView('open')"
@@ -167,7 +167,7 @@
         <button
           v-if="sessions.current?.messages && !sessions.showArchived"
           type="button"
-          class="press -mx-2 block min-h-11 w-[calc(100%+1rem)] rounded-6 bg-surface-gray-2 px-2 py-2 text-left hover:bg-surface-gray-3"
+          class="press -mx-2 block min-h-11 w-[calc(100%+1rem)] rounded-6 bg-surface-gray-2 px-2 py-2 text-left"
           data-testid="assistant-current"
           @click="openConversation(CURRENT)"
         >

@@ -198,6 +198,7 @@
             v-model:reply="waReply"
             :doctype="''"
             :to-override="activeUnassigned || ''"
+            :to-name="boundContact?.name || prefillName || ''"
             reply-only
             @catalog="onWaCatalog"
           />

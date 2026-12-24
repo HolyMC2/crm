@@ -690,6 +690,7 @@ class TestOutboxBridge(TestOutbox):
 			with self.assertRaises(bridge.NativeSendRefused) as refused:
 				self.row()
 		self.assertEqual(refused.exception.reason_code, "conversation_busy")
+		self.assertEqual(refused.exception.http_status_code, 429)
 
 	def test_outbox_bridge_preview_and_dispatch_agree_on_the_mexican_alias(self):
 		_needs_window(self)

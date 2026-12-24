@@ -181,7 +181,7 @@
             </div>
             <button
               type="button"
-              class="decision-match-action press min-h-11 rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3 disabled:opacity-50"
+              class="decision-match-action press min-h-11 rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-9 disabled:opacity-50"
               :disabled="busy"
               data-testid="decision-link"
               @click="link(match)"
@@ -216,7 +216,7 @@
       >
         <button
           type="button"
-          class="press min-h-11 rounded-full bg-surface-gray-10 px-5 text-sm font-medium text-ink-base hover:bg-surface-gray-9 disabled:opacity-50"
+          class="press min-h-11 rounded-full bg-surface-gray-10 px-5 text-sm font-medium text-ink-base disabled:opacity-50"
           :disabled="busy || !draftName(draft)"
           data-testid="decision-create-quick"
           @click="create"
@@ -243,7 +243,7 @@
             <button
               v-if="!photo.preview"
               type="button"
-              class="press flex size-20 flex-col items-center justify-center gap-1 rounded-7 border border-dashed border-outline-gray-3 text-xs text-ink-gray-7 hover:bg-surface-gray-1 disabled:opacity-50"
+              class="press flex size-20 flex-col items-center justify-center gap-1 rounded-7 border border-dashed border-outline-gray-3 text-xs text-ink-gray-7 disabled:opacity-50"
               :disabled="busy || photo.sending"
               data-testid="decision-photo"
               @click="pickPhoto"
@@ -387,8 +387,8 @@
             class="press min-h-11 rounded-full px-5 text-sm font-medium disabled:opacity-50"
             :class="
               matches.length
-                ? 'bg-surface-gray-2 text-ink-gray-9 hover:bg-surface-gray-3'
-                : 'bg-surface-gray-10 text-ink-base hover:bg-surface-gray-9'
+                ? 'bg-surface-gray-2 text-ink-gray-9'
+                : 'bg-surface-gray-10 text-ink-base'
             "
             :disabled="busy || photo.sending || !draftName(draft)"
             data-testid="decision-create"
@@ -422,7 +422,7 @@
             </span>
             <button
               type="button"
-              class="press min-h-11 flex-none rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3 disabled:opacity-50"
+              class="press min-h-11 flex-none rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-9 disabled:opacity-50"
               :disabled="busy"
               data-testid="decision-option"
               @click="answer('link', option)"
@@ -488,7 +488,7 @@
         <button
           v-if="card.actions?.skip"
           type="button"
-          class="press min-h-11 rounded-full px-3 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
+          class="press min-h-11 rounded-full px-3 text-sm font-medium text-ink-gray-7 disabled:opacity-50"
           :disabled="busy"
           data-testid="decision-skip"
           @click="answer('skip')"
@@ -498,7 +498,7 @@
         <button
           v-if="card.actions?.sheet"
           type="button"
-          class="press ml-auto min-h-11 rounded-full px-3 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
+          class="press ml-auto min-h-11 rounded-full px-3 text-sm font-medium text-ink-gray-7 disabled:opacity-50"
           :disabled="busy"
           data-testid="decision-sheet"
           @click="tap(card.actions.sheet.data)"

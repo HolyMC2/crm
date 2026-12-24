@@ -1,30 +1,54 @@
-<!-- Offline-outbox strip (spec 1.4): visible while queued sends wait for signal.
-     Tap → the queue (OutboxDialog: read the queued texts, discard mistakes).
-     The desk says it in the top bar (ShellStatus). -->
+<!-- The phone's line about the messages typed without signal, on every page while
+     one waits. A tap opens them (OutboxDialog). The desk says it in the top bar
+     (ShellStatus). -->
 <template>
   <button
     v-if="outbox.length"
-    class="press flex w-full flex-none items-center justify-center gap-2 bg-surface-blue-1 px-3 py-1.5 text-[12px] font-semibold text-ink-blue-8"
-    role="status"
-    @click="open = true"
+    type="button"
+    class="state-layer flex min-h-11 w-full flex-none items-center gap-2 px-4 py-2 text-left text-sm font-medium"
+    :class="
+      outboxHeld
+        ? 'bg-surface-red-1 text-ink-red-8'
+        : 'bg-surface-gray-2 text-ink-gray-8'
+    "
+    :aria-busy="outboxFlushing ? 'true' : undefined"
+    data-testid="outbox-strip"
+    @click="openOutbox()"
   >
-    📤
-    {{
-      __('{0} mensaje(s) en cola — se envían al reconectar', [outbox.length])
-    }}
     <span
-      v-if="outboxFlushing"
-      class="h-1.5 w-1.5 animate-pulse rounded-full"
-      style="background: #3b82f6"
+      :class="[
+        outboxFlushing
+          ? 'lucide-loader-circle animate-spin'
+          : outboxHeld
+            ? 'lucide-triangle-alert'
+            : 'lucide-send',
+        'size-4 flex-none',
+      ]"
+      aria-hidden="true"
     />
+    <span class="min-w-0 flex-1" role="status">{{ words }}</span>
+    <span class="lucide-chevron-right size-4 flex-none" aria-hidden="true" />
   </button>
-  <OutboxDialog v-model="open" />
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { outbox, outboxFlushing } from '@/composables/outbox'
-import OutboxDialog from './OutboxDialog.vue'
+import { computed } from 'vue'
+import {
+  openOutbox,
+  outbox,
+  outboxFlushing,
+  outboxHeld,
+} from '@/composables/outbox'
 
-const open = ref(false)
+const words = computed(() => {
+  if (outboxFlushing.value) return __('Sending…')
+  const held = outboxHeld.value
+  if (held)
+    return held === 1
+      ? __('1 message was not sent')
+      : __('{0} messages were not sent', [held])
+  return outbox.value.length === 1
+    ? __('1 message waiting to send')
+    : __('{0} messages waiting to send', [outbox.value.length])
+})
 </script>

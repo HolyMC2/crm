@@ -135,7 +135,7 @@
         </span>
         <a
           :href="downloadUrl(shown)"
-          class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+          class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7"
           :aria-label="__('Download')"
           :title="__('Download')"
           download
@@ -145,7 +145,7 @@
         <button
           v-if="!full"
           type="button"
-          class="press min-h-11 flex-none rounded-full px-3 font-medium text-ink-gray-9 hover:bg-surface-gray-2"
+          class="press min-h-11 flex-none rounded-full px-3 font-medium text-ink-gray-9"
           data-testid="canvas-open"
           @click="$emit('open', file)"
         >
@@ -155,7 +155,7 @@
           <button
             v-if="file.version > 1"
             type="button"
-            class="press flex size-11 flex-none items-center justify-center rounded-full hover:bg-surface-gray-2"
+            class="press flex size-11 flex-none items-center justify-center rounded-full"
             :class="
               history ? 'bg-surface-gray-2 text-ink-gray-9' : 'text-ink-gray-7'
             "
@@ -171,7 +171,7 @@
           <button
             v-if="!confirming"
             type="button"
-            class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2"
+            class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7"
             :aria-label="__('Delete {0}', [file.file])"
             :title="__('Delete')"
             data-testid="canvas-delete"
@@ -183,7 +183,7 @@
             v-else
             ref="confirm"
             type="button"
-            class="press min-h-11 flex-none rounded-full bg-surface-red-2 px-3 font-medium text-ink-red-7 hover:bg-surface-red-3"
+            class="press min-h-11 flex-none rounded-full bg-surface-red-2 px-3 font-medium text-ink-red-7"
             data-testid="canvas-delete-confirm"
             @click="remove"
             @blur="confirming = false"

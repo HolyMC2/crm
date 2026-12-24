@@ -149,7 +149,7 @@
           <button
             role="menuitem"
             :class="[ITEM, 'text-ink-red-8']"
-            @click="signOut"
+            @click="leave"
           >
             <span class="lucide-log-out size-4" aria-hidden="true" />
             {{ __('Sign out') }}
@@ -171,6 +171,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { sessionStore } from '@/stores/session'
+import { signOut } from '@/composables/outbox'
 import { shellBoot } from '@/composables/muelleShell'
 import { installApp, installAvailable } from '@/composables/shellInstall'
 import { THEME_CHOICES, useShellTheme } from '@/composables/shellTheme'
@@ -233,9 +234,9 @@ function install() {
   open.value = false
   installApp()
 }
-function signOut() {
+function leave() {
   open.value = false
-  session.logout.submit()
+  signOut(() => session.logout.submit())
 }
 
 const ITEM =
