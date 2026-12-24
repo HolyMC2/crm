@@ -80,6 +80,7 @@ import PostCallSheet from '@/components/doco/inbox/PostCallSheet.vue'
 import { shouldPingWa, shouldPingMessenger } from '@/utils/pingLogic'
 import { RESOLVE_PARAM, withoutParam } from '@/utils/atencion'
 import { warmChunks } from '@/utils/idleWarm'
+import { peerKey } from '@/utils/whatsappPeer'
 import {
   activeDeal,
   activeDealDoctype,
@@ -164,12 +165,11 @@ function onWaMessage(payload) {
   // refresh its bubbles too — same catch Messenger already had (onMessengerInbound).
   if (
     !payload?.reference_name &&
-    payload?.phone &&
     activeUnassigned.value &&
     activeUnassignedChannel.value !== 'messenger' &&
-    String(payload.phone)
-      .replace(/\D/g, '')
-      .endsWith(String(activeUnassigned.value).replace(/\D/g, '').slice(-10))
+    [payload?.phone, payload?.user_id].some(
+      (peer) => peer && peerKey(peer) === peerKey(activeUnassigned.value),
+    )
   ) {
     reloadUnassignedThread()
   }

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from functools import partial
 
 import frappe
 from frappe import _
 from frappe.utils import now_datetime, time_diff_in_seconds
 
+from crm import whatsapp_peer
 from crm.integrations.api import _get_contact_for_verified_provider
 from crm.telephony import call_log, line
 from crm.telephony.answer import Ring
@@ -136,15 +138,18 @@ def _final_status(log, event) -> str:
 
 def on_permission(event: dict) -> None:
 	"""Hook `whatsapp_call_permission`: tell whoever asked that the customer answered."""
-	asked = frappe.cache.get_value(asked_key(event["account"], event["peer"]), expires=True)
-	if asked:
-		frappe.db.after_commit.add(
-			partial(live.tell, [asked], "permission", "", number=event["peer"], allowed=event["allowed"])
-		)
+	for peer in filter(None, (event["peer"], event.get("peer_id"))):
+		asked = frappe.cache.get_value(asked_key(event["account"], peer), expires=True)
+		if asked:
+			frappe.db.after_commit.add(
+				partial(live.tell, [asked], "permission", "", number=peer, allowed=event["allowed"])
+			)
+			return
 
 
 def asked_key(account: str, peer: str) -> str:
-	return f"crm_whatsapp_call_asked:{account}:{peer[-10:]}"
+	key = peer if whatsapp_peer.is_user_id(peer) else peer[-10:]
+	return f"crm_whatsapp_call_asked:{account}:{key}"
 
 
 def open_log(event: dict, account) -> frappe._dict:
@@ -165,13 +170,17 @@ def open_log(event: dict, account) -> frappe._dict:
 	)
 	# A customer may hide their number, and a new account may not know its own yet.
 	log.flags.ignore_mandatory = True
-	call_log.link_customer(log, _get_contact_for_verified_provider(customer))
+	if event["peer"]:
+		call_log.link_customer(log, _get_contact_for_verified_provider(customer))
 	return log.insert(ignore_permissions=True)
 
 
 def caller_of(event: dict) -> str:
 	"""The customer's number; their name when WhatsApp hides it."""
-	return f"+{event['peer']}" if event["peer"] else event["profile_name"]
+	if event["peer"]:
+		return f"+{event['peer']}"
+	# They choose that name: with its digits it could pass for somebody else's number.
+	return re.sub(r"[\d+]", "", event["profile_name"]).strip() or _("WhatsApp customer")
 
 
 def _account(name: str):

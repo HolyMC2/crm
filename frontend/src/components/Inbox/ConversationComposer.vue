@@ -45,6 +45,11 @@
           @pick="insert"
         />
         <HelpArticlePicker :disabled="busy || blocked" @pick="insert" />
+        <AskNumber
+          v-if="conversation.number_hidden"
+          :customer="conversation.peer_id"
+          @asked="emit('refresh')"
+        />
         <RewriteMenu
           v-if="cannedReplies"
           :text="body"
@@ -95,6 +100,7 @@ const RewriteMenu = defineAsyncComponent(
   () => import('@/components/doco/inbox/RewriteMenu.vue'),
 )
 import HelpArticlePicker from './HelpArticlePicker.vue'
+import AskNumber from '@/components/WhatsApp/AskNumber.vue'
 import { addonAvailable as cannedReplies } from '@/utils/crmCapabilities'
 const props = defineProps({
   conversation: { type: Object, required: true },

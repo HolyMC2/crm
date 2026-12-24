@@ -201,7 +201,10 @@
             >
               <Badge :label="row.channel" theme="blue" size="sm" />
               <span class="min-w-0 truncate font-mono text-ink-gray-8">{{
-                row.profile_name || row.identifier
+                row.profile_name ||
+                (isUserId(row.identifier)
+                  ? __('Hidden number')
+                  : row.identifier)
               }}</span>
             </div>
           </Panel>
@@ -218,6 +221,7 @@ import { Badge, createResource } from 'frappe-ui'
 import { sourceHref, sourceSlugs } from '@/utils/shellRoutes'
 import { LEAD_STATUS, stageLabel } from '@/utils/stageLabel'
 import { tenantLocale } from '@/utils/tenantFormat'
+import { isUserId } from '@/utils/whatsappPeer'
 
 const props = defineProps({
   docname: { type: String, required: true },

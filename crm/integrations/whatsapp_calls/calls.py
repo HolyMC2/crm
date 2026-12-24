@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, now_datetime, time_diff_in_seconds
 
+from crm import whatsapp_peer
 from crm.telephony import call_log
 
 from . import events, live, reasons
@@ -103,6 +104,8 @@ def place(number: str, sdp: str, user: str) -> dict:
 	"""Call a customer. {call_id, sdp} (`sdp` when their audio is already here), or why not: {reason, message, can_ask}."""
 	from frappe_whatsapp import calling
 
+	from crm.api.conversation_threads import hidden_name
+
 	account, peer = _way_to(number)
 	try:
 		call_id = calling.place(account, peer, sdp)
@@ -111,8 +114,8 @@ def place(number: str, sdp: str, user: str) -> dict:
 	event = {
 		"call_id": call_id,
 		"direction": "Outgoing",
-		"peer": peer,
-		"profile_name": "",
+		"peer": whatsapp_peer.phone_of(account.phone_id, peer),
+		"profile_name": hidden_name(peer) if whatsapp_peer.is_user_id(peer) else "",
 		"at": now_datetime(),
 	}
 	log = events.open_log(event, account)
@@ -191,14 +194,15 @@ def _way_to(number: str):
 	accounts = answering_accounts()
 	if not accounts:
 		frappe.throw(reasons.message("calling_off"))
-	spellings = window.peer_candidates(channel.wa_digits(number))
+	hidden = whatsapp_peer.is_user_id(number)
+	spellings = [number] if hidden else window.peer_candidates(channel.wa_digits(number))
 	if not spellings:
 		frappe.throw(reasons.message("invalid_number"))
 	last = frappe.get_all(
 		"WhatsApp Message",
 		filters={
 			"type": "Incoming",
-			"from": ["in", spellings],
+			"wa_user_id" if hidden else "from": ["in", spellings],
 			"whatsapp_account": ["in", [a.name for a in accounts]],
 		},
 		fields=["from", "whatsapp_account"],
@@ -206,4 +210,4 @@ def _way_to(number: str):
 		limit=1,
 	)
 	name = last[0].whatsapp_account if last else accounts[0].name
-	return frappe.get_doc(ACCOUNT, name), last[0]["from"] if last else spellings[0]
+	return frappe.get_doc(ACCOUNT, name), last[0]["from"] if last and not hidden else spellings[0]

@@ -242,7 +242,7 @@ def record_whatsapp(doctype: str, name: str, phone: str = ""):
 		return {"action": "none", "message": _("Este negocio tiene WhatsApp apagado.")}
 	if _document_send_type(doctype):
 		return {"action": "send"}
-	phone = re.sub(r"\D", "", phone or "")[:20]
+	phone = _digits(phone)[:20]
 	thread = _customer_thread(_record_customer(doc), phone)
 	if thread:
 		return {"action": "thread", "doctype": thread[0], "name": thread[1]}

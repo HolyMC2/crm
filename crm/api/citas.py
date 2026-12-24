@@ -3,6 +3,7 @@
 import frappe
 from frappe import _
 
+from crm import whatsapp_peer
 from crm.api import conversations as control
 
 
@@ -26,7 +27,7 @@ def _contact(doc):
 				"name": row["name"],
 				"label": frappe.db.get_value("Contact", row["name"], "full_name") or row["name"],
 			}
-	tail = "".join(ch for ch in str(doc.peer_id or "") if ch.isdigit())[-10:]
+	tail = whatsapp_peer.phone_of(doc.account_id, doc.peer_id)[-10:]
 	if len(tail) < 7:
 		return None
 	rows = frappe.get_list(

@@ -4,6 +4,8 @@ from contextlib import ExitStack, contextmanager
 
 import frappe
 
+from crm import whatsapp_peer
+
 
 class LegacySendBlocked(frappe.PermissionError):
 	def __init__(self, reason="native_outbound_intent_required"):
@@ -24,7 +26,11 @@ def guard_legacy_send(provider, account_id, peer_id, *, payload):
 				frappe.db.exists("DocType", name) for name in (control.DOCTYPE, control.EVENT, outbox.DOCTYPE)
 			):
 				raise LegacySendBlocked("legacy_control_unavailable")
-			name = control.conversation_key(provider, account_id, peer_id)
+			named, name = peer_id, control.conversation_key(provider, account_id, peer_id)
+			if not frappe.db.exists(control.DOCTYPE, name):
+				# The customer may have their conversation under the other name.
+				peer_id = whatsapp_peer.canonical(provider, account_id, peer_id)
+				name = control.conversation_key(provider, account_id, peer_id)
 			stack.enter_context(control.conversation_fence(name))
 			# This must be a current read after waiting, including absence. An
 			# ordinary RR snapshot could miss a newly committed first open.
@@ -44,6 +50,7 @@ def guard_legacy_send(provider, account_id, peer_id, *, payload):
 					not isinstance(grant, tuple)
 					or len(grant) != 6
 					or grant[1:4] != (provider, account_id, peer_id)
+					or named != peer_id
 				):
 					raise LegacySendBlocked()
 				# Context presence alone is insufficient: this revalidates the

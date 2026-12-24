@@ -74637,3 +74637,30 @@ msgstr "Tope mensual guardado."
 msgctxt "FidelidadSimulador"
 msgid "Monthly cap removed."
 msgstr "Tope mensual quitado."
+
+msgid "WhatsApp customer"
+msgstr "Cliente de WhatsApp"
+
+msgid "Hidden number"
+msgstr "Número oculto"
+
+msgid "Ask for their number"
+msgstr "Pedir su número"
+
+msgid "Number requested"
+msgstr "Número pedido"
+
+msgid "Could not ask for the number."
+msgstr "No se pudo pedir el número."
+
+msgid "Would you share your phone number with us so we can help you better?"
+msgstr "¿Nos compartes tu número de teléfono para atenderte mejor?"
+
+msgid "Only a WhatsApp customer can be asked for their number."
+msgstr "Solo se le puede pedir el número a un cliente de WhatsApp."
+
+msgid "We already have this customer's number."
+msgstr "Ya tenemos el número de este cliente."
+
+msgid "You can ask within 24 hours of their last message."
+msgstr "Puedes pedirlo dentro de las 24 horas de su último mensaje."

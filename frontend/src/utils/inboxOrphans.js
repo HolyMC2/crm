@@ -1,5 +1,6 @@
 import { formatPhone } from '@/composables/crmFormat'
 import { lastMessageText } from '@/utils/inboxMessage'
+import { orphanId } from '@/utils/whatsappPeer'
 
 const tr = (text) =>
   typeof globalThis.__ === 'function' ? globalThis.__(text) : text
@@ -49,7 +50,7 @@ export function clearedTarget(row) {
   const messenger = row.last_channel === 'messenger'
   return {
     kind: 'orphan',
-    id: messenger ? row.psid : row.phone,
+    id: orphanId(row),
     channel: messenger ? 'messenger' : 'whatsapp',
   }
 }
@@ -64,7 +65,7 @@ export function orphanTitle(row) {
   if (row?.contact_name) return row.contact_name
   if (row?.last_channel === 'messenger')
     return `${tr('Messenger')} ${String(row.psid || '').slice(-6)}`
-  return formatPhone(row?.phone)
+  return formatPhone(row?.phone || row?.user_id)
 }
 
 /** The line under it: the last message (ours marked ↪) and how many came in, only when there is a message. */

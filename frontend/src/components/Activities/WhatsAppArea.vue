@@ -193,6 +193,7 @@ import {
   whatsappSaveArgs,
   collectFileUrls,
 } from '@/composables/useConversationArchivos'
+import { isUserId } from '@/utils/whatsappPeer'
 import LucideBookmark from '~icons/lucide/bookmark'
 import LucideX from '~icons/lucide/x'
 
@@ -268,6 +269,7 @@ const headerInitials = computed(() => {
 const formattedPhone = computed(() => {
   const p = props.contact?.phone
   if (!p) return ''
+  if (isUserId(p)) return __('Hidden number')
   const d = String(p).replace(/\D/g, '')
   // MX +52 + 10 digits → "+52 669 259 0270"
   if (d.length === 12 && d.startsWith('52')) {

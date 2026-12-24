@@ -5,6 +5,8 @@ import hashlib
 import frappe
 from frappe import _
 
+from crm import whatsapp_peer
+
 BODY_LIMIT = 1024
 CTA_LIMIT = 30
 TOKEN_PREFIX_MAX = 120
@@ -56,7 +58,7 @@ def freeze(payload, conversation):
 	frozen = {
 		"messaging_product": "whatsapp",
 		"recipient_type": "individual",
-		"to": conversation.peer_id,
+		**whatsapp_peer.address(conversation.peer_id),
 		"type": "interactive",
 		"interactive": {
 			"type": "flow",
@@ -97,16 +99,24 @@ def sent_with_token(token, peer_id):
 	"""The accepted outbox intent that carried `token` to this peer, or None."""
 	if not token or not peer_id:
 		return None
-	tail = "".join(ch for ch in str(peer_id) if ch.isdigit())[-10:]
-	if len(tail) < 7:
-		return None
+	if whatsapp_peer.is_user_id(peer_id):
+		peer, values = "peer_id=%s", [peer_id]
+	else:
+		tail = whatsapp_peer.digits(peer_id)[-10:]
+		if len(tail) < 7:
+			return None
+		# A form sent while the customer hid their number went to their user id.
+		hidden = whatsapp_peer.user_ids_with(tail)
+		peer = "(RIGHT(peer_id, 10)=%s OR peer_id IN %s)" if hidden else "RIGHT(peer_id, 10)=%s"
+		values = [tail, tuple(hidden)] if hidden else [tail]
 	like = "%" + token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-	rows = frappe.db.sql(
-		"""SELECT name, conversation, actor_user, peer_id, payload FROM `tabCRM Outbound Intent`
+	# Security review: `peer` is one of the three fixed fragments above; every value is bound.
+	rows = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
+		f"""SELECT name, conversation, actor_user, peer_id, payload FROM `tabCRM Outbound Intent`
 		WHERE provider='WhatsApp' AND state IN ('Accepted','Delivered','Read')
-		AND payload LIKE %s AND RIGHT(peer_id, 10)=%s
+		AND payload LIKE %s AND {peer}
 		ORDER BY creation DESC LIMIT 2""",
-		(like, tail),
+		(like, *values),
 		as_dict=True,
 	)
 	for row in rows:

@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, get_datetime, now_datetime
 
+from crm import whatsapp_peer
 from crm.api import conversations as control
 
 SETTINGS = "CRM Inbox Settings"
@@ -58,7 +59,7 @@ def _record_conversation(reference_doctype, reference_name, phone, whatsapp_acco
 	if reference_doctype not in ("CRM Deal", "CRM Lead"):
 		return None
 	validate_access(reference_doctype, reference_name)
-	peer = "".join(c for c in str(phone or "") if c.isdigit())
+	peer = phone if whatsapp_peer.is_user_id(phone) else whatsapp_peer.digits(phone)
 	if not peer or not bridge._record_number(reference_doctype, reference_name, peer):
 		return None  # only this record's own numbers; never a probe for arbitrary phones
 	account = bridge._send_account(whatsapp_account)
@@ -80,11 +81,13 @@ def _throttled(kind, name, target):
 
 def _whatsapp_target(doc):
 	"""The customer's newest message in this conversation: (row name, wamid), else None."""
-	rows = frappe.db.sql(
-		"""SELECT name, message_id, creation FROM `tabWhatsApp Message`
-		WHERE type='Incoming' AND `from`=%s AND whatsapp_account=%s AND message_id LIKE 'wamid.%%'
+	customer, values = whatsapp_peer.rows_of(doc.account_id, doc.peer_id, number="`from`", exact=True)
+	# Security review: rows_of returns fixed SQL; every value is bound.
+	rows = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
+		f"""SELECT name, message_id, creation FROM `tabWhatsApp Message`
+		WHERE type='Incoming' AND {customer} AND whatsapp_account=%s AND message_id LIKE 'wamid.%%'
 		ORDER BY creation DESC, name DESC LIMIT 1""",
-		(doc.peer_id, doc.account_record),
+		(*values, doc.account_record),
 		as_dict=True,
 	)
 	if not rows or get_datetime(rows[0].creation) < now_datetime() - WINDOW:

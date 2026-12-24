@@ -3,12 +3,69 @@
 import frappe
 from frappe.utils import add_to_date, get_datetime, now_datetime
 
+from crm import whatsapp_peer
 from crm.api.conversation_threads import PEER_SUFFIX
 from crm.conversation_scope import private_whatsapp_suffixes
 from crm.utils import parse_phone_number
 
 
 def list_numbers(doctype, name):
+	return [*_with_numbers(doctype, name), *_hidden_numbers(doctype, name)]
+
+
+def _hidden_numbers(doctype, name):
+	"""A tab per customer who writes on this record and hides their number: WhatsApp is the only way to reach them."""
+	if not whatsapp_peer.has_user_ids():
+		return []
+	references = [(doctype, name)]
+	if doctype == "CRM Deal":
+		lead = frappe.db.get_value("CRM Deal", name, "lead")
+		references += [("CRM Lead", lead)] if lead else []
+	rows = frappe.get_all(
+		"WhatsApp Message",
+		filters={
+			"wa_user_id": ["is", "set"],
+			"from": ["is", "not set"],
+			"to": ["is", "not set"],
+			"reference_doctype": ["in", [doctype for doctype, _name in references]],
+			"reference_name": ["in", [name for _doctype, name in references]],
+		},
+		fields=["type", "wa_user_id", "whatsapp_account", "creation"],
+		order_by="creation desc",
+	)
+	from crm.api.conversation_threads import hidden_name
+	from crm.api.outbox_bridge import usable_send_account
+
+	people = {}
+	for row in rows:
+		person = people.setdefault(row.wa_user_id, {"account": row.whatsapp_account, "last_incoming": None})
+		if row.type == "Incoming" and not person["last_incoming"]:
+			person.update(last_incoming=row.creation, account=row.whatsapp_account)
+	session_start = add_to_date(now_datetime(), hours=-24)
+	return [
+		{
+			"contact": None,
+			"name": hidden_name(user_id),
+			# What a send names them by; `number_hidden` tells the screen it is not a phone.
+			"phone": user_id,
+			"phone_display": None,
+			"number_hidden": True,
+			"whatsapp_account": person["account"] if usable_send_account(person["account"]) else None,
+			"peer_key": user_id,
+			"image": None,
+			"is_primary": 0,
+			"has_whatsapp": True,
+			"whatsapp_state": "yes",
+			"last_incoming": str(person["last_incoming"]) if person["last_incoming"] else None,
+			"session_open": bool(
+				person["last_incoming"] and get_datetime(person["last_incoming"]) > session_start
+			),
+		}
+		for user_id, person in people.items()
+	]
+
+
+def _with_numbers(doctype, name):
 	numbers = _record_numbers(doctype, name)
 	if not numbers:
 		return []
@@ -55,7 +112,7 @@ def list_numbers(doctype, name):
 
 
 def _digits(value):
-	return "".join(c for c in str(value or "") if c.isdigit())
+	return whatsapp_peer.digits(value)
 
 
 def _record_numbers(doctype, name):

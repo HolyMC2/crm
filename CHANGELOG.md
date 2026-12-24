@@ -207,6 +207,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **To share:** a PDF or a spreadsheet, by post or by branch, through the phone's share sheet. Amounts stay out until switched on there. It replaces «Exportar CSV».
 - **Two reads less:** opening Métricas or changing the branch no longer asks for the two old boards (`dash`, `lb` in `socialCalendar.js`).
 - **Tests:** `social/socialResults.test.js`. Settings: none. Migration: none. Rollback: revert, both repos.
+## 2026-12-24 — A WhatsApp customer who hides their number is seen, answered and stays one person (lane whatsapp-sin-telefono, with frappe_whatsapp and doco_marketing; not deployed)
+
+- **Why:** such a customer arrives with an id instead of a number, and conversations, sends and permissions asked for digits: their message was in no list.
+- **Conversaciones, a deal or a lead, «Sin asignar»:** their chat shows the name WhatsApp gives, or «Cliente de WhatsApp», and «Número oculto» where the number goes. A person and the bot answer it like any other; the id is not on any screen.
+- **«Pedir su número»** sends WhatsApp's own button, once, within 24 h of their last message.
+- **One conversation:** when the number comes, the same conversation goes on (`crm/whatsapp_peer.py`): the lead they were filed under takes the number, and a chat filed nowhere goes to the customer who already has it. A known customer who starts hiding it stays in their chat.
+- **Calls:** one with a hidden number no longer looks for a contact by the name the caller chose, which could be somebody's number.
+- **Tests:** site `test_whatsapp_hidden_number` (Meta's examples, from the signed webhook to the answer), `numeroOculto.test.js`. Settings: none. Migration: frappe_whatsapp's. Rollback: revert the three together.
 ## 2026-12-24 — Muelle's text follows the size each person chose in their phone (lane letra-del-telefono, with taller, scanner_kit, mercado and muelle; not deployed)
 
 - **Why:** the owner set the phone's text to 130 % and Muelle did not change (F-210). The sizes were ready since the entry before.

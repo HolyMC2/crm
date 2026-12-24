@@ -2,6 +2,8 @@
 // Kept out of the component so the display rules are unit-tested and the card
 // stays a thin template.
 
+import { isUserId } from '@/utils/whatsappPeer'
+
 const LOCAL_LEN = 10
 
 // Display a phone the way a person reads it aloud: the last ten digits grouped
@@ -10,6 +12,7 @@ const LOCAL_LEN = 10
 // another country stores another prefix and this renders it as-is.
 export function displayPhone(value) {
   const raw = String(value ?? '').trim()
+  if (isUserId(raw)) return __('Hidden number')
   const digits = raw.replace(/\D/g, '')
   if (digits.length < LOCAL_LEN) return raw
   const local = digits.slice(-LOCAL_LEN)

@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime
 
+from crm import whatsapp_peer
 from crm.api import conversations as control
 from crm.api import outbox
 from crm.conversation_scope import is_supplier_peer
@@ -119,7 +120,7 @@ def governing_conversation(account, peer):
 	if not frappe.db.has_column(outbox.DOCTYPE, "transcript_message"):
 		return None
 	try:
-		name = control.conversation_key("WhatsApp", account.phone_id, peer)
+		name = control.conversation_name("WhatsApp", account.phone_id, peer)
 	except frappe.ValidationError:
 		return None
 	if not frappe.db.exists(control.DOCTYPE, name) or is_supplier_peer(peer):
@@ -141,7 +142,7 @@ def governing_peers(account, number):
 	found = []
 	for peer in _peer_candidates(number):
 		name = governing_conversation(account, peer)
-		if name:
+		if name and name not in [conversation for conversation, _peer in found]:
 			found.append((name, peer))
 	return found
 
@@ -281,7 +282,7 @@ def _control_refusal(conversation, origin, actor):
 
 def queue_transcript(row, account, payload):
 	"""Freeze one transcript send into an intent; refuse with an actionable reason."""
-	name = governing_conversation(account, payload.get("to"))
+	name = governing_conversation(account, payload.get("to") or payload.get("recipient"))
 	if not name:
 		return None
 	from frappe_whatsapp.native_outbox import validate_payload
@@ -311,8 +312,11 @@ def queue_transcript(row, account, payload):
 		elif refusal:
 			refuse(refusal, owner=current.human_owner)
 		try:
+			# The producer may know them by the other name (a number that arrived after the chat began).
 			frozen = validate_payload(
-				payload, account_id=current.account_id, peer_id=current.peer_id
+				whatsapp_peer.readdress(payload, current.peer_id),
+				account_id=current.account_id,
+				peer_id=current.peer_id,
 			).decode()
 		except ValueError:
 			refuse("frozen_payload_invalid")
@@ -449,7 +453,8 @@ def _insert_projection(doc, name):
 		from crm.api.whatsapp_routing import resolve_reference_for_number
 
 		try:
-			found, doctype = resolve_reference_for_number(doc.peer_id)
+			phone = whatsapp_peer.phone_of(doc.account_id, doc.peer_id)
+			found, doctype = resolve_reference_for_number(phone) if phone else (None, None)
 			reference = (doctype, found) if doctype and found else (None, None)
 		except Exception:
 			reference = (None, None)
@@ -539,7 +544,7 @@ def thread_control(
 
 	validate_access(reference_doctype, reference_name)
 	account = _send_account(whatsapp_account)
-	peer = "".join(c for c in str(phone or "") if c.isdigit())
+	peer = phone if whatsapp_peer.is_user_id(phone) else whatsapp_peer.digits(phone)
 	if reference_doctype not in ("CRM Deal", "CRM Lead") or not _record_number(
 		reference_doctype, reference_name, peer
 	):
@@ -575,10 +580,10 @@ def thread_control(
 
 
 def _record_number(doctype, name, peer):
-	from crm.api.conversation_threads import PEER_SUFFIX
 	from crm.api.whatsapp_contacts import list_numbers
 
-	return bool(peer) and any(n["peer_key"] == peer[-PEER_SUFFIX:] for n in list_numbers(doctype, name))
+	key = peer if whatsapp_peer.is_user_id(peer) else peer[-whatsapp_peer.SUFFIX :]
+	return bool(peer) and any(n["peer_key"] == key for n in list_numbers(doctype, name))
 
 
 def usable_send_account(whatsapp_account):

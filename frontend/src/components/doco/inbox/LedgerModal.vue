@@ -111,7 +111,9 @@
                 :style="`color:${chColor(id.channel)}`"
                 >{{ id.channel }}</span
               >
-              <span class="text-ink-gray-7">{{ id.identifier }}</span>
+              <span class="text-ink-gray-7">{{
+                isUserId(id.identifier) ? __('Hidden number') : id.identifier
+              }}</span>
             </span>
           </div>
         </div>
@@ -193,6 +195,7 @@ import {
   ledgerOpen,
 } from '@/composables/inbox'
 import { tenantLocale } from '@/utils/tenantFormat'
+import { isUserId } from '@/utils/whatsappPeer'
 
 const messages = computed(() => ledger.data?.messages || [])
 const counts = computed(() => ledger.data?.counts || {})

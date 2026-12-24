@@ -13,6 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime, now_datetime
 
+from crm import whatsapp_peer
 from crm.api import conversations as control
 from crm.utils import idle_gate
 
@@ -377,7 +378,7 @@ def _payload(payload, conversation):
 	frozen = {
 		"messaging_product": "whatsapp",
 		"recipient_type": "individual",
-		"to": conversation.peer_id,
+		**whatsapp_peer.address(conversation.peer_id),
 		"type": "text",
 		"text": {"body": body, "preview_url": False},
 	}
@@ -530,6 +531,12 @@ def queue_call_permission(conversation, expected_generation, request_id, payload
 	return _queue_human(conversation, expected_generation, request_id, payload, action="call_permission")
 
 
+@_pending_on_queue_contention
+def queue_number_request(conversation, expected_generation, request_id):
+	"""WhatsApp's own «share my number» question (crm.api.whatsapp_number)."""
+	return _queue_human(conversation, expected_generation, request_id, None, action="number_request")
+
+
 def _queue_human(conversation, expected_generation, request_id, payload, *, action="manual_reply"):
 	actor = frappe.session.user
 	request_id = control._text(request_id, 140)
@@ -560,6 +567,10 @@ def _queue_human(conversation, expected_generation, request_id, payload, *, acti
 			from crm.integrations.whatsapp_calls.permission import freeze as freeze_question
 
 			frozen = freeze_question(payload, current)
+		elif action == "number_request":
+			from crm.api.whatsapp_number import freeze as freeze_number_request
+
+			frozen = freeze_number_request(current)
 		else:
 			frozen = _payload(payload, current)
 		if frappe.db.get_value(DOCTYPE, name, "name", for_update=True):

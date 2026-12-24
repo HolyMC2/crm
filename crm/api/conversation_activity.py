@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import frappe
 from frappe.utils import convert_utc_to_system_timezone, get_datetime, now_datetime
 
+from crm import whatsapp_peer
 from crm.api import conversations as control
 from crm.conversation_scope import assert_customer_peer
 
@@ -124,7 +125,7 @@ def _receipt(receipt_name, provider, account_id, peer_id, provider_timestamp):
 		messages = value["messages"]
 		_require(isinstance(messages, list) and len(messages) == 1 and isinstance(messages[0], dict))
 		message = messages[0]
-		_require(message["from"] == peer_id and message["id"] == row.event_id)
+		_require(sender_of(message) == peer_id and message["id"] == row.event_id)
 		timestamp = _seconds(message.get("timestamp"))
 		_require(type(provider_timestamp) is int and timestamp == provider_timestamp)
 		_require(isinstance(payload["business_id"], str) and bool(payload["business_id"]))
@@ -138,10 +139,17 @@ def _receipt(receipt_name, provider, account_id, peer_id, provider_timestamp):
 	return row, payload, timestamp
 
 
+def sender_of(message):
+	"""Whom a message names: the number, or the user id of a customer who hides it."""
+	return message.get("from") or message.get("from_user_id")
+
+
 def internal_apply_customer_activity(provider, account_id, peer_id, *, receipt_name, provider_timestamp):
 	"""Continue a pending input or retire the Bot grant for newer evidence."""
-	name = control.conversation_key(provider, account_id, peer_id)
+	control.conversation_key(provider, account_id, peer_id)
 	row, payload, timestamp = _receipt(receipt_name, provider, account_id, peer_id, provider_timestamp)
+	peer_id = whatsapp_peer.canonical(provider, account_id, peer_id)
+	name = control.conversation_key(provider, account_id, peer_id)
 	if timestamp is None:
 		return _ignored("customer_activity_type_unsupported")
 	with control.conversation_fence(name):

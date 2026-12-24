@@ -7,6 +7,7 @@ from frappe import _
 from frappe.model import get_permitted_fields, no_value_fields, table_fields
 from frappe.utils import cint, cstr, flt, get_datetime, get_time, getdate
 
+from crm import whatsapp_peer
 from crm.integrations.webhooks import Skip, emit, wants, watched
 
 CONVERSATION = "CRM Conversation"
@@ -276,16 +277,21 @@ def message_identity(doctype, name):
 		account = row and frappe.db.get_value("CRM Integration", row.integration, "channel_account_id")
 		return ("API", account, row.peer_id) if account else None
 	if doctype == "WhatsApp Message":
-		row = frappe.db.get_value(doctype, name, ["type", "from", "to", "whatsapp_account"], as_dict=True)
+		fields = [
+			"type",
+			"from",
+			"to",
+			"whatsapp_account",
+			*(["wa_user_id"] if whatsapp_peer.has_user_ids() else []),
+		]
+		row = frappe.db.get_value(doctype, name, fields, as_dict=True)
 		if not row or not row.whatsapp_account:
 			return None
 		phone_id = frappe.db.get_value("WhatsApp Account", row.whatsapp_account, "phone_id")
-		peer = row["from"] if row.type == "Incoming" else row.to
-		return (
-			("WhatsApp", phone_id, "".join(c for c in str(peer or "") if c.isdigit()))
-			if phone_id and peer
-			else None
+		peer = whatsapp_peer.digits(row["from"] if row.type == "Incoming" else row.to) or row.get(
+			"wa_user_id"
 		)
+		return ("WhatsApp", phone_id, peer) if phone_id and peer else None
 	if doctype == "Messenger Message":
 		row = frappe.db.get_value(doctype, name, ["page_id", "psid", "platform"], as_dict=True)
 		if not row or not row.psid:
@@ -302,13 +308,18 @@ def _existing_conversation(provider, account_id, peer_id):
 	from crm.api import conversations as control
 
 	if provider == "WhatsApp":
+		peer_id = whatsapp_peer.canonical(provider, account_id, peer_id)
+		if whatsapp_peer.is_user_id(peer_id):
+			name = control.conversation_key(provider, account_id, peer_id)
+			return name if frappe.db.exists(CONVERSATION, name) else None
 		rows = frappe.get_all(
 			CONVERSATION,
-			filters={
-				"provider": provider,
-				"account_id": account_id,
-				"peer_id": ["like", "%" + peer_id[-threads.PEER_SUFFIX :]],
-			},
+			filters=[
+				["provider", "=", provider],
+				["account_id", "=", account_id],
+				["peer_id", "like", "%" + peer_id[-threads.PEER_SUFFIX :]],
+				["peer_id", "not like", "%.%"],
+			],
 			pluck="name",
 			order_by="modified desc",
 			limit=1,

@@ -10,6 +10,7 @@ from frappe import _
 from frappe.permissions import has_permission
 from frappe.utils.password import decrypt, encrypt
 
+from crm import whatsapp_peer
 from crm.api import conversations as control
 from crm.conversation_scope import assert_customer_peer
 from crm.utils import buscar
@@ -24,7 +25,7 @@ REFS = tuple(sorted(control.REFERENCES))
 # shared with doco_marketing.services.dedupe.normalize_phone and the SPA's
 # phoneNormalize.js. Before this, every reply lived in a second, nameless
 # thread.
-PEER_SUFFIX = 10
+PEER_SUFFIX = whatsapp_peer.SUFFIX
 
 
 def _limit(value):
@@ -173,12 +174,11 @@ def _scope(provider, account_id, doc=None):
 			timestamp="m.creation",
 		)
 	if provider == "WhatsApp":
-		peer = "CASE WHEN m.type='Incoming' THEN m.`from` ELSE m.`to` END"
 		return frappe._dict(
 			doctype="WhatsApp Message",
 			table="`tabWhatsApp Message`",
-			peer=peer,
-			peer_match=f"RIGHT({peer},{PEER_SUFFIX})=RIGHT(%s,{PEER_SUFFIX})",
+			peer=whatsapp_peer.peer_sql("m."),
+			account_id=account_id,
 			where="m.whatsapp_account=%s AND m.type IN ('Incoming','Outgoing')",
 			args=[account.name],
 			timestamp="COALESCE(m.external_sent_at,m.creation)"
@@ -201,6 +201,13 @@ def _scope(provider, account_id, doc=None):
 		args=[page_id],
 		timestamp="COALESCE(m.sent_ts,m.creation)",
 	)
+
+
+def _peer_rows(scope, peer):
+	"""(SQL, values): this customer's rows in `scope`."""
+	if scope.doctype == "WhatsApp Message":
+		return whatsapp_peer.rows_of(scope.account_id, peer, alias="m.")
+	return scope.peer_match, [peer]
 
 
 def _reference_clause(scope=None):
@@ -229,7 +236,8 @@ def message_metadata(scope, name):
 
 
 def _metadata(scope, peer, *, cursor=None, limit=SCAN):
-	args = [*scope.args, peer]
+	customer, names = _peer_rows(scope, peer)
+	args = [*scope.args, *names]
 	before = ""
 	if cursor:
 		if not isinstance(cursor, list) or len(cursor) != 2 or not all(isinstance(v, str) for v in cursor):
@@ -241,7 +249,7 @@ def _metadata(scope, peer, *, cursor=None, limit=SCAN):
 	return frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
 		f"""SELECT m.name, {references},
         {scope.timestamp} AS timestamp FROM {scope.table} m
-        WHERE {scope.where} AND {scope.peer_match} AND {_reference_clause(scope)}{before}
+        WHERE {scope.where} AND {customer} AND {_reference_clause(scope)}{before}
         ORDER BY {scope.timestamp} DESC,m.name DESC LIMIT {int(limit)}{control._for_update()}""",
 		args,
 		as_dict=True,
@@ -252,14 +260,15 @@ def _first_visible(scope, peer):
 	if scope.doctype in ("CRM Webchat Message", "CRM Channel Message"):
 		rows = _metadata(scope, peer, limit=1)
 		return rows[0] if rows else None
+	customer, names = _peer_rows(scope, peer)
 	# Permission-check distinct references before selecting the preview. A long
 	# run of denied messages must not hide an older, readable customer message.
 	# Security review: _scope supplies only fixed SQL structure; all request values use bound parameters.
 	references = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
 		f"""SELECT DISTINCT m.reference_doctype,m.reference_name
-        FROM {scope.table} m WHERE {scope.where} AND {scope.peer_match}
+        FROM {scope.table} m WHERE {scope.where} AND {customer}
         AND {_reference_clause()}""",
-		[*scope.args, peer],
+		[*scope.args, *names],
 		as_dict=True,
 	)
 	clauses, args = [], []
@@ -273,9 +282,9 @@ def _first_visible(scope, peer):
 	rows = frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
 		f"""SELECT m.name,m.reference_doctype,m.reference_name,
         {scope.timestamp} AS timestamp FROM {scope.table} m
-        WHERE {scope.where} AND {scope.peer_match} AND ({" OR ".join(clauses)})
+        WHERE {scope.where} AND {customer} AND ({" OR ".join(clauses)})
         ORDER BY {scope.timestamp} DESC,m.name DESC LIMIT 1{control._for_update()}""",
-		[*scope.args, peer, *args],
+		[*scope.args, *names, *args],
 		as_dict=True,
 	)
 	return rows[0] if rows else None
@@ -539,6 +548,7 @@ def _actions(doc):
 def _detail(doc):
 	result = control._projection(doc)
 	result["display_name"] = _display_names(doc.provider, [doc.peer_id]).get(doc.peer_id, doc.peer_id)
+	result.update(_number(doc.provider, doc.account_id, doc.peer_id))
 	result["allowed_actions"], result["manager_reason_required"] = _actions(doc)
 	result["actor"] = frappe.session.user
 	from crm.api.outbox import channel_send_ready
@@ -577,7 +587,22 @@ def _detail(doc):
 
 
 def _display_name(provider, peer_id):
+	if whatsapp_peer.is_user_id(peer_id) and provider == "WhatsApp":
+		return _("WhatsApp customer")
 	return "Visitante " + peer_id[:8].upper() if provider == "Webchat" else peer_id
+
+
+def hidden_name(user_id):
+	"""What a customer who hides their number is called: the name their WhatsApp sends, never their id."""
+	return _display_names("WhatsApp", [user_id]).get(user_id) or _("WhatsApp customer")
+
+
+def _number(provider, account_id, peer):
+	"""{number_hidden, phone} of a WhatsApp customer: `phone` is what may be dialled or shown as a number."""
+	if provider != "WhatsApp":
+		return {}
+	phone = whatsapp_peer.phone_of(account_id, peer)
+	return {"phone": phone or None, "number_hidden": not phone}
 
 
 def _display_names(provider, peers):
@@ -598,7 +623,16 @@ def _display_names(provider, peers):
 		return names
 	if provider != "WhatsApp" or not peers:
 		return names
-	keys = {p: p[-PEER_SUFFIX:] for p in peers}
+	people = whatsapp_peer.known(peers)
+	for p, person in people.items():
+		names[p] = person.profile_name or (person.username and f"@{person.username}") or names[p]
+	keys = {
+		p: phone[-PEER_SUFFIX:]
+		for p in peers
+		if (phone := (people.get(p) or {}).get("phone") if whatsapp_peer.is_user_id(p) else p)
+	}
+	if not keys:
+		return names
 	wanted = tuple(sorted(set(keys.values()))[:SCAN])
 	found = {}
 	for c in frappe.db.sql(
@@ -734,6 +768,7 @@ def _reference_item(provider, account_id, peer, doc=None):
 		"human_owner": doc.human_owner if doc else None,
 		"preview": preview_text(message)[:160] if message else "",
 		"last_message_at": message["timestamp"] if message else None,
+		**_number(provider, account_id, peer),
 	}
 
 
@@ -742,8 +777,7 @@ def _implied_threads(doctype, name, seen):
 	candidates = []  # (provider, account_id, peer)
 	if _channel_available("WhatsApp"):
 		rows = frappe.db.sql(
-			"""SELECT m.whatsapp_account AS account,
-            CASE WHEN m.type='Incoming' THEN m.`from` ELSE m.`to` END AS peer
+			f"""SELECT m.whatsapp_account AS account, {whatsapp_peer.peer_sql("m.")} AS peer
             FROM `tabWhatsApp Message` m
             WHERE m.reference_doctype=%s AND m.reference_name=%s AND m.type IN ('Incoming','Outgoing')
             GROUP BY 1, 2""",
@@ -789,7 +823,9 @@ def _implied_threads(doctype, name, seen):
 				candidates.append(("Messenger", r.page_id, r.psid))
 	items = []
 	for provider, account_id, peer in sorted({c for c in candidates if c[1] and c[2]}):
-		if not re.fullmatch(r"[0-9]{1,40}", str(account_id)) or not re.fullmatch(r"[0-9]{1,40}", str(peer)):
+		if not re.fullmatch(r"[0-9]{1,40}", str(account_id)) or not re.fullmatch(
+			control.peer_pattern(provider), str(peer)
+		):
 			continue
 		if not _permitted(lambda: _account_probe(provider, account_id)) or _private_peer(provider, peer):
 			continue
@@ -881,7 +917,7 @@ def list_threads(provider: str, account_id: str, cursor: str | None = None, limi
 		as_dict=True,
 	)
 	items, position = [], None
-	for row in _collapse_spellings(provider, account_id, peers[:SCAN]):
+	for row in _collapse_spellings(provider, account_id, peers[:SCAN], listing=True):
 		peer, position = row.peer_id, row.position
 		if _private_peer(provider, peer):
 			continue
@@ -905,6 +941,7 @@ def list_threads(provider: str, account_id: str, cursor: str | None = None, limi
 			"human_owner": doc.human_owner if doc else None,
 			"preview": preview_text(message)[:160] if message else "",
 			"last_message_at": message["timestamp"] if message else None,
+			**_number(provider, account_id, peer),
 			"labels": parse_labels(doc.get("labels")) if doc else [],
 			"snoozed_until": doc.get("snoozed_until") if doc else None,
 		}
@@ -918,13 +955,19 @@ def list_threads(provider: str, account_id: str, cursor: str | None = None, limi
 	return {"items": items, "next_cursor": _next(position, context) if more else None}
 
 
-def _collapse_spellings(provider, account_id, rows):
-	"""One thread per phone."""
+def _collapse_spellings(provider, account_id, rows, *, listing=False):
+	"""One thread per customer: the spellings of a phone, or the user id of one whose chat began without it (`listing`: that conversation comes by itself among the rows, maybe on another page)."""
 	if provider != "WhatsApp":
 		return [frappe._dict(peer_id=r.peer_id, position=r.peer_id) for r in rows]
-	groups = {}
+	groups, hidden = {}, whatsapp_peer.governed_numbers(account_id)
 	for r in rows:
-		groups.setdefault(r.peer_id[-PEER_SUFFIX:], []).append(r.peer_id)
+		if whatsapp_peer.is_user_id(r.peer_id):
+			groups[r.peer_id] = [r.peer_id]
+		elif r.peer_id[-PEER_SUFFIX:] not in hidden:
+			groups.setdefault(r.peer_id[-PEER_SUFFIX:], []).append(r.peer_id)
+		elif not listing:
+			user_id = hidden[r.peer_id[-PEER_SUFFIX:]]
+			groups[user_id] = [user_id]
 	keys = {
 		control.conversation_key(provider, account_id, p): p
 		for members in groups.values()
@@ -948,6 +991,7 @@ def _collapse_spellings(provider, account_id, rows):
 @frappe.whitelist(methods=["POST"])
 def open_thread(provider: str, account_id: str, peer_id: str):
 	_actor()
+	peer_id = whatsapp_peer.canonical(provider, account_id, peer_id)
 	name = control.conversation_key(provider, account_id, peer_id)
 	if _private_peer(provider, peer_id):
 		control._deny()

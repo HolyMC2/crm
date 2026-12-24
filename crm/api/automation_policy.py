@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, now_datetime
 
+from crm import whatsapp_peer
 from crm.api import automation_departments as departments
 from crm.api import conversations as control
 
@@ -461,15 +462,14 @@ def person_replied(conversation, since):
 		return False
 	if not frappe.db.has_column("WhatsApp Message", "doco_sent_by_type"):
 		return False
-	from crm.api.conversation_threads import PEER_SUFFIX
-
+	customer, values = whatsapp_peer.rows_of(conversation.account_id, conversation.peer_id, number="`to`")
 	return bool(
-		# PEER_SUFFIX is an integer constant; every value is a bound parameter.
+		# rows_of returns fixed SQL; every value is a bound parameter.
 		frappe.db.sql(  # nosemgrep: frappe-sql-format-injection
 			f"""SELECT name FROM `tabWhatsApp Message` WHERE whatsapp_account=%s AND type='Outgoing'
             AND creation>=%s AND doco_sent_by_type='Human'
             AND IFNULL(use_template, 0)=0 AND IFNULL(message_type, '')<>'Template'
-            AND RIGHT(`to`, {PEER_SUFFIX})=RIGHT(%s, {PEER_SUFFIX}) LIMIT 1""",
-			(conversation.account_record, since, conversation.peer_id),
+            AND {customer} LIMIT 1""",
+			(conversation.account_record, since, *values),
 		)
 	)
