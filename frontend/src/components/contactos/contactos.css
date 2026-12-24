@@ -317,6 +317,15 @@
   padding: 12px 28px;
   color: var(--c-muted);
 }
+/* Over the rows, where it would stand: a line that comes and goes moves the list under the finger. */
+.c-loading-over {
+  position: absolute;
+  z-index: 1;
+  margin: 8px 16px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--muelle-surface-container-high);
+}
 .c-recovery {
   border-left: 3px solid var(--c-warning);
   background: var(--c-soft);

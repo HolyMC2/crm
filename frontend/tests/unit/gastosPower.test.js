@@ -450,4 +450,35 @@ describe('Gastos list as a power app', () => {
     // No checkboxes until the worker asks to select.
     expect(root.querySelector('input[type="checkbox"]')).toBeNull()
   })
+
+  // The keyboard leaves half the screen: the month's figures and doors took all
+  // of it: a search showed neither the bills nor that none matched.
+  it('a phone’s search shows the bills, not the month’s figures and doors over them', async () => {
+    state.mobile.value = true
+    state.route.query = { q: 'Proveedor' }
+    mount()
+    await flush()
+    gastosBoot.value.capabilities = {
+      ...gastosBoot.value.capabilities,
+      presupuesto: true,
+    }
+    await flush()
+    expect(root.querySelector('[data-power-summary]')).toBeNull()
+    expect(root.querySelector('[data-testid="gastos-presupuesto"]')).toBeNull()
+    expect(root.querySelectorAll('[data-row-key]')).toHaveLength(3)
+  })
+  it('a computer keeps them while it searches: it has the room', async () => {
+    state.mobile.value = false
+    state.route.query = { q: 'Proveedor' }
+    mount()
+    await flush()
+    gastosBoot.value.capabilities = {
+      ...gastosBoot.value.capabilities,
+      presupuesto: true,
+    }
+    await flush()
+    expect(
+      root.querySelector('[data-testid="gastos-presupuesto"]'),
+    ).not.toBeNull()
+  })
 })

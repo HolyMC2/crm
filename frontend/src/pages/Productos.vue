@@ -448,7 +448,11 @@
           v-if="!inventory && !reason"
           class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 text-sm sm:px-6"
         >
-          <p class="text-ink-gray-7" role="status">
+          <!-- min-h-11: the line keeps its height when the doors beside it leave. -->
+          <p
+            class="flex items-center gap-1.5 text-ink-gray-7 max-sm:min-h-11"
+            role="status"
+          >
             <template v-if="total !== null">
               <strong class="font-semibold tabular-nums text-ink-gray-9">{{
                 formatNumber(rows.length)
@@ -465,9 +469,18 @@
                   : __('products', null, 'Productos')
               }}
             </template>
+            <!-- Beside the count, never a line of its own: a line that comes and
+                 goes moves the list under the finger. -->
+            <span
+              v-if="loading && rows.length"
+              class="lucide-loader-circle size-3.5 flex-none animate-spin text-ink-gray-5 motion-reduce:animate-none"
+              role="img"
+              :aria-label="__('Updating…')"
+              data-productos-actualizando
+            />
           </p>
           <RouterLink
-            v-if="isPhone && !returnTo"
+            v-if="isPhone && !returnTo && !searching"
             to="/productos/precios"
             class="ml-auto inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-gray-8"
             data-productos-precios
@@ -476,7 +489,7 @@
             Precios
           </RouterLink>
           <RouterLink
-            v-if="isPhone && !returnTo"
+            v-if="isPhone && !returnTo && !searching"
             to="/productos/etiquetas"
             class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-gray-8"
             data-productos-etiquetas
@@ -485,7 +498,7 @@
             Etiquetas
           </RouterLink>
           <RouterLink
-            v-if="isPhone && !returnTo && clavesSat"
+            v-if="isPhone && !returnTo && clavesSat && !searching"
             to="/productos/claves-sat"
             class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-gray-8"
             data-productos-claves-sat
@@ -496,7 +509,7 @@
           <!-- «Importar» sits by the count, phone and desktop alike: the
                desktop header already holds the page's create and its tools. -->
           <RouterLink
-            v-if="!returnTo && canImport"
+            v-if="!returnTo && canImport && !(isPhone && searching)"
             to="/productos/importar"
             class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-gray-8 sm:order-last sm:ml-auto sm:min-h-8"
             data-productos-importar
@@ -508,6 +521,7 @@
             v-if="
               isPhone &&
               !returnTo &&
+              !searching &&
               catalog &&
               boot?.capabilities?.packs &&
               rows.length
@@ -559,12 +573,6 @@
           >
             {{ __('Clear filters') }}
           </button>
-          <span
-            v-if="loading && rows.length"
-            class="text-xs text-ink-gray-5"
-            role="status"
-            >{{ __('Updating…') }}</span
-          >
         </div>
         <div
           v-if="notice"

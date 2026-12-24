@@ -44,6 +44,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** the dates change at the tap and the rows are drawn as a skeleton until their figures come in. A period already read is back at once, while it is read again. Three quick presses go three periods back. `usePeriodRead` (`composables/usePeriodRead.js`) keeps each answer under its own period, so no figure shows under another period's name. It steps only from a first day the server gave: a shop's week may begin on any day.
 - **Pre-nómina:** a pay saved from a row or the aguinaldo forgets the other periods, and the pay button waits for the figures of the period on screen, as before.
 - **Automatizaciones › Aprobaciones:** the switch turns at the tap and goes back if the server refuses. The other switches of the finding did so already.
+## 2026-12-23 — A search on a phone shows what it found (lane `buscar-se-ve`)
+
+- **Why:** seen on a real phone. The keyboard leaves half of the screen, and in Gastos the month's figures, the budget, the subscriptions and the papers to finish took all of it: neither the bills nor «Ninguna factura coincide» were in sight while typing. In Productos five links left room for one product.
+- **Gastos and Productos, on a phone:** while there are words in the search, what is not a result gives its room. A computer keeps everything.
+- **Productos and Contactos:** «Actualizando…» and «Buscando…» no longer take a line of their own, which pushed the whole list down and back on every search.
 - **Rollback:** revert.
 
 ## 2026-12-23 — Equipo and Productos keep their title when the buttons don't fit (lane encabezado-que-cede, with muelle; not deployed)

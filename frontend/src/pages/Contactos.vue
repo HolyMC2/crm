@@ -368,7 +368,14 @@
       :guard-codes="['field_retired']"
       @retry="retry"
     />
-    <div v-if="loading" class="c-loading" role="status">Buscando…</div>
+    <div
+      v-if="loading"
+      class="c-loading"
+      :class="{ 'c-loading-over': rows.length || taskRows.length }"
+      role="status"
+    >
+      Buscando…
+    </div>
     <div ref="scroller" class="c-list-scroll" @scroll="remember">
       <template v-if="state.segment === 'followups'">
         <article

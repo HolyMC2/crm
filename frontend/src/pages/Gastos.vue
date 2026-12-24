@@ -79,7 +79,7 @@
               return-label="Gastos"
             />
           </template>
-          <template v-if="owed.length" #summary>
+          <template v-if="owed.length && !finding" #summary>
             <span v-for="total in owed" :key="total.currency"
               >{{ __('Owed', null, 'Gastos') }}
               <strong class="tabular-nums">{{
@@ -175,7 +175,7 @@
         </header>
         <!-- The month's budget, one row: how much of it the month has used. -->
         <RouterLink
-          v-if="budgetOn && !state.po"
+          v-if="budgetOn && !state.po && !finding"
           to="/gastos/presupuesto"
           class="press mx-4 my-2 flex min-h-11 items-center gap-3 rounded-6 border border-outline-gray-2 px-3 py-2 text-sm active:bg-surface-gray-1 sm:mx-6 [@media(hover:hover)]:hover:bg-surface-gray-1"
           data-testid="gastos-presupuesto"
@@ -207,7 +207,7 @@
         <!-- The payments that repeat: each charge books itself and ties to
              its bank line and CFDI. -->
         <RouterLink
-          v-if="subsDoor && !state.po"
+          v-if="subsDoor && !state.po && !finding"
           to="/gastos/suscripciones"
           class="press mx-4 my-2 flex min-h-11 items-center gap-3 rounded-6 border border-outline-gray-2 px-3 py-2 text-sm active:bg-surface-gray-1 sm:mx-6 [@media(hover:hover)]:hover:bg-surface-gray-1"
           data-testid="gastos-suscripciones"
@@ -232,7 +232,7 @@
           />
         </RouterLink>
         <CapturasPendientes
-          v-if="!state.po"
+          v-if="!state.po && !finding"
           :targets="['Purchase Invoice', 'Payment Entry', 'Journal Entry']"
           return-label="Gastos"
         />
@@ -972,6 +972,11 @@ function recordRoute(row, extra = {}) {
     query: { list: listHref(list.returnQuery(row)), ...extra },
   }
 }
+// On a phone the keyboard leaves half the screen: while there are words in the
+// search, what is not a bill (the month's figures and its doors) gives its room.
+const finding = computed(
+  () => list.phone.value && Boolean(list.search.value.trim()),
+)
 // The bills opened lately on this device, in the search panel.
 const recentBills = useRecentPicks('muelle:gastos-recent')
 function onRowOpen(event, row) {

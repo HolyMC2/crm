@@ -687,7 +687,7 @@ describe('pending captures', () => {
       /<CapturasPendientes\s+:targets="\['Purchase Order'\]"\s+return-label="Compras"/,
     )
     expect(source('pages/Gastos.vue')).toMatch(
-      /<CapturasPendientes\s+v-if="!state.po"\s+:targets="\['Purchase Invoice', 'Payment Entry', 'Journal Entry'\]"\s+return-label="Gastos"/,
+      /<CapturasPendientes\s+v-if="!state.po && !finding"\s+:targets="\['Purchase Invoice', 'Payment Entry', 'Journal Entry'\]"\s+return-label="Gastos"/,
     )
   })
 })
