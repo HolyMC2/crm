@@ -34,6 +34,7 @@ services:
     entrypoint: [bash, /candidate/scripts/ci/inside-container.sh]
     environment:
       CRM_CI_MODE: ${CRM_CI_MODE:-tests}
+      CRM_CI_IMAGE_FROM: ${CRM_CI_IMAGE_FROM:-}
       CRM_CI_COVERAGE: ${CRM_CI_COVERAGE:-false}
       CRM_CI_MODULES: ${CRM_CI_MODULES:-}
       CRM_CI_SHARDS: ${CRM_CI_SHARDS:-3}

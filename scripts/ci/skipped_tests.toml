@@ -5,21 +5,9 @@
 #   [[nowhere]]  why nothing runs them
 
 [[lease]]
-reason = "the frappe_whatsapp there carries no calls"
+reason = "abordo is not installed there, nor is the app of the Contador's page"
 tests = [
-	"crm.tests.test_whatsapp_calls.TestIncoming.*",
-	"crm.tests.test_whatsapp_calls.TestOutgoing.*",
-	"crm.tests.test_whatsapp_calls.TestRecording.*",
-	"crm.tests.test_whatsapp_calls.TestSwitch.*",
-]
-
-[[lease]]
-reason = "abordo is not installed there, and its doco is older than the importer, the code steps and the Contador's page"
-tests = [
-	"crm.tests.test_importar.TestExportarLista.*",
 	"crm.tests.test_importar.TestImportar.test_series_answered_reach_the_products_the_screen_imports",
-	"crm.tests.test_importar.TestImportarDatos.*",
-	"crm.tests.test_d12.TestCambiosDelDueno.test_the_code_tab_lists_doco_code_steps_owner_only_and_says_when_they_are_off",
 	"crm.tests.test_avisos.TestAvisosResolve.test_the_contador_tool_carries_the_global_invoice_page",
 ]
 

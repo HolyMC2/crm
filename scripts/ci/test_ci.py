@@ -1118,18 +1118,20 @@ fi
 class LocalGateTests(unittest.TestCase):
 	"""local.sh: every native test runs once at a landing."""
 
-	def fold(self, server="true", shell="true", image="a", shell_image="a", picked=""):
+	def fold(self, server="true", shell="true", picked=""):
 		text = (SCRIPTS_RUNNER / "local.sh").read_text()
-		function = re.search(r"^fold_shell\(\) \{.*?^\}$", text, re.M | re.S).group()
+		step = re.search(
+			r'^if \[ "\$server" = true \] && \[ "\$shell" = true \]; then.*?^fi$', text, re.M | re.S
+		).group()
 		script = (
-			f"{function}\nserver={server} shell={shell} crm_image={image} shell_image={shell_image}\n"
+			f"server={server} shell={shell}\n"
 			f"modules='crm.tests.test_shell_boot crm.tests.test_d12' test_modules='{picked}'\n"
-			'fold_shell >/dev/null\necho "$shell|$test_modules"'
+			f'{{\n{step}\n}} >/dev/null\necho "$shell|$test_modules"'
 		)
 		done = subprocess.run(["bash", "-euc", script], text=True, capture_output=True, check=True)
 		return done.stdout.strip()
 
-	def test_the_shell_modules_run_in_tests_on_the_same_image(self):
+	def test_the_shell_modules_run_in_tests(self):
 		self.assertEqual(self.fold(), "false|")
 
 	def test_a_picked_run_takes_the_shell_modules_along(self):
@@ -1138,9 +1140,8 @@ class LocalGateTests(unittest.TestCase):
 			"false|crm.tests.test_d12 crm.tests.test_hoy crm.tests.test_shell_boot",
 		)
 
-	def test_the_shell_job_stays_alone_without_tests_or_on_another_image(self):
+	def test_the_shell_job_stays_alone_without_tests(self):
 		self.assertEqual(self.fold(server="false"), "true|")
-		self.assertEqual(self.fold(shell_image="b"), "true|")
 
 	def test_tests_discovers_every_shell_module(self):
 		# The folders and the file Frappe's discover_all_tests leaves out.

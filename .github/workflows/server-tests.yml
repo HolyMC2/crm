@@ -162,7 +162,7 @@ jobs:
         env:
             # roll-20261203n's prod tenant image (tag vall-lanes-20261203-d140f1f183e9): frappe
             # 16.60.2, erpnext 16.53.0.
-            SHELL_CI_IMAGE: ghcr.io/holymc2/doco-bench@sha256:38a1b630c00fb83933fd7523af732c05e6288207159466a68d49df307ef8d1cb
+            SHELL_CI_IMAGE: ghcr.io/holymc2/doco-bench@sha256:a7ebce7ca4ca355e737239a25761cd9d1c5049f71d3746f659fc2d56bd987a4f
         steps:
             - uses: actions/checkout@v4
               with:

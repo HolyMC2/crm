@@ -45,13 +45,13 @@ _OWNER_SOURCES = {
 		},
 	},
 	"doco": {
-		"revision": "28466f41816de5cb1387efb1795f0f3094c884db",
-		"files": {"citas/schema.py": "b90b41a17da265192539e078d8c7fc5c7eaff656374b2af3d8434421047be25f"},
+		"revision": "e9c839e78dc9ed96a65942237a1c78ce0f590381",
+		"files": {"citas/schema.py": "35e2b56d5ed2fa746af4c238a1fb2622bb48cf8239619a1d494525f477ada4cd"},
 	},
 	"taller": {
-		"revision": "ef45f5f1ec9ee93914f8372f67efc78e5e9d062d",
+		"revision": "6b524ba5884d7fb09a9a33d9b03e2b003e5f0bde",
 		"files": {
-			"repair/workspace_sync.py": "363b7507d2b07d57cfd7e9e4fa27da542a1fa43e5c0eeb456a174bc237cca4fa",
+			"repair/workspace_sync.py": "686fdc733de7796e1a4cb7a663c45db6cfe6a96d750872f3f683d5f693e0d452",
 			"repair/workspace/taller/taller.json": "14bb890419cb672d940e74add208b9492673726531f0a25a8cba258b47f04a93",
 		},
 	},

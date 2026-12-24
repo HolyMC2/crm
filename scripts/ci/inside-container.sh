@@ -34,26 +34,11 @@ if [ "$mode" = shell ]; then
     exit 2
   fi
 fi
-# Companion apps are checked out at pinned commits by the shared workflow action.
-shopt -s nullglob
-for companion in /candidate/.ci-companions/*/; do
-  app="$(basename "$companion")"
-  test -d "apps/$app/$app" && test -d "$companion$app"
-  rm -rf "apps/$app/$app"
-  cp -a "$companion$app" "apps/$app/$app"
-  echo "companion overlay: $app"
-done
-shopt -u nullglob
-# The image's compiled catalogs (sites/assets/locale/*/LC_MESSAGES/<app>.mo) belong to the
-# image's app copies; recompile them from the overlaid sources so the candidate's own
-# es.po entries are the ones the site translates with.
+# The other apps are the image's: what the shops run beside crm. Its compiled catalog
+# (sites/assets/locale/*/LC_MESSAGES/crm.mo) belongs to its own crm; recompile it from the candidate's
+# es.po, the one the site translates with.
 compile_catalogs() {
   bench compile-po-to-mo --app crm --force
-  for companion in /candidate/.ci-companions/*/; do
-    app="$(basename "$companion")"
-    test -d "apps/$app/$app/locale" || continue
-    bench compile-po-to-mo --app "$app" --force
-  done
 }
 phase install
 compile_catalogs

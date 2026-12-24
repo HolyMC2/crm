@@ -1,5 +1,5 @@
 name: Prepare supported native CRM environment
-description: Use the approved immutable Frappe 16 image and source-locked companion apps.
+description: Use the approved immutable Frappe 16 image, with the companion apps it bakes.
 inputs:
     image:
         description: Immutable Muelle multi-app image digest
@@ -24,13 +24,6 @@ runs:
           env:
               CRM_CI_IMAGE: ${{ inputs.image }}
           run: '[[ "$CRM_CI_IMAGE" =~ ^ghcr.io/holymc2/doco-bench@sha256:[a-f0-9]{64}$ ]]'
-        - name: Checkout pinned companion apps
-          uses: actions/checkout@v4
-          with:
-              repository: HolyMC2/frappe_whatsapp
-              ref: 54ce6d84c1fdebea481f57a0d7ccb82470f53c23
-              persist-credentials: false
-              path: .ci-companions/frappe_whatsapp
         - uses: docker/login-action@v3
           with:
               registry: ghcr.io

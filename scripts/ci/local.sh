@@ -14,15 +14,15 @@
 # scripts, Unit Tests & Coverage), Pre-commit Checks (--all-files) and Semgrep Rules (diff-aware
 # against the base).
 # Native tier, its jobs side by side, each on its own disposable Docker stack through
-# scripts/ci/run-integration.sh: Tests (fresh install, CRM_CI_IMAGE), Upgrade base -> candidate
-# (CRM_CI_IMAGE) and Shell APIs (SHELL_CI_IMAGE). It starts after the fast tier: beside it, on a busy
+# scripts/ci/run-integration.sh: Tests (fresh install), Upgrade base -> candidate and Shell APIs, on
+# the image the shops run (CRM_CI_IMAGE=production: on it even before the nightly passed). It starts after the fast tier: beside it, on a busy
 # workstation, the unit tests' 5 s timeouts ran out (2026-11-22). Every test runs once:
 #   Tests       the whole suite in $CRM_CI_SHARDS shards, each on its own copy of the site
 #               (parallel_tests.py), or the test modules the change can reach (reach.py): those that
 #               ran a function it changed, by what each run records. A change that only edits
 #               translations runs the test modules that name their text (changed_scope.py).
 #   Shell APIs  its modules are part of that suite: the job runs alone only when Tests does not (a
-#               change to the contracts registry), or when the two images differ.
+#               change to the contracts registry).
 #   Upgrade     migrates and verifies. Skipped when the change holds nothing migrate applies. Its own
 #               run of the suite, on the upgraded site, is the nightly's and --native's: in the 67
 #               native runs of 2026-12-11 to 12-23 no red was ever its alone.
@@ -33,6 +33,8 @@
 # --nightly (devflow-crm-nightly.timer, on doco-dev's head) catches what those skips missed. After the
 # jobs it runs the tests of skipped_tests.toml on a full-retail lease of mainline. It
 # writes its verdict to last-full.json in the cache folder; the runs after a red one print it.
+# It runs on production's image, downloads it when a roll brought a new one, installs its sites and records
+# what each module runs on them; green, the landings move to it.
 #
 # The base is $DEVFLOW_CI_BASE (devflow sets it to the merge base with doco-dev), else the merge
 # base with origin/doco-dev. Committed code only: uncommitted changes are not in the clone.
@@ -58,28 +60,44 @@ sha=$(git rev-parse HEAD)
 cache_root=${CRM_CI_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/muelle-ci-local/crm}
 mkdir -p "$cache_root"
 last_full="$cache_root/last-full.json"
+tools=${DEVFLOW_TOOLS:-$HOME/.local/share/devflow}
+# The image the shops run, every app in it but crm as they run it. devflow's gate_image.py names it: the
+# newest the nightly passed on, or the one scripts/ci/image.json records while that is newer; the first lines
+# say which, and why when it is not production's (docs/CI.md «The CI image is prod's»).
+crm_image=$(git show "$sha:scripts/ci/image.json" | python3 scripts/ci/ci_image.py image /dev/stdin)
+image_from=""
+if [[ -n "${CRM_CI_IMAGE:-}" && "$CRM_CI_IMAGE" != production ]]; then
+	crm_image=$CRM_CI_IMAGE
+elif [ -f "$tools/gate_image.py" ]; then
+	pick=(python3 "$tools/gate_image.py" pick crm --pin "$crm_image")
+	landings=$("${pick[@]}" 2>/dev/null)
+	if [ -n "$nightly" ]; then pick+=(--night); elif [ "${CRM_CI_IMAGE:-}" = production ]; then pick+=(--production); fi
+	crm_image=$("${pick[@]}") || { echo "local ci: devflow's gate_image.py could not name an image" >&2; exit 2; }
+	image_from=production
+else
+	echo "image: the one of scripts/ci/image.json (devflow's gate_image.py is not installed)" >&2
+fi
 if [ -n "$nightly" ]; then
 	# The last green nightly, so the upgrade covers every lane landed since; the first time, a day back.
 	base=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["green"])' "$last_full" 2>/dev/null)
 	git merge-base --is-ancestor "${base:-none}" HEAD 2>/dev/null ||
 		base=$(git rev-list -1 --first-parent --before="24 hours ago" HEAD)
-	if [ "$base" = "$sha" ]; then echo "local ci: nothing landed since the last green nightly (${sha:0:12})"; exit 0; fi
+	if [ "$base" = "$sha" ]; then
+		if [ "$crm_image" = "${landings:-$crm_image}" ]; then
+			echo "local ci: nothing landed since the last green nightly (${sha:0:12})"
+			exit 0
+		fi
+		base=$(git rev-parse HEAD^)  # production moved: the whole gate on its image, and the upgrade of the last lane
+	fi
 	DEVFLOW_CI_BASE=$base
 fi
 base=${DEVFLOW_CI_BASE:-$(git merge-base origin/doco-dev HEAD)} || { echo "local ci: no merge base with origin/doco-dev" >&2; exit 2; }
 base=$(git rev-parse --verify "$base^{commit}") || exit 2
 common=$(git rev-parse --path-format=absolute --git-common-dir)
-tools=${DEVFLOW_TOOLS:-$HOME/.local/share/devflow}
 # Pins come from the commit under test, not the working tree.
-# The prod tenant image scripts/ci/image.json records (docs/CI.md «The CI image is prod's»), as the
-# workflows read it.
-crm_image=${CRM_CI_IMAGE:-$(git show "$sha:scripts/ci/image.json" | python3 scripts/ci/ci_image.py image /dev/stdin)}
-shell_image=$(git show "$sha:.github/workflows/server-tests.yml" | sed -n 's/^ *SHELL_CI_IMAGE: *\(ghcr\.io[^ ]*\).*/\1/p' | head -1)
-companion_sha=$(git show "$sha:.github/actions/setup-native-environment/action.yml" |
-	sed -n '/repository: HolyMC2\/frappe_whatsapp/{n;s/^ *ref: *\([0-9a-f]\{40\}\).*/\1/p}' | head -1)
 ruff_pin=$(git show "$sha:.github/workflows/server-tests.yml" | grep -o 'ruff==[0-9.]*' | head -1)
 semgrep_pin=$(git show "$sha:.github/workflows/linters.yml" | grep -o 'semgrep==[0-9.]*' | head -1)
-for v in crm_image shell_image companion_sha ruff_pin semgrep_pin; do
+for v in crm_image ruff_pin semgrep_pin; do
 	[ -n "${!v}" ] || { echo "local ci: could not read $v from the workflow files; the script and the workflows drifted apart" >&2; exit 2; }
 done
 
@@ -194,8 +212,9 @@ sites_of() {  # sites_of <image>: the folder of the sites kept for it, and of wh
 	local id
 	id=$(docker image inspect --format '{{.Id}}' "$1" 2>/dev/null | sed 's/^sha256://' | cut -c1-16)
 	[ -n "$id" ] || return 1
-	mkdir -p "$cache_root/sites-$id-${companion_sha:0:12}/reach"
-	echo "$cache_root/sites-$id-${companion_sha:0:12}"
+	mkdir -p "$cache_root/sites-$id/reach"
+	touch "$cache_root/sites-$id"
+	echo "$cache_root/sites-$id"
 }
 step changed-scope python3 scripts/ci/changed_scope.py --base "$base" --github-output "$run/scope.out" \
 	--reach "$(sites_of "$crm_image")/reach"
@@ -368,26 +387,19 @@ case "$want" in
 	never) server=false; shell=false ;;
 	always) server=true; shell=true; migration_suite=true; test_modules="" ;;
 esac
-fold_shell() {  # Tests runs every module on the same site when both jobs name one image, the shell's too
-	[ "$server" = true ] && [ "$shell" = true ] && [ "$crm_image" = "$shell_image" ] || return 0
+if [ "$server" = true ] && [ "$shell" = true ]; then  # Tests runs every module on the same site, the shell's too
 	shell=false
 	if [ -n "$test_modules" ]; then test_modules=$(tr ' ' '\n' <<<"$test_modules $modules" | sort -u | paste -sd' '); fi
 	echo "  fold  shell-apis           its $(wc -w <<<"$modules") module(s) run in tests, on the same image and site"
-}
-fold_shell
+fi
 if [ "$server" != true ] && [ "$shell" != true ]; then
 	echo "local ci: green (fast tier; the change needs no native job)"
 	exit 0
 fi
 
-# The native tier: setup-native-environment's image and companion, then run-integration.sh per job.
-for image in "$crm_image" "$shell_image"; do
-	docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null || {
-		echo "local ci: cannot pull $image (docker login ghcr.io with a read:packages token)" >&2; exit 1; }
-done
-companion_src=${CRM_CI_COMPANION_SRC:-$HOME/muelle-host/frappe_whatsapp}
-git -C "$companion_src" cat-file -e "$companion_sha^{commit}" 2>/dev/null \
-	|| companion_src=https://github.com/HolyMC2/frappe_whatsapp.git
+# The native tier: the image, then run-integration.sh per job.
+docker image inspect "$crm_image" >/dev/null 2>&1 || docker pull -q "$crm_image" >/dev/null || {
+	echo "local ci: cannot pull $crm_image (docker login ghcr.io with a read:packages token)" >&2; exit 1; }
 
 schema_key_for() {
 	python3 - "$1" <<'PY'
@@ -409,24 +421,22 @@ PY
 }
 crm_schema_key=$(schema_key_for "$sha")
 crm_base_schema_key=$(schema_key_for "$base")
-find "$cache_root" -mindepth 1 -maxdepth 1 -type d -name 'sites-*' -mtime +30 -exec rm -rf {} + 2>/dev/null
+find "$cache_root" -mindepth 1 -maxdepth 1 -type d -name 'sites-*' -mtime +10 -exec rm -rf {} + 2>/dev/null
 # The nightly records every module again: without one for four days, everything runs.
 find "$cache_root"/sites-*/reach -type f -name '*.json' -mtime +3 -delete 2>/dev/null
 
 declare -A job_name job_start
-native() {  # native <job> <image> <mode> [modules]: a clean tree, then CI's runner in it, in the background
-	local job=$1 image=$2 mode=$3 mods=${4:-} tree="$run/trees/$1" suite=false sites reach=""
-	sites=$(sites_of "$image")
+native() {  # native <job> <mode> [modules]: a clean tree, then CI's runner in it, in the background
+	local job=$1 mode=$2 mods=${3:-} tree="$run/trees/$1" suite=false sites reach=""
+	sites=$(sites_of "$crm_image")
 	[ "$want" = always ] && suite=true
 	# What each module runs is recorded on the site a landing uses, not on the upgraded one.
 	[ "$mode" = migration ] || reach=/cache/reach
 	{
 		clone "$tree" "$sha" &&
-			git clone --quiet --no-checkout "$companion_src" "$tree/.ci-companions/frappe_whatsapp" &&
-			git -C "$tree/.ci-companions/frappe_whatsapp" checkout --quiet --detach "$companion_sha" &&
 			if [ "$mode" = migration ]; then clone "$tree/.ci-base/crm" "$base"; fi &&
 			cd "$tree" &&
-			CRM_CI_IMAGE=$image CRM_CI_MODE=$mode CRM_CI_MODULES=$mods GITHUB_RUN_ID="local-$job" \
+			CRM_CI_IMAGE=$crm_image CRM_CI_IMAGE_FROM=$image_from CRM_CI_MODE=$mode CRM_CI_MODULES=$mods GITHUB_RUN_ID="local-$job" \
 				CRM_CI_MIGRATION_SUITE=$suite \
 				CRM_CI_SHARDS=${CRM_CI_SHARDS:-6} \
 				CRM_CI_SHELL_SHARDS=${CRM_CI_SHELL_SHARDS:-4} \
@@ -441,15 +451,15 @@ native() {  # native <job> <image> <mode> [modules]: a clean tree, then CI's run
 }
 
 if [ "$server" = true ]; then
-	native tests "$crm_image" tests "$test_modules" # server-tests.yml «Tests (supported Frappe 16 image)»
+	native tests tests "$test_modules" # server-tests.yml «Tests (supported Frappe 16 image)»
 	if [ "$migration_suite" = false ]; then
 		echo "  skip  migration            the change holds nothing migrate applies (the nightly upgrades)"
 	else
-		native migration "$crm_image" migration # migration-test.yml «Upgrade base branch -> PR»
+		native migration migration # migration-test.yml «Upgrade base branch -> PR»
 	fi
 fi
 if [ "$shell" = true ]; then
-	native shell-apis "$shell_image" shell "$modules"   # server-tests.yml «Shell APIs (ERPNext + doco image)»
+	native shell-apis shell "$modules"   # server-tests.yml «Shell APIs (ERPNext + doco image)»
 fi
 echo "  native: ${#native_pids[@]} job(s) side by side: ${job_name[*]}"
 left=("${native_pids[@]}")
@@ -475,6 +485,13 @@ while [ "${#left[@]}" -gt 0 ]; do
 done
 native_pids=()
 if [ -n "$nightly" ]; then
+	if [ -n "$image_from" ]; then  # green, the landings move to this image; red, they say why not
+		red=()
+		for job in "${failed[@]}"; do
+			case "$job" in tests | migration | shell-apis) red+=(--failed "$job") ;; esac
+		done
+		python3 "$tools/gate_image.py" keep crm "$crm_image" --sha "$sha" --logs "$logs" "${red[@]}" | sed 's/^/  /'
+	fi
 	clone "$run/trees/lease" "$sha"
 	step_in "$run/trees/lease" skipped-tests lane test mainline --mainline --profile full-retail --sites 4 --ttl 1h -- \
 		'env/bin/python apps/crm/scripts/ci/skipped_tests.py --sites "$SITES"'

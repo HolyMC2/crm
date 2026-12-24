@@ -1492,6 +1492,37 @@ def _require(*doctypes):
 		)
 
 
+class MetaResponse:
+	"""What the Graph client reads of an answer: the status, the headers and the body in chunks."""
+
+	def __init__(self, status=200, payload=None, *, chunks=None, headers=None):
+		self.status_code = status
+		self.headers = {"Content-Type": "application/json; charset=UTF-8"} if headers is None else headers
+		self.chunks = chunks if chunks is not None else [json.dumps(payload).encode()]
+		self.closed = False
+
+	def iter_content(self, chunk_size):
+		for chunk in self.chunks:
+			if isinstance(chunk, Exception):
+				raise chunk
+			yield chunk
+
+	def close(self):
+		self.closed = True
+
+	@property
+	def content(self):
+		raise AssertionError("Unbounded response buffering is forbidden")
+
+
+def thread_owner(app_id=APP, expiration=1893456000):
+	"""Meta's answer to who controls a conversation; without `app_id`, a thread nobody holds."""
+	owner = {} if app_id is None else {"app_id": app_id}
+	if expiration is not None:
+		owner["expiration"] = expiration
+	return {"data": [{"thread_owner": owner}]}
+
+
 class _Isolated(unittest.TestCase):
 	def setUp(self):
 		frappe.db.rollback()
@@ -1504,8 +1535,7 @@ class _Isolated(unittest.TestCase):
 			"Messenger Settings",
 			"Social Shop",
 		)
-		from doco_marketing.tests.test_native_provider_control import Response, body
-
+		Response, body = MetaResponse, thread_owner
 		self.Response, self.body = Response, body
 		self.previous_user = frappe.session.user
 		frappe.set_user("Administrator")

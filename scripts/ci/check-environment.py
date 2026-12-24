@@ -1,6 +1,7 @@
-"""Refuse a native CI image that cannot satisfy this CRM revision's dependencies, or that does not bake the frappe and erpnext commits and source patches scripts/ci/image.json records (ci_image.py)."""
+"""Refuse a native CI image that cannot satisfy this CRM revision's dependencies, or that neither scripts/ci/image.json records (its frappe and erpnext commits and source patches, ci_image.py) nor devflow named as production's (CRM_CI_IMAGE_FROM=production, scripts/ci/local.sh)."""
 
 import importlib.util
+import os
 import sys
 from importlib.metadata import version
 from pathlib import Path
@@ -30,18 +31,17 @@ for value in config["project"]["dependencies"]:
 
 # The bench is three levels above frappe's package: <bench>/apps/frappe/frappe/__init__.py.
 bench = Path(importlib.util.find_spec("frappe").origin).parents[3]
-record = ci_image.load()
-mismatches = ci_image.framework_mismatches(
-	record, ci_image.baked_commits(bench), ci_image.applied_patches(bench)
-)
+baked, applied = ci_image.baked_commits(bench), ci_image.applied_patches(bench)
+followed = os.environ.get("CRM_CI_IMAGE_FROM") == "production"
+mismatches = [] if followed else ci_image.framework_mismatches(ci_image.load(), baked, applied)
 if mismatches:
 	raise RuntimeError(
 		"The CI image is not the one scripts/ci/image.json records (" + "; ".join(mismatches) + "). "
-		"Run on the recorded image, or move image.json and SHELL_CI_IMAGE to the prod tenant image "
-		"together (docs/CI.md «The CI image is prod's»)."
+		"Run on the recorded image or on production's (CRM_CI_IMAGE=production), or move image.json and "
+		"SHELL_CI_IMAGE to the prod tenant image together (docs/CI.md «The CI image is prod's»)."
 	)
 print(
-	f"Native image satisfies CRM dependencies on Frappe {frappe_version}, and bakes the frappe "
-	f"{record['frappe'][:12]} and erpnext {record['erpnext'][:12]} and the {len(record['patches'])} "
-	"source patches image.json records"
+	f"Native image satisfies CRM dependencies on Frappe {frappe_version}: "
+	f"{'production’s' if followed else 'the one image.json records'}, frappe {baked.get('frappe', '')[:12]}, "
+	f"erpnext {baked.get('erpnext', '')[:12]}, {len(applied)} source patches"
 )

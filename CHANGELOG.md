@@ -28,6 +28,11 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **The row:** its etiqueta came last in a line that is cut at the end, so on a desktop 7 of 8 were cut. It now sits at the end of the message's line, the one the list is filtered by first, with «+1» for the rest. A long one is shortened. The row keeps its height.
 - **Tests:** `inboxQueue.test.js`, `test_shell_boot.py`. Settings: none. Migration: none. Rollback: revert.
 
+## 2026-12-24 — A crm landing tests with the apps the shops run today (lane imagenes-ci-al-dia, with taller and doco; nothing to deploy)
+
+- **Why:** the native jobs ran on an image of 12-03, with an older `frappe_whatsapp` put over it (F-199): green here could be red in a shop.
+- **Change:** they run on production's image with its own apps. After a roll the nightly moves them to the new image, or the first line of a landing says why not. `CRM_CI_IMAGE=production` runs a lane on it before that. docs/CI.md «The CI image is prod's».
+- Settings: none. Migration: none. Rollback: revert.
 ## 2026-12-24 — Deudas with many companies can be read (lane deudas-varios-libros; not deployed)
 
 - **Why:** each company was a segment of one bar. On a tablet with 23 companies each was 21 px wide, the names lay over one another and none could be chosen.
