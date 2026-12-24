@@ -41,14 +41,11 @@
     >
       {{ error }}
     </p>
-    <button
+    <div
       v-else
-      type="button"
-      class="relative block h-72 w-full overflow-hidden rounded-6 bg-surface-gray-2 text-left"
-      :aria-label="__('Ver completo')"
+      class="relative h-72 w-full overflow-hidden rounded-6 bg-surface-gray-2"
       :aria-busy="loading ? 'true' : undefined"
       data-testid="send-format-page"
-      @click="whole = wanted = true"
     >
       <span v-if="!srcdoc" class="skel absolute inset-4 rounded-4" />
       <PreviewFrame
@@ -58,17 +55,35 @@
         :loading="loading"
         :title="__('Vista previa')"
       />
+      <button
+        type="button"
+        class="absolute inset-0"
+        :aria-label="__('Ver completo')"
+        data-testid="send-format-whole"
+        @click="openWhole(false)"
+      />
       <span
-        class="absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-black/40 to-transparent pb-2 pt-8"
+        class="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-2 bg-gradient-to-t from-black/40 to-transparent pb-2 pt-8"
       >
         <span
-          class="ui-inverse inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium"
+          class="ui-inverse inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium"
+          aria-hidden="true"
         >
-          <span class="lucide-maximize-2 size-4" aria-hidden="true" />
+          <span class="lucide-maximize-2 size-4" />
           {{ __('Ver completo') }}
         </span>
+        <button
+          v-if="page?.pide"
+          type="button"
+          class="ui-inverse press pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium"
+          data-testid="send-format-change"
+          @click="openWhole(true)"
+        >
+          <span class="lucide-sparkles size-4" aria-hidden="true" />
+          {{ __('Cambiar con Muelle') }}
+        </button>
       </span>
-    </button>
+    </div>
 
     <PrintPreview
       v-if="wanted"
@@ -79,7 +94,9 @@
       :formato="format"
       :formats="formats"
       :title="title || name"
+      :asking="asking"
       @update:formato="pick"
+      @saved="added"
     />
   </section>
 </template>
@@ -105,7 +122,7 @@ const props = defineProps({
 /** v-model:format, what the send carries. */
 const chosen = defineModel('format', { type: String, default: '' })
 
-const { format, formats, more, pick, showAll } = useSendFormat(
+const { added, format, formats, more, pick, showAll } = useSendFormat(
   () => props.doctype,
   () => props.usual,
 )
@@ -116,6 +133,11 @@ const loading = ref(false)
 const error = ref('')
 const wanted = ref(false)
 const whole = ref(false)
+const asking = ref(false)
+function openWhole(ask) {
+  asking.value = ask
+  whole.value = wanted.value = true
+}
 const srcdoc = computed(() =>
   page.value?.html ? previewDocument(page.value) : '',
 )

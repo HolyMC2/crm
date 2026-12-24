@@ -73,27 +73,32 @@ export const PANELS_NO_CHAIN = Object.freeze([
   { key: 'atribucion', at: 'aside', load: atribucion },
 ])
 
-// Print formats (doco-mirror names): the worker sees the ones meant for the
-// customer, in Spanish, the usual one first; internal vouchers, tax layouts of
-// other countries and English names stay out. Formats missing on a site fall
-// back to the server's list (curateFormats keeps it when none match).
+// Print formats: the worker sees the ones meant for the customer, Muelle's own
+// first (doco docoutils/printing/hojas), then the shop's usual; internal vouchers,
+// tax layouts of other countries and English names stay out. Formats missing on a
+// site fall back to the server's list (curateFormats keeps it when none match).
 export const PRINT = Object.freeze({
   // Each one checked as a PDF on doco-mirror. Out: «Ticket 80mm factura de venta» and
   // «print 80mm» (Print Designer formats without settings: the PDF fails). The CFDI one
   // prints only a «no timbrado» notice until the invoice is stamped.
   'Sales Invoice': {
-    only: ['Sales Invoice Standard', 'Factura CFDI 4.0'],
+    only: [
+      'Nota de venta moderna',
+      'Sales Invoice Standard',
+      'Factura CFDI 4.0',
+    ],
     // doco-mirror has no «Sales Invoice Standard»: without a stand-in only the CFDI
     // layout was left, which an unstamped invoice prints as «no timbrado».
     standIn: { 'Sales Invoice Standard': 'Standard' },
     labels: {
+      'Nota de venta moderna': 'Nota de venta',
       'Factura CFDI 4.0': 'Factura (CFDI 4.0)',
-      'Sales Invoice Standard': 'Factura',
+      'Sales Invoice Standard': 'Factura sencilla',
     },
     hints: {
       'Factura CFDI 4.0': 'Con los datos del SAT, ya timbrada',
     },
-    first: 'Sales Invoice Standard',
+    first: 'Nota de venta moderna',
   },
   'POS Invoice': {
     only: ['Ticket 80mm', 'Ticket POS CFDI 4.0', 'POS Invoice Standard'],
@@ -106,30 +111,55 @@ export const PRINT = Object.freeze({
   },
   Quotation: {
     // «Cotizacion de reparaciones» refuses to print a sales quotation (417 on the lab).
-    only: ['Cotización', 'Quotation Standard'],
-    labels: { 'Quotation Standard': 'Cotización sencilla' },
-    first: 'Cotización',
+    only: [
+      'Cotización moderna',
+      'Cotización con fotos',
+      'Cotización para celular',
+      'Cotización',
+      'Quotation Standard',
+    ],
+    labels: {
+      'Cotización moderna': 'Moderna',
+      'Cotización con fotos': 'Con fotos',
+      'Cotización para celular': 'Para celular',
+      'Quotation Standard': 'Sencilla',
+    },
+    first: 'Cotización moderna',
   },
   'Sales Order': {
-    only: ['Sales Order Standard', 'Standard'],
-    labels: { 'Sales Order Standard': 'Pedido', Standard: 'Pedido sencillo' },
-    first: 'Sales Order Standard',
+    only: [
+      'Pedido moderno',
+      'Pedido con fotos',
+      'Pedido para celular',
+      'Sales Order Standard',
+      'Standard',
+    ],
+    labels: {
+      'Pedido moderno': 'Moderno',
+      'Pedido con fotos': 'Con fotos',
+      'Pedido para celular': 'Para celular',
+      'Sales Order Standard': 'Pedido',
+      Standard: 'Sencillo',
+    },
+    first: 'Pedido moderno',
   },
   'Delivery Note': {
-    only: ['Delivery Note Standard', 'Standard'],
+    only: ['Remisión moderna', 'Delivery Note Standard', 'Standard'],
     labels: {
+      'Remisión moderna': 'Moderna',
       'Delivery Note Standard': 'Remisión',
-      Standard: 'Remisión sencilla',
+      Standard: 'Sencilla',
     },
-    first: 'Delivery Note Standard',
+    first: 'Remisión moderna',
   },
   'Payment Entry': {
-    only: ['Standard', 'Complemento de Pago 2.0'],
+    only: ['Recibo de pago moderno', 'Standard', 'Complemento de Pago 2.0'],
     labels: {
-      Standard: 'Recibo de pago',
+      'Recibo de pago moderno': 'Recibo de pago',
+      Standard: 'Sencillo',
       'Complemento de Pago 2.0': 'Complemento de pago (CFDI)',
     },
     hints: { 'Complemento de Pago 2.0': 'Con los datos del SAT, ya timbrado' },
-    first: 'Standard',
+    first: 'Recibo de pago moderno',
   },
 })

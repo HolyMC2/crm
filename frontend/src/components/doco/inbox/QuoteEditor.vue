@@ -262,6 +262,7 @@
         :formato="sendFormat.format.value"
         :formats="sendFormat.formats.value"
         @update:formato="sendFormat.pick"
+        @saved="sendFormat.added"
       />
     </template>
   </div>

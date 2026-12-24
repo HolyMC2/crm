@@ -92,14 +92,18 @@ export function curateFormats(formats, curate) {
     Object.keys(replaced).find((s) => replaced[s] === name) || name
   const only = curate.only?.map(swap)
   const first = curate.first && swap(curate.first)
-  // The owner's default (Desk or «Formatos de impresión»: the Property Setter
-  // `default_print_format`, `owner_default` from the server) wins over the
-  // profile's `first` while `only`/`hide` keep it; else `first` (Shell D12).
+  // The owner's default (Desk, «Formatos de impresión» or «Cambiar con Muelle»: the
+  // Property Setter `default_print_format`, `owner_default` from the server) wins over
+  // the profile's `first`, and `only` never leaves it out; else `first` (Shell D12).
   const owner = list.find((f) => f.owner_default)?.name
   let out = list.filter((f) => !hide.includes(f.name))
   if (only?.length) {
-    const kept = out.filter((f) => only.includes(f.name))
-    if (kept.length) out = kept
+    // in the profile's order, which is the order they are offered in
+    const kept = only
+      .map((name) => out.find((f) => f.name === name))
+      .filter(Boolean)
+    const theirs = out.filter((f) => f.name === owner && !kept.includes(f))
+    if (kept.length) out = [...theirs, ...kept]
   }
   out = out.map((f) => ({
     ...f,

@@ -72625,3 +72625,6 @@ msgstr "Guardar"
 msgctxt "Recibido"
 msgid "Ask"
 msgstr "Preguntar"
+
+msgid "Muelle’s assistant is not connected in this shop."
+msgstr "El asistente de Muelle no está conectado en este negocio."

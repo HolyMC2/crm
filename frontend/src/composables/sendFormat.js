@@ -91,7 +91,14 @@ export function useSendFormat(doctype, usual) {
     picked.value = name
     keep(toValue(doctype), name)
   }
+  /** A format the shop just made (`{ name, label }`): in the list, and the one in use. */
+  function added(made) {
+    if (!found.value.some((f) => f.name === made.name))
+      found.value = [...found.value, made]
+    pick(made.name)
+  }
   return {
+    added,
     format,
     formats,
     label,

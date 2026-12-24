@@ -77,6 +77,16 @@
               class="ml-auto flex flex-wrap items-center gap-2"
             >
               <button
+                v-if="data.pide && record"
+                type="button"
+                :class="data.editable ? BTN.tonal : BTN.filled"
+                data-testid="impresion-cambiar"
+                @click="asking = askedOnce = true"
+              >
+                <span class="lucide-sparkles size-5" aria-hidden="true" />
+                Cambiar con Muelle
+              </button>
+              <button
                 type="button"
                 :class="BTN.text"
                 data-testid="impresion-versiones"
@@ -99,7 +109,9 @@
               <button
                 v-if="!data.editable"
                 type="button"
-                :class="data.kind === 'jinja' ? BTN.filled : BTN.tonal"
+                :class="
+                  data.kind === 'jinja' && !data.pide ? BTN.filled : BTN.tonal
+                "
                 @click="openDuplicate"
               >
                 <span class="lucide-copy size-5" aria-hidden="true" />
@@ -128,12 +140,17 @@
             v-if="data.standard && data.kind === 'jinja'"
             class="text-sm text-ink-gray-6"
           >
-            Es de fábrica: se ve pero no se cambia.
-            {{
-              isWide
-                ? 'Duplícalo para editar la copia.'
-                : 'Para editarlo, duplícalo en la computadora.'
-            }}
+            <template v-if="data.pide">
+              Es de fábrica: lo que cambies se guarda como un formato tuyo.
+            </template>
+            <template v-else>
+              Es de fábrica: se ve pero no se cambia.
+              {{
+                isWide
+                  ? 'Duplícalo para editar la copia.'
+                  : 'Para editarlo, duplícalo en la computadora.'
+              }}
+            </template>
           </p>
           <p v-else-if="data.print_designer" class="text-sm text-ink-gray-6">
             Se diseña en Print Designer{{
@@ -141,7 +158,7 @@
             }}; aquí ves cómo sale con un documento real.
           </p>
           <p
-            v-else-if="data.editable && !isWide"
+            v-else-if="data.editable && !isWide && !data.pide"
             class="text-sm text-ink-gray-6"
           >
             El código se edita en la computadora. Aquí puedes ver cómo sale y
@@ -236,6 +253,17 @@
                 <span class="lucide-refresh-cw size-5" aria-hidden="true" />
                 {{ rendering ? 'Probando…' : 'Probar' }}
               </button>
+              <button
+                v-if="!isWide && data.pide && record"
+                type="button"
+                class="w-full"
+                :class="BTN.filled"
+                data-testid="impresion-cambiar"
+                @click="asking = askedOnce = true"
+              >
+                <span class="lucide-sparkles size-5" aria-hidden="true" />
+                Cambiar con Muelle
+              </button>
             </div>
             <EmptyState
               v-if="!record && !loading"
@@ -284,6 +312,21 @@
         </div>
       </template>
     </div>
+
+    <!-- Cambiar con Muelle: say it, see it on the record picked here, save it. -->
+    <PrintPreview
+      v-if="askedOnce && data && record"
+      v-model:open="asking"
+      asking
+      sends
+      :doctype="data.doc_type"
+      :name="record.name"
+      :title="data.label"
+      :formato="data.name"
+      :formats="[{ name: data.name, label: data.label, default: data.default }]"
+      :start="dirty ? { html, css } : null"
+      @saved="onChanged"
+    />
 
     <!-- Guardar: say what it changes before it does. -->
     <BottomSheet
@@ -389,7 +432,14 @@
   </div>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 import { RouterLink, onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { useDebounceFn, useEventListener } from '@vueuse/core'
@@ -420,6 +470,10 @@ import PreviewFrame from '@/components/impresion/PreviewFrame.vue'
 import RecordPicker from '@/components/impresion/RecordPicker.vue'
 import ZoomControls from '@/components/impresion/ZoomControls.vue'
 
+const PrintPreview = defineAsyncComponent(
+  () => import('@/components/impresion/PrintPreview.vue'),
+)
+
 const route = useRoute()
 const router = useRouter()
 
@@ -446,6 +500,8 @@ const duplicating = ref(false)
 const copyTitle = ref('')
 const saving = ref(false)
 const showVersions = ref(false)
+const asking = ref(false)
+const askedOnce = ref(false)
 const versions = ref([])
 const versionsLoading = ref(false)
 
@@ -575,6 +631,14 @@ async function save() {
   } finally {
     saving.value = false
   }
+}
+
+/** Muelle's change was saved: here, or as another format of the shop's. */
+function onChanged(made) {
+  asking.value = false
+  saved.value = { html: html.value, css: css.value }
+  if (made.name === data.value.name) return load()
+  router.push({ name: 'ImpresionFormato', params: { formato: made.name } })
 }
 
 function openDuplicate() {

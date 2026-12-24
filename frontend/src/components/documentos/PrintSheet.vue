@@ -27,7 +27,7 @@
     </ul>
     <!-- Shell D12: the PDF as pages, in a sheet of its own (loads on demand). -->
     <PrintPreview
-      v-if="previewing"
+      v-if="previewed"
       v-model:open="previewing"
       v-model:formato="format"
       :doctype="doctype"
@@ -37,13 +37,14 @@
       :url="url"
       :formats="formats"
       @shared="emit('shared', $event)"
+      @saved="formats = [$event, ...formats]"
     />
     <template #actions>
       <button
         type="button"
         :class="BTN.tonal"
         data-testid="documentos-print-preview"
-        @click="previewing = true"
+        @click="previewing = previewed = true"
       >
         <span class="lucide-eye size-5" aria-hidden="true" />
         Vista previa
@@ -97,6 +98,8 @@ const PrintPreview = defineAsyncComponent(
   () => import('@/components/impresion/PrintPreview.vue'),
 )
 const previewing = ref(false)
+// Once opened it stays: a change being tried on the page is not lost by looking away.
+const previewed = ref(false)
 const formats = ref([])
 const format = ref('')
 const loading = ref(false)

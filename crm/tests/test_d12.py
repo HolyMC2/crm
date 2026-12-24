@@ -1039,6 +1039,9 @@ class TestImpresion(IntegrationTestCase):
 			lambda: impresion.guardar(FORMAT, "<p>x</p>"),
 			lambda: impresion.duplicar(FORMAT, "D12 prueba copia"),
 			lambda: impresion.versiones(FORMAT),
+			lambda: impresion.pedir("Note", self.note.name, "Más grande el título"),
+			lambda: impresion.como_va("x"),
+			lambda: impresion.guardar_como("Note", "D12 prueba copia", "<p>x</p>", siempre=1),
 		)
 		for call in calls:
 			with self.assertRaises(frappe.PermissionError):
@@ -1046,6 +1049,36 @@ class TestImpresion(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		self.assertEqual(frappe.db.get_value("Print Format", FORMAT, "html"), "<h1>{{ doc.title }}</h1>")
 		self.assertFalse(frappe.db.exists("Print Format", "D12 prueba copia"))
+
+	def test_a_page_seen_on_screen_is_kept_as_the_shops_own(self):
+		html = "<h2>{{ doc.title }}</h2>"
+		out = impresion.guardar_como("Note", " D12 prueba copia ", html, "h2 { margin: 0 }", siempre=1)
+		self.assertEqual(out["name"], "D12 prueba copia")
+		pf = frappe.get_doc("Print Format", out["name"])
+		self.assertEqual(
+			(pf.html, pf.css, pf.standard, pf.doc_type), (html, "h2 { margin: 0 }", "No", "Note")
+		)
+		self.assertEqual(impresion._default_of("Note"), out["name"])
+		self.assertIn("<h2>Nota D12", impresion.vista_previa("Note", self.note.name)["html"])
+		with self.assertRaises(frappe.DuplicateEntryError):
+			impresion.guardar_como("Note", out["name"], html)
+		with self.assertRaises(frappe.ValidationError):
+			impresion.guardar_como("Note", "D12 prueba rota", "{% if %}")
+		self.assertFalse(frappe.db.exists("Print Format", "D12 prueba rota"))
+
+	def test_only_the_owner_is_offered_to_ask_and_only_where_a_model_answers(self):
+		hojas = frappe._dict(disponible=lambda: True)
+		pide = lambda: impresion.vista_previa("Note", self.note.name, FORMAT)["pide"]  # noqa: E731
+		with patch.object(impresion, "_hojas", return_value=hojas):
+			self.assertTrue(pide())
+			hojas.disponible = lambda: False
+			self.assertFalse(pide())
+		with patch.object(impresion, "_hojas", return_value=None):
+			self.assertFalse(pide())
+		hojas.disponible = lambda: True
+		frappe.set_user(SELLER)
+		with patch.object(impresion, "_hojas", return_value=hojas):
+			self.assertFalse(impresion._puede_pedir())
 
 	def test_formatos_groups_by_document_type_with_the_default(self):
 		groups = impresion.formatos("Note")["groups"]

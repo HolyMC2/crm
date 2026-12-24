@@ -90,6 +90,21 @@ def _is_manager():
 	return MANAGER in frappe.get_roles()
 
 
+def _hojas():
+	"""doco's «Cambiar con Muelle» (docoutils.printing.hojas.pedir), or None where doco is not installed."""
+	try:
+		from doco.docoutils.printing.hojas import pedir
+	except ImportError:
+		return None
+	return pedir
+
+
+def _puede_pedir():
+	"""Whether this person may ask Muelle to change a format here: the owner, on a site whose assistant answers."""
+	hojas = _hojas() if _is_manager() else None
+	return bool(hojas and hojas.disponible())
+
+
 def _cambios(datos):
 	"""A print-format write through doco's change pipeline, or None where it is not installed."""
 	from crm.api import cambios
@@ -316,6 +331,7 @@ def vista_previa(
 		"kind": kind_of(pf),
 		"membrete": 1 if cint(membrete) else 0,
 		"pdf_url": _pdf_url(doctype, name, used, membrete, lang),
+		"pide": _puede_pedir(),
 	}
 
 
@@ -533,6 +549,7 @@ def formato(name: str):
 		"fields": insertable_fields(pf.doc_type) if _doctype_exists(pf.doc_type) else [],
 		"sample": _sample(pf.doc_type) if _doctype_exists(pf.doc_type) else None,
 		"designer_url": _desk_designer_url(pf.name) if kind == "pd" else None,
+		"pide": _puede_pedir(),
 	}
 
 
@@ -685,6 +702,64 @@ def duplicar(name: str, nuevo_nombre: str):
 		new.html = _template_source(src)
 	new.insert()
 	return {"name": new.name, "kind": kind_of(new)}
+
+
+@frappe.whitelist(methods=["POST"])
+def pedir(
+	doctype: str,
+	name: str,
+	instruccion: str,
+	formato: str | None = None,
+	html: str | None = None,
+	css: str | None = None,
+	antes: list | str | None = None,
+):
+	"""Ask Muelle, in plain words, to change a format: `{id}` for `como_va`. The draft it returns is not saved."""
+	_require_manager()
+	if not _doctype_exists(doctype):
+		frappe.throw(_("Ese tipo de documento no existe."), frappe.DoesNotExistError)
+	hojas = _hojas()
+	if not hojas:
+		frappe.throw(_("Muelle’s assistant is not connected in this shop."), frappe.ValidationError)
+	return hojas.pedir(doctype, name, instruccion, formato=formato, html=html, css=css, antes=antes)
+
+
+@frappe.whitelist()
+def como_va(id: str):
+	"""How a request to Muelle goes: `{estado, mensaje, cambio, html, css, pagina, base, propio, sugerido}`."""
+	_require_manager()
+	hojas = _hojas()
+	return hojas.como_va(id) if hojas else {"estado": "error", "mensaje": ""}
+
+
+@frappe.whitelist(methods=["POST"])
+def guardar_como(
+	doctype: str,
+	nuevo_nombre: str,
+	html: str,
+	css: str | None = None,
+	siempre: int | str = 0,
+):
+	"""Save a template seen on screen as a format of the shop's own; `siempre` makes it the one its documents use."""
+	_require_manager()
+	if not _doctype_exists(doctype):
+		frappe.throw(_("Ese tipo de documento no existe."), frappe.DoesNotExistError)
+	nuevo = cstr(nuevo_nombre).strip()[:140]
+	if not nuevo:
+		frappe.throw(_("Escribe el nombre del formato nuevo."), frappe.ValidationError)
+	if nuevo == STANDARD or frappe.db.exists("Print Format", nuevo):
+		frappe.throw(_("Ya hay un formato con ese nombre."), frappe.DuplicateEntryError)
+	_syntax_check(html)
+	datos = {"operacion": "nuevo", "tipo": doctype, "nuevo_nombre": nuevo, "html": html, "css": css or ""}
+	if not _cambios(datos):
+		pf = _probe_format(doctype, html, css or "")
+		pf.name = nuevo
+		pf.flags.name_set = True
+		pf.pdf_generator = "chrome"
+		pf.insert()
+	if cint(siempre):
+		predeterminar(doctype, nuevo)
+	return {"name": nuevo, "label": nuevo}
 
 
 def _line_counts(old, new):

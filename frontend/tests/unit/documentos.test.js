@@ -2350,13 +2350,20 @@ describe('documentosTools', () => {
         'Ticket de enganche',
       ])
     })
-    it('falls back to PRINT.first when the owner default is outside only/hide', () => {
-      for (const owner of ['Point of Sale', 'Sales Auditing Voucher']) {
-        const out = curateFormats(server(owner), PRINT)
-        expect(out[0].name).toBe('Factura CFDI 4.0')
-        expect(out[0].label).toBe('Factura (CFDI 4.0)')
-        expect(out.map((f) => f.name)).not.toContain(owner)
-      }
+    it('keeps the one the owner chose when the profile does not know it', () => {
+      const out = curateFormats(server('Point of Sale'), PRINT)
+      expect(out.map((f) => f.name)).toEqual(['Point of Sale', ...PRINT.only])
+      expect(out.filter((f) => f.default).map((f) => f.name)).toEqual([
+        'Point of Sale',
+      ])
+    })
+    it('an internal voucher never leads, whoever chose it', () => {
+      const out = curateFormats(server('Sales Auditing Voucher'), PRINT)
+      expect(out[0]).toMatchObject({
+        name: 'Factura CFDI 4.0',
+        label: 'Factura (CFDI 4.0)',
+      })
+      expect(out.map((f) => f.name)).not.toContain('Sales Auditing Voucher')
     })
     it('keeps PRINT.first without an owner default', () => {
       const out = curateFormats(server(null), PRINT)
@@ -2652,18 +2659,26 @@ describe('documentosVentas', () => {
     it('the Factura picker shows Spanish names, the one that always prints first', () => {
       const out = curateFormats(server, PRINT['Sales Invoice'])
       // the CFDI one prints only once stamped; the Print Designer tickets fail on the lab
-      expect(out.map((f) => f.label)).toEqual(['Factura', 'Factura (CFDI 4.0)'])
+      expect(out.map((f) => f.label)).toEqual([
+        'Factura sencilla',
+        'Factura (CFDI 4.0)',
+      ])
       expect(out[0].default).toBe(true)
+      // where Muelle's own is installed it leads
+      const own = { name: 'Nota de venta moderna', label: 'x' }
+      expect(
+        curateFormats([...server, own], PRINT['Sales Invoice'])[0],
+      ).toMatchObject({ label: 'Nota de venta', default: true })
       expect(out.some((f) => /Voucher|Detailed|80mm|80 mm/.test(f.label))).toBe(
         false,
       )
     })
 
-    it('a site without «Sales Invoice Standard» offers «Standard» as the Factura, not only the CFDI', () => {
+    it('a site without «Sales Invoice Standard» offers «Standard» as the plain one, not only the CFDI', () => {
       const mirror = server.filter((f) => f.name !== 'Sales Invoice Standard')
       const out = curateFormats(mirror, PRINT['Sales Invoice'])
       expect(out.map((f) => [f.name, f.label])).toEqual([
-        ['Standard', 'Factura'],
+        ['Standard', 'Factura sencilla'],
         ['Factura CFDI 4.0', 'Factura (CFDI 4.0)'],
       ])
       expect(out.filter((f) => f.default).map((f) => f.name)).toEqual([
@@ -2673,7 +2688,7 @@ describe('documentosVentas', () => {
       const unstamped = mirror.filter((f) => f.name !== 'Factura CFDI 4.0')
       expect(
         curateFormats(unstamped, PRINT['Sales Invoice']).map((f) => f.label),
-      ).toEqual(['Factura'])
+      ).toEqual(['Factura sencilla'])
     })
   })
 

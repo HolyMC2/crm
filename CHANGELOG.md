@@ -11,6 +11,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Reparación:** the way through the shop is drawn (Recibido, En trabajo, Listo, Entregado; a wait in amber), the money sits side by side, the photos open in the viewer, a swipe from one to the next. A technician's note no longer shows `<br>`, and an amount in the shop's currency reads as everywhere else.
 - **Kept:** every action of the four tabs, their keys (H, P, N) and their refusals.
 - **Tests:** `dealOverview.test.js`, `cotizacionAlToque.test.js`, `item.test.js`, `record.test.js`, `activities.test.js`, `convoSpeed.test.js`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — «Cambiar con Muelle»: say what to change in a print format and see it (lane formatos-con-muelle, with doco; not deployed)
+
+- **Why:** the owner asked to change the print formats by telling the assistant, live, and called the ones in the preview ugly. A format could only be changed by writing its code, on a computer.
+- **On the page itself** («Enviar documento», the quote's editor, «Imprimir o PDF» and Ajustes › Formatos de impresión, on the phone too): the owner writes «que resalte más el total», «agrega mis datos para transferir…», and the page comes back changed, drawn on that same record. The next request goes on top of it. «Deshacer» steps back one change, «Descartar» all of them.
+- **Nothing is saved until «Guardar formato».** One of Muelle's or ERPNext's becomes a format of the shop's own with a name; the shop's own is changed in place or kept as another. «Usarlo siempre» makes it the one that kind of document uses. Each save is undone from Cambios del sistema.
+- **Who:** the owner (System Manager), where the assistant answers. Nobody else sees the button, and the server refuses them.
+- **Muelle's own formats lead** the list: «Moderna», «Con fotos», «Para celular» (doco ships them). The one the owner chose is never left out of the list; before, one the screen did not know was skipped in silence.
+- **On a computer** the preview fills the screen, with a button to make it small.
+- **Tests:** `cambiarConMuelle.test.js`, `documentos.test.js`, `test_d12.py`. Settings: none. Migration: none here. Rollback: revert.
 ## 2026-12-24 — What is sent is seen first, in the print format the person picks (lane formato-al-enviar, with doco_marketing; not deployed)
 
 - **Why:** the owner asked for a preview and a choice of print format for quotes and the documents sent. The PDF went out in the default one and nobody saw it before the customer.
