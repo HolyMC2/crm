@@ -16674,6 +16674,11 @@ msgstr "Vencido hace {0} h"
 
 #: frontend/src/pages/Garantias.vue
 msgctxt "Garantías"
+msgid "Overdue by {0} days"
+msgstr "Vencido hace {0} días"
+
+#: frontend/src/pages/Garantias.vue
+msgctxt "Garantías"
 msgid "Due in {0} h"
 msgstr "Vence en {0} h"
 

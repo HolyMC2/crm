@@ -142,12 +142,14 @@ export function actionLabel(action) {
   return ACTIONS[action] ? tr(ACTIONS[action], null, CTX) : action
 }
 
-/** «Due in 3 h», «Overdue by 2 h» or «Due Oct 8» from the native SLA due time. */
+/** «Due in 3 h», «Overdue by 2 h», «Overdue by 5 days» or «Due Oct 8» from the native SLA due time. */
 export function dueLabel(due, now = new Date()) {
   if (!due) return ''
   const at = new Date(String(due).replace(' ', 'T'))
   if (Number.isNaN(at.getTime())) return ''
   const hours = Math.round((at.getTime() - now.getTime()) / 3_600_000)
+  if (hours <= -48)
+    return tr('Overdue by {0} days', [Math.floor(-hours / 24)], CTX)
   if (hours < 0) return tr('Overdue by {0} h', [Math.abs(hours)], CTX)
   if (hours < 48) return tr('Due in {0} h', [hours], CTX)
   return tr('Due {0}', [at.toLocaleDateString()], CTX)

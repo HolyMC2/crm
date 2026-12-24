@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — A late warranty claim counts in days (lane nuevos-y-dias, with mercado; not deployed)
+
+- **Why:** a claim 56 days late read «Vencido hace 1350 h», seen on a tablet with a real claim open.
+- **Change:** from 48 hours on it counts whole days.
+- **Tests:** `garantias.test.js`. Settings: none. Migration: none. Rollback: revert.
+
 ## 2026-12-23 — The Bandeja opens with its shape and its rows do not move (lane bandeja-sin-brincos; not deployed)
 
 - **Why:** on a slow line (F-180) the first tap into the Bandeja gave an empty page, then a full-screen loader, then rows that pushed each other down as each count arrived.

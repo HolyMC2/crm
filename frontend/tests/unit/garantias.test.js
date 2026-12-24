@@ -239,6 +239,8 @@ describe('garantias', () => {
       expect(dueTheme('2026-10-06 13:00:00', now)).toBe('orange')
       expect(dueLabel('2026-10-06 08:00:00', now)).toBe('Overdue by 2 h')
       expect(dueTheme('2026-10-06 08:00:00', now)).toBe('red')
+      expect(dueLabel('2026-10-04 11:00:00', now)).toBe('Overdue by 47 h')
+      expect(dueLabel('2026-08-11 04:00:00', now)).toBe('Overdue by 56 days')
       expect(dueLabel(null, now)).toBe('')
     })
   })
