@@ -18,8 +18,9 @@
 # (CRM_CI_IMAGE) and Shell APIs (SHELL_CI_IMAGE). It starts after the fast tier: beside it, on a busy
 # workstation, the unit tests' 5 s timeouts ran out (2026-11-22). Every test runs once:
 #   Tests       the whole suite in $CRM_CI_SHARDS shards, each on its own copy of the site
-#               (parallel_tests.py). A change that only edits translations runs the test modules that
-#               name their text (changed_scope.py).
+#               (parallel_tests.py), or the test modules the change can reach (reach.py): those that
+#               ran a function it changed, by what each run records. A change that only edits
+#               translations runs the test modules that name their text (changed_scope.py).
 #   Shell APIs  its modules are part of that suite: the job runs alone only when Tests does not (a
 #               change to the contracts registry), or when the two images differ.
 #   Upgrade     migrates and verifies. Skipped when the change holds nothing migrate applies. Its own
@@ -183,12 +184,21 @@ fi
 fast="$run/trees/fast"
 clone "$fast" "$sha" || exit 2
 
-step changed-scope python3 scripts/ci/changed_scope.py --base "$base" --github-output "$run/scope.out"
+sites_of() {  # sites_of <image>: the folder of the sites kept for it, and of what the tests ran on them
+	local id
+	id=$(docker image inspect --format '{{.Id}}' "$1" 2>/dev/null | sed 's/^sha256://' | cut -c1-16)
+	[ -n "$id" ] || return 1
+	mkdir -p "$cache_root/sites-$id-${companion_sha:0:12}/reach"
+	echo "$cache_root/sites-$id-${companion_sha:0:12}"
+}
+step changed-scope python3 scripts/ci/changed_scope.py --base "$base" --github-output "$run/scope.out" \
+	--reach "$(sites_of "$crm_image")/reach"
 server=$(sed -n 's/^server=//p' "$run/scope.out" 2>/dev/null)
 shell=$(sed -n 's/^shell=//p' "$run/scope.out" 2>/dev/null)
 modules=$(sed -n 's/^modules=//p' "$run/scope.out" 2>/dev/null)
 migration_suite=$(sed -n 's/^migration_suite=//p' "$run/scope.out" 2>/dev/null)
 test_modules=$(sed -n 's/^test_modules=//p' "$run/scope.out" 2>/dev/null)
+imports=$(sed -n 's/^imports=//p' "$run/scope.out" 2>/dev/null)
 echo "  scope: $(sed -n 's/^reason=//p' "$run/scope.out" 2>/dev/null)"
 
 need_front=true
@@ -391,19 +401,17 @@ PY
 }
 crm_schema_key=$(schema_key_for "$sha")
 crm_base_schema_key=$(schema_key_for "$base")
-sites_of() {  # sites_of <image>: the folder of the sites kept for it
-	local id
-	id=$(docker image inspect --format '{{.Id}}' "$1" | sed 's/^sha256://' | cut -c1-16)
-	mkdir -p "$cache_root/sites-$id-${companion_sha:0:12}"
-	echo "$cache_root/sites-$id-${companion_sha:0:12}"
-}
 find "$cache_root" -mindepth 1 -maxdepth 1 -type d -name 'sites-*' -mtime +30 -exec rm -rf {} + 2>/dev/null
+# The nightly records every module again: without one for four days, everything runs.
+find "$cache_root"/sites-*/reach -type f -name '*.json' -mtime +3 -delete 2>/dev/null
 
 declare -A job_name job_start
 native() {  # native <job> <image> <mode> [modules]: a clean tree, then CI's runner in it, in the background
-	local job=$1 image=$2 mode=$3 mods=${4:-} tree="$run/trees/$1" suite=false sites
+	local job=$1 image=$2 mode=$3 mods=${4:-} tree="$run/trees/$1" suite=false sites reach=""
 	sites=$(sites_of "$image")
 	[ "$want" = always ] && suite=true
+	# What each module runs is recorded on the site a landing uses, not on the upgraded one.
+	[ "$mode" = migration ] || reach=/cache/reach
 	{
 		clone "$tree" "$sha" &&
 			git clone --quiet --no-checkout "$companion_src" "$tree/.ci-companions/frappe_whatsapp" &&
@@ -414,7 +422,7 @@ native() {  # native <job> <image> <mode> [modules]: a clean tree, then CI's run
 				CRM_CI_MIGRATION_SUITE=$suite \
 				CRM_CI_SHARDS=${CRM_CI_SHARDS:-6} \
 				CRM_CI_SHELL_SHARDS=${CRM_CI_SHELL_SHARDS:-4} \
-				CRM_CI_CACHE_DIR=$sites \
+				CRM_CI_CACHE_DIR=$sites CRM_CI_REACH_DIR=$reach CRM_CI_IMPORTS=$imports \
 				CRM_CI_SCHEMA_KEY=$crm_schema_key \
 				CRM_CI_BASE_SCHEMA_KEY=$crm_base_schema_key \
 				exec scripts/ci/run-integration.sh

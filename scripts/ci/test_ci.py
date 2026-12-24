@@ -286,7 +286,8 @@ class GitTests(unittest.TestCase):
 		script = Path(root) / "scripts/ci/changed_scope.py"
 		script.parent.mkdir(parents=True, exist_ok=True)
 		script.write_text((SCRIPTS / "changed_scope.py").read_text())
-		shutil.copy(SCRIPTS / "check_server_translations.py", script.parent)
+		for helper in ("check_server_translations.py", "reach.py"):
+			shutil.copy(SCRIPTS / helper, script.parent)
 		subprocess.run(
 			["python3", str(script), "--base", base, "--github-output", str(output)],
 			check=True,
@@ -773,8 +774,8 @@ SPEC.loader.exec_module(pt)
 
 class ParallelTestsTests(unittest.TestCase):
 	def test_a_shard_child_needs_no_site_flag(self):
-		args = pt.parse_args(["--run-shard", "crm-shard-2.localhost", "/results/test-shard-2.txt"])
-		self.assertEqual(args.run_shard, ["crm-shard-2.localhost", "/results/test-shard-2.txt"])
+		child = ["crm-shard-2.localhost", "/results/test-shard-2.txt", ""]
+		self.assertEqual(pt.parse_args(["--run-shard", *child]).run_shard, child)
 
 	def test_the_parent_needs_a_site(self):
 		with self.assertRaises(SystemExit):
@@ -796,14 +797,24 @@ class ParallelTestsTests(unittest.TestCase):
 			pt.partition(["crm.tests.test_a"], {"crm.tests.test_a": 2}, 3), [["crm.tests.test_a"]]
 		)
 
-	def test_a_module_weighs_its_test_methods_plus_one(self):
+	def test_a_module_weighs_what_it_took_the_last_time(self):
+		with tempfile.TemporaryDirectory() as folder:
+			for age, (name, seconds) in enumerate([("new", 7.5), ("old", 90)]):
+				path = Path(folder) / f"{name}.json"
+				path.write_text(json.dumps({"modules": {"crm.tests.test_a": {"seconds": seconds}}}))
+				os.utime(path, (1000 - age, 1000 - age))
+			(Path(folder) / "broken.json").write_text("{")
+			self.assertEqual(pt.measured(Path(folder)), {"crm.tests.test_a": 7.5})
+		self.assertEqual(pt.measured(None), {})
+
+	def test_an_unmeasured_module_weighs_its_test_methods_plus_one(self):
 		with tempfile.TemporaryDirectory() as folder:
 			path = Path(folder) / "test_x.py"
 			path.write_text(
 				"class T:\n\tdef test_a(self):\n\t\tpass\n\tdef test_b(self):\n\t\tpass\n\tdef helper(self):\n\t\tpass\n"
 			)
-			self.assertEqual(pt.weight(path), 3)
-			self.assertEqual(pt.weight(Path(folder) / "missing.py"), 1)
+			self.assertEqual(pt.weight(path), 3 * pt.SECONDS_PER_TEST)
+			self.assertEqual(pt.weight(Path(folder) / "missing.py"), pt.SECONDS_PER_TEST)
 
 
 # A stand-in frappe whose test runner records what each shard child was asked to run.
@@ -822,13 +833,14 @@ def main(site=None, app=None, module=None):
 class ShardRunTests(unittest.TestCase):
 	"""The parent and its shard children for real, with frappe and the database copy stood in."""
 
-	def run_parent(self, red_site=""):
+	def run_parent(self, red_site="", imports="", seconds=20):
 		with tempfile.TemporaryDirectory() as folder:
 			root = Path(folder)
 			fake = root / "fake/frappe/commands"
 			fake.mkdir(parents=True)
 			(root / "fake/frappe/__init__.py").write_text(
 				"site = None\n\ndef init(name):\n\tglobal site\n\tsite = name\n"
+				"\ndef connect():\n\tpass\n\ndef destroy():\n\tpass\n"
 			)
 			(fake / "__init__.py").write_text("")
 			(fake / "testing.py").write_text(FAKE_TESTING)
@@ -839,13 +851,17 @@ class ShardRunTests(unittest.TestCase):
 				"PYTHONPATH": str(root / "fake"),
 				"FAKE_RUNS": str(runs),
 				"FAKE_RED_SITE": red_site,
+				"CRM_CI_IMPORTS": imports,
 			}
 			modules = [f"crm.tests.test_{i}" for i in range(5)]
 			out = io.StringIO()
 			with (
 				mock.patch.dict(os.environ, env),
+				mock.patch.dict(sys.modules),
+				mock.patch.object(sys, "path", [str(root / "fake"), *sys.path]),
 				mock.patch.object(pt, "discover", return_value=(modules, root)),
 				mock.patch.object(pt, "copy_site"),
+				mock.patch.object(pt, "measured", return_value=dict.fromkeys(modules, seconds)),
 				mock.patch.object(
 					sys,
 					"argv",
@@ -859,7 +875,7 @@ class ShardRunTests(unittest.TestCase):
 					code = 0
 				except SystemExit as exc:
 					code = exc.code
-			calls = [__import__("json").loads(line) for line in runs.read_text().splitlines()]
+			calls = [json.loads(line) for line in runs.read_text().splitlines()] if runs.exists() else []
 			return code, calls, out.getvalue()
 
 	def test_each_child_runs_its_modules_on_its_own_site_from_sites(self):
@@ -871,6 +887,15 @@ class ShardRunTests(unittest.TestCase):
 			sorted(m for c in calls for m in c["module"]), [f"crm.tests.test_{i}" for i in range(5)]
 		)
 		self.assertTrue(all(c["app"] == "crm" for c in calls))
+
+	def test_a_few_seconds_of_tests_share_one_site(self):
+		_code, calls, _output = self.run_parent(seconds=1)
+		self.assertEqual([c["site"] for c in calls], ["s1"])
+
+	def test_a_changed_module_that_does_not_load_starts_no_test(self):
+		with self.assertRaises(ModuleNotFoundError):
+			self.run_parent(imports="json crm_module_that_is_gone")
+		self.assertEqual(self.run_parent(imports="json")[0], 0)
 
 	def test_a_red_shard_fails_the_run(self):
 		code, calls, _output = self.run_parent(red_site="crm-shard-2.localhost")

@@ -68,19 +68,19 @@ It tests the committed `HEAD` in a clean clone (`.ci-local/`, gitignored) agains
   Unit Tests & Coverage and diff-aware Semgrep Rules. Every check runs and every
   red one is listed; a red fast tier skips the native tier. (Run beside the native
   tier on a busy workstation, the unit tests' 5 s timeouts ran out: it stays after.)
-- **Native tier**, when `changed_scope.py` says Server or Shell APIs is needed:
-  Tests (fresh install), the base-to-candidate upgrade (with the full suite after
-  it only when the change reaches what migrate applies: `migration_suite`, i.e. JSON
-  in the app, `crm/patches*`, `crm/hooks.py`, the install/migrate hooks' modules and
-  what they import, or the CI; otherwise the upgraded site is what a fresh install
-  is, and the job migrates and verifies the probe only), and Shell APIs, side by side, each through `scripts/ci/run-integration.sh` on
-  its own disposable Docker stack (MariaDB datadir and tmpdir in RAM). Tests and the
-  upgrade run the suite in `CRM_CI_SHARDS` shards (default 3):
-  `scripts/ci/parallel_tests.py` copies the ready site inside the same MariaDB
-  (`CREATE TABLE … LIKE`, `INSERT … SELECT`; the image has no `mariadb-dump`), splits
-  the modules by their number of test methods and runs each shard through Frappe's own
-  runner. `ci phase: <name> at <time>` lines in each job's log show where its minutes
-  went. Coverage is not collected; it only fed Codecov on `develop`.
+- **Native tier**, when `changed_scope.py` says Server or Shell APIs is needed. Every
+  test runs once, each job on its own disposable Docker stack (MariaDB datadir and tmpdir
+  in RAM) through `scripts/ci/run-integration.sh`. **Tests** runs the test modules the
+  change can reach, or the whole suite («Test selection»), on the kept site of a fresh
+  install. **Shell APIs** is part of Tests while both name one image; it runs alone for a
+  change to the contracts registry only. **Upgrade** migrates base to candidate and
+  verifies the probe when the change holds something migrate applies; the suite on the
+  upgraded site is the nightly's and `--native`'s. The installed site is kept in
+  `~/.cache/muelle-ci-local/crm/sites-<image>-<companion>/` by what an install applies,
+  and is installed again only when that changes.
+  `scripts/ci/parallel_tests.py` copies the ready site inside the same MariaDB and deals
+  the modules to at most `CRM_CI_SHARDS` shards by the seconds each took the last time.
+  `ci phase: <name> at <time>` lines in each job's log show where its minutes went.
 
 `scripts/ci/local.sh --fast` runs the fast tier alone and `--native` forces every
 native job. Run it under `heavy`. A failure prints the end of the job's log; the
@@ -226,6 +226,22 @@ for the native suite.
   translation whose `{0}` or `%s` are not its message's, or any error, runs everything.
   In the week to 2026-12-22, 10 of the gate's 46 native runs were edited translations,
   and each ran the 56 modules and an upgrade.
+- **Test selection** (`scripts/ci/reach.py`, in the local gate). Every run of `Tests` records,
+  for each test module, the crm functions it entered and the crm files it read, with the
+  commit; a module that failed leaves no record. A landing compares each module with the
+  commit it last passed on and runs those that entered a function whose body changed, stand on
+  a constant, an import or a signature that was redefined, read a changed file or have no
+  record, plus a small smoke set (`SMOKE`). Every changed module is imported first. It runs
+  everything for hooks, patches, fixtures, install code, DocType JSON, any other file that is
+  not Python, a class that changed its bases, fields or methods, code that runs at import or
+  before the tests, and the CI itself. The records are in the `reach/` folder beside the kept
+  sites, for four days. On the 57 landings from 2026-12-11 to 12-23 that needed the server it
+  runs everything in 19 and 108 s of tests out of 1,165 in the median of the others; the reds
+  among them stay red.
+  The caches are emptied before each module, so a test that needs what another one left in a
+  cache fails: give it its own clock, time zone or records. What a landing can miss, and the
+  nightly runs: a new or changed test that breaks its neighbours in the shard, and a function
+  a module only enters at another hour of the day.
 - **No upgrade without something to apply.** The local gate skips `Migration` when the
   change holds nothing migrate applies: no JSON, patch, `hooks.py`, `modules.txt` or
   module the migrate hooks reach (`migration_suite=false`). That upgrade ran the base's

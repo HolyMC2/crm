@@ -10,6 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import reach
 from check_server_translations import catalog
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +28,7 @@ STATIC_CI_PATHS = (
 	"scripts/ci/server_translations_baseline.json",
 	"scripts/ci/test_check_slop.py",
 	"scripts/ci/test_ci.py",
+	"scripts/ci/test_reach.py",
 	"scripts/ci/whitelist_permissions.json",
 )
 
@@ -477,14 +479,43 @@ def changed_paths(base):
 	return changes, f"{len(changes)} changed path(s) since {merge_base[:12]}"
 
 
+def edited_catalogs(changes):
+	return [path for path, _a, deleted in changes if matches(path, (LOCALE,)) and deleted]
+
+
+def needs_tests(paths):
+	"""Those of some paths whose change the native tests can notice, translations apart."""
+	return [path for path in paths if not matches(path, (*FAST_PATH, LOCALE))]
+
+
 def locale_tests(changes, base):
 	"""The test modules a change that needs Server only for its edited translations can break; None when
 	it needs Server for anything else, or on doubt: the whole suite."""
-	full = [p for p, _a, d in changes if not matches(p, FAST_PATH) and not (matches(p, (LOCALE,)) and not d)]
-	if not full or not all(matches(p, (LOCALE,)) for p in full):
+	if needs_tests(path for path, _a, _d in changes) or not edited_catalogs(changes):
 		return None
+	return edited_translation_tests(edited_catalogs(changes), base)
+
+
+def reached_tests(changes, base, records, shell):
+	"""(test modules a change to crm's Python can reach, why); (None, why): the whole suite."""
+	# records: the folder of what each module ran (reach.py); shell: the Shell APIs modules.
+	picked, why = reach.git_select(ROOT, records, needs_tests)
+	if picked is None:
+		return None, why
+	if catalogs := edited_catalogs(changes):
+		named = edited_translation_tests(catalogs, base)
+		if named is None:
+			return None, "a catalog's edited translations can be read anywhere"
+		picked = sorted({*picked, *named})
+	if any(matches(path, SHELL_PATHS) and not path.endswith(".py") for path, _a, _d in changes):
+		picked = sorted({*picked, *shell})
+	return picked, why
+
+
+def edited_translation_tests(paths, base):
+	"""The test modules that can notice the edited translations of some catalogs; None on doubt."""
 	entries = {}
-	for path in full:
+	for path in paths:
 		if not (ROOT / path).exists():
 			return None
 		with tempfile.TemporaryDirectory() as directory:
@@ -502,9 +533,10 @@ def main(argv=None):
 	parser = argparse.ArgumentParser()
 	parser.add_argument("--base", default="")
 	parser.add_argument("--github-output", default=os.environ.get("GITHUB_OUTPUT", ""))
+	parser.add_argument("--reach", default="", help="the folder of what each test module ran (reach.py)")
 	args = parser.parse_args(argv)
 	modules = shell_modules()
-	picked = None
+	picked, imports = None, []
 	changes, context = changed_paths(args.base)
 	if changes is None:
 		server, shell, suite, reason = True, True, True, context
@@ -524,6 +556,23 @@ def main(argv=None):
 		if picked is not None:
 			server = bool(picked)
 			reason += f"; only translations edited: {len(picked)} test module(s) name their text"
+		elif server and args.reach:
+			try:
+				base = git("merge-base", resolve_base(args.base), "HEAD").strip()
+				picked, why = reached_tests(changes, base, args.reach, modules)
+			except Exception as error:  # any doubt runs the whole suite
+				why = f"cannot tell which tests the change reaches ({error!r})"
+			if picked is None:
+				reason += f"; the whole suite: {why}"
+			else:
+				# The shell's modules are picked like any other.
+				shell = False
+				reason += f"; {why}"
+				imports = [
+					reach.dotted(path)
+					for path, _a, _d in changes
+					if path.endswith(".py") and path.startswith("crm/") and (ROOT / path).exists()
+				]
 		reason = f"{context}; {reason}"
 		for path, added, deleted in changes:
 			print(f"  {path} (+{added} -{deleted})")
@@ -533,6 +582,7 @@ def main(argv=None):
 		"migration_suite": str(suite).lower(),
 		"modules": " ".join(modules),
 		"test_modules": " ".join(picked or []),
+		"imports": " ".join(imports),
 		"reason": reason,
 	}
 	for key, value in outputs.items():

@@ -64,6 +64,13 @@ Seen on a Galaxy Tab A9 with every page open upright and lying down (`lane phone
 - **Gastos and Productos, on a phone:** while there are words in the search, what is not a result gives its room. A computer keeps everything.
 - **Productos and Contactos:** «Actualizando…» and «Buscando…» no longer take a line of their own, which pushed the whole list down and back on every search.
 - **Rollback:** revert.
+## 2026-12-23 — A landing runs the native tests its change can reach (lane pruebas-crm-alcance; CI only, nothing to deploy)
+
+- **Why:** a change of one function ran the whole native suite.
+- **Now:** each run records which crm functions every test module enters. A landing runs the modules its changed functions reach, and everything when it cannot tell (hooks, patches, DocTypes, the CI). The nightly still runs everything. How it chooses: `docs/CI.md` «Test selection».
+- **Shards** are dealt by the seconds each module took, and a small selection uses fewer.
+- **Tests:** the offers tests build their company once and the org chart tests their six people once. Four tests of `test_scheduling` and `test_whatsapp_calls` no longer need a cache another module filled.
+- **Migration:** none. **Rollback:** revert.
 
 ## 2026-12-23 — Equipo and Productos keep their title when the buttons don't fit (lane encabezado-que-cede, with muelle; not deployed)
 

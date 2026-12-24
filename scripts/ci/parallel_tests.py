@@ -3,7 +3,9 @@
 import argparse
 import ast
 import concurrent.futures
+import importlib
 import json
+import math
 import os
 import secrets
 import shutil
@@ -13,20 +15,49 @@ import time
 from pathlib import Path
 
 APP = "crm"
+# What a test method without a measured module takes, and what is worth a site copy of its own.
+SECONDS_PER_TEST = 0.3
+SECONDS_PER_SHARD = 15
 
 
-def weight(path: Path) -> int:
-	"""A module's share of the suite: its test methods, plus one for its setup."""
+def weight(path: Path) -> float:
+	"""A module's share of the suite in seconds, guessed from its test methods plus one for its setup."""
 	try:
 		tree = ast.parse(path.read_text(encoding="utf-8"))
 	except (OSError, SyntaxError):
-		return 1
+		return SECONDS_PER_TEST
 	tests = sum(
 		1
 		for node in ast.walk(tree)
 		if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test")
 	)
-	return tests + 1
+	return (tests + 1) * SECONDS_PER_TEST
+
+
+def measured(folder: Path | None) -> dict[str, float]:
+	"""{module: seconds} of each module's newest record (reach.py)."""
+	seconds: dict[str, float] = {}
+	paths = folder.glob("*.json") if folder else ()
+	for path in sorted(paths, key=lambda p: p.stat().st_mtime, reverse=True):
+		try:
+			for module, record in json.loads(path.read_text())["modules"].items():
+				seconds.setdefault(module, max(float(record["seconds"]), 0.1))
+		except (OSError, ValueError, KeyError):
+			continue
+	return seconds
+
+
+def import_changed(site: str, modules: list[str]) -> None:
+	"""A changed module that no longer loads is red even when no test the change reaches loads it."""
+	import frappe
+
+	frappe.init(site)
+	frappe.connect()
+	try:
+		for module in modules:
+			importlib.import_module(module)
+	finally:
+		frappe.destroy()
 
 
 def discover(site: str) -> tuple[list[str], Path]:
@@ -47,9 +78,9 @@ def discover(site: str) -> tuple[list[str], Path]:
 	return found, root
 
 
-def partition(modules: list[str], weights: dict[str, int], count: int) -> list[list[str]]:
+def partition(modules: list[str], weights: dict[str, float], count: int) -> list[list[str]]:
 	"""Longest first onto the lightest shard; each shard keeps discovery order."""
-	loads = [0] * count
+	loads = [0.0] * count
 	shards: list[list[str]] = [[] for _ in range(count)]
 	for module in sorted(modules, key=lambda m: (-weights[m], m)):
 		lightest = min(range(count), key=lambda i: (loads[i], i))
@@ -123,14 +154,25 @@ def copy_site(source: str, target: str, root_password: str) -> None:
 	(Path(target) / "site_config.json").write_text(json.dumps(config, indent=1))
 
 
-def run_shard(site: str, modules_file: str) -> None:
+def run_shard(site: str, modules_file: str, record_to: str = "") -> None:
 	import frappe
 	from frappe.commands.testing import main
 
 	modules = Path(modules_file).read_text().split()
 	# As `bench --site … run-tests` does before main(): main reads the site path first thing.
 	frappe.init(site)
-	main(site=site, app=APP, module=modules)
+	if not record_to:
+		main(site=site, app=APP, module=modules)
+		return
+	from reach import Recorder, watch
+
+	recorder = Recorder(Path(frappe.get_app_path(APP)).parent)
+	watch(recorder)
+	recorder.start()
+	try:
+		main(site=site, app=APP, module=modules)
+	finally:
+		Path(record_to).write_text(json.dumps(recorder.result()))
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -144,7 +186,14 @@ def parse_args(argv=None) -> argparse.Namespace:
 	parser.add_argument(
 		"--modules", nargs="+", help="explicit dotted test modules to shard instead of app discovery"
 	)
-	parser.add_argument("--run-shard", nargs=2, metavar=("SITE", "MODULES_FILE"), help=argparse.SUPPRESS)
+	parser.add_argument(
+		"--reach",
+		help="folder where reach.py keeps what each module ran",
+		default=os.environ.get("CRM_CI_REACH_DIR"),
+	)
+	parser.add_argument(
+		"--run-shard", nargs=3, metavar=("SITE", "MODULES_FILE", "RECORD_TO"), help=argparse.SUPPRESS
+	)
 	args = parser.parse_args(argv)
 	if not args.run_shard and not args.site:
 		parser.error("--site is required")
@@ -160,6 +209,9 @@ def main_() -> None:
 		return
 
 	started = time.monotonic()
+	reach_dir = Path(args.reach) if args.reach else None
+	if changed := os.environ.get("CRM_CI_IMPORTS", "").split():
+		import_changed(args.site, changed)
 	if args.modules:
 		import frappe
 
@@ -170,7 +222,10 @@ def main_() -> None:
 	else:
 		modules, root = discover(args.site)
 	weights = {m: weight(root.joinpath(*m.split(".")).with_suffix(".py")) for m in modules}
-	shards = partition(modules, weights, max(1, args.shards))
+	seconds = measured(reach_dir)
+	weights = {m: seconds.get(m, guess) for m, guess in weights.items()}
+	worth = math.ceil(sum(weights.values()) / SECONDS_PER_SHARD)
+	shards = partition(modules, weights, max(1, min(args.shards, worth)))
 	sites = [args.site] + [f"crm-shard-{index}.localhost" for index in range(2, len(shards) + 1)]
 	with concurrent.futures.ThreadPoolExecutor(max(1, len(sites) - 1)) as pool:
 		for done in [pool.submit(copy_site, args.site, site, args.db_root_password) for site in sites[1:]]:
@@ -190,10 +245,18 @@ def main_() -> None:
 		out = open(logs / f"test-shard-{index}.log", "w")  # nosemgrep: frappe-security-file-traversal
 		load = sum(weights[m] for m in mine)
 		print(
-			f"parallel-tests: shard {index}/{len(shards)} on {site}: {len(mine)} modules, {load} tests",
+			f"parallel-tests: shard {index}/{len(shards)} on {site}: {len(mine)} modules, about {load:.0f}s",
 			flush=True,
 		)
-		command = [sys.executable, os.path.abspath(__file__), "--run-shard", site, str(listing.resolve())]
+		record = str((logs / f"reach-{index}.json").resolve()) if reach_dir else ""
+		command = [
+			sys.executable,
+			os.path.abspath(__file__),
+			"--run-shard",
+			site,
+			str(listing.resolve()),
+			record,
+		]
 		# From the bench, as this run started: the child changes into sites/ itself.
 		runs.append((index, out, subprocess.Popen(command, cwd=bench, stdout=out, stderr=subprocess.STDOUT)))
 	failed = []
@@ -210,6 +273,12 @@ def main_() -> None:
 	for index, _, _ in runs:
 		print(f"===== shard {index}/{len(shards)}{' FAILED' if index in failed else ''}", flush=True)
 		sys.stdout.write((logs / f"test-shard-{index}.log").read_text(errors="replace"))
+	if reach_dir:
+		from reach import keep
+
+		sha = (logs / "candidate-sha.txt").read_text().strip()
+		kept = keep([logs / f"reach-{index}.json" for index, _, _ in runs], reach_dir, sha)
+		print(f"parallel-tests: what each module ran is in {kept}", flush=True)
 	if failed:
 		sys.exit(f"parallel-tests: shard(s) {', '.join(str(index) for index in failed)} failed")
 
