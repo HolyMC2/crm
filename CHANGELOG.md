@@ -11,6 +11,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Reparación:** the way through the shop is drawn (Recibido, En trabajo, Listo, Entregado; a wait in amber), the money sits side by side, the photos open in the viewer, a swipe from one to the next. A technician's note no longer shows `<br>`, and an amount in the shop's currency reads as everywhere else.
 - **Kept:** every action of the four tabs, their keys (H, P, N) and their refusals.
 - **Tests:** `dealOverview.test.js`, `cotizacionAlToque.test.js`, `item.test.js`, `record.test.js`, `activities.test.js`, `convoSpeed.test.js`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — What is sent is seen first, in the print format the person picks (lane formato-al-enviar, with doco_marketing; not deployed)
+
+- **Why:** the owner asked for a preview and a choice of print format for quotes and the documents sent. The PDF went out in the default one and nobody saw it before the customer.
+- **«Enviar documento»** (chat, email and Messenger): the page itself, in the format it goes out in, with the shop's formats as chips. «Otros formatos» opens the rest, so none the shop made is out of reach. «Ver completo» is the whole page with zoom, its PDF and «Compartir». The sheet wears the kit's look.
+- **The quote's editor:** «Vista previa» says the format it goes out in and opens the page to change it; «Enviar por WhatsApp» sends that one.
+- **The document viewer** in «Documentos de venta» changes format too.
+- **The choice stays** per person and kind of document on the device; a format that is gone falls back to the shop's own. With a server that names no format, nothing is offered and it sends as before.
+- **Tests:** `composer.test.js`, `cotizacionAlToque.test.js`. Settings: none, the formats are the shop's (Ajustes › Formatos de impresión). Migration: none. Rollback: revert.
 ## 2026-12-24 — A chat looks and works like WhatsApp, on the phone and on the desk (lane chat-como-whatsapp; not deployed)
 
 - **Why:** the owner compared the Bandeja with WhatsApp side by side. The messages worked; the screen spent its room on bars, grey boxes and tiny icons.

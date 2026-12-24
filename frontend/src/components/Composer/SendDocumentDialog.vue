@@ -32,21 +32,18 @@
         </div>
         <template v-else>
           <!-- document kind -->
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span
-              class="mr-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
-              >{{ __('Documento') }}</span
-            >
+          <div
+            role="group"
+            :aria-label="__('Documento')"
+            class="flex flex-wrap gap-x-2"
+          >
             <button
               v-for="c in docCommands"
               :key="c.key"
               type="button"
-              class="rounded-full px-2.5 py-1 text-[0.75rem] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-              :class="
-                dt === c.doctype
-                  ? 'bg-surface-gray-10 text-ink-base'
-                  : 'bg-surface-gray-2 text-ink-gray-6 hover:bg-surface-gray-3'
-              "
+              class="disabled:cursor-not-allowed disabled:opacity-50"
+              :class="chipClass(dt === c.doctype)"
+              :aria-pressed="String(dt === c.doctype)"
               :disabled="c.available === false"
               :title="c.available === false ? c.reason : ''"
               @click="selectDoctype(c.doctype)"
@@ -58,7 +55,7 @@
           <!-- documents, newest first -->
           <div
             v-if="!docs.length"
-            class="rounded-5 bg-surface-gray-1 p-3 text-sm text-ink-gray-5"
+            class="rounded-6 bg-surface-gray-2 p-3 text-sm text-ink-gray-6"
           >
             {{
               currentReason || __('No hay documentos de este tipo en el trato.')
@@ -68,90 +65,104 @@
             v-else
             role="radiogroup"
             :aria-label="__('Documento')"
-            class="max-h-48 space-y-1 overflow-y-auto"
+            class="flex max-h-48 flex-col gap-0.5 overflow-y-auto rounded-6"
           >
             <label
               v-for="d in docs"
               :key="d.name"
-              class="flex cursor-pointer items-start gap-2 rounded-5 border p-2 text-sm"
+              class="state-layer flex cursor-pointer items-start gap-3 px-3 py-2.5 text-sm focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--muelle-accent)]"
               :class="
                 docname === d.name
-                  ? 'border-outline-gray-4 bg-surface-gray-1'
-                  : 'border-outline-gray-2 hover:bg-surface-gray-1'
+                  ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+                  : 'bg-surface-gray-2'
               "
             >
               <input
                 v-model="docname"
                 type="radio"
-                class="mt-1"
+                class="sr-only"
                 :value="d.name"
               />
               <span class="min-w-0 flex-1">
-                <span class="flex items-center gap-2">
-                  <span class="truncate font-medium text-ink-gray-8">{{
+                <span class="flex items-baseline gap-2">
+                  <span class="min-w-0 truncate font-semibold">{{
                     d.title || d.name
                   }}</span>
                   <span
                     v-if="d.total_label"
-                    class="ml-auto flex-none font-semibold text-ink-gray-8"
+                    class="num ml-auto flex-none font-semibold"
                     >{{ d.total_label }}</span
                   >
                 </span>
-                <span class="block text-xs text-ink-gray-5">
-                  {{ d.name
-                  }}<template v-if="d.status"> · {{ d.status }}</template
-                  ><template v-if="d.date"> · {{ d.date }}</template>
+                <span class="block text-xs">
+                  {{
+                    [
+                      d.title && d.title !== d.name && d.name,
+                      d.status && __(d.status),
+                      formatDate(d.date, { relative: false }),
+                    ]
+                      .filter(Boolean)
+                      .join(', ')
+                  }}
                 </span>
                 <span
                   v-for="inv in d.invoices || []"
                   :key="inv.name"
-                  class="block text-xs text-ink-gray-5"
+                  class="block text-xs"
                 >
-                  {{ inv.name }} · {{ inv.outstanding_label }}
-                  <template v-if="inv.due_date">
-                    · {{ __('vence {0}', [inv.due_date]) }}</template
+                  {{ inv.name }}, {{ inv.outstanding_label
+                  }}<template v-if="inv.due_date"
+                    >, {{ __('vence {0}', [inv.due_date]) }}</template
                   >
                 </span>
               </span>
             </label>
           </div>
 
+          <!-- what the customer receives, in the format it goes out in -->
+          <SendFormat
+            v-if="docname && preview?.print_format"
+            v-model:format="printFormat"
+            :doctype="dt"
+            :name="docname"
+            :usual="preview.print_format"
+          />
+
           <!-- channel -->
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span
-              class="mr-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
-              >{{ __('Canal') }}</span
+          <div>
+            <div
+              role="group"
+              :aria-label="__('Canal')"
+              class="flex flex-wrap gap-x-2"
             >
-            <button
-              v-for="c in channels"
-              :key="c.value"
-              type="button"
-              class="rounded-full px-2.5 py-1 text-[0.75rem] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-              :class="
-                ch === c.value
-                  ? 'bg-surface-green-2 text-ink-green-8'
-                  : 'bg-surface-gray-2 text-ink-gray-6 hover:bg-surface-gray-3'
-              "
-              :disabled="c.available === false"
-              :title="c.available === false ? c.reason : ''"
-              @click="selectChannel(c.value)"
+              <button
+                v-for="c in channels"
+                :key="c.value"
+                type="button"
+                class="disabled:cursor-not-allowed disabled:opacity-50"
+                :class="chipClass(ch === c.value)"
+                :aria-pressed="String(ch === c.value)"
+                :disabled="c.available === false"
+                :title="c.available === false ? c.reason : ''"
+                @click="selectChannel(c.value)"
+              >
+                {{ c.label || c.value }}
+              </button>
+            </div>
+            <p
+              v-for="reason in unavailableChannelReasons"
+              :key="reason"
+              class="text-xs text-ink-gray-6"
             >
-              {{ c.label || c.value }}
-            </button>
+              {{ reason }}
+            </p>
           </div>
-          <p
-            v-if="unavailableChannelReasons.length"
-            class="-mt-2 text-[0.6875rem] text-ink-gray-5"
-          >
-            {{ unavailableChannelReasons.join(' · ') }}
-          </p>
 
           <!-- recipient / subject -->
           <div v-if="needsRecipient" class="space-y-1">
-            <label
-              class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
-              >{{ __('Para') }}</label
-            >
+            <label class="text-xs font-medium text-ink-gray-6">{{
+              __('Para')
+            }}</label>
             <MemoryInput
               v-model="to"
               :scope="`${ch}.to`"
@@ -166,10 +177,9 @@
             />
           </div>
           <div v-if="ch === 'email'" class="space-y-1">
-            <label
-              class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
-              >{{ __('Asunto') }}</label
-            >
+            <label class="text-xs font-medium text-ink-gray-6">{{
+              __('Asunto')
+            }}</label>
             <MemoryInput
               v-model="subject"
               scope="email.subject"
@@ -184,14 +194,14 @@
             <div class="flex items-center">
               <label
                 :for="captionId"
-                class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
+                class="text-xs font-medium text-ink-gray-6"
                 >{{
                   ch === 'email' ? __('Mensaje') : __('Texto del mensaje')
                 }}</label
               >
               <button
                 type="button"
-                class="ml-auto text-[0.6875rem] font-medium text-ink-blue-link disabled:opacity-50"
+                class="press ml-auto min-h-9 rounded-full px-2 text-xs font-medium text-ink-gray-8 disabled:opacity-50"
                 :disabled="previewLoading || !docname"
                 @click="loadPreview({ fresh: true, overwrite: true })"
               >
@@ -201,25 +211,31 @@
             <textarea
               :id="captionId"
               v-model="caption"
-              rows="5"
-              class="w-full rounded-4 border border-outline-gray-2 bg-surface-gray-2 px-2 py-1.5 text-sm text-ink-gray-8 placeholder-ink-gray-4 focus:border-outline-gray-4 focus:bg-surface-base focus:outline-none focus:ring-0"
+              rows="4"
+              class="ui-focus w-full rounded-6 border-0 bg-surface-gray-3 px-4 py-3 text-base text-ink-gray-9 placeholder:text-ink-gray-5 focus:ring-0"
               :placeholder="__('Mensaje que acompaña al documento')"
               @input="captionDirty = true"
             />
             <div
               v-if="preview?.attachment && preview.attachment.kind !== 'none'"
-              class="flex items-center gap-1.5 text-xs text-ink-gray-5"
+              class="flex items-center gap-1.5 text-xs text-ink-gray-6"
             >
-              <span aria-hidden="true">{{
-                preview.attachment.kind === 'pdf' ? '📎' : '🔗'
-              }}</span>
+              <span
+                class="size-3.5 flex-none"
+                :class="
+                  preview.attachment.kind === 'pdf'
+                    ? 'lucide-paperclip'
+                    : 'lucide-link'
+                "
+                aria-hidden="true"
+              />
               {{ preview.attachment.label }}
               <a
                 v-if="preview.link_url"
                 :href="preview.link_url"
                 target="_blank"
                 rel="noopener"
-                class="text-ink-blue-link underline"
+                class="font-medium text-ink-gray-8 underline"
                 >{{ __('Ver') }}</a
               >
             </div>
@@ -228,9 +244,8 @@
           <!-- warnings -->
           <div
             v-if="windowClosed"
-            class="rounded-5 border border-outline-amber-4 bg-surface-amber-1 p-2.5 text-[0.75rem] leading-snug text-ink-amber-9"
+            class="rounded-6 bg-surface-amber-2 px-3 py-2.5 text-sm leading-snug text-ink-amber-9"
           >
-            ⚠
             <span class="font-semibold">{{
               __('Ventana de 24h de WhatsApp cerrada.')
             }}</span>
@@ -243,9 +258,9 @@
           <p
             v-for="(w, i) in otherWarnings"
             :key="i"
-            class="text-[0.75rem] text-ink-amber-9"
+            class="text-sm text-ink-amber-9"
           >
-            ⚠ {{ w }}
+            {{ w }}
           </p>
         </template>
       </div>
@@ -282,11 +297,19 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import {
+  ref,
+  computed,
+  watch,
+  onBeforeUnmount,
+  defineAsyncComponent,
+} from 'vue'
 import { Dialog, Button, toast } from 'frappe-ui'
+import { chipClass } from '@/components/ui'
 import MemoryInput from '@/components/Composer/MemoryInput.vue'
 import { remember } from '@/composables/fieldMemory'
 import { lost as answerLost } from '@/composables/threadSends'
+import { formatDate } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
 import { scrollWithin } from '@/utils/scrollWithin'
 import {
@@ -295,6 +318,10 @@ import {
   sendDocument,
   sortDocuments,
 } from '@/composables/composerCommands'
+
+const SendFormat = defineAsyncComponent(
+  () => import('@/components/impresion/SendFormat.vue'),
+)
 
 const props = defineProps({
   referenceDoctype: { type: String, required: true },
@@ -322,6 +349,8 @@ const subject = ref('')
 const caption = ref('')
 const captionDirty = ref(false)
 const preview = ref(null)
+// what the PDF goes out in; '' leaves the choice to the server
+const printFormat = ref('')
 const previewLoading = ref(false)
 const refusal = ref('')
 const refusalLost = ref(false)
@@ -399,6 +428,8 @@ function firstAvailableChannel() {
 }
 
 function selectDoctype(value) {
+  // the last kind's format is not this one's
+  if (value !== dt.value) preview.value = null
   dt.value = value
   docname.value = docs.value[0]?.name || ''
 }
@@ -511,6 +542,8 @@ async function submit() {
     to: needsRecipient.value ? to.value.trim() : '',
     caption: caption.value,
     subject: ch.value === 'email' ? subject.value.trim() : '',
+    // only while the server says the document has a format to choose
+    printFormat: preview.value?.print_format ? printFormat.value : '',
   }
   const memory = [
     {

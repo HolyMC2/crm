@@ -559,6 +559,31 @@ describe('QuoteEditor', () => {
   })
 })
 
+describe('the format of the quote', () => {
+  it('goes out in the one the person sees, the shop’s own until they pick', async () => {
+    localStorage.clear()
+    const sent = []
+    state.handler = (name, args) => {
+      if (name === 'get_quotation_detail')
+        return { ...QUOTE(), print_format: 'Cotización' }
+      if (name === 'print_formats')
+        return [
+          { name: 'Cotización', label: 'Cotización' },
+          { name: 'Quotation Standard', label: 'Quotation Standard' },
+        ]
+      if (name === 'send_quotation_whatsapp') sent.push(args.print_format)
+      return {}
+    }
+    mountWith(QuoteEditor, { deal: 'D1', quotation: 'Q1', to: '521555' })
+    await vi.waitFor(() =>
+      expect($('[data-quote-preview]')?.textContent).toContain('Cotización'),
+    )
+    $('[data-quote-send]').click()
+    await flush()
+    expect(sent).toEqual(['Cotización'])
+  })
+})
+
 describe('ItemWorkspace', () => {
   const doc = (doctype, name, extra = {}) => ({
     doctype,

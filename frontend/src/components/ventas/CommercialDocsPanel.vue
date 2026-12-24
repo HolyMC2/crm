@@ -351,6 +351,27 @@
             />
           </div>
         </div>
+        <div
+          v-if="viewFormat.formats.value.length > 1"
+          role="group"
+          :aria-label="__('Formato')"
+          class="flex flex-wrap gap-x-2 border-b border-outline-gray-1 px-4"
+        >
+          <button
+            v-for="f in formatChips(
+              viewFormat.formats.value,
+              viewFormat.format.value,
+            )"
+            :key="f.value"
+            type="button"
+            :class="chipClass(f.value === viewFormat.format.value)"
+            :aria-pressed="String(f.value === viewFormat.format.value)"
+            :data-formato="f.value"
+            @click="viewFormat.pick(f.value)"
+          >
+            {{ f.label }}
+          </button>
+        </div>
         <div class="h-[70vh] bg-surface-gray-1">
           <p
             v-if="viewer.loading"
@@ -385,7 +406,10 @@
 
 <script setup>
 import { errorText, lost } from '@/utils/errorText'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { chipClass } from '@/components/ui'
+import { formatChips } from '@/components/impresion/impresion'
+import { useSendFormat } from '@/composables/sendFormat'
 import { useRoute } from 'vue-router'
 import { Badge, Button, Dialog, toast } from 'frappe-ui'
 import { formatMoney } from '@/composables/crmFormat'
@@ -415,7 +439,7 @@ const props = defineProps({
   compact: { type: Boolean, default: false },
   // Inbox / Deal 360: a payment link can be drafted into the conversation
   paymentLink: { type: Boolean, default: false },
-  // { reload(), act(method, row, requestId, extra) → result, render(row) → {html} }
+  // { reload(), act(method, row, requestId, extra) → result, render(row, format) → {html} }
   source: { type: Object, required: true },
 })
 defineEmits(['start-quote'])
@@ -685,17 +709,35 @@ async function openViewer(row) {
     loading: true,
     error: '',
   })
+  await renderDoc(row, viewFormat.format.value)
+}
+let rendering = 0
+async function renderDoc(row, format) {
+  const mine = ++rendering
+  viewer.loading = !viewer.html
+  viewer.error = ''
   try {
-    const out = await props.source.render(row)
+    const out = await props.source.render(row, format)
+    if (mine !== rendering) return
     viewer.html = out?.html || ''
     if (!viewer.html) viewer.error = __('This document could not be shown.')
   } catch (error) {
+    if (mine !== rendering) return
+    viewer.html = ''
     viewer.error =
       error?.messages?.[0] || __('This document could not be shown.')
   } finally {
-    viewer.loading = false
+    if (mine === rendering) viewer.loading = false
   }
 }
+// The document on screen in the format this person uses for its kind, or another.
+const viewFormat = useSendFormat(() => (viewer.open ? viewer.row?.doctype : ''))
+watch(
+  () => viewFormat.format.value,
+  (format) => {
+    if (viewer.open && viewer.row && format) renderDoc(viewer.row, format)
+  },
+)
 function printDoc() {
   try {
     frame.value?.contentWindow?.print()

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import {
   afterEach,
   beforeAll,
@@ -454,6 +455,114 @@ describe('composerDialogs', () => {
     expect(state4.toast.loading).not.toHaveBeenCalled()
     expect(state4.toast.success).not.toHaveBeenCalled()
     expect(events.at(-1)[0]).toBe('sent')
+  })
+
+  describe('the format it goes out in', () => {
+    const FORMATS = [
+      { name: 'Cotización', label: 'Cotización', default: true },
+      { name: 'Quotation Standard', label: 'Quotation Standard' },
+      { name: 'Formato de mi tienda', label: 'Formato de mi tienda' },
+    ]
+    const server = (over = {}) =>
+      vi.fn(async (method, args) => {
+        if (method.endsWith('preview_document_message'))
+          return { caption: 'Hola', print_format: 'Cotización', ...over }
+        if (method.endsWith('print_formats')) return FORMATS
+        if (method.endsWith('vista_previa'))
+          return { html: `<p>${args.formato}</p>`, formato: args.formato }
+        return null
+      })
+    const chips = () =>
+      [...el.querySelectorAll('[data-formato]')].map((b) => [
+        b.dataset.formato,
+        b.getAttribute('aria-pressed'),
+      ])
+    const ready = async () => {
+      await vi.waitFor(() => expect(chips().length).toBeGreaterThan(0))
+      await settle()
+    }
+    const pages = () =>
+      state4.call.mock.calls
+        .filter(([m]) => m.endsWith('vista_previa'))
+        .map(([, args]) => args.formato)
+    beforeEach(() => localStorage.clear())
+
+    it('shows the page in the shop’s own format and sends the one picked', async () => {
+      state4.call = server()
+      const send = vi.fn(async () => ({ inThread: true }))
+      mount(SendDocumentDialog, documentProps({ send }))
+      await ready()
+      // the ones meant for a customer; the shop's other one is a tap away
+      expect(chips()).toEqual([
+        ['Cotización', 'true'],
+        ['Quotation Standard', 'false'],
+      ])
+      expect(pages()).toEqual(['Cotización'])
+      el.querySelector('[data-testid="send-format-more"]').click()
+      await nextTick()
+      el.querySelector('[data-formato="Formato de mi tienda"]').click()
+      await settle()
+      expect(pages().at(-1)).toBe('Formato de mi tienda')
+      button('Enviar').click()
+      await settle()
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({ printFormat: 'Formato de mi tienda' }),
+      )
+    })
+
+    it('the whole page has no letterhead to turn off: the PDF always carries it', async () => {
+      const { default: PrintPreview } = await import(
+        '@/components/impresion/PrintPreview.vue'
+      )
+      expect(PrintPreview.props.sends).toBeTruthy()
+      const editor = readFileSync(
+        'src/components/doco/inbox/QuoteEditor.vue',
+        'utf8',
+      )
+      const picker = readFileSync(
+        'src/components/impresion/SendFormat.vue',
+        'utf8',
+      )
+      for (const source of [editor, picker])
+        expect(source).toMatch(/<PrintPreview[^>]*\n\s+sends\n/)
+    })
+
+    it('starts on the last one this person used, and on the shop’s when that one is gone', async () => {
+      state4.call = server()
+      localStorage.setItem(
+        'muelle:formato-al-enviar:guest',
+        JSON.stringify({ Quotation: 'Quotation Standard' }),
+      )
+      mount(SendDocumentDialog, documentProps())
+      await ready()
+      expect(chips()).toContainEqual(['Quotation Standard', 'true'])
+      app.unmount()
+      localStorage.setItem(
+        'muelle:formato-al-enviar:guest',
+        JSON.stringify({ Quotation: 'Borrado' }),
+      )
+      mount(SendDocumentDialog, documentProps())
+      await ready()
+      expect(chips()).toContainEqual(['Cotización', 'true'])
+    })
+
+    it('offers nothing to choose where the server has no format to say', async () => {
+      state4.call = server({ print_format: null })
+      const send = vi.fn(async () => ({ inThread: true }))
+      // another deal: a document's preview is kept for a minute
+      mount(
+        SendDocumentDialog,
+        documentProps({ send, referenceName: 'DEAL-2' }),
+      )
+      await vi.waitFor(() =>
+        expect(el.querySelector('textarea').value).toBe('Hola'),
+      )
+      await settle()
+      expect(el.querySelector('[data-testid="send-format"]')).toBeNull()
+      button('Enviar').click()
+      await settle()
+      expect(send.mock.calls[0][0].printFormat).toBe('')
+    })
   })
 
   it('a refused document opens the dialog again as it was, with why', async () => {

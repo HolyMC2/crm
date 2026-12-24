@@ -145,11 +145,12 @@ const source = {
     if (!action) throw new Error(`Unknown action ${method}`)
     return action(row, requestId, extra)
   },
-  render: (row) =>
+  render: (row, format) =>
     call('doco_marketing.api.sales_docs.render_sales_doc', {
       deal: dealName.value,
       doctype: row.doctype,
       name: row.name,
+      print_format: format || undefined,
     }),
 }
 

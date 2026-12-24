@@ -50,7 +50,7 @@ export function invalidateCatalog() {
   _catalogCache.clear()
 }
 
-// {caption, subject, attachment, link_url, recipients, window_open, warnings} | null
+// {caption, subject, attachment, print_format, link_url, recipients, window_open, warnings} | null
 export async function previewDocument(
   { referenceDoctype, referenceName, doctype, docname, channel },
   { fresh = false } = {},
@@ -115,6 +115,7 @@ export function sendDocument(args) {
     to: args.to || undefined,
     caption: args.caption ?? undefined,
     subject: args.subject || undefined,
+    print_format: args.printFormat || undefined,
   })
 }
 

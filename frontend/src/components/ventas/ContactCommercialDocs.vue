@@ -52,11 +52,12 @@ const source = {
   reload: () => resource.submit(params()),
   // contact scope offers only views and POS hand-offs; no server actions
   act: () => Promise.reject(new Error('No actions in contact scope')),
-  render: (row) =>
+  render: (row, format) =>
     call('doco_marketing.api.contact360.render_contact_doc', {
       ...params(),
       doctype: row.doctype,
       name: row.name,
+      print_format: format || undefined,
     }),
 }
 </script>

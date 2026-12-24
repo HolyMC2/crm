@@ -32,6 +32,7 @@
         />
         <div class="flex items-center justify-between gap-2 px-4">
           <button
+            v-if="!sends"
             type="button"
             class="flex min-h-11 flex-none items-center"
             :aria-pressed="String(membrete)"
@@ -54,7 +55,7 @@
               Membrete
             </span>
           </button>
-          <ZoomControls v-model="zoom" />
+          <ZoomControls v-model="zoom" class="ml-auto" />
         </div>
       </div>
     </template>
@@ -133,6 +134,8 @@ const props = defineProps({
   formats: { type: Array, default: null },
   /** The profile's curation (`printFormats`), when the formats are loaded here. */
   curate: { type: Object, default: null },
+  /** Opened from a send, whose PDF always carries the letterhead: no «Membrete» to turn off here. */
+  sends: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:open', 'shared', 'update:formato'])
 

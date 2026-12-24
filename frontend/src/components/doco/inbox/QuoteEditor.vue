@@ -136,6 +136,25 @@
         >
       </div>
 
+      <!-- what the customer will receive, and in which of the shop's formats -->
+      <button
+        v-if="detail.lines.length && sendFormat.format.value"
+        type="button"
+        class="press mt-2 flex min-h-11 w-full items-center gap-2 rounded-6 bg-surface-gray-2 px-3 text-left text-sm text-ink-gray-9 sm:min-h-9"
+        data-quote-preview
+        @click="previewOpen = previewWanted = true"
+      >
+        <span class="lucide-eye size-4 flex-none" aria-hidden="true" />
+        <span class="font-medium">{{ __('Vista previa') }}</span>
+        <span class="ml-auto min-w-0 truncate text-ink-gray-6">{{
+          sendFormat.label.value
+        }}</span>
+        <span
+          class="lucide-chevron-right size-4 flex-none text-ink-gray-6"
+          aria-hidden="true"
+        />
+      </button>
+
       <div class="mt-2 flex flex-wrap gap-1.5">
         <!-- A step's button keeps its width while it works (its label stays in the
              cell, hidden) and its full ink; the other steps wait greyed. -->
@@ -233,6 +252,17 @@
         @close="firmaOpen = false"
         @changed="onFirmaChanged"
       />
+      <PrintPreview
+        v-if="previewWanted"
+        v-model:open="previewOpen"
+        sends
+        doctype="Quotation"
+        :name="quotation"
+        :title="quotation"
+        :formato="sendFormat.format.value"
+        :formats="sendFormat.formats.value"
+        @update:formato="sendFormat.pick"
+      />
     </template>
   </div>
 </template>
@@ -264,9 +294,13 @@ import {
 } from '@/composables/threadSends'
 import { errorText, httpStatus, lost } from '@/utils/errorText'
 import { keptIn, quoteOnScreen } from '@/utils/quoteLines'
+import { useSendFormat } from '@/composables/sendFormat'
 
 const QuoteFirmaPanel = defineAsyncComponent(
   () => import('./QuoteFirmaPanel.vue'),
+)
+const PrintPreview = defineAsyncComponent(
+  () => import('@/components/impresion/PrintPreview.vue'),
 )
 
 const props = defineProps({
@@ -533,6 +567,14 @@ function onFirmaChanged() {
   emit('changed')
   load({ quiet: true })
 }
+// The format its PDF goes out in; nothing to choose until the server names its own.
+const usualFormat = computed(() => server.value?.print_format || '')
+const sendFormat = useSendFormat(
+  () => (usualFormat.value ? 'Quotation' : ''),
+  usualFormat,
+)
+const previewWanted = ref(false)
+const previewOpen = ref(false)
 // The PDF goes into the deal's conversation: its bubble shows there at the tap
 // («Enviando»), and only the worker sends it again.
 function sendWhatsapp() {
@@ -548,6 +590,7 @@ function sendWhatsapp() {
       deal: props.deal,
       quotation: props.quotation,
       to: props.to || undefined,
+      print_format: sendFormat.format.value || undefined,
     })
   let answer
   const outcome = new Promise(
