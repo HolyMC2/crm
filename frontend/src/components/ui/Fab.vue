@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.7.1 (87ab7837c0c0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one create action of a list (Shell SPEC §2.2.6), on the shop's
        accent wherever it sits, 16 px corners. On a phone it docks at the end of
@@ -14,7 +14,7 @@
        scrim, the action showing only its close icon, and a pick emits `pick`
        with the item's key; with one item it is a plain Fab that picks it (and
        goes to its `to`). -->
-  <Teleport to="#shell-primary-action" :disabled="!primaryDock" defer>
+  <Teleport :key="String(primaryDock)" to="#shell-primary-action" :disabled="!primaryDock" defer>
     <Transition name="tool-scrim">
       <div
         v-if="open"
@@ -125,6 +125,8 @@ import {
   primaryDockRoom,
 } from './primaryDock'
 
+// A Teleport that starts disabled looks for its target once: keyed by the dock, so
+// a page opened lying down finds the bar the device gets when it turns upright.
 // The root is a Teleport, so the page's attributes (data-testid, classes) are
 // bound on the button itself, last, so they win over the defaults as a
 // fallthrough would. Its click runs through press(), once.

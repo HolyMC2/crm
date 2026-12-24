@@ -310,7 +310,7 @@
          labels run long instead of squeezing the title. -->
     <div
       v-if="!isMobile && isDeal"
-      class="mt-2 flex items-center gap-3 overflow-x-auto"
+      class="-mb-2 flex items-center gap-3 overflow-x-auto py-2"
     >
       <StageStepper
         :statuses="visibleStages"

@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.7.1 (87ab7837c0c0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- A phone list's search (WhatsApp pattern, Marco 2026-10-28): only the
      search pill shows. Focusing it slides open the panel (channel or view
      toggles, filters, recent records: the default slot) over the greyed list.
@@ -41,6 +41,7 @@
          the bell (#shell-header-actions); without one it keeps a row here. -->
     <Teleport
       v-if="docked && $slots.trailing"
+      :key="String(headerActions)"
       to="#shell-header-actions"
       :disabled="!headerActions"
       defer
@@ -53,7 +54,8 @@
         <slot name="trailing" />
       </div>
     </Teleport>
-    <Teleport to="#shell-page-tools" :disabled="!docked" defer>
+    <!-- keyed: a Teleport that starts disabled looks for its target once (Fab.vue) -->
+    <Teleport :key="String(docked)" to="#shell-page-tools" :disabled="!docked" defer>
       <div
         class="flex items-center gap-1"
         :class="docked ? 'min-w-0 flex-1' : ''"

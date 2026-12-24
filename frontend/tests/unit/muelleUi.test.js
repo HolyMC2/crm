@@ -26,6 +26,8 @@ import {
   StatusChip,
   t,
 } from '@/components/ui'
+import ToolDock from '@/components/ui/ToolDock.vue'
+import { primaryDock } from '@/components/ui/primaryDock'
 import {
   pageToolsDocked,
   searchDock,
@@ -904,6 +906,44 @@ describe('muelleUiKit', () => {
       expect(over().querySelector('[data-chip]')).toBeNull()
       over().querySelector('[data-testid="search-panel-everywhere"]').click()
       expect(searchedAll).toEqual(['ana'])
+    })
+
+    it('a page opened lying down finds the bar the turn brings: its search, its tools and its button', async () => {
+      targets.remove()
+      searchDock.value = false
+      const button = document.createElement('div')
+      button.id = 'shell-primary-action'
+      targets.querySelector('[data-bar]').append(button)
+      await mount({
+        render: () => [
+          h(SearchPanel, { placeholder: 'Buscar', open: false, query: '' }),
+          h(ToolDock, null, {
+            bar: () => h('button', { type: 'button', 'data-tool': '' }),
+          }),
+          h(Fab, { label: 'Nueva', 'data-new': '' }),
+        ],
+      })
+      const parts = ['[data-list-search]', '[data-tool]', '[data-new]']
+      const inBar = () =>
+        parts.filter((one) => targets.querySelector(`[data-bar] ${one}`))
+      expect(document.querySelectorAll(parts.join()).length).toBe(3)
+      expect(inBar()).toEqual([])
+      try {
+        // upright: the shell draws its bar and says so in the same breath
+        document.body.append(targets)
+        searchDock.value = true
+        primaryDock.value = true
+        await flush()
+        expect(inBar()).toEqual(parts)
+        // and lying down again, each goes back to its place on the page
+        searchDock.value = false
+        primaryDock.value = false
+        await flush()
+        expect(inBar()).toEqual([])
+        expect(document.querySelectorAll(parts.join()).length).toBe(3)
+      } finally {
+        primaryDock.value = false
+      }
     })
 
     it('SearchPanel :dock="false" (a search in a sheet) stays where it is', async () => {

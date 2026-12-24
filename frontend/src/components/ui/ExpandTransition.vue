@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.7.1 (87ab7837c0c0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- Content that opens in place (search panels, filter rows, a row's detail):
      it uncovers from its edge and what is under it slides instead of jumping,
      with no layout on the way (glide.js). Shut again before it is open, it goes

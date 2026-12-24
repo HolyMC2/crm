@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-23 — Turning the device never takes a page's search or button away (lane kit-al-girar, with muelle and taller; not deployed)
+
+- **Why:** on a tablet (F-176), a page opened lying down lost its search or its main button when the device turned upright, until a reload: Pólizas, Valor del inventario, Cartera, Cajas, Compras en línea, Descuentos, Avisos. The kit's button is 24 to 40 px high, small for a finger. Por decidir, lying down, left its buttons below the edge, and a finger on the card did not scroll the page.
+- **Kit 0.7.1:** `Fab`, `SearchPanel` and `ToolDock` key what they dock, so it finds the bar the turn brings. On a touch screen `Button` answers in 44 px around itself; its paint does not change. Under 560 px of height the full `DecideCard` keeps its buttons on the screen's edge.
+- **Por decidir:** lying down, a finger on the card scrolls the page and only a sideways swipe decides; «Después» and the pencil stay as buttons.
+- **Two bars that scroll sideways** (a deal's stages, the old lists' filters on a phone) have room for that area, so they gain no scroll of their own.
+- **Tests:** `muelleUi.test.js` (the turn), `decidir.test.js` (the deck lying down). Settings: none. Migration: none. Rollback: revert the three repos together.
+
 ## 2026-12-23 — A new shop creates its first store in Tiendas, in two taps from Resultados (lane primera-tienda-en-la-app, with doco and mercado; not deployed)
 
 - **Why:** `/crm/tiendas` only copied a store that existed, so a new business was sent to a Desk form.

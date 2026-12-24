@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.7.1 (87ab7837c0c0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- One decision, big and visual (the deck) or compact (a chat card): what
        it is, its picture, the money, what the filled button does, and the
@@ -703,6 +703,23 @@ defineExpose({ root })
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 0.25rem;
+}
+/* A screen lying down is shorter than the card: its buttons stay on the screen's
+   edge and the text goes by under them. `clip`, since `hidden` would make the
+   card their scroller. The deck locks its gesture to 'x' there, so a finger on
+   the card scrolls the page. */
+@media (max-height: 560px) {
+  .ui-decide[data-size='full'] {
+    overflow: clip;
+  }
+  .ui-decide-foot[data-size='full'] {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 0 -1rem -1rem;
+    padding: 0.5rem 1rem;
+    background: inherit;
+  }
 }
 
 .ui-decide-filled,

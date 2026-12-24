@@ -287,6 +287,7 @@
             :age="ageOf(top)"
             :money="money"
             :swipe="topBusy ? null : swipe"
+            :lock="lying ? 'x' : ''"
             :ways="ways"
             :passable="passable(top)"
             :busy="topBusy"
@@ -492,8 +493,13 @@ watch(
 )
 
 const wide = ref(false)
+// a screen lying down is shorter than a card (DecideCard's own 560 px): a finger
+// on it scrolls the page, and only a sideways swipe decides
+const lying = ref(false)
 function measure() {
-  wide.value = typeof window !== 'undefined' && window.innerWidth >= 1024
+  if (typeof window === 'undefined') return
+  wide.value = window.innerWidth >= 1024
+  lying.value = window.innerHeight <= 560
 }
 
 const data = ref({ rows: [], kinds: [] })
@@ -593,6 +599,7 @@ const swipe = useSwipeDeck({
     states[top.value?.id]?.state === 'cambio'
       ? {}
       : allowedOf(top.value, { busy: topBusy.value }),
+  lock: () => (lying.value ? 'x' : ''),
   onCommit: (dir) =>
     act({ right: 'yes', left: 'no', up: 'edit', down: 'later' }[dir]),
 })

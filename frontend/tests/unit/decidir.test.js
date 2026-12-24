@@ -512,6 +512,18 @@ describe('the deck (/crm/decidir)', () => {
     expect(el.querySelector('[data-decidir-ultimo]').textContent).toContain(
       'Nombre cambiado',
     )
+    // lying down the card is taller than the screen: a finger on it scrolls the page
+    const sideways = () =>
+      el
+        .querySelector('[data-decidir-mazo] article.relative')
+        .classList.contains('ui-decide-lockx')
+    expect(sideways()).toBe(false)
+    const upright = window.innerHeight
+    window.innerHeight = 460
+    window.dispatchEvent(new Event('resize'))
+    await settle()
+    expect(sideways()).toBe(true)
+    window.innerHeight = upright
     app.unmount()
   })
 })

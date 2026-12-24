@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.7.1 (87ab7837c0c0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- A list page's search and the buttons beside it, at the thumb on a phone
      (Marco 2026-11-08). While the phone command bar is mounted (primaryDock)
      `#bar` teleports into its #shell-page-tools slot and `#panel`, the page's
@@ -10,10 +10,11 @@
      .dock-icon and .dock-badge (shell.css) while the `docked` slot prop is
      on; `toggle` opens the panel from an icon, `close` folds it. -->
 <template>
-  <Teleport to="#shell-page-tools" :disabled="!docked" defer>
+  <!-- keyed: a Teleport that starts disabled looks for its target once (Fab.vue) -->
+  <Teleport :key="`bar-${docked}`" to="#shell-page-tools" :disabled="!docked" defer>
     <slot name="bar" :docked="docked" :open="open" :toggle="toggle" />
   </Teleport>
-  <Teleport to="#shell-page-panel" :disabled="!docked" defer>
+  <Teleport :key="`panel-${docked}`" to="#shell-page-panel" :disabled="!docked" defer>
     <template v-if="docked">
       <Transition name="tool-scrim">
         <div

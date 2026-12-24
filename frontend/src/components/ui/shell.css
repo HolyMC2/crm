@@ -1,4 +1,4 @@
-/* Vendored from muelle/workspace/packages/ui@0.7.0 (f9a1dbebf416). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. */
+/* Vendored from muelle/workspace/packages/ui@0.7.1 (87ab7837c0c0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. */
 /* The Muelle shell's look, type, motion and feel, shared by every app built on
    @muelle/ui. Import it after the @muelle/tokens CSS (0.2.0 or later: it reads
    the Material roles). It needs the frappe-ui Tailwind preset for the colour
@@ -245,6 +245,19 @@ a,
     rotate(var(--tw-rotate, 0)) skewX(var(--tw-skew-x, 0))
     skewY(var(--tw-skew-y, 0)) scaleX(var(--tw-scale-x, 1))
     scaleY(var(--tw-scale-y, 1));
+}
+/* A finger needs 44 px whatever the paint: on a touch screen the kit's button
+   (24 to 40 px) answers around itself, as the chips do. :where(), so a button
+   placed with `absolute` or `fixed` keeps its place. */
+@media (pointer: coarse) {
+  :where([data-kit-button]) {
+    position: relative;
+  }
+  [data-kit-button]::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc(50% - 1.375rem));
+  }
 }
 /* Material's state layer: the control's own ink at 8 % under a pointer and
    10 % while pressed or focused from the keyboard, painted over its fill as a
