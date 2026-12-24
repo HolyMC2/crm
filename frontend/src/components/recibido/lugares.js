@@ -183,11 +183,12 @@ export async function toOrder(share, file, order) {
   sent.delete(key)
 }
 
-export async function toContact(file, contact) {
+export async function toContact(share, file, contact) {
   return fileToRecord({
     doctype: contact.doctype,
     name: contact.name,
     blob: await light(file),
+    requestId: `${share.id}:${file.name}:${file.size}`,
   })
 }
 

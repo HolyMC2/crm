@@ -726,7 +726,7 @@ const ACTIONS = {
     const contact = target.value
     const share = current.value
     const files = chosen.value
-    await each(files, (file) => toContact(file, contact))
+    await each(files, (file) => toContact(share, file, contact))
     if (share.text) await noteOnContact(share, share.text, contact)
     await leave(
       { files, text: true },

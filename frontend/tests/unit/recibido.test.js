@@ -451,6 +451,28 @@ describe('the page «Recibido»', () => {
     expect(at('[data-recibido-listo]').textContent).toContain('Karla')
   })
 
+  it('sends a contact the same photo under the same id when it tries again', async () => {
+    await open({ files: [photo('a.jpg'), photo('b.jpg')] })
+    await until(() => chips().length)
+    await tap(
+      all('[data-recibido-lugares] button').find(
+        (b) => b.textContent.trim() === 'Contact',
+      ),
+    )
+    await until(() => at('[data-recibido-registro="Contact-1"]'))
+    await tap(at('[data-recibido-registro="Contact-1"]'))
+    // It got there and its answer did not come back.
+    mocks.file.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({})
+    await tap(at('[data-recibido-guardar]'))
+    await until(() => at('[data-recibido-problema]'))
+    await tap(at('[data-recibido-guardar]'))
+    await until(() => at('[data-recibido-listo]'))
+    const ids = mocks.file.mock.calls.map(([args]) => args.requestId)
+    expect(ids).toHaveLength(3)
+    expect(ids[1]).toBe(ids[0])
+    expect(ids[2]).not.toBe(ids[0])
+  })
+
   it('proposes a place when the reader does not answer in time', async () => {
     mocks.classify.mockReturnValue(new Promise(() => {}))
     vi.useFakeTimers({ shouldAdvanceTime: true })

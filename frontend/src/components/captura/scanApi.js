@@ -28,7 +28,7 @@ export function captureScan(args) {
   return capturaApi('capture_scan', args)
 }
 
-/** File a staged scan (`file`) or a new one (`blob`) on a record. */
+/** File a staged scan (`file`) or a new one (`blob`) on a record; a `blob` sent again with its `requestId` is attached once. */
 export async function fileToRecord({
   doctype,
   name,
@@ -36,8 +36,10 @@ export async function fileToRecord({
   blob = null,
   kind = '',
   company = '',
+  requestId = '',
 }) {
   const args = { doctype, name, kind, company }
+  if (requestId) args.request_id = requestId
   if (file) args.file = file
   if (blob) {
     args.file_name = blob.name
