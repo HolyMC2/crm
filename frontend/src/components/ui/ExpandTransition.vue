@@ -24,12 +24,11 @@ function run(el, frames, duration, done) {
 }
 
 function enter(el, done) {
-  const h = el.scrollHeight
   run(
     el,
     [
-      { height: '0px', opacity: 0, transform: 'translateY(-4px)' },
-      { height: `${h}px`, opacity: 1, transform: 'none' },
+      { opacity: 0, transform: 'translateY(-4px)' },
+      { opacity: 1, transform: 'none' },
     ],
     220,
     done,
