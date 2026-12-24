@@ -632,6 +632,105 @@ describe('agendaPage', () => {
       }
     })
 
+    it('«Today» points at today when it is already on screen', async () => {
+      const moved = []
+      Element.prototype.animate = function () {
+        moved.push(this.className)
+        return { finished: Promise.resolve(), cancel() {} }
+      }
+      onTestFinished(() => delete Element.prototype.animate)
+      window.innerWidth = 390
+      window.dispatchEvent(new Event('resize'))
+      await mountAt('/agenda')
+      moved.length = 0
+      root.querySelector('.ag-todaybtn').click()
+      await flush()
+      expect(moved).toEqual([
+        root.querySelector('.is-today .ag-sch__num').className,
+      ])
+    })
+
+    describe('the phone schedule says which days are free', () => {
+      const free = () =>
+        [...root.querySelectorAll('[data-free]')].map((row) => [
+          row.dataset.free,
+          ...[...row.children].map((part) => part.textContent.trim()),
+        ])
+      const edge = (label) =>
+        [...root.querySelectorAll('.ag-sch__edge')].find(
+          (button) => button.textContent.trim() === label,
+        )
+      const openPhone = () => {
+        window.innerWidth = 390
+        window.dispatchEvent(new Event('resize'))
+        return mountAt('/agenda?view=list&date=2026-10-07')
+      }
+
+      it('«Show more days» and «Earlier days» move what the free days say', async () => {
+        await openPhone()
+        const [before] = free()
+        expect(free()).toHaveLength(1)
+        expect(before[0]).toBe('after')
+        expect(before[1]).toMatch(/8.*20/)
+        expect(before[2]).toBe('Nothing scheduled')
+
+        edge('Show more days').click()
+        await flush()
+        expect(free()[0][1]).toMatch(/8.*3/)
+        expect(free()[0][1]).not.toBe(before[1])
+
+        edge('Earlier days').click()
+        await flush()
+        expect(free().map(([name]) => name)).toEqual(['before', 'after'])
+        expect(free()[0][1]).toMatch(/30.*6/)
+      })
+
+      it('days still being read are not called free', async () => {
+        await openPhone()
+        const base = handler
+        let answer
+        handler = (method, args) =>
+          method.endsWith('.query')
+            ? new Promise((resolve) => {
+                answer = () => resolve(base(method, args))
+              })
+            : base(method, args)
+        edge('Show more days').click()
+        await flush()
+        expect(free()[0][1]).toMatch(/8.*3/)
+        expect(root.querySelector('[data-free]').textContent).not.toContain(
+          'Nothing scheduled',
+        )
+        answer()
+        await flush()
+        expect(free()[0][2]).toBe('Nothing scheduled')
+      })
+
+      it('pendientes that could not be read leave no day called free', async () => {
+        const base = handler
+        handler = (method, args) => {
+          if (method === 'doco.pendientes.api.bootstrap')
+            return { enabled: true }
+          if (method === 'doco.pendientes.api.queue')
+            return Promise.reject(new Error('down'))
+          return base(method, args)
+        }
+        await openPhone()
+        expect(root.textContent).toContain('Cita EV-1')
+        expect(free()).toEqual([])
+      })
+
+      it('a calendar that could not be read leaves no day called free', async () => {
+        const base = handler
+        handler = (method, args) => {
+          if (!method.endsWith('.query')) return base(method, args)
+          return Promise.reject(new Error('down'))
+        }
+        await openPhone()
+        expect(free()).toEqual([])
+      })
+    })
+
     const DETAIL = {
       ...event('EV-1', '2026-10-07T16:00:00Z', '2026-10-07T17:00:00Z'),
       source: 'Event',

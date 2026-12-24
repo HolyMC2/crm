@@ -385,6 +385,8 @@
                 :color-of="colorOf"
                 :week-starts-on="firstWeekday"
                 :full="listDays >= LIST_MAX_DAYS"
+                :waiting="loading"
+                :read="rangeRead"
                 :dim-past="prefs.dimPast"
                 @select="select"
                 @create="(date) => createOnDay(date)"
@@ -821,6 +823,7 @@ import { BottomSheet, Button, Dialog, toast } from 'frappe-ui'
 import AvisosBell from '@/components/avisos/AvisosBell.vue'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { primaryDock } from '@/components/ui/primaryDock'
+import { reducedMotion } from '@/components/ui/swipe'
 import AgendaEventPanel from '@/components/agenda/AgendaEventPanel.vue'
 import AgendaGuard from '@/components/agenda/AgendaGuard.vue'
 import AgendaList from '@/components/agenda/AgendaList.vue'
@@ -1307,7 +1310,23 @@ function goToday() {
   picker.value = false
   if (state.value.view === 'list')
     listDays.value = phone.value ? PHONE_LIST_DAYS : LIST_DAYS
+  if (state.value.date === todayDate.value) pointAtToday()
   setDate(todayDate.value)
+}
+// Already on today: the press answers on today's number, back in sight.
+function pointAtToday() {
+  if (state.value.view === 'list')
+    calendarRoot.value?.scrollTo?.({ top: 0, behavior: 'smooth' })
+  calendarRoot.value
+    ?.querySelector(
+      '.is-today :is(.ag-sch__num, .ag-tg__daynum, .ag-month__num)',
+    )
+    ?.animate?.(
+      reducedMotion()
+        ? { opacity: [1, 0.4, 1] }
+        : { transform: ['scale(1)', 'scale(1.2)', 'scale(1)'] },
+      { duration: 240, easing: 'ease-out' },
+    )
 }
 function pickMonth(month) {
   setDate(
@@ -1533,6 +1552,11 @@ function keepCopy(target) {
 // calendar: a read paints only the calendars no later one has taken over.
 let onScreen = ''
 const lastRead = new Map()
+// Every calendar shown was read for this range: only then is a day without rows a free day.
+const rangeRead = ref(false)
+const noteRead = (target) => {
+  rangeRead.value = keysShown().every((key) => cache.get(key, target))
+}
 const spanKey = (target) => `${target.start}|${target.end}`
 
 /** Another range takes the screen: what is kept of it paints at once, a calendar not kept yet leaves its rows until its read lands. */
@@ -1590,6 +1614,7 @@ async function load({ quiet = false, only = null, again = false } = {}) {
   const target = range.value
   const moved = onScreen !== spanKey(target)
   if (moved) showKept(target)
+  noteRead(target)
   const heard = listening()
   const keys = keysShown().filter((key) => {
     const entry = cache.get(key, target)
@@ -1632,6 +1657,7 @@ async function load({ quiet = false, only = null, again = false } = {}) {
   } finally {
     timers.forEach(clearTimeout)
     read.done = true
+    if (onScreen === read.span) noteRead(target)
     showWaiting()
   }
 }

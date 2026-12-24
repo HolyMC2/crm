@@ -178,7 +178,6 @@
       v-model:open="editOpen"
       :title="editTitle"
       :dismissible="!dirty"
-      @closed="closeEditor"
     >
       <div class="space-y-4 pb-2" data-autonomia-editor>
         <div
@@ -634,9 +633,6 @@ function newSendRule() {
     enviar_sin_revisar: 1,
   })
 }
-function closeEditor() {
-  form.value = null
-}
 
 function payload() {
   return payloadOf(form.value, secondKey.value)
@@ -805,11 +801,12 @@ async function readAreas() {
   }
 }
 
-// A link from the round, the bot or a receipt opens what it names.
+// A link from the round, the bot or a receipt opens what it names, on a clean
+// address: a navigation closes the sheets that are open, so it goes first.
 async function openEntry() {
   const entry = entryOf(route.query)
   if (!entry || !page.value) return
-  router.replace({ query: {} })
+  await router.replace({ query: {} })
   try {
     if (entry.kind === 'hecho') tab.value = 'hecho'
     else if (entry.kind === 'area') {

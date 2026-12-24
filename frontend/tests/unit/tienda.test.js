@@ -122,9 +122,15 @@ vi.mock('frappe-ui', async (importOriginal) =>
           call: async (url, args) => {
             const name = url.split('.').pop()
             state3.calls.push([name, args])
+            // doco answers this one to a GET; `call` always posts.
+            if (name === 'roles') throw new Error('PermissionError')
             const reply = state3.replies[name]
             if (reply instanceof Error) throw reply
             return typeof reply === 'function' ? reply(args) : reply
+          },
+          frappeRequest: async ({ url, method }) => {
+            if (method !== 'GET') throw new Error('PermissionError')
+            return state3.replies[url.split('.').pop()]
           },
           toast: {
             success: (m) => state3.toasts.push(['ok', m]),

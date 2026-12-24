@@ -54034,6 +54034,14 @@ msgctxt "Conteos"
 msgid "Give access in Equipo"
 msgstr "Da acceso en Equipo"
 
+msgctxt "Conteos"
+msgid "Nothing in stock to count yet"
+msgstr "Todavía no hay existencias que contar"
+
+msgctxt "Conteos"
+msgid "Record the first entry"
+msgstr "Registra la primera entrada"
+
 #: frontend/src/components/productos/PhotoGallery.vue
 msgctxt "Productos"
 msgid "{0} in the store"

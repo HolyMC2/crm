@@ -1,4 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import {
   accessLost,
   callError,
@@ -149,7 +157,21 @@ vi.mock('@/components/contactos/ContactosLayout.vue', async () => {
     },
   }
 })
-vi.mock('@/components/pendientes/RecordPendientes.vue', quiet)
+// «Encargados a otros» says which record it asks for.
+vi.mock('@/components/pendientes/RecordPendientes.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    default: {
+      props: ['referenceType', 'referenceName'],
+      methods: { reload() {} },
+      render() {
+        return h('i', {
+          'data-encargados': `${this.referenceType}:${this.referenceName}`,
+        })
+      },
+    },
+  }
+})
 vi.mock('@/components/assistant/AssistantSuggestion.vue', quiet)
 vi.mock('@/components/captura/CapturarDocumentoButton.vue', quiet)
 vi.mock('@/components/doco/contact/ContactTabPanel.vue', quiet)
@@ -1824,6 +1846,38 @@ describe('contactosPendientes', () => {
       expect(section().querySelector('h2').textContent).toBe('Pendientes')
       expect(section().textContent).toContain('No tienes pendientes aquí.')
       expect(root.textContent).not.toContain('seguimiento')
+    })
+
+    it('a second visit paints the kept record with its type, before the server answers', async () => {
+      registerRecordLoader('Contacto', {
+        id: (params) => `${params.source}/${params.name}`,
+      })
+      onTestFinished(() => registerRecordLoader('Contacto', null))
+      standardServer(accept)
+      const answered = state.call.getMockImplementation()
+      const read = deferred()
+      let visits = 0
+      state.call.mockImplementation(async (method, args) => {
+        if (method !== 'doco.contactos.api.get_record')
+          return answered(method, args)
+        if (++visits > 1) await read.promise
+        const answer = await answered(method, args)
+        // doco names the type in the refs, not on the record.
+        const { doctype, ...rest } = answer
+        return { ...rest, refs: [{ doctype, name: 'CONT-1', title: 'Ana' }] }
+      })
+      const asked = () =>
+        root.querySelector('[data-encargados]')?.dataset.encargados
+      await mount('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(asked()).toBe('Contact:CONT-1'))
+      await router.push('/contactos')
+      await settle()
+      contactosReads.clear() // a while later
+      await router.push('/contactos/contact/CONT-1')
+      await vi.waitFor(() => expect(asked()).toBeTruthy())
+      await vi.waitFor(() => expect(visits).toBe(2))
+      expect(asked()).toBe('Contact:CONT-1')
+      read.resolve()
     })
 
     it('«Hecho» moves the pendiente into Completados on the tap and says so where the finger is', async () => {

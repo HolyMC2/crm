@@ -1496,6 +1496,11 @@ function openSection(key) {
 function openFieldSettings() {
   router.push({ name: 'Contactos', query: { customize: 'fields' } })
 }
+// The answer says its type in its refs alone, and the page's other reads need it.
+function selectOwn(answer) {
+  const own = answer.refs?.find((r) => r.name === answer.name)
+  selectedKey.value = `${answer.doctype || own?.doctype}:${answer.name}`
+}
 let generation = 0,
   taskGeneration = 0
 async function reload({ freshBoot = false } = {}) {
@@ -1513,6 +1518,7 @@ async function reload({ freshBoot = false } = {}) {
         paint: (saved) => {
           if (own !== generation || record.value) return
           record.value = saved
+          selectOwn(saved)
           copy.value = true
         },
       }),
@@ -1521,7 +1527,7 @@ async function reload({ freshBoot = false } = {}) {
     if (own !== generation) return
     copy.value = false
     record.value = result
-    selectedKey.value = `${result.doctype || result.refs?.find((r) => r.name === result.name)?.doctype}:${result.name}`
+    selectOwn(result)
     if (
       selectedCustomer.value &&
       !customers.value.some((c) => c.name === selectedCustomer.value)

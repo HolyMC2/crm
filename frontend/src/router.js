@@ -1523,6 +1523,7 @@ const routes = [
       title: 'Lo que Muelle hace solo',
       ownPhoneHeader: true,
       listParent: 'AjustesNegocio',
+      stableKey: true,
     },
   },
   {

@@ -2,7 +2,7 @@
 // Muelle may do, per tool, edited by the owner. The flags live in doco
 // (docoutils/assistant/herramientas); this file only calls them and shapes rows.
 import { errorText as sentenceOf } from '@/utils/errorText'
-import { call } from 'frappe-ui'
+import { call, frappeRequest } from 'frappe-ui'
 import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 const API = 'doco.docoutils.assistant.herramientas.api'
@@ -12,7 +12,8 @@ export const guardar = (herramienta, valores) =>
   call(`${API}.guardar`, { herramienta, valores: JSON.stringify(valores) })
 export const restablecer = (herramienta) =>
   call(`${API}.guardar`, { herramienta, restablecer: 1 })
-export const roles = () => call(`${API}.roles`)
+// A read the server answers to a GET alone; `call` always posts.
+export const roles = () => frappeRequest({ url: `${API}.roles`, method: 'GET' })
 
 export const GROUP_ORDER = [
   'Registros',

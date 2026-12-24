@@ -12,6 +12,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Why:** a record opened with the tablet lying down and then turned upright: a tap on «Comenta a tu equipo…» brought the keyboard up over it, and one wrote without seeing it. The browser scrolls to the field, but not on a page that turned.
 - **Change:** when the keyboard stays over the field being written, the page brings the field back. For every screen of the shell (`composables/keyboard.js`).
 - **Tests:** `keyboardField.test.js`, and seen on a Galaxy Tab A9. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — Presses that answered nothing, and four errors a press brought out (lane toques-que-contestan, with taller; not deployed)
+
+- **Agenda (F-168):** on a phone «Días anteriores» and «Ver más días» changed nothing when those days were free. Each end of the list says which days it looked at: «25 dic – 6 ene, Nada programado». Days still being read, or that a calendar could not give, are not called free. «Hoy», pressed on today, goes to the top and points at the day.
+- **Lo que Muelle hace solo (F-169):** a link to an area or a rule (from Herramientas, the round or a receipt) opened the page without its sheet, with an error behind. It opens it, and closing a sheet leaves no error.
+- **Contactos (F-169):** a customer opened for the second time asked for its pendientes without saying its type, and was refused (417).
+- **Conteos del día (F-169):** a shop with nothing in stock was told to choose a store that the page did not offer, and «Encender» could not work. It says there is nothing to count yet and leads to the first entry.
+- **Herramientas del asistente:** «Agregar rol…» had no roles for anybody: doco answers that read to a GET, and the page posted it.
+- **Tests:** `agendaPage`, `autonomiaEnlace`, `contactos`, `conteos`, `tienda`. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-24 — Deudas with many companies can be read (lane deudas-varios-libros; not deployed)
 

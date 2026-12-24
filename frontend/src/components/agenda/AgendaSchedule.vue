@@ -16,6 +16,23 @@
       <p v-else-if="block.type === 'week'" class="ag-sch__week">
         {{ block.label }}
       </p>
+      <!-- The days left out at an end, so «Earlier days» and «Show more days»
+           say what they found. -->
+      <div
+        v-else-if="block.type === 'free'"
+        class="ag-sch__free"
+        role="status"
+        :data-free="block.edge"
+      >
+        <span>{{ block.label }}</span>
+        <span v-if="read">{{ __('Nothing scheduled') }}</span>
+        <span
+          v-else
+          class="lucide-loader-circle h-4 w-4 animate-spin"
+          role="img"
+          :aria-label="__('Loading')"
+        />
+      </div>
       <section
         v-else
         class="ag-sch__day"
@@ -151,6 +168,9 @@ const props = defineProps({
   // No more days fit in one load: the end offers the next range instead.
   full: { type: Boolean, default: false },
   dimPast: { type: Boolean, default: true },
+  // Every calendar was read for these days; until then none is called free.
+  read: { type: Boolean, default: false },
+  waiting: { type: Boolean, default: false },
 })
 const emit = defineEmits([
   'select',
@@ -192,8 +212,8 @@ function weekStart(date) {
   const day = civil(date).getUTCDay()
   return shift(date, -((day - props.weekStartsOn + 7) % 7))
 }
-function weekLabel(first) {
-  const last = shift(first, 6)
+const weekLabel = (first) => spanLabel(first, shift(first, 6))
+function spanLabel(first, last) {
   // «12–18 oct», «28 sept – 4 oct»: the locale's own range format.
   if (shortFmt.value.formatRange)
     return clean(shortFmt.value.formatRange(civil(first), civil(last)))
@@ -228,12 +248,26 @@ const blocks = computed(() => {
       if (date > dates[dates.length - 1]) break
     }
   }
-  const rows = []
+  const shown = dates.filter(
+    (date) => byDate.get(date).length || date === props.today,
+  )
+  const free = (edge, first, last) =>
+    !(props.read || props.waiting) || !first || !last || first > last
+      ? []
+      : [
+          {
+            type: 'free',
+            key: `free-${edge}`,
+            edge,
+            label: spanLabel(first, last),
+          },
+        ]
+  if (!shown.length) return free('all', dates[0], dates.at(-1))
+  const rows = free('before', dates[0], shift(shown[0], -1))
   let month = ''
   let week = ''
-  for (const date of dates) {
+  for (const date of shown) {
     const events = byDate.get(date)
-    if (!events.length && date !== props.today) continue
     if (date.slice(0, 7) !== month) {
       month = date.slice(0, 7)
       // The current month needs no heading: the bar already names it.
@@ -276,7 +310,7 @@ const blocks = computed(() => {
     }
     rows.push({ type: 'day', key: `d-${date}`, date, rows: items })
   }
-  return rows
+  return [...rows, ...free('after', shift(shown.at(-1), 1), dates.at(-1))]
 })
 
 const isPast = (event) =>
@@ -350,6 +384,15 @@ onBeforeUnmount(() => observer?.disconnect())
 .ag-sch__week {
   padding: 10px 16px 4px 72px;
   font-size: 13px;
+  color: var(--ink-gray-6);
+}
+.ag-sch__free {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 16px 0 72px;
+  font-size: 14px;
   color: var(--ink-gray-6);
 }
 .ag-sch__day {

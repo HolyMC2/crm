@@ -98,10 +98,24 @@
               aria-hidden="true"
             />
           </a>
+          <!-- Nothing in stock anywhere: nobody can be put to count, and
+               the way on is the first entry. -->
+          <div
+            v-if="nothingToCount"
+            class="overflow-hidden rounded-7 bg-surface-gray-1"
+            data-conteos-vacio
+          >
+            <ListRow
+              icon="lucide-package-open"
+              :title="__('Nothing in stock to count yet', null, CTX)"
+              :subtitle="__('Record the first entry', null, CTX)"
+              to="/inventario/entradas"
+            />
+          </div>
           <!-- Who counts, then everyone else folded behind one row: adding
                someone is the rare tap, the day is what the owner reads. -->
           <div
-            v-if="home.people.length"
+            v-else-if="home.people.length"
             class="flex flex-col gap-0.5 overflow-hidden rounded-7"
             data-conteos-personas
           >
@@ -207,7 +221,7 @@
               </p>
             </section>
             <div
-              v-else-if="isWide && home.can_edit"
+              v-else-if="isWide && home.can_edit && !nothingToCount"
               class="flex flex-col gap-2"
             >
               <Button
@@ -473,7 +487,7 @@
 
       <!-- Off, in one column: the one filled button, in the thumb's reach. -->
       <div
-        v-if="!isWide && !home.on && home.can_edit"
+        v-if="!isWide && !home.on && home.can_edit && !nothingToCount"
         data-conteos-pie
         class="sticky bottom-0 z-10 mt-auto bg-surface-base px-4 pb-3 pt-2 sm:px-6"
       >
@@ -652,6 +666,10 @@ async function load() {
 }
 onMounted(load)
 
+// The page names the stores with something to count and the ones people have.
+const nothingToCount = computed(
+  () => home.value.people.length > 0 && !home.value.warehouses.length,
+)
 function personProps(person) {
   return {
     person,

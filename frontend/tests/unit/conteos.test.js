@@ -428,6 +428,30 @@ describe('Conteos del día, apagado', () => {
     expect(nobody.querySelector('a').getAttribute('href')).toBe('/crm/equipo')
   })
 
+  it('with nothing in stock nobody is offered to count: the page leads to the first entry', async () => {
+    const people = [
+      person('ana@x.mx', 'Ana Gil', {
+        counts: false,
+        warehouses: [],
+        everywhere: true,
+      }),
+    ]
+    await open(off({ people, warehouses: [] }), { phone: true })
+    expect(one('[data-persona-sumar]')).toBeNull()
+    expect(one('[data-conteos-encender]')).toBeNull()
+    const way = one('[data-conteos-vacio]')
+    expect(way.textContent).toContain('Todavía no hay existencias que contar')
+    expect(way.querySelector('a').getAttribute('href')).toBe(
+      '/crm/inventario/entradas',
+    )
+    app.unmount()
+    root.remove()
+    // On, the switch stays: the counts can still be turned off.
+    await open(on({ people, warehouses: [] }))
+    expect(one('[data-conteos-vacio]')).toBeTruthy()
+    expect(one('[data-conteos-switch]')).toBeTruthy()
+  })
+
   it('on a phone «Encender» is the one button, and on the switch leads the plan', async () => {
     await open(off(), { phone: true })
     expect(one('[data-appbar]')).toBeTruthy()
