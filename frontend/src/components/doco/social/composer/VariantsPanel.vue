@@ -15,10 +15,15 @@
       class="flex w-full items-center justify-between text-[0.6875rem] font-semibold text-ink-gray-7"
       @click="open = !open"
     >
-      <span>{{ __('✨ Variantes IA') }}</span>
-      <span class="text-[0.8125rem] text-ink-gray-5">{{
-        open ? '▾' : '▸'
-      }}</span>
+      <span class="inline-flex items-center gap-1.5">
+        <span class="lucide-sparkles size-3.5" aria-hidden="true" />
+        {{ __('Otras formas de decirlo') }}
+      </span>
+      <span
+        class="lucide-chevron-down size-4 transition-transform duration-200 motion-reduce:transition-none"
+        :class="open ? 'rotate-180' : ''"
+        aria-hidden="true"
+      />
     </button>
 
     <div v-if="open" class="mt-2">
@@ -82,7 +87,7 @@
           loading
             ? __('Generando…')
             : variants.length
-              ? __('↻ Regenerar')
+              ? __('Volver a escribir')
               : __('Generar 3 variantes')
         }}
       </button>

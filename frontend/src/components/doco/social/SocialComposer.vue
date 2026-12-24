@@ -6,21 +6,22 @@
   network, and what to do about it), MediaEditor (photo tiles + reorder + upload + alt
   text), VariantsPanel (manager AI caption variants) and SuggestTimeButton (best-time
   picker). The page opens it imperatively via the exposed openNew(day) / openEdit(post);
-  it emits `reload` when a mutation should refresh the calendar, and `decided` with the
-  post's fields when «Aprobar» or «Rechazar» paints it in place. Read-layer data (shops,
-  channels) comes in as props.
+  it emits `reload` when a mutation should refresh the calendar, `decided` with the
+  post's fields when «Aprobar» or «Rechazar» paints it in place, and `shown` as it opens
+  and closes. Read-layer data (shops, channels) comes in as props. With `pane` it opens in
+  the page's right pane (ComposerPane) instead of a dialog.
 -->
 <template>
   <!-- frappe-ui carries overlay/Esc/focus/scroll-lock; the markup inside is ours.
        Phone gets a BottomSheet (drag handle, swipe-down dismiss), desk a Dialog. -->
   <component
-    :is="isMobile ? BottomSheet : Dialog"
+    :is="isMobile ? BottomSheet : pane ? ComposerPane : Dialog"
     v-model:open="showComposer"
-    v-bind="isMobile ? {} : { bare: true, size: 'xl' }"
+    v-bind="fills ? {} : { bare: true, size: 'xl' }"
   >
     <div
       :class="
-        isMobile
+        fills
           ? 'flex h-full min-h-0 flex-col bg-surface-base'
           : 'overflow-hidden rounded-7 bg-surface-base'
       "
@@ -38,11 +39,13 @@
           >{{ STATUS_LABEL[form.status] || form.status }}</span
         >
         <button
-          class="ml-auto px-1 text-ink-gray-5 hover:text-ink-gray-8"
+          type="button"
+          class="press -my-2 ml-auto flex size-11 items-center justify-center rounded-full text-ink-gray-7"
           :aria-label="__('Cerrar')"
+          :title="__('Cerrar')"
           @click="showComposer = false"
         >
-          ✕
+          <span class="lucide-x size-5" aria-hidden="true" />
         </button>
       </div>
 
@@ -68,7 +71,7 @@
       <!-- sheet: body flexes inside the 70vh region so header/footer stay reachable -->
       <div
         class="overflow-y-auto p-4"
-        :class="isMobile ? 'min-h-0 flex-1' : 'max-h-[68vh]'"
+        :class="fills ? 'min-h-0 flex-1' : 'max-h-[68vh]'"
       >
         <!-- the one next step of a saved post (post diario: fotos → texto → aprobar / a mano) -->
         <p
@@ -181,17 +184,19 @@
             {{ c }}
           </button>
         </div>
-        <!-- IG publishing rides Meta's App Review; those channels Skip harmlessly until it clears -->
         <p
-          v-if="hasIg"
-          class="mb-3 flex items-start gap-1.5 rounded-5 bg-surface-amber-1 px-2 py-1.5 text-[0.65625rem] text-ink-amber-9 dark:bg-amber-300/10 dark:text-amber-200"
+          v-for="network in turnedOff"
+          :key="network"
+          role="status"
+          class="mb-3 rounded-6 bg-surface-amber-1 px-3 py-2 text-[0.8125rem] text-ink-amber-9 dark:bg-amber-300/10 dark:text-amber-200"
+          data-testid="network-off"
         >
-          <span class="flex-none">ℹ️</span>
-          <span>{{
+          {{
             __(
-              'Instagram se activa tras la aprobación de Meta; por ahora esos canales se omiten sin afectar la publicación.',
+              '{0} está apagado en los ajustes de Redes: esta publicación no saldrá ahí.',
+              [network],
             )
-          }}</span>
+          }}
         </p>
 
         <TallerPhotosPanel
@@ -329,7 +334,7 @@
               :disabled="busy || !aiFeedback.trim()"
               @click="regeneratePost"
             >
-              {{ busy ? __('…') : __('↻ Regenerar') }}
+              {{ busy ? __('…') : __('Volver a escribir') }}
             </button>
           </div>
           <p class="mt-1 text-[0.65625rem] text-ink-gray-4">
@@ -437,9 +442,9 @@
         v-if="showEvergreen"
         class="flex flex-wrap items-center gap-2 border-t border-outline-gray-1 px-4 py-2.5"
       >
-        <span class="text-[0.6875rem] font-semibold text-ink-gray-6"
-          >♻ {{ __('Evergreen') }}</span
-        >
+        <span class="text-[0.6875rem] font-semibold text-ink-gray-6">{{
+          __('Biblioteca')
+        }}</span>
         <button
           type="button"
           class="rounded-5 border px-2.5 py-1 text-[0.71875rem] font-medium disabled:opacity-50"
@@ -465,7 +470,7 @@
           :disabled="busy"
           @click="reuseNow"
         >
-          {{ busy ? __('…') : '↺ ' + __('Reutilizar como borrador') }}
+          {{ busy ? __('…') : __('Reutilizar como borrador') }}
         </button>
         <span class="basis-full text-[0.65625rem] text-ink-gray-4">{{
           __(
@@ -585,8 +590,8 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { BottomSheet, Dialog, call as frappeCall, toast } from 'frappe-ui'
-import { inputDialog } from '@/utils/dialogs'
 import { isMobile } from '@/composables/breakpoint'
+import ComposerPane from '@/components/doco/social/ComposerPane.vue'
 import PostPreview from '@/components/doco/social/composer/preview/PostPreview.vue'
 import VariantsPanel from '@/components/doco/social/composer/VariantsPanel.vue'
 import SuggestTimeButton from '@/components/doco/social/composer/SuggestTimeButton.vue'
@@ -602,25 +607,31 @@ import { hasReel, nextStep } from '@/composables/socialDaily'
 import { pictureHold } from '@/composables/socialFrame'
 import { FEED_OF, dropUnsaved, videoHold } from '@/composables/socialVideo'
 import {
+  CHANNEL_FAMILIES,
   chip,
   toDtLocal,
   blankForm,
   mapComposerMedia,
   buildPayload,
+  slotOn,
   STATUS_LABEL,
 } from '@/composables/socialCalendar'
 import { keepWriting } from '@/composables/postWriting'
-import { useTapWrites } from '@/composables/useTapWrites'
-import { errorText } from '@/utils/errorText'
-import { afterUndo, answerLost, callKept, tapToast } from '@/utils/undoWindow'
+import { useDecidePost } from '@/composables/socialDecide'
 
 const props = defineProps({
   shop: { type: String, default: '' },
   shopOptions: { type: Array, default: () => [] },
   isManager: { type: Boolean, default: false },
   channels: { type: Array, default: () => [] },
+  /** Networks the site has turned off: ['IG']. */
+  off: { type: Array, default: () => [] },
+  /** There is room beside the calendar: the post opens there. */
+  pane: { type: Boolean, default: false },
 })
-const emit = defineEmits(['reload', 'decided'])
+const emit = defineEmits(['reload', 'decided', 'shown'])
+// The sheet and the pane give the post their whole height; the dialog takes what it needs.
+const fills = computed(() => isMobile.value || props.pane)
 
 const shopLabel = (name) =>
   props.shopOptions.find((s) => s.name === name)?.shop_name || name
@@ -706,8 +717,10 @@ const mainCaption = computed(() => {
 })
 // The panel saw a network go out or fail: the form takes the post's new state.
 function paintPublish({ status, channelStates, captions }) {
-  Object.assign(form.value, { status, channelStates })
-  Object.assign(form.value.captions, captions)
+  fromServer(() => {
+    Object.assign(form.value, { status, channelStates })
+    Object.assign(form.value.captions, captions)
+  })
   emit('reload')
 }
 async function refreshPost() {
@@ -744,16 +757,22 @@ const showEvergreen = computed(
   () =>
     !!form.value.name && props.isManager && form.value.status !== 'Cancelado',
 )
-// any IG channel selected → show the App-Review notice + IG media-type hints
-const hasIg = computed(() =>
-  (form.value.channels || []).some((c) => c.startsWith('IG')),
+// The chosen networks the site does not publish to: the post would skip them in silence.
+const turnedOff = computed(() =>
+  CHANNEL_FAMILIES.filter(
+    ({ key }) =>
+      props.off.includes(key) &&
+      (form.value.channels || []).some((c) => c.startsWith(key)),
+  ).map(({ label }) => label),
 )
 
 // pick_variant already wrote the chosen caption onto every non-published channel row
 // server-side; mirror it into the local per-channel captions so the preview matches.
 function applyVariant({ caption, channels }) {
   const chs = channels && channels.length ? channels : form.value.channels
-  for (const ch of chs) form.value.captions[ch] = caption
+  fromServer(() => {
+    for (const ch of chs) form.value.captions[ch] = caption
+  })
   const n = chs.length
   if (n) {
     form.value.status = 'Pending Approval'
@@ -783,86 +802,18 @@ const primaryPermalink = computed(
     '',
 )
 
-// «Aprobar» arms the publish and «Rechazar» has no way back on the server: the
-// composer closes at the tap, the calendar paints the post as asked, and the
-// write waits out the undo window behind the toast's «Deshacer». Its answer is
-// the post as the calendar shows it (nothing is read again); a refusal paints it
-// back and reopens the composer on what it showed, with the reason.
-const writes = useTapWrites()
+// The composer closes at the tap and the calendar paints the post as asked (socialDecide).
 const refusal = ref('')
-function approvePost() {
-  decidePost('approve')
-}
-
-function rejectPost() {
-  inputDialog({
-    title: __('Rechazar publicación'),
-    message: __('Motivo del rechazo (opcional):'),
-    type: 'textarea',
-    placeholder: __('Motivo…'),
-    confirmLabel: __('Rechazar'),
-    theme: 'red',
-    onConfirm: (reason) => decidePost('reject', reason),
-  })
-}
-
-function decidePost(kind, reason = '') {
-  const name = form.value.name
-  if (!name || writes.pending.has(name)) return
-  const kept = form.value
-  const before = { name, status: kept.status }
-  const approve = kind === 'approve'
-  refusal.value = ''
-  showComposer.value = false
-  emit('decided', { name, status: approve ? 'Scheduled' : 'Cancelado' })
-  const asked = approve ? __('Aprobando…') : __('Rechazado')
-  let cancel = () => false
-  const said = tapToast(asked, {
-    asked: approve,
-    undo: () => {
-      if (!cancel()) return false
-      emit('decided', before)
-      return true
-    },
-  })
-  cancel = afterUndo(({ keepalive } = {}) => {
-    // the window is over: the toast keeps what was asked, without «Deshacer»
-    if (approve) said.asked(asked)
-    else said.done(asked)
-    writes.pending.add(name)
-    writes.run(
-      async () => {
-        try {
-          const post = await callKept(
-            `doco_marketing.api.social.${kind}`,
-            approve ? { name } : { name, reason },
-            { keepalive },
-          )
-          if (post?.name) emit('decided', post)
-          if (approve) said.done(__('Aprobado y programado'))
-        } catch (error) {
-          emit('decided', before)
-          refused(
-            name,
-            kept,
-            answerLost(error)
-              ? __('No connection')
-              : errorText(
-                  error,
-                  approve
-                    ? __('No se pudo aprobar')
-                    : __('No se pudo rechazar'),
-                ),
-            said,
-          )
-        } finally {
-          writes.pending.delete(name)
-        }
-      },
-      { settle: false },
-    )
-  })
-}
+const { approve, reject } = useDecidePost({
+  paint: (post) => emit('decided', post),
+  asked: () => {
+    refusal.value = ''
+    showComposer.value = false
+  },
+  refused: (kept, why, said) => refused(kept.name, kept, why, said),
+})
+const approvePost = () => approve(form.value)
+const rejectPost = () => reject(form.value)
 
 // The composer comes back on the post as it showed it, with why; open on
 // another post now, it stays there and the toast says it.
@@ -877,14 +828,22 @@ function refused(name, kept, why, said) {
   said.close()
 }
 
+// Another post takes the place of the one on screen: what it had uploaded goes with it.
+function leaveFor(name) {
+  if (showComposer.value && form.value.name !== name)
+    dropUnsaved(form.value.media)
+}
+
 function openNew(day) {
+  leaveFor('')
   refusal.value = ''
   form.value = blankForm()
   form.value.first_comment = '' // not in blankForm (shared, B1-owned) — seed the key here
   // default the new post's branch to the toolbar selection, else the user's first shop
   form.value.shop = props.shop || props.shopOptions[0]?.name || ''
-  if (day) form.value.scheduled_time = `${day.key}T10:00`
+  if (day) form.value.scheduled_time = toDtLocal(slotOn(day.key))
   showComposer.value = true
+  asOpened = written()
 }
 
 async function openEdit(p) {
@@ -893,6 +852,7 @@ async function openEdit(p) {
   const doc = await frappeCall('doco_marketing.api.social.get_post', {
     name: p.name,
   })
+  leaveFor(doc.name)
   const caps = {}
   for (const c of doc.channels || []) caps[c.channel] = c.caption || ''
   form.value = {
@@ -931,6 +891,7 @@ async function openEdit(p) {
     })),
   }
   showComposer.value = true
+  asOpened = written()
 }
 
 function toggleChannel(c) {
@@ -951,8 +912,21 @@ function setChannels(next) {
 }
 
 watch(showComposer, (open) => {
-  if (!open) dropUnsaved(form.value.media)
+  if (open) asOpened = written()
+  else dropUnsaved(form.value.media)
+  emit('shown', open)
 })
+
+// In the pane another post is one tap away, and it would take this one's place.
+let asOpened = ''
+const written = () => JSON.stringify(buildPayload(form.value))
+const unsaved = () => showComposer.value && written() !== asOpened
+// What the server already wrote (a network that went out, a text of the AI) is not unsaved.
+function fromServer(change) {
+  const clean = !unsaved()
+  change()
+  if (clean) asOpened = written()
+}
 
 async function save(status) {
   if (
@@ -987,14 +961,16 @@ async function regeneratePost() {
       name: form.value.name,
       feedback: aiFeedback.value.trim(),
     })
-    for (const c of Object.keys(form.value.captions))
-      form.value.captions[c] = r.caption
     // regenerate may swap items server-side and re-attach their photos — refetch
     // media so a later save doesn't clobber the server's rows with a stale list.
     const doc = await frappeCall('doco_marketing.api.social.get_post', {
       name: form.value.name,
     })
-    form.value.media = mapComposerMedia(doc)
+    fromServer(() => {
+      for (const c of Object.keys(form.value.captions))
+        form.value.captions[c] = r.caption
+      form.value.media = mapComposerMedia(doc)
+    })
     form.value.status = doc.status
     form.value.source = doc.source
     form.value.selected_products = doc.selected_products || []
@@ -1048,10 +1024,10 @@ async function toggleEvergreen() {
     form.value.evergreen = !!r.evergreen
     toast.success(
       r.evergreen
-        ? __('Añadida a la biblioteca evergreen')
+        ? __('Añadida a la biblioteca')
         : __('Quitada de la biblioteca'),
     )
-    emit('reload') // the calendar card's ♻ badge tracks the flag
+    emit('reload') // the calendar's post wears the flag
   } catch (e) {
     toast.error(e?.messages?.[0] || __('No se pudo cambiar'))
   } finally {
@@ -1100,5 +1076,5 @@ async function cancelPost() {
   }
 }
 
-defineExpose({ openNew, openEdit })
+defineExpose({ openNew, openEdit, unsaved })
 </script>

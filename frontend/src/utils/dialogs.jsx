@@ -65,8 +65,27 @@ export let Dialogs = {
   },
 }
 
+// frappe-ui calls an action with `{ close }`; every action here is written as
+// `(close) => …`. Handed the object, `close()` threw once the action had run, and
+// the dialog stayed open over it. The function carries itself as `close`, so an
+// action written either way closes.
+function takesClose({ onClick, ...action }) {
+  if (!onClick) return action
+  return {
+    ...action,
+    onClick: (context) => {
+      const shut = typeof context === 'function' ? context : context?.close
+      const close = () => shut?.()
+      close.close = close
+      return onClick(close)
+    },
+  }
+}
+
 export function createDialog(dialogOptions) {
   let dialog = reactive(dialogOptions)
+  if (Array.isArray(dialog.actions))
+    dialog.actions = dialog.actions.map(takesClose)
   dialog.key = 'dialog-' + dialogs.value.length
   dialog.show = false
   setTimeout(() => {

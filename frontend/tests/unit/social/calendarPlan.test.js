@@ -144,7 +144,7 @@ describe('CalendarGrid', () => {
     const rows = () =>
       host.querySelectorAll('[data-testid="undated"] [data-post]')
     expect(rows()).toHaveLength(3)
-    button('+6 more').click()
+    button('+6 más').click()
     await nextTick()
     expect(rows()).toHaveLength(9)
   })

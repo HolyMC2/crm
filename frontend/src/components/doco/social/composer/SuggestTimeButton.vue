@@ -10,10 +10,11 @@
     <button
       type="button"
       data-testid="suggest-time-open"
-      class="rounded-5 border border-outline-gray-2 px-2 py-0.5 text-[0.6875rem] font-semibold text-ink-gray-6 hover:text-ink-gray-8"
+      class="inline-flex items-center gap-1 rounded-5 border border-outline-gray-2 px-2 py-0.5 text-[0.6875rem] font-semibold text-ink-gray-7"
       @click="toggle"
     >
-      {{ __('🕒 Sugerir hora') }}
+      <span class="lucide-clock size-3.5" aria-hidden="true" />
+      {{ __('Sugerir hora') }}
     </button>
 
     <div

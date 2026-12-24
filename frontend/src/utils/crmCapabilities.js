@@ -100,8 +100,6 @@ export const GATED_ROUTES = Object.freeze({
   Campaign: HOME,
   Chatflows: HOME,
   Social: HOME,
-  'Social Evergreen': HOME,
-  'Social Mentions': HOME,
   Temporadas: HOME,
   Canales: HOME,
   'Score Rules': HOME,

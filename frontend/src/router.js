@@ -2286,28 +2286,27 @@ const routes = [
     meta: { navLabel: 'Messages to review', title: 'Messages to review' },
   },
   {
-    path: '/social',
+    // Redes is one page with five views: the address names the view and the page stays
+    // mounted between them (splitKey), so its data and an open post are kept. ?post= opens
+    // a post and is cleaned off. On a phone too: a post is reviewed from the shop floor.
+    path: '/social/:vista(calendario|comentarios|biblioteca|resultados)?',
     name: 'Social',
     component: () => import('@/pages/SocialCalendar.vue'),
-    // On a phone too: the day's taller post is reviewed and published from the shop floor.
-    // stableKey: ?post= opens a post and is cleaned off the URL without remounting the page.
-    meta: { navLabel: 'Social', title: 'Social', stableKey: true },
+    meta: {
+      navLabel: 'Social',
+      title: 'Social',
+      ownPhoneHeader: true,
+      splitKey: () => 'redes',
+    },
   },
+  // The library and the mentions had pages of their own.
   {
     path: '/social/evergreen',
-    name: 'Social Evergreen',
-    component: () => import('@/pages/SocialEvergreen.vue'),
-    meta: {
-      desktopOnly: true,
-      navLabel: 'Social',
-      title: 'Biblioteca evergreen',
-    },
+    redirect: { name: 'Social', params: { vista: 'biblioteca' } },
   },
   {
     path: '/social/mentions',
-    name: 'Social Mentions',
-    component: () => import('@/pages/SocialMentions.vue'),
-    meta: { desktopOnly: true, navLabel: 'Social', title: 'Menciones' },
+    redirect: { name: 'Social', params: { vista: 'comentarios' } },
   },
   // An old /onboarding link lands on Hoy.
   { path: '/onboarding', redirect: { name: 'Hoy' } },

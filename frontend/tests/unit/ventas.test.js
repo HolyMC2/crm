@@ -219,7 +219,11 @@ describe('ventasNav', async () => {
       ])
         expect(DESKTOP_ONLY.has(key), key).toBe(false)
       expect(routeBlock('/forms')).not.toMatch(/desktopOnly/)
-      expect(routeBlock('/social')).not.toMatch(/desktopOnly/)
+      expect(
+        routeBlock(
+          '/social/:vista(calendario|comentarios|biblioteca|resultados)?',
+        ),
+      ).not.toMatch(/desktopOnly/)
       expect(ventasSection('daily').some((item) => item.desktopOnly)).toBe(
         false,
       )
@@ -232,10 +236,11 @@ describe('ventasNav', async () => {
         '/automations',
         '/score-rules',
         '/webshop',
-        '/social/evergreen',
-        '/social/mentions',
       ])
         expect(routeBlock(path), path).toMatch(/desktopOnly: true/)
+      // The library and the mentions are views of Redes now: old links land on them.
+      expect(routeBlock('/social/evergreen')).toMatch(/vista: 'biblioteca'/)
+      expect(routeBlock('/social/mentions')).toMatch(/vista: 'comentarios'/)
     })
 
     it('the Consultas list, data import and the welcome page are retired', () => {

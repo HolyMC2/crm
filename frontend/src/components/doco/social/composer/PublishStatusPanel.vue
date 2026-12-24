@@ -5,12 +5,18 @@
   While a network is being sent the panel asks again every few seconds and emits `settled`
   with the post's new state; `replaced` when the post is now about another product, and
   `crop` when a network refused a picture for its shape and it has to be framed again.
-  Server: doco_marketing api/social_retry.py.
+  In a card of «Te toca» (`flat`) it draws no frame of its own, and starts from the `state`
+  the page already read. Server: doco_marketing api/social_retry.py.
 -->
 <template>
   <section
     v-if="post.held || rows.length"
-    class="max-h-[55vh] flex-none space-y-1.5 overflow-y-auto border-b border-outline-gray-1 px-4 py-2.5"
+    class="flex-none space-y-1.5"
+    :class="
+      flat
+        ? ''
+        : 'max-h-[55vh] overflow-y-auto border-b border-outline-gray-1 px-4 py-2.5'
+    "
     aria-live="polite"
     data-testid="publish-status"
   >
@@ -124,18 +130,21 @@
         rel="noopener"
         class="flex items-center gap-2 rounded-5 bg-surface-green-2 px-2.5 py-1.5 text-[0.75rem] font-semibold text-ink-green-8 hover:brightness-95"
       >
-        <span>{{ channelEmoji(c.channel) }}</span>
-        <span>{{ __('Publicado') }} · {{ channelName(c.channel) }}</span>
-        <span class="ml-auto underline">{{ chLabel(c.channel) }} ↗</span>
+        <NetworkIcon :channel="c.channel" />
+        <span>{{ __('{0}: publicada', [channelName(c.channel)]) }}</span>
+        <span class="ml-auto inline-flex items-center gap-1"
+          >{{ chLabel(c.channel) }}
+          <span class="lucide-external-link size-3.5" aria-hidden="true"
+        /></span>
       </a>
       <div
         v-else-if="c.state === 'scheduled'"
         class="flex items-center gap-2 rounded-5 bg-surface-blue-2 px-2.5 py-1.5 text-[0.75rem] font-semibold text-ink-blue-9"
       >
-        <span>{{ channelEmoji(c.channel) }}</span>
-        <span
-          >{{ __('Programado en Meta') }} · {{ channelName(c.channel) }}</span
-        >
+        <NetworkIcon :channel="c.channel" />
+        <span>{{
+          __('{0}: programada en Meta', [channelName(c.channel)])
+        }}</span>
         <span class="ml-auto text-[0.6875rem] font-normal text-ink-gray-6">{{
           __('el enlace aparece al publicarse')
         }}</span>
@@ -169,7 +178,10 @@
                 c.state === 'waiting' ? 'text-ink-gray-9' : 'text-ink-red-7'
               "
             >
-              {{ channelEmoji(c.channel) }}
+              <NetworkIcon
+                :channel="c.channel"
+                class="mr-0.5 inline-block align-[-0.125em]"
+              />
               {{
                 c.state === 'waiting'
                   ? __('{0}: espera su turno', [channelName(c.channel)])
@@ -257,11 +269,8 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { call, toast } from 'frappe-ui'
 import { useDebounceFn } from '@vueuse/core'
 import Button from '@/components/ui/Button.vue'
-import {
-  chLabel,
-  channelEmoji,
-  channelName,
-} from '@/composables/socialCalendar'
+import NetworkIcon from '@/components/doco/social/NetworkIcon.vue'
+import { chLabel, channelName } from '@/composables/socialCalendar'
 import { cropFor, refusedBy, sentCrops } from '@/composables/socialFrame'
 import { isVideo, piecesOf } from '@/composables/socialVideo'
 import { activeSettingsPage, showSettings } from '@/composables/settings'
@@ -271,6 +280,9 @@ import { formatNumber } from '@/utils/tenantFormat'
 const props = defineProps({
   /** The composer's form: name, status, held, media and channelStates (channel, status, permalink, native_scheduled). */
   post: { type: Object, required: true },
+  /** What api.social_retry.state answers, when the page has it already. */
+  state: { type: Object, default: null },
+  flat: { type: Boolean, default: false },
 })
 const emit = defineEmits(['settled', 'replaced', 'leave', 'crop'])
 
@@ -404,10 +416,17 @@ watch(
       picking.value = false
       for (const kept of [texts, corrected])
         for (const key of Object.keys(kept)) delete kept[key]
+      if (props.state) take(props.state)
     }
     if (name && on && !answer.value) read()
   },
   { immediate: true, flush: 'post' },
+)
+// The page read again: its answer is newer, unless a tap of this panel is on its way.
+watch(
+  () => props.state,
+  (state) =>
+    state && !Object.keys(busy).length && !sending.value && take(state),
 )
 onBeforeUnmount(() => {
   gone = true

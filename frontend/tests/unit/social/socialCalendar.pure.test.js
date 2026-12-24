@@ -13,22 +13,22 @@ vi.mock('frappe-ui', () => ({
 
 import {
   chip,
-  chanIcons,
   chLabel,
-  channelEmoji,
   channelFamily,
   CHANNEL_FAMILIES,
   toDtLocal,
   fromDtLocal,
   blankForm,
-  pillarChip,
-  statusDot,
-  channelBadges,
   moveBlock,
   moveWords,
   slotOn,
   stepDay,
   whenWords,
+  channelName,
+  networksOf,
+  postState,
+  postTitle,
+  seasonName,
 } from '@/composables/socialCalendar'
 
 describe('chip', () => {
@@ -42,68 +42,68 @@ describe('chip', () => {
   })
 })
 
-describe('chanIcons (dict + legacy string tolerance)', () => {
-  it('resolves FB/IG emoji from {channel,status} dicts', () => {
+describe('networksOf', () => {
+  it('gives each network one mark that says how every channel of it stands', () => {
     expect(
-      chanIcons([
+      networksOf([
         { channel: 'FB Feed', status: 'Published' },
-        { channel: 'IG Reel', status: 'Pending' },
+        { channel: 'IG Feed', status: 'Published' },
+        { channel: 'IG Story', status: 'Failed' },
       ]),
-    ).toBe('🟦🟪')
+    ).toEqual([
+      {
+        key: 'FB',
+        label: 'Facebook',
+        failed: false,
+        title: 'Facebook: publicada',
+      },
+      {
+        key: 'IG',
+        label: 'Instagram',
+        failed: true,
+        title: 'Instagram: publicada, Historia de Instagram: no salió',
+      },
+    ])
   })
-  it('still resolves from bare channel strings', () => {
-    expect(chanIcons(['FB Reel'])).toBe('🟦')
-    expect(chanIcons(['IG Feed'])).toBe('🟪')
-  })
-  it('is empty for no channels / unknown families', () => {
-    expect(chanIcons([])).toBe('')
-    expect(chanIcons(null)).toBe('')
-    expect(chanIcons([{ channel: 'X Post' }])).toBe('')
-  })
-  it('gives TikTok its own icon, after Facebook and Instagram', () => {
-    expect(chanIcons([{ channel: 'TikTok', status: 'Published' }])).toBe('🎵')
-    expect(chanIcons(['TikTok', 'IG Feed', 'FB Feed'])).toBe('🟦🟪🎵')
+  it('takes a bare name, and leaves out a network it does not know', () => {
+    expect(networksOf(['TikTok', { channel: 'X Post' }])).toEqual([
+      { key: 'TikTok', label: 'TikTok', failed: false, title: 'TikTok' },
+    ])
+    expect(networksOf(null)).toEqual([])
   })
 })
 
-describe('channelBadges', () => {
-  it('emits one badge per channel with emoji + status dot, preserving the dict', () => {
-    const out = channelBadges([
-      { channel: 'FB Feed', status: 'Published' },
-      { channel: 'IG Story', status: 'Failed' },
-    ])
-    expect(out).toEqual([
-      {
-        channel: 'FB Feed',
-        status: 'Published',
-        emoji: '🟦',
-        dot: statusDot('Published'),
-      },
-      {
-        channel: 'IG Story',
-        status: 'Failed',
-        emoji: '🟪',
-        dot: statusDot('Failed'),
-      },
-    ])
+describe('postState', () => {
+  it('says the state in words with its icon, and colours only what asks for somebody', () => {
+    expect(postState({ status: 'Scheduled' })).toMatchObject({
+      label: 'Programada',
+      icon: 'lucide-clock',
+      ink: 'text-ink-gray-7',
+    })
+    expect(postState({ status: 'Failed' }).ink).toContain('red')
+    expect(postState({ status: 'Pending Approval' }).ink).toContain('amber')
   })
-  it('tolerates a bare string (status empty, generic bullet for unknown family)', () => {
-    expect(channelBadges(['IG Reel'])).toEqual([
-      { channel: 'IG Reel', status: '', emoji: '🟪', dot: statusDot('') },
-    ])
-    expect(channelBadges([{ channel: 'X Post' }])[0].emoji).toBe('•')
+  it('a post held at its hour because its products ran out says so, until it is moved', () => {
+    const held = {
+      status: 'Scheduled',
+      scheduled_time: '2026-12-24 12:00:00',
+      stock_held_at: '2026-12-24 12:00:05',
+    }
+    expect(postState(held).label).toBe('Detenida: se agotó')
+    expect(
+      postState({ ...held, scheduled_time: '2026-12-26 12:00:00' }).label,
+    ).toBe('Programada')
   })
-  it("a TikTok post wears the TikTok icon, not Facebook's", () => {
-    expect(channelBadges([{ channel: 'TikTok', status: 'Published' }])).toEqual(
-      [
-        {
-          channel: 'TikTok',
-          status: 'Published',
-          emoji: '🎵',
-          dot: statusDot('Published'),
-        },
-      ],
-    )
+})
+
+describe('names on screen', () => {
+  it('never shows an id, nor the emoji a season leads with', () => {
+    expect(postTitle({ name: 'SP-00012' })).toBe('Sin título')
+    expect(postTitle({ name: 'SP-00012', title: 'Fundas' })).toBe('Fundas')
+    expect(seasonName('🎄 Navidad')).toBe('Navidad')
+    expect(seasonName('Día de Reyes')).toBe('Día de Reyes')
+    expect(channelName('IG Reel')).toBe('Reel de Instagram')
+    expect(channelName('FB Feed')).toBe('Facebook')
   })
 })
 
@@ -114,24 +114,6 @@ describe('channelFamily', () => {
     expect(channelFamily('TikTok').label).toBe('TikTok')
     expect(channelFamily('X Post')).toBe(null)
     expect(channelFamily(null)).toBe(null)
-    expect(channelEmoji('FB Feed')).toBe('🟦')
-    expect(channelEmoji('')).toBe('•')
-  })
-})
-
-describe('statusDot / pillarChip', () => {
-  it('status dots carry an explicit dark: pair and a gray fallback', () => {
-    expect(statusDot('Published')).toBe('bg-green-500 dark:bg-green-400')
-    expect(statusDot('Failed')).toBe('bg-red-500 dark:bg-red-400')
-    expect(statusDot('???')).toBe('bg-gray-300 dark:bg-gray-600')
-  })
-  it('pillarChip maps each post_kind, unclassified → neutral default', () => {
-    expect(pillarChip('Producto')).toBe('bg-surface-blue-2 text-ink-blue-9')
-    expect(pillarChip('Temporada')).toBe(
-      'bg-surface-amber-2 text-ink-amber-9 dark:bg-amber-300/20 dark:text-amber-200',
-    )
-    expect(pillarChip('')).toBe('bg-surface-gray-2 text-ink-gray-6')
-    expect(pillarChip('Weird')).toBe('bg-surface-gray-2 text-ink-gray-6')
   })
 })
 

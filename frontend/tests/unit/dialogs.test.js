@@ -95,6 +95,28 @@ describe('dialogs', () => {
       expect(onClick).toHaveBeenCalledTimes(1)
     })
 
+    it('the button of a confirm does the job and closes it', async () => {
+      const press = async (label) => {
+        ;[...dialogEl().querySelectorAll('button')]
+          .find((b) => b.textContent.trim() === label)
+          .click()
+        await settle()
+      }
+      const onConfirm = vi.fn()
+      const onCancel = vi.fn()
+      mod.confirmDialog({
+        title: '¿Quitar?',
+        confirmLabel: 'Quitar',
+        onConfirm,
+        onCancel,
+      })
+      await settle()
+      await press('Quitar')
+      expect(onConfirm).toHaveBeenCalledTimes(1)
+      expect(onCancel).not.toHaveBeenCalled()
+      expect(mod.isDialogOpen()).toBe(false)
+    })
+
     it('Escape closes a confirm dialog and runs its cancel path', async () => {
       const onConfirm = vi.fn()
       const onCancel = vi.fn()

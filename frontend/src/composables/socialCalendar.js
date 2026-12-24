@@ -1,9 +1,6 @@
-// Shared data core + pure formatters for the Social content calendar. Extracted from
-// the former monolith (W6 B0) and grown with the B1 "calendar juice": pillar colors,
-// per-channel status dots, client-side filters, month/week/list views, season ribbons
-// and optimistic drag-reschedule. `useSocialCalendar()` is the reactive data layer
-// shared by the page shell + CalendarGrid; the named exports are pure
-// helpers the grid renders with.
+// The data of the Redes calendar and the words it is drawn with: a post's state, its
+// networks, moving and duplicating. `useSocialCalendar()` is the reactive layer the page
+// shares with CalendarGrid; the named exports are pure.
 import { ref, computed, watch } from 'vue'
 import { createResource, call as frappeCall, toast } from 'frappe-ui'
 import { readCrops, sentCrops } from '@/composables/socialFrame'
@@ -13,86 +10,15 @@ import { tenantLocale } from '@/utils/tenantFormat'
 // Monday-first weekday header labels.
 export const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
-export const KIND_EMOJI = {
-  Producto: '🛒',
-  Servicio: '🛠',
-  Temporada: '🎉',
-  Noticia: '📣',
-  Testimonio: '💬',
-  Aviso: 'ℹ️',
-}
-
-// ── pillar (post_kind) color map — frappe-ui semantic tokens ──
-// The espresso v2 accent ink targets were chosen value-exact in LIGHT only (the
-// dark half of the coloured ramps was never derived — cookbook 2.6 leaves it
-// UNKNOWN). Measured against the v1 bundle, every chip here lost dark contrast:
-//
-//   chip         light           dark                    after
-//   Producto     3.82 -> 3.74    5.94 -> 4.54            6.74 dark
-//   Servicio     5.05 -> 4.02    4.95 -> 2.32            7.01 / 6.35
-//   Noticia      3.75 -> 3.79    3.86 -> 2.34            4.81 dark
-//   Testimonio   3.70 -> 3.84    5.33 -> 3.73            4.54 / 6.70
-//
-// The accent ink ramp INVERTS in dark (low index = light), so the value-exact
-// light target is the wrong instrument for dark. Index 8 lands nearest the v1
-// dark value; lower overshoots to ~13:1 near-white and loses the tinted look.
-//
-// Servicio regressed in BOTH themes, so it takes a plain ink-violet-8.
-// Testimonio takes a plain ink-green-8 to match W2-crm's 905ef701 — the
-// surface-green-2 + ink-green-* pairing is the one shared across both buckets,
-// so a dark:-only fix here would render the same chip differently depending on
-// which worker owned the file.
-// Producto and Noticia regressed in dark ONLY (their light was already sub-AA on
-// doco-dev — frappe-ui's own chip convention, cookbook 12.4), and no single
-// index clears 4.5 in both without over-darkening light well past the ruling, so
-// those stay dark: overrides.
-// Temporada already carries its own dark: pair and is correct.
-export const PILLARS = [
-  {
-    kind: 'Producto',
-    emoji: '🛒',
-    chip: 'bg-surface-blue-2 text-ink-blue-9',
-  },
-  {
-    kind: 'Servicio',
-    emoji: '🛠',
-    chip: 'bg-surface-violet-2 text-ink-violet-8',
-  },
-  {
-    kind: 'Temporada',
-    emoji: '🎉',
-    chip: 'bg-surface-amber-2 text-ink-amber-9 dark:bg-amber-300/20 dark:text-amber-200',
-  },
-  {
-    kind: 'Noticia',
-    emoji: '📣',
-    chip: 'bg-surface-red-2 text-ink-red-7',
-  },
-  {
-    kind: 'Testimonio',
-    emoji: '💬',
-    chip: 'bg-surface-green-2 text-ink-green-8',
-  },
-  { kind: 'Aviso', emoji: 'ℹ️', chip: 'bg-surface-gray-3 text-ink-gray-7' },
+// What a post is about, in the shop's words (they are also the stored values).
+export const KINDS = [
+  'Producto',
+  'Servicio',
+  'Temporada',
+  'Noticia',
+  'Testimonio',
+  'Aviso',
 ]
-const PILLAR_MAP = Object.fromEntries(PILLARS.map((p) => [p.kind, p.chip]))
-// Unclassified → the neutral default (matches the old status chip default).
-export function pillarChip(kind) {
-  return PILLAR_MAP[kind] || 'bg-surface-gray-2 text-ink-gray-6'
-}
-
-// ── per-channel status dots — raw palette + explicit dark: pairs (vivid fills) ──
-export const STATUS_DOT = {
-  Published: 'bg-green-500 dark:bg-green-400',
-  Scheduled: 'bg-blue-500 dark:bg-blue-400',
-  Publishing: 'bg-blue-500 dark:bg-blue-400',
-  Failed: 'bg-red-500 dark:bg-red-400',
-  Skipped: 'bg-gray-400 dark:bg-gray-500',
-  Pending: 'bg-gray-300 dark:bg-gray-600',
-}
-export function statusDot(s) {
-  return STATUS_DOT[s] || 'bg-gray-300 dark:bg-gray-600'
-}
 
 // Post-level status filter vocabulary + es-MX labels (chip() gives their colors).
 // Cancelado is NOT a calendar status anymore — the backend excludes it from
@@ -112,14 +38,45 @@ export const STATUS_LABEL = {
   Scheduled: 'Programada',
   Publishing: 'Publicando',
   Published: 'Publicada',
-  'Partially Published': 'Parcial',
+  'Partially Published': 'Publicada en parte',
   Failed: 'Falló',
   Cancelado: 'Cancelada',
 }
+
+// How the calendar draws a state: its icon, and an ink only when it says who must act.
+const STATE_LOOK = {
+  Draft: ['lucide-pencil', 'text-ink-gray-7'],
+  'Pending Approval': [
+    'lucide-hourglass',
+    'text-ink-amber-9 dark:text-amber-200',
+  ],
+  Scheduled: ['lucide-clock', 'text-ink-gray-7'],
+  Publishing: ['lucide-loader-circle', 'text-ink-gray-7'],
+  Published: ['lucide-check', 'text-ink-green-8'],
+  'Partially Published': ['lucide-circle-alert', 'text-ink-red-8'],
+  Failed: ['lucide-circle-alert', 'text-ink-red-8'],
+  Cancelado: ['lucide-ban', 'text-ink-gray-7'],
+}
+/** { label, icon, ink } of a post; one that waited because its products ran out says so. */
+export function postState(post) {
+  const at = post?.stock_held_at
+  if (post?.status === 'Scheduled' && at && post.scheduled_time <= at)
+    return {
+      label: __('Detenida: se agotó'),
+      icon: 'lucide-package-x',
+      ink: 'text-ink-red-8',
+    }
+  const [icon, ink] = STATE_LOOK[post?.status] || STATE_LOOK.Draft
+  return { label: STATUS_LABEL[post?.status] || post?.status || '', icon, ink }
+}
+
+/** A post's name on screen: its title, never its id. */
+export const postTitle = (post) => post?.title || __('Sin título')
+
 export const CHANNEL_FAMILIES = [
-  { key: 'FB', emoji: '🟦', label: 'Facebook' },
-  { key: 'IG', emoji: '🟪', label: 'Instagram' },
-  { key: 'TikTok', emoji: '🎵', label: 'TikTok' },
+  { key: 'FB', label: 'Facebook' },
+  { key: 'IG', label: 'Instagram' },
+  { key: 'TikTok', label: 'TikTok' },
 ]
 
 /** The family a channel name belongs to («IG Reel» → IG), or null. */
@@ -137,8 +94,6 @@ export function channelName(ch) {
     ? __('Historia de {0}', [network])
     : network
 }
-
-export const channelEmoji = (ch) => channelFamily(ch)?.emoji || '•'
 
 function chanName(c) {
   return c && c.channel != null ? c.channel : c // A2 rows are {channel,status}; tolerate a bare string
@@ -165,25 +120,39 @@ export function chip(status) {
   )
 }
 
-export function chanIcons(chs) {
-  // A2's get_calendar returns channels as {channel, status} dicts (was bare strings).
-  // Read c.channel so the FB/IG emoji still resolve. `?? c` tolerates a legacy string.
-  const has = (p) => (chs || []).some((c) => (c.channel ?? c).startsWith(p))
-  return CHANNEL_FAMILIES.map((f) => (has(f.key) ? f.emoji : '')).join('')
+const CHANNEL_WORDS = {
+  Pending: () => __('por salir'),
+  Scheduled: () => __('programada en Meta'),
+  Publishing: () => __('enviando'),
+  Published: () => __('publicada'),
+  Failed: () => __('no salió'),
+  Skipped: () => __('no se publicó ahí'),
 }
 
-// One badge per channel: family emoji + a status-colored dot (B1). Preserves the dict.
-export function channelBadges(chs) {
-  return (chs || []).map((c) => {
-    const ch = chanName(c) || ''
-    const status = c && c.status != null ? c.status : ''
-    return {
-      channel: ch,
-      status,
-      emoji: channelEmoji(ch),
-      dot: statusDot(status),
+/** One entry per network of a post: { key, label, failed, title }, the title with how each of its channels stands. */
+export function networksOf(channels) {
+  const out = new Map()
+  for (const c of channels || []) {
+    const name = chanName(c) || ''
+    const family = channelFamily(name)
+    if (!family) continue
+    const known = out.get(family.key) || {
+      key: family.key,
+      label: family.label,
+      failed: false,
+      said: [],
     }
-  })
+    const words = CHANNEL_WORDS[c?.status]?.()
+    known.failed ||= c?.status === 'Failed'
+    known.said.push(
+      words ? `${channelName(name)}: ${words}` : channelName(name),
+    )
+    out.set(family.key, known)
+  }
+  return [...out.values()].map(({ said, ...network }) => ({
+    ...network,
+    title: said.join(', '),
+  }))
 }
 
 export function chLabel(ch) {
@@ -387,7 +356,19 @@ function startOfWeek(d) {
   return x
 }
 
-export function useSocialCalendar() {
+const capital = (words) => words.charAt(0).toLocaleUpperCase() + words.slice(1)
+
+/** The season's name without the emoji its record leads with. */
+export const seasonName = (label) =>
+  String(label || '')
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .trim()
+
+// What Hoy looks ahead: on a phone a week from today, on a desktop four whole weeks.
+const AHEAD = { week: 7, weeks: 28 }
+
+/** `ahead` ('week' | 'weeks' | ''): the days from now on that Hoy shows; empty, the range the person walks to. */
+export function useSocialCalendar({ ahead = ref('') } = {}) {
   const calView = ref(readLS(CAL_VIEW_KEY, 'month')) // 'month' | 'week' | 'list'
   watch(calView, (v) => writeLS(CAL_VIEW_KEY, v))
   const todayKey = ymd(new Date())
@@ -406,13 +387,18 @@ export function useSocialCalendar() {
       )
     }
   }
+  const goToday = () => (cursor.value = new Date())
   const gridStart = computed(() => {
+    if (ahead.value === 'week') return new Date(new Date().setHours(0, 0, 0, 0))
+    if (ahead.value) return startOfWeek(new Date())
     if (calView.value === 'week') return startOfWeek(cursor.value)
     return startOfWeek(
       new Date(cursor.value.getFullYear(), cursor.value.getMonth(), 1),
     )
   })
-  const gridLen = computed(() => (calView.value === 'week' ? 7 : 42))
+  const gridLen = computed(
+    () => AHEAD[ahead.value] || (calView.value === 'week' ? 7 : 42),
+  )
   const days = computed(() => {
     const start = gridStart.value
     const focusMonth = cursor.value.getMonth()
@@ -423,8 +409,11 @@ export function useSocialCalendar() {
       out.push({
         key: ymd(d),
         n: d.getDate(),
-        // week view has no "other month" dimming; month/list dim the pad days.
-        inMonth: calView.value === 'week' ? true : d.getMonth() === focusMonth,
+        // Only a month has days of another one to dim.
+        inMonth:
+          ahead.value || calView.value === 'week'
+            ? true
+            : d.getMonth() === focusMonth,
         isToday: ymd(d) === todayKey,
         date: d,
       })
@@ -440,11 +429,13 @@ export function useSocialCalendar() {
         ? `${a.getDate()}–${b.getDate()} ${fmt(b, { month: 'short', year: 'numeric' })}`
         : `${fmt(a, { day: 'numeric', month: 'short' })} – ${fmt(b, { day: 'numeric', month: 'short', year: 'numeric' })}`
     }
-    return new Date(
-      cursor.value.getFullYear(),
-      cursor.value.getMonth(),
-      1,
-    ).toLocaleDateString(tenantLocale(), { month: 'long', year: 'numeric' })
+    return capital(
+      new Date(
+        cursor.value.getFullYear(),
+        cursor.value.getMonth(),
+        1,
+      ).toLocaleDateString(tenantLocale(), { month: 'long', year: 'numeric' }),
+    )
   })
   // Only re-fetch when the fetched window actually changes (month↔list share a range).
   const rangeKey = computed(
@@ -475,12 +466,6 @@ export function useSocialCalendar() {
     cal.reload()
     seasonsRes.reload()
   })
-
-  // calendar or métricas (MetricsPanel reads its own board)
-  const view = ref('calendar')
-  function showMetrics() {
-    view.value = 'metrics'
-  }
 
   const filterKinds = ref([])
   const filterStatuses = ref([])
@@ -516,6 +501,8 @@ export function useSocialCalendar() {
     return out
   }
   function matchesFilters(p) {
+    // The filters are Calendario's: Hoy shows everything that is coming.
+    if (ahead.value) return true
     if (
       filterKinds.value.length &&
       !filterKinds.value.includes(p.post_kind || '')
@@ -608,26 +595,26 @@ export function useSocialCalendar() {
     cal.reload()
   }
 
-  // pending-approval posts across the loaded window + unscheduled tray
-  const pendingPosts = computed(() => {
-    const all = [...(cal.data?.scheduled || []), ...(cal.data?.drafts || [])]
-    return all.filter((p) => p.status === 'Pending Approval')
-  })
-
-  // agenda (list view): only the range's days that have posts (plus hoy as an anchor)
+  // The list's days: the ones with posts, and today; a day of the coming week shows even
+  // empty, since that is what is left to plan.
   const agendaDays = computed(() =>
     days.value
       .filter(
         (d) =>
-          d.inMonth && ((postsByDay.value[d.key] || []).length || d.isToday),
+          ahead.value ||
+          (d.inMonth && ((postsByDay.value[d.key] || []).length || d.isToday)),
       )
       .map((d) => ({
         ...d,
-        label: new Date(d.date || d.key).toLocaleDateString(tenantLocale(), {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-        }),
+        label: capital(
+          new Date(d.date || d.key)
+            .toLocaleDateString(tenantLocale(), {
+              weekday: 'short',
+              day: 'numeric',
+              month: 'short',
+            })
+            .replace(',', ''),
+        ),
       })),
   )
 
@@ -732,14 +719,11 @@ export function useSocialCalendar() {
     days,
     rangeLabel,
     shift,
+    goToday,
     todayKey,
-    // top-level view
-    view,
-    showMetrics,
     // calendar data (filtered)
     cal,
     postsByDay,
-    pendingPosts,
     agendaDays,
     visibleDrafts,
     reschedulePost,

@@ -383,6 +383,18 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **`crm.inbox.waiting`:** `unanswered`, `calls_unanswered` and `record_waits` say what still waits for a person. A missed WhatsApp call goes to doco's router.
 - **Tests:** `avisosClientes.test.js`, `pruebaAviso.test.js`, `test_inbox.py`, `test_whatsapp_calls.py`, `test_avisos.py`. Migration: none. Rollback: revert.
 
+## 2026-12-24 — Redes is one surface that starts with what needs you (lane redes-te-toca, with doco_marketing; not deployed)
+
+- **Why:** seven buttons over the calendar, three separate pages, and no place that said what a person had to do first. On a phone the header, «Por aprobar» and the filters took half the screen before the first post.
+- **One page, five views:** Hoy, Calendario, Comentarios, Biblioteca and Resultados, with one branch picker for all. The old addresses (`/social/evergreen`, `/social/mentions`, `?post=`) land where they should.
+- **Hoy starts with «Te toca»:** networks that failed, posts held because the product ran out, posts to review, to publish by hand and to approve, comments nobody answered, and days with nothing planned. Each is dealt with in its card: retry, publish anyway, approve, reject, answer. A person gets only what they can act on, and with nothing to do the calendar takes the room.
+- **On a phone** the coming week goes under it. **On a desktop** the next four weeks take the middle and «Te toca» the right pane, where a post opens too: the calendar stays in sight. Another post opened over one with changes asks first.
+- **«+» makes a post** (blank, written with AI, from the catalogue, one for each branch) and **the bolt** holds the rest: the inquiry written by hand, the connection with Meta, the posts that repeat (they had only the Desk), the workshop's daily post, who publishes in each branch, and the settings of Redes.
+- **Calendario** says states with an icon and a word, and networks with their mark. Colour is left for what needs somebody. The states are the filter row, the kind and the network are in «Tipo y red».
+- **Comentarios** has the mentions and the comments on the shop's own posts in one list. An answer is written first and its button says it is published. **Biblioteca** says «Volver a usarla» instead of recycling an evergreen, and opens the new draft.
+- **The notice that Instagram waits for Meta's approval is gone.** The composer says a network is off only when the site has it off.
+- **People by name:** the branch sheet showed emails.
+- **Tests:** `teToca.test.js` and `redesPage.test.js` (new), `social.test.js`, `calendarPlan.test.js`, `socialCalendar.*.test.js`. Settings: none. Migration: none. Rollback: revert with doco_marketing's.
 ## 2026-12-24 — A chat looks and works like WhatsApp, on the phone and on the desk (lane chat-como-whatsapp; not deployed)
 
 - **Why:** the owner compared the Bandeja with WhatsApp side by side. The messages worked; the screen spent its room on bars, grey boxes and tiny icons.

@@ -27,8 +27,8 @@
         v-if="fbOnly"
         data-testid="fb-only-badge"
         class="inline-flex flex-none items-center gap-1 rounded-full bg-surface-blue-2 px-2 py-0.5 text-[0.65625rem] font-semibold text-ink-blue-9"
-        :title="__('Instagram se suma cuando Meta apruebe la app')"
-        >🟦 {{ __('Solo datos de Facebook') }}</span
+        ><NetworkIcon channel="FB" class="!size-3.5" />
+        {{ __('Solo datos de Facebook') }}</span
       >
     </div>
 
@@ -129,6 +129,7 @@
 <script setup>
 import { computed, watch, toRef } from 'vue'
 import { createResource } from 'frappe-ui'
+import NetworkIcon from '@/components/doco/social/NetworkIcon.vue'
 import { WEEKDAYS } from '@/composables/socialCalendar'
 import { tenantLocale } from '@/utils/tenantFormat'
 

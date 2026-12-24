@@ -1,31 +1,35 @@
 <!--
-  CalendarPost — one post in the Social calendar: `row` in the list (44 px, for a
-  thumb), `cell` in a day of the grid, `tray` among the drafts with no date. The
-  post opens it; «⋯» beside it moves it or duplicates it, the way a phone has
-  instead of dragging. CalendarGrid answers its keys through `data-post`.
+  CalendarPost — one post in the Redes calendar: `row` in a list (for a thumb), `cell` in
+  a day of the grid, `tray` among the drafts with no date. An icon says its state, one mark
+  per network where it goes, and only what needs somebody takes a colour. The post opens
+  it; «⋯» beside it moves it or duplicates it, the way a phone has instead of dragging.
+  CalendarGrid answers its keys through `data-post`.
 -->
 <template>
   <div
-    class="group relative flex min-w-0 items-center font-medium"
-    :class="[
-      pillarChip(post.post_kind),
-      row ? 'rounded-5' : 'rounded-4',
-      post.status === 'Cancelado' ? 'line-through opacity-60' : '',
-    ]"
+    class="group relative flex min-w-0 items-stretch text-ink-gray-9"
+    :class="
+      row
+        ? 'rounded-5 bg-surface-gray-1'
+        : [
+            'rounded-4 bg-surface-gray-3',
+            tray ? 'w-48 max-w-full' : '',
+            opened ? 'ring-2 ring-[var(--muelle-accent)]' : '',
+          ]
+    "
   >
     <button
       type="button"
-      class="min-w-0 flex-1 text-left"
+      class="state-layer flex min-w-0 flex-1 text-left"
       :class="
         row
-          ? 'state-layer min-h-11 rounded-5 py-1 pl-3 text-sm'
-          : tray
-            ? 'rounded-4 py-1 pl-2 text-[0.71875rem]'
-            : 'truncate rounded-4 px-1 py-0.5 text-[0.65625rem]'
+          ? 'min-h-14 items-center gap-3 rounded-5 py-1.5 pl-3'
+          : 'flex-col rounded-4 px-1.5 py-1'
       "
       :data-post="post.name"
       :draggable="draggable && canMove(post)"
-      :title="hint"
+      :title="row ? undefined : hint"
+      :aria-label="hint"
       :aria-keyshortcuts="
         draggable && canMove(post) ? 'M Shift+ArrowRight Shift+ArrowLeft' : 'M'
       "
@@ -33,49 +37,75 @@
       @dragstart="emit('lift', post)"
       @dragend="emit('drop')"
     >
-      <span class="block truncate">
-        <span class="mr-0.5 inline-flex items-center gap-px align-middle">
-          <span v-if="post.evergreen" :title="__('Evergreen (rotable)')"
-            >♻</span
-          >
+      <template v-if="row">
+        <span
+          :class="[state.icon, state.ink, 'size-5 flex-none']"
+          aria-hidden="true"
+        />
+        <span class="min-w-0 flex-1">
+          <span class="line-clamp-2 break-words text-base font-medium">{{
+            postTitle(post)
+          }}</span>
           <span
-            v-if="post.recycled_from"
-            class="opacity-60"
-            :title="__('Reciclado')"
-            >↺</span
+            class="flex min-w-0 items-center gap-1.5 text-sm text-ink-gray-7"
           >
-          <span
-            v-for="cb in channelBadges(post.channels)"
-            :key="cb.channel"
-            class="inline-flex items-center"
-            :title="cb.channel + ' · ' + cb.status"
-          >
-            <span>{{ cb.emoji }}</span>
+            <span v-if="hour" class="num">{{ hour }}</span>
+            <NetworkIcons :channels="post.channels" />
             <span
-              class="ml-px inline-block size-1.5 shrink-0 rounded-full"
-              :class="cb.dot"
+              v-for="mark in marks"
+              :key="mark.icon"
+              :class="[mark.icon, 'size-3.5 flex-none']"
+              :title="mark.title"
+              aria-hidden="true"
             />
-          </span> </span
-        ><span v-if="hourOf(post.scheduled_time)" class="mr-1 tabular-nums">{{
-          hourOf(post.scheduled_time)
-        }}</span
-        >{{ post.title || post.name }}
-      </span>
-      <span v-if="branch && !cell" class="block truncate text-xs font-normal">{{
-        branch
-      }}</span>
+            <span class="truncate" :class="needs ? state.ink : ''">{{
+              [needs || !hour ? state.label : '', branch, post.post_kind]
+                .filter(Boolean)
+                .join(', ')
+            }}</span>
+          </span>
+        </span>
+      </template>
+      <template v-else>
+        <span
+          class="flex w-full min-w-0 items-center gap-1 text-[0.6875rem] leading-4 text-ink-gray-8"
+        >
+          <span
+            :class="[state.icon, state.ink, 'size-3 flex-none']"
+            aria-hidden="true"
+          />
+          <span v-if="hour" class="num">{{ hour }}</span>
+          <span v-else-if="branch" class="truncate">{{ branch }}</span>
+          <span
+            v-for="mark in marks"
+            :key="mark.icon"
+            :class="[mark.icon, 'post-networks size-3 flex-none']"
+            :title="mark.title"
+            aria-hidden="true"
+          />
+          <NetworkIcons
+            :channels="post.channels"
+            small
+            class="post-networks ml-auto"
+          />
+        </span>
+        <span
+          class="post-title w-full truncate text-xs font-medium leading-4 [@media(pointer:coarse)]:pr-4"
+          >{{ postTitle(post) }}</span
+        >
+      </template>
     </button>
     <button
       type="button"
-      class="press flex flex-none items-center justify-center rounded-full"
+      class="press flex flex-none items-center justify-center rounded-full text-ink-gray-7"
       :class="
         row
-          ? 'size-11'
+          ? 'size-11 self-center'
           : tray
-            ? 'mx-0.5 size-6'
-            : 'absolute inset-y-0 right-0 w-5 bg-inherit opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100'
+            ? 'size-7 self-center'
+            : 'absolute bottom-0 right-0 size-5 bg-surface-gray-3 opacity-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100'
       "
-      :aria-label="__('Mover o duplicar {0}', [post.title || post.name])"
+      :aria-label="__('Mover o duplicar {0}', [postTitle(post)])"
       :title="__('Mover o duplicar')"
       data-testid="post-plan"
       @click.stop="emit('plan', post)"
@@ -91,12 +121,13 @@
 
 <script setup>
 import { computed } from 'vue'
+import NetworkIcons from '@/components/doco/social/NetworkIcons.vue'
 import {
-  STATUS_LABEL,
   canMove,
-  channelBadges,
   hourOf,
-  pillarChip,
+  networksOf,
+  postState,
+  postTitle,
 } from '@/composables/socialCalendar'
 
 const props = defineProps({
@@ -106,16 +137,40 @@ const props = defineProps({
   branch: { type: String, default: '' },
   /** There are days on screen to carry it to. */
   draggable: { type: Boolean, default: false },
+  /** It is the one open beside the calendar. */
+  opened: { type: Boolean, default: false },
 })
 const emit = defineEmits(['open', 'plan', 'lift', 'drop'])
 
 const row = computed(() => props.shape === 'row')
 const tray = computed(() => props.shape === 'tray')
-const cell = computed(() => props.shape === 'cell')
+const hour = computed(() => hourOf(props.post.scheduled_time))
+const state = computed(() => postState(props.post))
+// A post on its way, or out, says it with its icon alone.
+const needs = computed(
+  () => !['Scheduled', 'Published'].includes(props.post.status) || held.value,
+)
+const held = computed(() => state.value.icon === 'lucide-package-x')
+const marks = computed(() =>
+  [
+    props.post.evergreen && {
+      icon: 'lucide-library',
+      title: __('En la biblioteca'),
+    },
+    props.post.recycled_from && {
+      icon: 'lucide-repeat',
+      title: __('Hecha con otra de la biblioteca'),
+    },
+  ].filter(Boolean),
+)
 const hint = computed(() =>
   [
-    props.post.title || props.post.name,
-    STATUS_LABEL[props.post.status] || props.post.status,
+    postTitle(props.post),
+    hour.value,
+    state.value.label,
+    ...networksOf(props.post.channels).map((n) => n.title),
+    props.post.post_kind,
+    ...marks.value.map((mark) => mark.title),
     props.branch,
     props.draggable && canMove(props.post)
       ? __('arrastra, o usa Shift y las flechas, para moverla de día')

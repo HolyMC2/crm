@@ -816,12 +816,8 @@ describe('Redes: Aprobar y Rechazar', () => {
       drafts: [{ name: 'SP-0043', status: 'Pending Approval' }],
       mine: [],
     })
-    expect(sc.pendingPosts.value.map((p) => p.name)).toEqual([
-      'SP-0042',
-      'SP-0043',
-    ])
     sc.paintPost({ name: 'SP-0042', status: 'Scheduled' })
-    expect(sc.pendingPosts.value.map((p) => p.name)).toEqual(['SP-0043'])
     expect(sc.cal.data.scheduled[0].status).toBe('Scheduled')
+    expect(sc.cal.data.drafts[0].status).toBe('Pending Approval')
   })
 })

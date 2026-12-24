@@ -1,8 +1,8 @@
 // W6 B6 — unit coverage for useSocialCalendar()'s computed logic + drag flow.
 // frappe-ui is mocked: createResource returns a *reactive* stub so the composable's
 // computeds recompute when a test sets `.data`; call/toast are hoisted spies. No network.
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { nextTick } from 'vue'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { nextTick, ref } from 'vue'
 
 const h = vi.hoisted(() => ({
   call: vi.fn(),
@@ -33,9 +33,9 @@ vi.mock('frappe-ui', async () => {
 import { useSocialCalendar } from '@/composables/socialCalendar'
 
 // Fresh instance + handles to the internally-created resources (found by url fragment).
-function setup() {
+function setup(options) {
   h.resources.length = 0
-  const sc = useSocialCalendar()
+  const sc = useSocialCalendar(options)
   const byUrl = (frag) =>
     h.resources.find((r) => (r._opts?.url || '').includes(frag))
   return { sc, cal: byUrl('get_calendar'), seasons: byUrl('get_seasons') }
@@ -245,18 +245,53 @@ describe('agendaDays', () => {
   })
 })
 
-describe('Métricas', () => {
-  it('opening it and changing the branch ask for no board of the calendar', () => {
-    const { sc, cal } = setup()
-    sc.showMetrics()
-    sc.shop.value = 'S2'
-    sc.onShopChange()
-    expect(sc.view.value).toBe('metrics')
-    const asked = h.resources.filter((r) => r.reload.mock.calls.length)
-    expect(asked).toEqual([cal])
-    expect(h.resources.map((r) => r._opts.url).join()).not.toMatch(
-      /dashboard|leaderboard/,
-    )
+describe('Hoy looks ahead', () => {
+  const NOW = new Date(2026, 11, 24, 15, 10) // a Thursday
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }))
+  afterEach(() => vi.useRealTimers())
+  const post = (name, day, status = 'Scheduled') => ({
+    name,
+    status,
+    scheduled_time: `${day} 10:00:00`,
+    channels: [],
+  })
+
+  it('a phone gets a week from today, with the days that have nothing', () => {
+    const { sc, cal } = setup({ ahead: ref('week') })
+    cal.data = { scheduled: [post('A', '2026-12-26')], drafts: [] }
+    const days = sc.agendaDays.value
+    expect(days.map((d) => d.key)).toEqual([
+      '2026-12-24',
+      '2026-12-25',
+      '2026-12-26',
+      '2026-12-27',
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+    ])
+    expect(days[2].label).toMatch(/^Sáb 26/)
+  })
+
+  it('a desktop gets four whole weeks, whatever month was walked to', () => {
+    const { sc } = setup({ ahead: ref('weeks') })
+    sc.shift(-1)
+    expect(sc.days.value).toHaveLength(28)
+    expect(sc.days.value[0].key).toBe('2026-12-21')
+    expect(sc.days.value.every((d) => d.inMonth)).toBe(true)
+  })
+
+  it('shows what a filter of Calendario hides there', () => {
+    const ahead = ref('')
+    const { sc, cal } = setup({ ahead })
+    cal.data = { scheduled: [post('A', '2026-12-26')], drafts: [] }
+    sc.filterStatuses.value = ['Failed']
+    expect(names(sc.postsByDay.value)).toEqual([])
+    ahead.value = 'weeks'
+    expect(names(sc.postsByDay.value)).toEqual(['A'])
+  })
+
+  it('names the month with one capital', () => {
+    expect(setup().sc.rangeLabel.value).toBe('Diciembre de 2026')
   })
 })
 

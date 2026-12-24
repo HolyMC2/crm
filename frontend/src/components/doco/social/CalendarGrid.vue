@@ -1,29 +1,29 @@
 <!--
-  CalendarGrid — the Social calendar view (W6 B0 extract, B1 juiced). Renders one of:
-  · agenda LIST (calView 'list' or mobile) — days with posts,
-  · WEEK row (7 cells) or MONTH grid (42 cells) — same markup, `days` length differs.
-  Tiles are colored by PILLAR (post_kind); each channel shows a status-colored dot;
-  evergreen posts get ♻, recycled get ↺; season ribbons band the grid cells. A post is
-  carried to another day by dragging it or with Shift held and the arrows (letting Shift
-  go drops it, Esc leaves it), and past or blocked days take none; «⋯» or «m» opens
-  «Mover o duplicar» anywhere, a phone included. The list starts with the drafts that
-  have no date. Emits open-new(day), open-edit(post), plan(post) and
-  reschedule({ post, dayKey }) up to the page; the page owns the resources + filters.
+  CalendarGrid — the days of Redes with their posts, as a list (a phone, or «Lista») or as
+  a grid of weeks: one, a month, or the four that Hoy looks ahead. A post is carried to
+  another day by dragging it or with Shift held and the arrows (letting Shift go drops it,
+  Esc leaves it), and past or blocked days take none; «⋯» or «m» opens «Mover o duplicar»
+  anywhere, a phone included. The drafts with no date lead Calendario's list and close
+  everything else. Emits open-new(day), open-edit(post), plan(post) and
+  reschedule({ post, dayKey }); the page owns the data and its filters.
 -->
 <template>
-  <!-- agenda / list (also the mobile default): the 7-col grid is unreadable at 390px -->
-  <div v-if="isList" class="p-3" @keydown="onKeydown">
+  <div
+    v-if="isList"
+    class="flex max-w-3xl flex-col gap-3 px-4 pb-6 pt-2"
+    @keydown="onKeydown"
+  >
     <section
       v-if="drafts.length"
-      class="mb-3"
+      :class="ahead ? 'order-last' : ''"
       :aria-label="__('Sin fecha')"
       data-testid="undated"
     >
-      <div class="mb-1 flex items-baseline gap-1.5 px-1 text-sm">
+      <div class="flex min-h-11 items-center gap-2 text-base">
         <span class="font-semibold text-ink-gray-9">{{ __('Sin fecha') }}</span>
-        <span class="tabular-nums text-ink-gray-6">{{ drafts.length }}</span>
+        <span class="num text-ink-gray-7">{{ drafts.length }}</span>
       </div>
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col gap-0.5">
         <CalendarPost
           v-for="p in shownDrafts"
           :key="p.name"
@@ -36,44 +36,49 @@
         <button
           v-if="drafts.length > shownDrafts.length"
           type="button"
-          class="press min-h-11 self-start rounded-full px-3 text-sm font-medium text-ink-gray-7"
+          class="press min-h-11 self-start rounded-full px-3 text-base font-medium text-ink-gray-8"
           @click="allDrafts = true"
         >
-          {{ __('+{0} more', [drafts.length - shownDrafts.length]) }}
+          {{ __('+{0} más', [drafts.length - shownDrafts.length]) }}
         </button>
       </div>
     </section>
-    <div
+    <p
       v-if="!agendaDays.length"
-      class="py-10 text-center text-sm text-ink-gray-6"
+      class="py-10 text-center text-base text-ink-gray-7"
     >
       {{ __('Sin publicaciones este mes') }}
-    </div>
-    <div
-      v-for="day in agendaDays"
-      :key="day.key"
-      class="mb-2 rounded-6 border border-outline-gray-2 bg-surface-base p-2"
-    >
-      <div class="flex items-center justify-between">
+    </p>
+    <section v-for="day in agendaDays" :key="day.key" :aria-label="day.label">
+      <div class="flex min-h-11 items-center gap-2 text-base">
+        <span class="font-semibold text-ink-gray-9">{{ day.label }}</span>
         <span
-          class="text-sm font-semibold"
-          :class="day.isToday ? 'text-ink-green-7' : 'text-ink-gray-7'"
+          v-if="day.isToday"
+          class="rounded-full bg-[var(--muelle-secondary-container)] px-2 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
+          >{{ __('Hoy') }}</span
         >
-          {{ day.label }}<span v-if="day.isToday"> · {{ __('hoy') }}</span>
-        </span>
+        <span
+          v-if="!(postsByDay[day.key] || []).length"
+          class="min-w-0 truncate text-sm text-ink-gray-7"
+          >{{ isBlackout(day) ? __('Bloqueado') : __('Nada planeado') }}</span
+        >
         <button
+          v-if="takesPosts(day.key)"
           type="button"
-          class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
-          :aria-label="__('Nueva publicación este día')"
+          class="press ml-auto flex size-11 items-center justify-center rounded-full text-ink-gray-7"
+          :aria-label="__('Nueva publicación el {0}', [day.label])"
           :title="__('Nueva publicación este día')"
           @click="emit('open-new', day)"
         >
           <span class="lucide-plus size-5" aria-hidden="true" />
         </button>
       </div>
-      <div class="flex flex-col gap-1">
+      <div
+        v-if="(postsByDay[day.key] || []).length"
+        class="flex flex-col gap-0.5"
+      >
         <CalendarPost
-          v-for="p in postsByDay[day.key] || []"
+          v-for="p in postsByDay[day.key]"
           :key="p.name"
           :post="p"
           shape="row"
@@ -82,73 +87,65 @@
           @plan="emit('plan', p)"
         />
       </div>
-    </div>
+    </section>
   </div>
 
   <div
     v-else
     ref="grid"
-    class="p-4"
+    class="social-grid px-4 pb-6 pt-1"
     @keydown="onKeydown"
     @keyup="onKeyup"
     @focusout="byKeys && putBack()"
   >
     <p class="sr-only" role="status">{{ said }}</p>
-    <!-- weekday header -->
-    <div
-      class="grid grid-cols-7 gap-1 text-center text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-4"
-    >
+    <div class="grid grid-cols-7 gap-1 px-1.5 text-sm text-ink-gray-7">
       <div v-for="d in WEEKDAYS" :key="d">{{ d }}</div>
     </div>
-    <!-- month (42) or week (7) grid — same cells, driven by `days` length -->
     <div class="mt-1 grid grid-cols-7 gap-1">
       <div
         v-for="day in days"
         :key="day.key"
-        class="min-h-23 cursor-pointer rounded-6 border p-1 text-left"
+        class="min-h-24 min-w-0 cursor-pointer rounded-5 p-1 text-left"
         :class="[
-          isBlackout(day)
-            ? 'border-outline-gray-2 bg-surface-gray-3 opacity-60'
-            : day.isToday
-              ? 'border-green-400 dark:border-green-500 bg-surface-base'
-              : day.inMonth
-                ? 'border-outline-gray-2 bg-surface-base hover:border-outline-gray-3'
-                : 'border-transparent bg-surface-gray-1/50',
-          dragOver === day.key
-            ? 'ring-2 ring-green-400 dark:ring-green-500'
-            : '',
-          day.key < todayKey ? 'opacity-70' : '',
+          takesPosts(day.key) && day.inMonth ? 'bg-surface-gray-1' : '',
+          dragOver === day.key ? 'ring-2 ring-[var(--muelle-accent)]' : '',
         ]"
         :title="isBlackout(day) ? __('Día bloqueado') : undefined"
         :data-testid="
           isBlackout(day) ? `cal-blackout-${day.key}` : `cal-day-${day.key}`
         "
-        @click="emit('open-new', day)"
+        @click="takesPosts(day.key) && emit('open-new', day)"
         @dragover.prevent="onDragOver(day)"
         @dragleave="dragOver = dragOver === day.key ? '' : dragOver"
         @drop="onDrop(day)"
       >
-        <!-- season ribbons: label on the span's first visible day, emoji elsewhere -->
-        <div
-          v-for="rib in seasonByDay[day.key] || []"
-          :key="rib.name"
-          class="mb-0.5 truncate rounded-1 bg-surface-amber-1 px-1 text-[0.53125rem] font-semibold leading-tight text-ink-amber-9 dark:bg-amber-300/15 dark:text-amber-200"
-          :title="rib.label"
-        >
-          {{ rib.isStart ? rib.label : rib.emoji }}
-        </div>
-        <div
-          class="mb-0.5 text-[0.6875rem]"
-          :class="
-            day.isToday ? 'font-bold text-ink-green-7' : 'text-ink-gray-6'
-          "
-        >
+        <div class="mb-0.5 flex min-h-6 items-center gap-1 text-sm">
+          <span
+            class="num flex h-6 min-w-6 flex-none items-center justify-center rounded-full px-1"
+            :class="
+              day.isToday
+                ? 'bg-[var(--muelle-secondary-container)] font-semibold text-[var(--muelle-on-secondary-container)]'
+                : day.inMonth
+                  ? 'text-ink-gray-8'
+                  : 'text-ink-gray-6'
+            "
+            >{{ dayNumber(day) }}</span
+          >
           <span
             v-if="isBlackout(day)"
-            class="mr-0.5"
-            :title="__('Día bloqueado')"
-            >🚫</span
-          >{{ day.n }}
+            class="lucide-ban size-3.5 flex-none text-ink-gray-7"
+            role="img"
+            :aria-label="__('Día bloqueado')"
+          />
+          <span
+            v-for="rib in seasonByDay[day.key] || []"
+            :key="rib.name"
+            class="min-w-0 flex-1 truncate rounded-full bg-surface-gray-3 px-1.5 text-xs text-ink-gray-8"
+            :class="seasonSaid(rib, day) ? '' : 'h-1 self-center'"
+            :title="seasonName(rib.label)"
+            >{{ seasonSaid(rib, day) ? seasonName(rib.label) : '' }}</span
+          >
         </div>
         <div class="flex flex-col gap-0.5">
           <CalendarPost
@@ -156,6 +153,7 @@
             :key="p.name"
             :post="p"
             :branch="branchOf(p)"
+            :opened="p.name === opened"
             draggable
             @open="emit('open-edit', p)"
             @plan="emit('plan', p)"
@@ -164,48 +162,25 @@
           />
           <button
             v-if="hiddenCount(day)"
-            class="rounded-4 px-1 py-0.5 text-left text-[0.625rem] font-semibold text-ink-gray-5 hover:bg-surface-gray-2 hover:text-ink-gray-8"
+            type="button"
+            class="state-layer min-h-6 rounded-4 px-1.5 text-left text-xs font-medium text-ink-gray-8"
             @click.stop="expand(day)"
           >
-            +{{ hiddenCount(day) }} {{ __('más') }}
+            {{ __('+{0} más', [hiddenCount(day)]) }}
           </button>
         </div>
       </div>
     </div>
 
-    <!-- pillar legend -->
-    <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[0.65625rem]">
-      <span class="font-semibold text-ink-gray-5">{{ __('Tipo') }}:</span>
-      <span
-        v-for="pl in PILLARS"
-        :key="pl.kind"
-        class="rounded-4 px-1.5 py-0.5 font-medium"
-        :class="pl.chip"
-        >{{ pl.emoji }} {{ pl.kind }}</span
-      >
-    </div>
-    <!-- channel status-dot legend -->
-    <div
-      class="mt-1.5 flex flex-wrap items-center gap-2 text-[0.65625rem] text-ink-gray-6"
+    <section
+      v-if="drafts.length"
+      class="mt-4"
+      :aria-label="__('Sin fecha')"
+      data-testid="undated"
     >
-      <span class="font-semibold text-ink-gray-5">{{ __('Canal') }}:</span>
-      <span
-        v-for="sd in DOT_LEGEND"
-        :key="sd.status"
-        class="inline-flex items-center gap-1"
-      >
-        <span class="inline-block size-1.5 rounded-full" :class="sd.dot" />{{
-          sd.label
-        }}
-      </span>
-    </div>
-
-    <!-- unscheduled drafts tray -->
-    <div v-if="drafts.length" class="mt-4">
-      <div
-        class="mb-1 text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-4"
-      >
-        {{ __('Borradores sin programar') }}
+      <div class="mb-1 flex items-center gap-2 px-1.5 text-base">
+        <span class="font-semibold text-ink-gray-9">{{ __('Sin fecha') }}</span>
+        <span class="num text-ink-gray-7">{{ drafts.length }}</span>
       </div>
       <div class="flex flex-wrap gap-1.5">
         <CalendarPost
@@ -214,6 +189,7 @@
           :post="p"
           shape="tray"
           :branch="branchOf(p)"
+          :opened="p.name === opened"
           draggable
           @open="emit('open-edit', p)"
           @plan="emit('plan', p)"
@@ -221,7 +197,7 @@
           @drop="dragged = null"
         />
       </div>
-    </div>
+    </section>
   </div>
 </template>
 
@@ -232,12 +208,12 @@ import CalendarPost from '@/components/doco/social/CalendarPost.vue'
 import { isMobile } from '@/composables/breakpoint'
 import {
   WEEKDAYS,
-  PILLARS,
   canMove,
   dayWords,
-  statusDot,
+  seasonName,
   stepDay,
 } from '@/composables/socialCalendar'
+import { tenantLocale } from '@/utils/tenantFormat'
 
 const props = defineProps({
   days: { type: Array, default: () => [] },
@@ -249,6 +225,10 @@ const props = defineProps({
   todayKey: { type: String, default: '' },
   /** (shop) → its name, while the calendar shows several branches; null otherwise. */
   shopLabel: { type: Function, default: null },
+  /** Hoy: the days from now on, so a full month's rules do not apply. */
+  ahead: { type: Boolean, default: false },
+  /** The post open beside the calendar. */
+  opened: { type: String, default: '' },
 })
 const emit = defineEmits(['open-new', 'open-edit', 'plan', 'reschedule'])
 
@@ -256,8 +236,16 @@ const emit = defineEmits(['open-new', 'open-edit', 'plan', 'reschedule'])
 const isList = computed(() => props.calView === 'list' || isMobile.value)
 
 const branchOf = (p) => (props.shopLabel ? props.shopLabel(p.shop) : '')
+// The first of a month says which one it is.
+const dayNumber = (day) =>
+  day.n === 1 && day.date
+    ? `1 ${day.date.toLocaleDateString(tenantLocale(), { month: 'short' })}`
+    : day.n
+// A season says its name where it starts and on each week's first day; the rest is a line.
+const seasonSaid = (rib, day) =>
+  rib.isStart || day.key === props.days[0]?.key || day.date?.getDay() === 1
 
-// The list opens on the month, so its drafts take three rows until asked for more.
+// The list opens on its days, so the drafts take three rows until asked for more.
 const allDrafts = ref(false)
 const shownDrafts = computed(() =>
   allDrafts.value || props.drafts.length <= 4
@@ -265,9 +253,10 @@ const shownDrafts = computed(() =>
     : props.drafts.slice(0, 3),
 )
 
-// ── month-cell overflow: cap at 4 tiles, «+N más» expands the day in place ──
-// (week cells have room; list view shows everything by design)
-const CELL_CAP = 4
+// ── a full day shows three posts and «+N más», which opens it in place ──
+// (one week alone has room for all of them; a list shows everything)
+const CELL_CAP = 3
+const oneWeek = computed(() => props.days.length <= 7)
 const expandedDays = ref(new Set())
 watch(
   () => props.days[0]?.key,
@@ -276,7 +265,7 @@ watch(
 function cellPosts(day) {
   const list = props.postsByDay[day.key] || []
   if (
-    props.calView !== 'month' ||
+    oneWeek.value ||
     list.length <= CELL_CAP ||
     expandedDays.value.has(day.key)
   )
@@ -286,7 +275,7 @@ function cellPosts(day) {
 function hiddenCount(day) {
   const list = props.postsByDay[day.key] || []
   if (
-    props.calView !== 'month' ||
+    oneWeek.value ||
     expandedDays.value.has(day.key) ||
     list.length <= CELL_CAP
   )
@@ -297,9 +286,8 @@ function expand(day) {
   expandedDays.value = new Set(expandedDays.value).add(day.key)
 }
 
-// ── blackout days (store-wide "no posting" days) — non-droppable + muted (B4) ──
-// The composable is frozen, so the grid owns this resource; it fetches over its own
-// visible range (props.days) and refetches when the shell shifts month/week.
+// ── the days the shop publishes nothing: they take no post ──
+// Read over the days on screen, again when they change.
 const blackoutsRes = createResource({
   url: 'doco_marketing.api.social.get_blackouts',
   makeParams: () => ({
@@ -314,13 +302,6 @@ watch(
   () => `${props.days[0]?.key}|${props.days[props.days.length - 1]?.key}`,
   () => blackoutsRes.reload(),
 )
-
-const DOT_LEGEND = [
-  { status: 'Published', label: __('Publicada'), dot: statusDot('Published') },
-  { status: 'Scheduled', label: __('Programada'), dot: statusDot('Scheduled') },
-  { status: 'Failed', label: __('Falló'), dot: statusDot('Failed') },
-  { status: 'Skipped', label: __('Omitido'), dot: statusDot('Skipped') },
-]
 
 const takesPosts = (key) => key >= props.todayKey && !blackoutSet.value.has(key)
 const dragged = ref(null)
@@ -403,3 +384,21 @@ function putBack() {
   said.value = ''
 }
 </script>
+
+<style scoped>
+/* A narrow day (the calendar beside the pane, a tablet) keeps the hour and gives the title two lines. */
+.social-grid {
+  container-type: inline-size;
+}
+@container (max-width: 44rem) {
+  .social-grid :deep(.post-networks) {
+    display: none;
+  }
+  .social-grid :deep(.post-title) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+</style>

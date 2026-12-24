@@ -56,8 +56,6 @@ export const ADMIN_SCREENS = [
   'AutomationWorkspace',
   'ScoreRules',
   'SocialCalendar',
-  'SocialEvergreen',
-  'SocialMentions',
   'Campaigns',
   'CampaignDetail',
   'Webshop',

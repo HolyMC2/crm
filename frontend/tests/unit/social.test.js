@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue'
-import SocialMentions from '@/pages/SocialMentions.vue'
+import CommentCard from '@/components/doco/social/CommentCard.vue'
+import CommentsPanel from '@/components/doco/social/CommentsPanel.vue'
 import {
   captureHealthLabel,
   newCaptureHealthRequests,
@@ -9,67 +10,73 @@ import * as daily from '@/composables/socialDaily'
 
 const api = vi.hoisted(() => ({
   calls: [],
-  resources: [],
   behavior: async () => ({}),
   session: null,
   push: vi.fn(),
 }))
 
-vi.mock('frappe-ui', async () => {
-  const { reactive } = await import('vue')
-  return {
-    call: (...args) => {
-      api.calls.push(args)
-      return api.behavior(...args)
-    },
-    createResource: (options) => {
-      const resource = reactive({
-        data: options.url.endsWith('get_shops')
-          ? { shops: [], is_manager: true }
-          : [],
-        loading: false,
-        error: null,
-        reload: vi.fn(),
-      })
-      api.resources.push(resource)
-      return resource
-    },
-    toast: { success: vi.fn(), error: vi.fn() },
-    dayjsLocal: vi.fn(),
-    dayjs: vi.fn(),
-    getConfig: vi.fn(),
-  }
-})
+vi.mock('frappe-ui', () => ({
+  call: (...args) => {
+    api.calls.push(args)
+    return api.behavior(...args)
+  },
+  createResource: () => ({ data: null, reload: vi.fn() }),
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+  FileUploadHandler: class {},
+  dayjsLocal: vi.fn(),
+  dayjs: vi.fn(),
+  getConfig: vi.fn(),
+}))
 
-vi.mock('vue-router', () => ({
+vi.mock('vue-router', async (original) => ({
+  ...(await original()),
   useRouter: () => ({ push: (...args) => api.push(...args) }),
 }))
 
 vi.mock('@/stores/session', () => ({ sessionStore: () => api.session }))
 
-vi.mock('@/components/SocialCaptureHealth.vue', () => ({
-  default: defineComponent({
-    props: ['shop'],
-    setup(props) {
-      return () =>
-        h('div', { 'data-testid': 'capture-health', 'data-shop': props.shop })
-    },
-  }),
-}))
-
-describe('socialCapture', () => {
-  let app, el
-
-  async function flush() {
-    await Promise.resolve()
-    await nextTick()
-    await Promise.resolve()
+describe('comments of Redes', () => {
+  const MENTION = {
+    kind: 'mention',
+    name: 'SM-1',
+    type: 'Reseña',
+    network: 'FB',
+    author: 'Laura Peñuelas',
+    text: 'Quedó como nuevo',
+    status: 'Nuevo',
+    raised_at: '2026-12-24 10:00:00',
+    rating: 5,
   }
+  const COMMENT = {
+    kind: 'comment',
+    name: 'SC-1',
+    type: 'Comentario',
+    network: 'IG',
+    author: 'pedro',
+    text: '¿Cuánto cuesta?',
+    status: 'Nuevo',
+    raised_at: '2026-12-24 11:00:00',
+    post: { name: 'SP-1', title: 'Fundas' },
+  }
+  const ALL = { mention: true, comment: true }
+  let app, el, seen
 
-  function mount(rows = []) {
+  async function settle() {
+    for (let i = 0; i < 6; i++) await nextTick()
+  }
+  function mount(component, props) {
+    seen = []
     el = document.createElement('div')
     document.body.appendChild(el)
-    app = createApp(SocialMentions)
+    app = createApp({
+      render: () =>
+        h(component, {
+          onDone: (row) => seen.push(['done', row.name]),
+          onChanged: (row) => seen.push(['changed', row.name]),
+          onOpenPost: (name) => seen.push(['open', name]),
+          ...props,
+        }),
+    })
     app.component(
       'RouterLink',
       defineComponent({
@@ -86,96 +93,159 @@ describe('socialCapture', () => {
     )
     app.config.globalProperties.__ = globalThis.__
     app.mount(el)
-    api.resources[1].data = rows
-    return el
   }
-
-  const row = {
-    name: 'MENTION-1',
-    mention_type: 'Reseña',
-    author_username: 'referrer',
-    status: 'Nuevo',
-    text: 'Contexto público',
-  }
+  const at = (id) => el.querySelector(`[data-testid="${id}"]`)
+  const asked = (method) => api.calls.filter(([name]) => name.endsWith(method))
 
   beforeEach(() => {
     api.calls = []
-    api.resources = []
     api.session = reactive({ user: 'staff@example.test' })
     api.push.mockReset()
     api.push.mockResolvedValue(undefined)
     api.behavior = async () => ({ name: 'INQ-7' })
   })
-
   afterEach(() => {
     app?.unmount()
     el?.remove()
   })
 
-  describe('Social Menciones inquiry capture', () => {
-    it('uses the adapter with only the mention ID and opens the serialized inquiry result', async () => {
-      mount([row])
-      await nextTick()
-      el.querySelector('[data-testid="mention-capture-0"]').click()
-      await flush()
-      expect(api.calls).toEqual([
-        [
-          'doco_marketing.services.social.referrals.capture_mention',
-          { name: 'MENTION-1' },
-        ],
-      ])
-      expect(api.push).toHaveBeenCalledWith({
-        name: 'Inquiries',
-        query: { name: 'INQ-7' },
-      })
-      expect(el.textContent).toContain('Abrir consulta capturada')
-    })
+  it('an answer is written first, says it is public, and only then goes out', async () => {
+    mount(CommentCard, { row: COMMENT, can: ALL })
+    expect(at('comment-send').textContent).toContain('Responder')
+    at('comment-send').click()
+    await settle()
+    expect(asked('reply_public')).toEqual([])
+    expect(at('comment-send').textContent).toContain('Publicar respuesta')
+    expect(at('comment-send').disabled).toBe(true)
+    const field = el.querySelector('textarea')
+    field.value = ' Desde $150 '
+    field.dispatchEvent(new Event('input'))
+    await settle()
+    at('comment-send').click()
+    await settle()
+    expect(asked('reply_public')).toEqual([
+      [
+        'doco_marketing.api.comments.reply_public',
+        { comment_name: 'SC-1', message: 'Desde $150' },
+      ],
+    ])
+    expect(seen).toEqual([['done', 'SC-1']])
+  })
 
-    it('shows an inline failure and retries the same source without navigating', async () => {
-      api.behavior = async () => {
-        throw { exc_type: 'PermissionError' }
-      }
-      mount([row])
-      await nextTick()
-      el.querySelector('[data-testid="mention-capture-0"]').click()
-      await flush()
-      expect(el.querySelector('[role="alert"]').textContent).toContain(
-        'No tienes permiso',
-      )
-      expect(api.push).not.toHaveBeenCalled()
-      el.querySelector('[data-testid="mention-capture-0"]').click()
-      await flush()
-      expect(api.calls[1]).toEqual(api.calls[0])
-    })
+  it('a refusal stays in the card with what was written', async () => {
+    api.behavior = async () => {
+      throw { messages: ['Facebook rechazó la respuesta.'] }
+    }
+    mount(CommentCard, { row: { ...MENTION, reply: 'Gracias' }, can: ALL })
+    at('comment-send').click()
+    await settle()
+    at('comment-send').click()
+    await settle()
+    expect(el.querySelector('[role="alert"]').textContent).toContain(
+      'Facebook rechazó la respuesta.',
+    )
+    expect(el.querySelector('textarea').value).toBe('Gracias')
+    expect(seen).toEqual([])
+  })
 
-    it('does not navigate on a capture response from a previous actor', async () => {
-      let finish
-      api.behavior = () =>
-        new Promise((resolve) => {
-          finish = resolve
-        })
-      mount([row])
-      await nextTick()
-      el.querySelector('[data-testid="mention-capture-0"]').click()
-      api.session.user = 'different@example.test'
-      finish({ name: 'INQ-SECRET' })
-      await flush()
-      expect(api.push).not.toHaveBeenCalled()
-      expect(el.textContent).not.toContain('INQ-SECRET')
-    })
+  it('who may not answer reads it and gets no button that would be refused', () => {
+    mount(CommentCard, { row: MENTION, can: { mention: false } })
+    expect(el.textContent).toContain('Quedó como nuevo')
+    for (const id of ['send', 'suggest', 'dismiss', 'testimonial'])
+      expect(at(`comment-${id}`), id).toBeNull()
+    expect(at('comment-capture')).not.toBeNull()
+  })
 
-    it('keeps manual capture visible and describes incomplete social coverage honestly', () => {
-      mount()
-      const manualLinks = [...el.querySelectorAll('[data-route]')].filter(
-        (link) => JSON.parse(link.dataset.route) === '/inquiries?capture=1',
-      )
-      expect(manualLinks).toHaveLength(2)
-      expect(el.textContent).toContain('no están garantizadas')
-      expect(el.textContent).not.toContain('aparecerá aquí automáticamente')
-      expect(
-        el.querySelector('[data-testid="capture-health"]').dataset.shop,
-      ).toBe('')
+  it('each kind is set aside where it lives, and our post opens from its comment', async () => {
+    mount(CommentCard, { row: COMMENT, can: ALL })
+    at('comment-place').click()
+    at('comment-dismiss').click()
+    await settle()
+    expect(seen).toEqual([
+      ['open', 'SP-1'],
+      ['done', 'SC-1'],
+    ])
+    expect(api.calls).toEqual([
+      [
+        'doco_marketing.api.social_today.set_comment_status',
+        { name: 'SC-1', status: 'Descartado' },
+      ],
+    ])
+  })
+
+  it('an inquiry is kept with the mention alone, and opens', async () => {
+    mount(CommentCard, { row: MENTION, can: ALL })
+    at('comment-capture').click()
+    await settle()
+    expect(api.calls).toEqual([
+      [
+        'doco_marketing.services.social.referrals.capture_mention',
+        { name: 'SM-1' },
+      ],
+    ])
+    expect(api.push).toHaveBeenCalledWith({
+      name: 'Inquiries',
+      query: { name: 'INQ-7' },
     })
+    expect(el.textContent).toContain('Abrir la consulta')
+  })
+
+  it('an inquiry that fails says why, does not navigate and can be asked again', async () => {
+    api.behavior = async () => {
+      throw { exc_type: 'PermissionError' }
+    }
+    mount(CommentCard, { row: MENTION, can: ALL })
+    at('comment-capture').click()
+    await settle()
+    expect(el.querySelector('[role="alert"]').textContent).toContain(
+      'No tienes permiso',
+    )
+    expect(api.push).not.toHaveBeenCalled()
+    at('comment-capture').click()
+    await settle()
+    expect(api.calls[1]).toEqual(api.calls[0])
+  })
+
+  it('an inquiry answered to another person signed in meanwhile is dropped', async () => {
+    let finish
+    api.behavior = () => new Promise((resolve) => (finish = resolve))
+    mount(CommentCard, { row: MENTION, can: ALL })
+    at('comment-capture').click()
+    api.session.user = 'different@example.test'
+    finish({ name: 'INQ-SECRET' })
+    await settle()
+    expect(api.push).not.toHaveBeenCalled()
+    expect(el.textContent).not.toContain('Abrir la consulta')
+  })
+
+  it('the list opens on what nobody answered and reads the branch picked', async () => {
+    api.behavior = async (method) =>
+      method.endsWith('get_comments')
+        ? { rows: [COMMENT, MENTION], new: 2, can: ALL }
+        : null
+    mount(CommentsPanel, { shop: 'Centro' })
+    await vi.waitFor(() =>
+      expect(el.querySelectorAll('[data-comment]')).toHaveLength(2),
+    )
+    expect(asked('get_comments')[0][1]).toEqual({
+      shop: 'Centro',
+      status: 'Nuevo',
+    })
+    el.querySelector('[data-chip=""]').click()
+    await settle()
+    expect(asked('get_comments')[1][1].status).toBeUndefined()
+  })
+
+  it('an empty list says what Meta does not promise and how to write one down', async () => {
+    api.behavior = async () => ({ rows: [], new: 0, can: ALL })
+    mount(CommentsPanel, {})
+    await vi.waitFor(() =>
+      expect(el.querySelector('[data-route]')).not.toBeNull(),
+    )
+    expect(el.textContent).toContain('no están garantizadas')
+    expect(JSON.parse(el.querySelector('[data-route]').dataset.route)).toBe(
+      '/inquiries?capture=1',
+    )
   })
 })
 

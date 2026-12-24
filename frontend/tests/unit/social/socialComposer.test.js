@@ -95,11 +95,12 @@ const FACEBOOK = {
 
 let app
 let host
+let composer
 
-async function open(doc) {
+async function open(doc, props = {}) {
   state.call.mockReset()
   state.call.mockResolvedValue(doc)
-  const composer = ref(null)
+  composer = ref(null)
   host = document.createElement('div')
   document.body.appendChild(host)
   app = createApp({
@@ -108,6 +109,7 @@ async function open(doc) {
         ref: composer,
         shopOptions: [{ name: 'Centro', shop_name: 'Centro' }],
         channels: ['FB Feed', 'IG Feed'],
+        ...props,
       }),
   })
   app.config.globalProperties.__ = globalThis.__
@@ -129,9 +131,8 @@ describe('SocialComposer on a post that is live', () => {
       { name: 'SP-0001' },
     )
     const link = host.querySelector('a[href^="https://www.tiktok.example"]')
-    expect(link.textContent).toContain('🎵')
+    expect(link.querySelector('[data-network="TikTok"]')).not.toBe(null)
     expect(link.textContent).toContain('Ver en TikTok')
-    expect(link.textContent).not.toContain('🟦')
     expect(link.getAttribute('target')).toBe('_blank')
     expect(host.querySelector('[data-testid="post-preview"]')).toBe(null)
     expect(host.textContent).toContain(
@@ -150,7 +151,7 @@ describe('SocialComposer on a post that is live', () => {
   it('a Facebook post keeps its icon, its link and its preview', async () => {
     await open(FACEBOOK)
     const link = host.querySelector('a[href="https://www.facebook.example/1"]')
-    expect(link.textContent).toContain('🟦')
+    expect(link.querySelector('[data-network="FB"]')).not.toBe(null)
     expect(link.textContent).toContain('Ver en Facebook')
     expect(host.querySelector('[data-testid="post-preview"]')).not.toBe(null)
     expect(host.textContent).toContain(
@@ -304,5 +305,46 @@ describe("SocialComposer on a draft with the person's own video", () => {
     host.remove()
     await open(draft([PICTURE]))
     expect(host.textContent).toContain('MusicPanel')
+  })
+})
+
+describe('what is not saved yet', () => {
+  const DRAFT = {
+    ...FACEBOOK,
+    status: 'Draft',
+    channels: [{ channel: 'FB Feed', status: 'Pending', caption: 'Hola' }],
+  }
+
+  it('is what the person changed, and never what the server wrote', async () => {
+    await open(DRAFT)
+    expect(composer.value.unsaved()).toBe(false)
+    host.querySelector('textarea').value = 'Otro texto'
+    host.querySelector('textarea').dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(composer.value.unsaved()).toBe(true)
+    // the same post read again after a save of one of its panels
+    await composer.value.openEdit({ name: DRAFT.name })
+    await nextTick()
+    expect(composer.value.unsaved()).toBe(false)
+  })
+
+  it('a network the site has turned off is said, and only then', async () => {
+    await open({
+      ...DRAFT,
+      channels: [{ channel: 'IG Feed', status: 'Pending', caption: 'Hola' }],
+    })
+    expect(host.querySelector('[data-testid="network-off"]')).toBe(null)
+    app.unmount()
+    host.remove()
+    await open(
+      {
+        ...DRAFT,
+        channels: [{ channel: 'IG Feed', status: 'Pending', caption: 'Hola' }],
+      },
+      { off: ['IG'] },
+    )
+    expect(
+      host.querySelector('[data-testid="network-off"]').textContent,
+    ).toContain('Instagram está apagado')
   })
 })

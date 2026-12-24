@@ -1,16 +1,14 @@
 <template>
-  <details class="border-b border-outline-gray-1 bg-surface-base px-5 py-3">
-    <summary class="cursor-pointer text-sm font-medium text-ink-gray-8">
-      {{ __('Captación y conexión con Meta') }}
-    </summary>
-    <p class="mt-2 text-sm text-ink-gray-6">
+  <!-- What Meta said the last time about each page of the branch, in «Conexión con Meta». -->
+  <div>
+    <p class="text-sm text-ink-gray-7">
       {{
         __(
-          'Las notificaciones de grupos de Facebook no garantizan un evento disponible para CRM. Puedes capturar una consulta manualmente aunque la conexión falle.',
+          'Meta no avisa de todo: las menciones en grupos de Facebook no están garantizadas.',
         )
       }}
     </p>
-    <p v-if="loading" class="mt-2 text-sm text-ink-gray-5" role="status">
+    <p v-if="loading" class="mt-2 text-sm text-ink-gray-7" role="status">
       {{ __('Consultando configuración…') }}
     </p>
     <p v-if="error" class="mt-2 text-sm text-ink-red-7" role="alert">
@@ -18,7 +16,7 @@
     </p>
     <p
       v-if="!loading && !error && !connections.length"
-      class="mt-2 text-sm text-ink-gray-6"
+      class="mt-2 text-sm text-ink-gray-7"
     >
       {{ __('No hay páginas configuradas para esta vista.') }}
     </p>
@@ -32,65 +30,65 @@
           <span class="font-medium text-ink-gray-8">{{
             connection.label
           }}</span>
-          <span class="text-ink-gray-6">{{
+          <span class="text-ink-gray-7">{{
             __(
               captureHealthLabel(
                 verified[connection.page_id]?.state || connection.state,
               ),
             )
           }}</span>
-          <button
+          <Button
             v-if="canVerify"
-            type="button"
-            :disabled="!!checking"
-            class="rounded-4 border border-outline-gray-2 px-2 py-1 text-ink-gray-8 disabled:opacity-50"
+            size="lg"
+            class="ml-auto min-h-11"
+            :disabled="!!checking && checking !== connection.page_id"
+            :loading="checking === connection.page_id"
+            :label="__('Verificar en Meta')"
             @click="verify(connection.page_id)"
-          >
-            {{
-              checking === connection.page_id
-                ? __('Verificando…')
-                : __('Verificar en Meta')
-            }}
-          </button>
+          />
         </div>
-        <p class="mt-1 text-xs text-ink-gray-5">
-          {{ __('Última mención de Facebook guardada en la sucursal:') }}
-          {{ connection.last_stored_mention_at || __('Sin registros') }}
+        <p class="mt-1 text-sm text-ink-gray-7">
+          {{ __('Última mención que llegó:') }}
+          {{ said(connection.last_stored_mention_at) }}
         </p>
-        <p class="text-xs text-ink-gray-5">
-          {{ __('Último comentario guardado de la página:') }}
-          {{ connection.last_stored_comment_at || __('Sin registros') }}
+        <p class="text-sm text-ink-gray-7">
+          {{ __('Último comentario que llegó:') }}
+          {{ said(connection.last_stored_comment_at) }}
         </p>
         <p
           v-if="verified[connection.page_id]?.checked_at"
-          class="text-xs text-ink-gray-5"
+          class="text-sm text-ink-gray-7"
         >
-          {{ __('Comprobado:') }} {{ verified[connection.page_id].checked_at }}
+          {{ __('Comprobado:') }}
+          {{ said(verified[connection.page_id].checked_at) }}
         </p>
       </li>
     </ul>
-    <p v-if="truncated" class="mt-2 text-xs text-ink-gray-6">
+    <p v-if="truncated" class="mt-2 text-sm text-ink-gray-7">
       {{ __('Hay más páginas. Filtra por sucursal para verlas.') }}
     </p>
-    <button
+    <Button
       v-if="error"
-      type="button"
-      class="mt-2 text-sm text-ink-blue-9"
+      size="lg"
+      class="mt-2 min-h-11"
+      :label="__('Reintentar diagnóstico')"
       @click="reload"
-    >
-      {{ __('Reintentar diagnóstico') }}
-    </button>
-  </details>
+    />
+  </div>
 </template>
 
 <script setup>
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { call } from 'frappe-ui'
+import Button from '@/components/ui/Button.vue'
+import { whenWords } from '@/composables/socialCalendar'
 import { sessionStore } from '@/stores/session'
 import {
   captureHealthLabel,
   newCaptureHealthRequests,
 } from '@/utils/socialCaptureHealth'
+
+const said = (when) => (when ? whenWords(String(when)) : __('ninguno'))
 
 const props = defineProps({ shop: { type: String, default: '' } })
 const session = sessionStore()
