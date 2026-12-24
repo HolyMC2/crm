@@ -1,6 +1,7 @@
 <template>
   <div
     class="flex h-[100dvh] min-w-0 flex-col overflow-hidden bg-surface-base text-ink-gray-9"
+    :data-cramped="keyboardCramps ? '' : undefined"
   >
     <a
       href="#muelle-content"
@@ -11,6 +12,7 @@
          what needs the worker's eye, Avisos and the clock with today's widgets. -->
     <ShellTopBar
       v-if="!phone"
+      v-show="!keyboardCramps"
       :avisos="railPlaces.some((place) => place.key === 'avisos')"
       :ventas="ventasEnabled"
       :active="activeKey"
@@ -375,6 +377,7 @@
 import {
   computed,
   defineAsyncComponent,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -383,7 +386,12 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import { useOnline } from '@vueuse/core'
 import { isMobile } from '@/composables/breakpoint'
-import { keyboardOpen, watchKeyboard } from '@/composables/keyboard'
+import { scrollWithin } from '@/utils/scrollWithin'
+import {
+  keyboardCramps,
+  keyboardOpen,
+  watchKeyboard,
+} from '@/composables/keyboard'
 import { mobileView } from '@/composables/mobileView'
 import {
   firstModuleRoute,
@@ -827,6 +835,15 @@ loadShell().catch(() => {})
 // Doors that need another app (Contador) read it on every page, not only Ventas'.
 loadCapabilities()
 onMounted(watchKeyboard)
+// With so little room left, the field goes to the top of what it scrolls in:
+// what it finds shows right under it.
+watch(keyboardCramps, async (cramped) => {
+  if (!cramped) return
+  await nextTick()
+  const field = document.activeElement
+  if (field?.matches('input, textarea'))
+    scrollWithin(field, { block: 'start', behavior: 'instant' })
+})
 </script>
 <style>
 /* doco injects a floating «Ayuda» launcher (support_workflow.js). The shell

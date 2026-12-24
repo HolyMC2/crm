@@ -174,7 +174,7 @@
              search, so the list keeps the width. One filled button (Nueva
              compra), Surtir tonal, the rest as icons on one island. -->
         <header v-else class="px-4 pb-3 pt-5 sm:px-6" data-compras-encabezado>
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <div class="yields flex flex-wrap items-center gap-x-4 gap-y-3">
             <div class="min-w-0 flex-1 basis-56">
               <h1
                 class="title-face truncate text-3xl font-semibold leading-tight text-ink-gray-9"
@@ -320,7 +320,7 @@
           <!-- Facturas: one chip row per step («Todas» first). -->
           <FilterChips
             v-if="facturas"
-            class="pt-3"
+            class="yields pt-3"
             data-compras-chips
             :model-value="state.chip"
             :chips="chipOptions"

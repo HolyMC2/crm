@@ -13,9 +13,11 @@ configureUi({
   statusLabel,
   statusTone,
   isMobile,
-  // The Avisos bell, with the rooms door beside it when rooms are on.
+  // The Avisos bell, with the rooms door beside it when rooms are on. From
+  // 640 px the shell's top bar has both (ShellTopBar), so a page's own bar
+  // does not say them again.
   bell: defineAsyncComponent(() => import('@/components/salas/ShellBell.vue')),
-  showBell: () => moduleEnabled(shellBoot.value, 'avisos'),
+  showBell: () => isMobile.value && moduleEnabled(shellBoot.value, 'avisos'),
   // A docked list search goes wider through the palette (⌘K «Buscar o ir a…»).
   searchAll: openPaletteWith,
 })

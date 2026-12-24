@@ -28163,6 +28163,10 @@ msgid "Switch on"
 msgstr "Encender"
 
 #: frontend/src/components/shell/DesktopOnly.vue
+msgid "Turn the tablet"
+msgstr "Gira la tableta"
+
+#: frontend/src/components/shell/DesktopOnly.vue
 msgid "Open it on a computer"
 msgstr "Ábrelo en una computadora"
 

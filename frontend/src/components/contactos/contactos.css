@@ -317,11 +317,16 @@
   padding: 12px 28px;
   color: var(--c-muted);
 }
-/* Over the rows, where it would stand: a line that comes and goes moves the list under the finger. */
+/* Over the first row, taking no room: a line that comes and goes moves the list under the finger. */
 .c-loading-over {
-  position: absolute;
+  position: relative;
   z-index: 1;
-  margin: 8px 16px;
+  height: 0;
+  padding: 0 16px;
+}
+.c-loading-over > span {
+  display: inline-block;
+  margin-top: 8px;
   padding: 4px 12px;
   border-radius: 999px;
   background: var(--muelle-surface-container-high);

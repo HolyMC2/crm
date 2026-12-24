@@ -297,3 +297,27 @@ input[type='checkbox'].rounded-4 {
     font-weight: 400;
   }
 }
+
+/* A wide screen under a finger (a tablet, more so lying down) gets the desktop's
+   layout, whose controls are 28 to 36 px, made for a mouse. There they keep the
+   44 px of a phone, and a bar too thin for that answers around its paint. */
+@media (pointer: coarse) {
+  /* :root, because Tailwind writes its screen variants after this file. */
+  :root :is(.sm\:min-h-0, .sm\:min-h-7, .sm\:min-h-8, .sm\:min-h-9) {
+    min-height: 2.75rem;
+  }
+  .finger-reach :is(a, button) {
+    position: relative;
+  }
+  .finger-reach :is(a, button)::after {
+    content: '';
+    position: absolute;
+    inset: calc(50% - 1.375rem) min(0px, calc(50% - 1.375rem));
+  }
+}
+
+/* The keyboard leaves a hand's breadth (composables/keyboard.js): what a page
+   marks as less than the field and its results gives its room. */
+[data-cramped] .yields {
+  display: none !important;
+}

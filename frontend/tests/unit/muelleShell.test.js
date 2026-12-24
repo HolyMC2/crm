@@ -69,6 +69,10 @@ vi.mock('@/components/Notifications.vue', () => ({
 }))
 // The list warm-up (utils/listWarmup.js) is recorded, not run.
 const warmUp = vi.hoisted(() => ({ calls: [] }))
+vi.mock('@/utils/scrollWithin', async (importOriginal) => {
+  const module = await importOriginal()
+  return { ...module, scrollWithin: vi.fn(module.scrollWithin) }
+})
 vi.mock('@/utils/listWarmup', () => ({
   warmListsAfterFirstRoute: (router, modules, current) =>
     warmUp.calls.push({ modules, current }),
@@ -99,7 +103,8 @@ vi.mock('@/utils/crmCapabilities', async (importOriginal) => {
 import '@/uiHost'
 import MuelleShell from '@/components/shell/MuelleShell.vue'
 import { avisosBadge } from '@/composables/useAvisos'
-import { keyboardOpen } from '@/composables/keyboard'
+import { keyboardCramps, keyboardOpen } from '@/composables/keyboard'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { mobileView } from '@/composables/mobileView'
 import { resetAppStripForTests } from '@/composables/appStrip'
 import {
@@ -705,6 +710,27 @@ describe('one frame for every route', () => {
     await nextTick()
     expect(bar().querySelector('[data-bar-count]').textContent).toBe('3')
     expect(reads()).toBe(1)
+  })
+
+  it('a keyboard that leaves a hand of height: the top bar goes and the field moves to the top', async () => {
+    await mount('/contactos')
+    const field = document.createElement('input')
+    document.body.append(field)
+    scrollWithin.mockClear()
+    try {
+      field.focus()
+      keyboardCramps.value = true
+      await nextTick()
+      await nextTick()
+      expect(document.querySelector('[data-cramped]')).not.toBeNull()
+      expect(scrollWithin).toHaveBeenCalledWith(field, {
+        block: 'start',
+        behavior: 'instant',
+      })
+    } finally {
+      keyboardCramps.value = false
+      field.remove()
+    }
   })
 
   it('desktop rail: the saved width follows the worker from the boot; «[» toggles it', async () => {

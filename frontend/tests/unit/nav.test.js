@@ -27,7 +27,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { scan } from '../../scripts/codemods/check-legacy-overlays.mjs'
-import { keyboardOpen, measureKeyboard } from '@/composables/keyboard'
+import {
+  keyboardCramps,
+  keyboardOpen,
+  measureKeyboard,
+} from '@/composables/keyboard'
 import { useStubs } from './helpers/mockSwitch.js'
 
 vi.mock('frappe-ui', async (importOriginal) =>
@@ -1230,7 +1234,23 @@ describe('keyboard', () => {
   }
 
   describe('on-screen keyboard', () => {
-    afterEach(() => (keyboardOpen.value = false))
+    afterEach(() => (keyboardCramps.value = keyboardOpen.value = false))
+
+    // A tablet lying down keeps about 110 px over its keyboard; a phone upright, half.
+    it.each([
+      ['a tablet lying down', 1006, 460, 109, true],
+      ['a tablet upright', 601, 865, 548, false],
+      ['a phone upright', 360, 704, 378, false],
+    ])('%s', (_device, width, tall, left, cramped) => {
+      viewport(tall, tall, width)
+      expect(measureKeyboard()).toBe(false)
+      viewport(left, left, width)
+      expect(measureKeyboard()).toBe(true)
+      expect(keyboardCramps.value).toBe(cramped)
+      viewport(tall, tall, width)
+      measureKeyboard()
+      expect(keyboardCramps.value).toBe(false)
+    })
 
     it('opens when the content resizes with the keyboard (resizes-content)', () => {
       viewport(844, 844)

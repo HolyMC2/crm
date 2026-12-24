@@ -13,7 +13,7 @@
       data-testid="contactos-return"
       @click="goToReturn(router, returnTo)"
     />
-    <header v-if="!isPhone" class="c-page-heading">
+    <header v-if="!isPhone" class="c-page-heading yields">
       <div>
         <h1>{{ title }}</h1>
         <p>Personas, empresas y tu siguiente acción</p>
@@ -161,7 +161,7 @@
     <!-- Wider screens: the lists as chips (no side column). -->
     <ChipGroup
       v-if="!isPhone"
-      class="c-list-chips"
+      class="c-list-chips yields"
       label=""
       aria-label="Listas"
       :options="listChips"
@@ -337,7 +337,7 @@
     </div>
     <div
       v-if="activeFilters.length && state.segment !== 'followups' && !isPhone"
-      class="c-filter-chips"
+      class="c-filter-chips yields"
     >
       <button
         v-for="chip in activeFilters"
@@ -374,7 +374,7 @@
       :class="{ 'c-loading-over': rows.length || taskRows.length }"
       role="status"
     >
-      Buscando…
+      <span>Buscando…</span>
     </div>
     <div ref="scroller" class="c-list-scroll" @scroll="remember">
       <template v-if="state.segment === 'followups'">
@@ -433,7 +433,7 @@
         <div v-if="rows.length" class="h-20" aria-hidden="true" />
       </div>
       <template v-else>
-        <div v-if="rows.length" class="c-list-head" :style="gridStyle">
+        <div v-if="rows.length" class="c-list-head yields" :style="gridStyle">
           <span>Nombre</span
           ><span v-if="shown.includes('roles')">Tipo / roles</span
           ><span v-if="shown.includes('phone')">Teléfono / correo</span
@@ -590,7 +590,7 @@
     />
     <footer
       v-if="!isPhone || state.segment === 'followups'"
-      class="c-pagination"
+      class="c-pagination yields"
     >
       <span
         >{{ rows.length }} registros en esta página{{

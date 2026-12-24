@@ -923,25 +923,27 @@
                 </li>
               </ul>
             </div>
-            <RouterLink
-              v-if="otherTo"
-              :to="otherTo"
-              class="press inline-flex min-h-11 items-center text-base font-medium text-ink-gray-8 underline sm:min-h-8 sm:text-sm"
-              data-importar-otro
-            >
-              {{
-                opciones.tambien === 'clientes'
-                  ? __('Import your customers too', null, CTX)
-                  : __('Import your products too', null, CTX)
-              }}
-            </RouterLink>
-            <RouterLink
-              to="/importar"
-              class="press inline-flex min-h-11 items-center text-base font-medium text-ink-gray-8 underline sm:min-h-8 sm:text-sm"
-              data-importar-datos-enlace
-            >
-              {{ __('Import other kinds of records', null, CTX) }}
-            </RouterLink>
+            <div class="flex flex-wrap gap-x-6">
+              <RouterLink
+                v-if="otherTo"
+                :to="otherTo"
+                class="press inline-flex min-h-11 items-center text-base font-medium text-ink-gray-8 underline sm:min-h-8 sm:text-sm"
+                data-importar-otro
+              >
+                {{
+                  opciones.tambien === 'clientes'
+                    ? __('Import your customers too', null, CTX)
+                    : __('Import your products too', null, CTX)
+                }}
+              </RouterLink>
+              <RouterLink
+                to="/importar"
+                class="press inline-flex min-h-11 items-center text-base font-medium text-ink-gray-8 underline sm:min-h-8 sm:text-sm"
+                data-importar-datos-enlace
+              >
+                {{ __('Import other kinds of records', null, CTX) }}
+              </RouterLink>
+            </div>
           </section>
         </template>
       </div>

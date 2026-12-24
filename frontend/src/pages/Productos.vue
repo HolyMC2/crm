@@ -189,6 +189,7 @@
         <h1 v-if="isPhone" class="sr-only">{{ heading }}</h1>
         <PageHeader
           v-if="!isPhone || returnTo"
+          class="yields"
           :title="isPhone ? '' : heading"
           :level="1"
         >

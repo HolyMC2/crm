@@ -356,8 +356,14 @@ const routes = [
     path: '/compras/nueva',
     name: 'CompraNueva',
     component: () => import('@/pages/CompraOrden.vue'),
-    // The order owns its bar (AppBar with the way back), new or saved.
-    meta: { app: 'compras', title: 'Compras', ownPhoneHeader: true },
+    // The order owns its bars, new or saved: the AppBar with the way back, and
+    // at the bottom «Guardar compra», where the nav would be under it.
+    meta: {
+      app: 'compras',
+      title: 'Compras',
+      ownPhoneHeader: true,
+      ownBottomBar: true,
+    },
   },
   {
     // Surtido: supplier price list → budgeted buy plan → supplier reply

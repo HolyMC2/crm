@@ -6,7 +6,7 @@
      opens today's widgets. The rail keeps the places. -->
 <template>
   <header
-    class="relative z-20 flex h-9 flex-none items-center gap-0.5 border-b border-outline-gray-1 bg-surface-base pl-2.5 pr-1.5 text-sm text-ink-gray-8"
+    class="finger-reach relative z-20 flex h-9 flex-none items-center gap-0.5 border-b border-outline-gray-1 bg-surface-base pl-2.5 pr-1.5 text-sm text-ink-gray-8"
     data-testid="shell-topbar"
   >
     <span

@@ -157,11 +157,11 @@
         </div>
       </nav>
 
-      <!-- Phone: one chip row for the period; comparison, company and shop
-           in the «Filtros» sheet (S1 FilterChips), so the first number is in
-           sight. -->
+      <!-- A phone, or a tablet lying down: one chip row for the period;
+           comparison, company and shop in the «Filtros» sheet (S1 FilterChips),
+           so the first number is in sight. -->
       <FilterChips
-        v-if="phone"
+        v-if="oneRow"
         class="-mx-4 mt-1"
         data-testid="periodo-chips"
         :label="__('Period')"
@@ -721,6 +721,7 @@ import {
   openAssistant,
   useAssistantContext,
 } from '@/components/assistant/useAssistant'
+import { useWindowSize } from '@vueuse/core'
 import { isMobile } from '@/composables/breakpoint'
 import { useLiveList } from '@/composables/liveList'
 import { problemOf } from '@/composables/useCobranza'
@@ -774,6 +775,9 @@ const route = useRoute()
 const router = useRouter()
 const scroller = ref(null)
 const phone = isMobile
+const { height } = useWindowSize()
+/** A short screen has no room for three rows of controls over the figures. */
+const oneRow = computed(() => phone.value || height.value < 520)
 const cards = reactive({})
 const order = ref([])
 const scope = ref({ companies: [], shops: [] })

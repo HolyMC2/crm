@@ -2,6 +2,9 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 /** Whether the on-screen keyboard is up. */
 export const keyboardOpen = ref(false)
+/** The keyboard leaves so little (a tablet or a phone lying down: about 110 px) that only the field and what it finds fit: the shell drops its top bar, and what a page marks `yields` leaves too. */
+export const keyboardCramps = ref(false)
+const CRAMPED_PX = 260
 
 let tallest = 0
 let wide = null
@@ -9,7 +12,7 @@ let bound = false
 
 export function measureKeyboard() {
   const vv = window.visualViewport
-  if (!vv) return (keyboardOpen.value = false)
+  if (!vv) return (keyboardCramps.value = keyboardOpen.value = false)
   const landscape = window.innerWidth > window.innerHeight + 120
   if (landscape !== wide) {
     wide = landscape
@@ -17,6 +20,7 @@ export function measureKeyboard() {
   }
   tallest = Math.max(tallest, vv.height, window.innerHeight)
   keyboardOpen.value = vv.height < tallest * 0.75
+  keyboardCramps.value = keyboardOpen.value && vv.height < CRAMPED_PX
   return keyboardOpen.value
 }
 

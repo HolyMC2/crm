@@ -135,7 +135,7 @@
         </PowerAppBar>
         <header
           v-else
-          class="flex flex-wrap items-center gap-3 px-4 pb-2 pt-4 sm:px-6 sm:pt-6"
+          class="yields flex flex-wrap items-center gap-3 px-4 pb-2 pt-4 sm:px-6 sm:pt-6"
         >
           <div class="min-w-0 flex-1">
             <h1 class="truncate text-xl font-semibold text-ink-gray-9">
@@ -253,7 +253,7 @@
         <!-- One chip row (S1 FilterChips), as Cobranza's: tap again for all. -->
         <FilterChips
           v-if="state.segment === 'por-pagar' && !state.po && !list.phone.value"
-          class="pt-2 sm:pt-0"
+          class="yields pt-2 sm:pt-0"
           data-gastos-chips
           :model-value="state.chip"
           :chips="dueChips"
@@ -682,6 +682,7 @@ import ModuleLayout from '@/components/shell/ModuleLayout.vue'
 import ApprovalDialog from '@/components/gastos/ApprovalDialog.vue'
 import BulkPaySheet from '@/components/gastos/BulkPaySheet.vue'
 import CapturarDocumentoButton from '@/components/captura/CapturarDocumentoButton.vue'
+import { keyboardCramps } from '@/composables/keyboard'
 import CapturasPendientes from '@/components/captura/CapturasPendientes.vue'
 import ClaimsQueue from '@/components/gastos/ClaimsQueue.vue'
 import PayDialog from '@/components/gastos/PayDialog.vue'
@@ -972,10 +973,12 @@ function recordRoute(row, extra = {}) {
     query: { list: listHref(list.returnQuery(row)), ...extra },
   }
 }
-// On a phone the keyboard leaves half the screen: while there are words in the
-// search, what is not a bill (the month's figures and its doors) gives its room.
+// On a phone the keyboard leaves half the screen, and less on a tablet lying
+// down: while there are words in the search, what is not a bill (the month's figures and its doors) gives its room.
 const finding = computed(
-  () => list.phone.value && Boolean(list.search.value.trim()),
+  () =>
+    (list.phone.value || keyboardCramps.value) &&
+    Boolean(list.search.value.trim()),
 )
 // The bills opened lately on this device, in the search panel.
 const recentBills = useRecentPicks('muelle:gastos-recent')
