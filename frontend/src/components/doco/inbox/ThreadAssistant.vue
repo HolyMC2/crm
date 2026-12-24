@@ -16,7 +16,12 @@ import {
   assistantOn,
   loadAssistant,
 } from '@/components/assistant/assistantDoor'
-import { activeDeal, activeDealDoctype, hasTaller } from '@/composables/inbox'
+import {
+  activeDeal,
+  activeDealDoctype,
+  hasTaller,
+  queueRows,
+} from '@/composables/inbox'
 
 // Literal icon classes: a class built at runtime is never generated.
 const asks = [
@@ -59,7 +64,10 @@ async function pick(ask) {
   const doctype = activeDealDoctype.value
   const name = activeDeal.value
   // The conversation's record is the assistant's screen while this sheet opens.
-  dropContext = m.useAssistantContext(() => ({ doctype, name, title: name }))
+  // It says whose chat it is, never the record's id.
+  const title =
+    queueRows.value.find((r) => r.name === name)?.contact_name || name
+  dropContext = m.useAssistantContext(() => ({ doctype, name, title }))
   await m.openAssistant({ text: ask.text, send: true })
 }
 
