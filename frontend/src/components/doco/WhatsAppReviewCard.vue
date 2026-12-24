@@ -122,7 +122,7 @@
       </div>
       <div
         v-if="row.preview"
-        class="whitespace-pre-line px-2.5 py-2 text-[12.5px] leading-snug text-ink-gray-8"
+        class="whitespace-pre-line break-words px-2.5 py-2 text-[12.5px] leading-snug text-ink-gray-8"
         v-html="whatsappHtml(row.preview)"
       />
       <div
