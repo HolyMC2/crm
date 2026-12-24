@@ -15,6 +15,16 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **The list:** a round search, one line of views («Todos», the one that is on, the rest behind an arrow), and «Sin asignar», «Limpiados», «Archivados» and «Comentarios» in one line instead of four rows. The hour, «ayer» or the date as WhatsApp says them. On the desk a chat opens on its messages (it opened on Resumen), and Ventas' column starts as icons in the Bandeja until the person chooses.
 - **An unknown number's chat** opened at its oldest message with the field under the fold; it opens at the newest.
 - **Tests:** `chatComoWhatsapp.test.js`, `inboxQueue.test.js`, `whatsappEnviar.test.js`, `convoSpeed.test.js`, `conversation.test.js`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — The composer shows the post as each network will show it, and the Instagram profile (lane redes-vista-por-red, with doco_marketing; not deployed)
+
+- **Why:** the only preview was Facebook's, also for a post that went only to Instagram. The person published, looked at the phone and corrected.
+- **«Así se verá»** has one picture per chosen network: Facebook post and reel, Instagram post, reel and story. Each takes the photos, the video and the text its publisher sends, so a network with no text of its own shows the title, which is what goes out. The text is cut at «más» where Meta's Ads Guide puts it.
+- **Reel and story** carry the app's own buttons and texts over the picture, on the video's cover second. «Zonas tapadas» shades the margins Meta asks to keep free (14 % above, 35 % below, 6 % on each side).
+- **Instagram post:** the whole carousel in the frame of its first photo. A photo outside 4:5 to 1.91:1, a text over 2,200 characters or more than 30 hashtags says so before Instagram refuses it.
+- **«Perfil»:** what is out and what is planned, in order, with this post in its place as its date changes. Tapping a tile shows what the profile's crop leaves out. It says when publications made outside Muelle, or of a branch the person cannot see, are missing.
+- **Facebook card:** a lone photo keeps its shape (a wide one was cropped to a tall frame), in Comentarios too. With three photos the first fills its two rows; it left a white hole. A post with no photo shows its link's site, without the button Facebook never draws.
+- **Estimates:** Meta publishes no figure for the profile's tile (3:4 here), for line breaks before «más», nor for the grid of several photos on Facebook.
+- **Tests:** `postPreview.test.js` (new), `socialComposer.test.js`. Settings: none. Migration: none. Rollback: revert.
 ## 2026-12-24 — A Reel or a story takes Meta's music, from the part the person chooses (lane musica-redes, with doco_marketing; not deployed)
 
 - **Why:** the owner asked for music on Reels and stories in the social calendar, with help to choose the part of the song.

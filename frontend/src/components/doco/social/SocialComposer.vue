@@ -1,6 +1,6 @@
 <!--
   SocialComposer — the create/edit post dialog (W6 B0 extract from SocialCalendar.vue;
-  W6 B3 upgrades). Owns the form, per-channel captions, first-comment, live FB preview
+  W6 B3 upgrades). Owns the form, per-channel captions, first-comment, the previews
   and the save/schedule/publish/approve/reject/cancel/regenerate actions. The composer/
   sub-components carry the heavier pieces: PublishStatusPanel (how it went out, network by
   network, and what to do about it), MediaEditor (photo tiles + reorder + upload + alt
@@ -400,31 +400,13 @@
           {{ __('Se publica automáticamente después de publicar (FB e IG).') }}
         </p>
 
-        <!-- live preview — how the post will look on Facebook -->
-        <div
+        <PostPreview
           v-if="!fromTikTok"
           class="mt-4 border-t border-outline-gray-1 pt-3"
-          data-testid="fb-preview"
-        >
-          <div class="mb-2 text-[0.6875rem] font-semibold text-ink-gray-6">
-            {{ __('Vista previa (Facebook)') }}
-          </div>
-          <FbPostCard
-            :page-name="previewPost.pageName"
-            :message="previewPost.message"
-            :images="previewPost.images"
-            :time-label="previewPost.timeLabel"
-            :cta="previewPost.cta"
-            :permalink="previewPost.permalink"
-            show-actions
-          />
-          <p
-            v-if="!previewPost.message && !previewPost.images.length"
-            class="mt-1.5 text-[0.6875rem] text-ink-gray-4"
-          >
-            {{ __('Escribe el texto del canal FB para ver la vista previa.') }}
-          </p>
-        </div>
+          :form="form"
+          :name="shopLabel(form.shop) || __('Tu página')"
+          :permalink="primaryPermalink"
+        />
       </div>
       <div
         v-if="form.name && !canCancel"
@@ -584,7 +566,7 @@ import { ref, computed, watch } from 'vue'
 import { BottomSheet, Dialog, call as frappeCall, toast } from 'frappe-ui'
 import { inputDialog } from '@/utils/dialogs'
 import { isMobile } from '@/composables/breakpoint'
-import FbPostCard from '@/components/doco/social/FbPostCard.vue'
+import PostPreview from '@/components/doco/social/composer/preview/PostPreview.vue'
 import VariantsPanel from '@/components/doco/social/composer/VariantsPanel.vue'
 import SuggestTimeButton from '@/components/doco/social/composer/SuggestTimeButton.vue'
 import MediaEditor from '@/components/doco/social/composer/MediaEditor.vue'
@@ -603,7 +585,6 @@ import {
   buildPayload,
   STATUS_LABEL,
 } from '@/composables/socialCalendar'
-import { tenantLocale } from '@/utils/tenantFormat'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
 import { afterUndo, answerLost, callKept, tapToast } from '@/utils/undoWindow'
@@ -623,57 +604,6 @@ const showComposer = ref(false)
 const busy = ref(false)
 const aiFeedback = ref('')
 const form = ref(blankForm())
-// live FB preview for the composer (FbPostCard) — bound to the FB caption + CTA + schedule
-const previewPost = computed(() => {
-  const caps = form.value.captions || {}
-  const msg =
-    caps['FB Feed'] ||
-    caps['FB Reel'] ||
-    Object.values(caps).find(Boolean) ||
-    ''
-  const hasImages = (form.value.media || []).some(
-    (m) => (m.media_type || 'Image') === 'Image',
-  )
-  // photo posts get NO card/button on FB (the link rides the first comment) —
-  // don't preview one that won't exist
-  const cta =
-    form.value.cta_type && form.value.cta_type !== 'None' && !hasImages
-      ? {
-          label: form.value.cta_link || '',
-          button:
-            form.value.cta_type === 'WhatsApp' ? 'WhatsApp' : __('Ver más'),
-        }
-      : null
-  let timeLabel = __('Borrador')
-  if (form.value.status === 'Published') {
-    timeLabel = __('Publicado')
-  } else if (form.value.scheduled_time) {
-    try {
-      timeLabel =
-        __('Programado') +
-        ' · ' +
-        new Date(form.value.scheduled_time).toLocaleString(tenantLocale(), {
-          day: '2-digit',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-    } catch {
-      timeLabel = String(form.value.scheduled_time)
-    }
-  }
-  return {
-    pageName: shopLabel(form.value.shop) || __('Tu página'),
-    message: msg,
-    images: (form.value.media || [])
-      .filter((m) => (m.media_type || 'Image') === 'Image')
-      .map((m) => m.media_file),
-    timeLabel,
-    cta,
-    // published → the preview card itself becomes a clickable link to the live post
-    permalink: primaryPermalink.value,
-  }
-})
 const canCancel = computed(
   () =>
     !['Published', 'Partially Published', 'Cancelado'].includes(

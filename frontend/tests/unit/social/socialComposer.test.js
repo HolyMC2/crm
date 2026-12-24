@@ -1,6 +1,6 @@
 // The composer opened on a post: which network it says the post lives on, and
-// what it offers for a post the TikTok sync brought (a link out, no Facebook
-// preview, nothing to edit). Sub-panels are stubbed; no network.
+// what it offers for a post the TikTok sync brought (a link out, no preview,
+// nothing to edit). Sub-panels are stubbed; no network.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 
@@ -119,7 +119,7 @@ afterEach(() => {
 })
 
 describe('SocialComposer on a post that is live', () => {
-  it('a TikTok post links to TikTok under its own icon and shows no Facebook preview', async () => {
+  it('a TikTok post links to TikTok under its own icon and shows no preview', async () => {
     await open(TIKTOK)
     expect(state.call).toHaveBeenCalledWith(
       'doco_marketing.api.social.get_post',
@@ -130,7 +130,7 @@ describe('SocialComposer on a post that is live', () => {
     expect(link.textContent).toContain('Ver en TikTok')
     expect(link.textContent).not.toContain('🟦')
     expect(link.getAttribute('target')).toBe('_blank')
-    expect(host.querySelector('[data-testid="fb-preview"]')).toBe(null)
+    expect(host.querySelector('[data-testid="post-preview"]')).toBe(null)
     expect(host.textContent).toContain(
       'Publicación traída de TikTok — solo lectura.',
     )
@@ -138,12 +138,19 @@ describe('SocialComposer on a post that is live', () => {
     expect(host.textContent).not.toContain('Ver en Facebook')
   })
 
+  it('an Instagram post is shown as Instagram shows it, never as a Facebook post', async () => {
+    const row = { channel: 'IG Feed', status: 'Pending', caption: 'Funda' }
+    await open({ ...POST, source: 'Manual', status: 'Draft', channels: [row] })
+    expect(host.textContent).not.toContain('Me gusta')
+    expect(host.querySelector('[data-testid="ig-frame"]')).not.toBe(null)
+  })
+
   it('a Facebook post keeps its icon, its link and its preview', async () => {
     await open(FACEBOOK)
     const link = host.querySelector('a[href="https://www.facebook.example/1"]')
     expect(link.textContent).toContain('🟦')
     expect(link.textContent).toContain('Ver en Facebook')
-    expect(host.querySelector('[data-testid="fb-preview"]')).not.toBe(null)
+    expect(host.querySelector('[data-testid="post-preview"]')).not.toBe(null)
     expect(host.textContent).toContain('Despublica desde la cola')
   })
 })

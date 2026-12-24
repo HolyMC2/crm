@@ -125,6 +125,9 @@ vi.mock('@/components/doco/social/composer/TallerPhotosPanel.vue', () =>
 vi.mock('@/components/doco/social/composer/MusicPanel.vue', () =>
   panel('MusicPanel'),
 )
+vi.mock('@/components/doco/social/composer/preview/PostPreview.vue', () =>
+  panel('PostPreview'),
+)
 vi.mock('@/components/doco/social/composer/ManualPublishPanel.vue', () =>
   panel('ManualPublishPanel'),
 )
