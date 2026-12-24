@@ -21,7 +21,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Tests:** `pushSw.test.js`, `pruebaAviso.test.js`, `avisoTelefono.test.js`. Settings: none. Rollback: revert; a phone keeps the newer worker until it opens Muelle again, and its receipts go nowhere.
 ## 2026-12-24 — «Entrar con huella» in Mi perfil and Equipo (lane entrar-con-huella, with doco; not landed, born off)
 
-- **Mi perfil, Seguridad:** «Entrar con huella» opens a sheet with the person's devices and «Activar aquí». Right after a password sign-in it is that tap and the finger; later it asks for the password, and for the code with two-step on. A device leaves with two taps.
+- **Mi perfil, Seguridad:** «Entrar con huella» opens a sheet with the person's devices and «Activar aquí». Right after a password sign-in it is that tap and the finger; later, and always for the owner, it asks for the password, and for the code with two-step on. A device leaves with two taps.
 - **Equipo, persona:** the owner sees how many devices sign somebody in, and removes any. The row shows only for somebody who has one.
 - **The rows show** only where doco offers it (`doco_passkeys_enabled`) and the owner turned it on in Ajustes del negocio.
 - **Tests:** `huella.test.js`, `equipoPersonaPagina.test.js`. Settings: doco's. Migration: none. Rollback: revert.
