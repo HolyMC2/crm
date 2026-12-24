@@ -1,6 +1,8 @@
 # ci: shell-apis
 """The team tree is the organization chart (Employee «Reports To»)."""
 
+import unittest
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -11,36 +13,42 @@ from crm.pipeline.services import reminders
 
 
 class TestSalesHierarchyOrgChart(IntegrationTestCase):
-	def setUp(self):
+	@classmethod
+	def setUpClass(cls):
+		"""The people, once: an Employee's insert is slow. Each test's own writes go with its savepoint."""
+		super().setUpClass()
 		frappe.set_user("Administrator")
 		if not H.employee_tree_available():
-			self.skipTest("Employee is not installed on this site")
-		frappe.db.savepoint("org_chart_tree")
-		self.suffix = frappe.generate_hash(length=6)
-		self.company = frappe.get_all("Company", limit=1, pluck="name")
-		if not self.company:
-			self.skipTest("No company on this site")
-		self.company = self.company[0]
-		frappe.db.set_single_value("FCRM Settings", "sales_hierarchy_own_tree", 0)
-		frappe.db.set_single_value("FCRM Settings", "enable_sales_hierarchy", 1)
+			raise unittest.SkipTest("Employee is not installed on this site")
+		cls.suffix = frappe.generate_hash(length=6)
+		companies = frappe.get_all("Company", limit=1, pluck="name")
+		if not companies:
+			raise unittest.SkipTest("No company on this site")
+		cls.company = companies[0]
+		cls.turn_on()
 		# owner (System Manager)
 		# └── encargado (Sales Manager)
 		#     ├── cajera (Sales User)
 		#     └── tecnico (no sales role, no user of interest)
 		#         └── aprendiz (Sales User)
 		# otro_encargado (Sales Manager), another team
-		self.owner = self.user("owner", ["System Manager", "Sales Manager"])
-		self.encargado = self.user("encargado", ["Sales Manager", "Sales User"])
-		self.cajera = self.user("cajera", ["Sales User"])
-		self.tecnico = self.user("tecnico", ["Stock User"])
-		self.aprendiz = self.user("aprendiz", ["Sales User"])
-		self.otro = self.user("otro", ["Sales Manager", "Sales User"])
-		top = self.employee(self.owner)
-		mid = self.employee(self.encargado, reports_to=top)
-		self.employee(self.cajera, reports_to=mid)
-		tec = self.employee(self.tecnico, reports_to=mid)
-		self.aprendiz_employee = self.employee(self.aprendiz, reports_to=tec)
-		self.employee(self.otro, reports_to=top)
+		cls.owner = cls.user("owner", ["System Manager", "Sales Manager"])
+		cls.encargado = cls.user("encargado", ["Sales Manager", "Sales User"])
+		cls.cajera = cls.user("cajera", ["Sales User"])
+		cls.tecnico = cls.user("tecnico", ["Stock User"])
+		cls.aprendiz = cls.user("aprendiz", ["Sales User"])
+		cls.otro = cls.user("otro", ["Sales Manager", "Sales User"])
+		top = cls.employee(cls.owner)
+		mid = cls.employee(cls.encargado, reports_to=top)
+		cls.employee(cls.cajera, reports_to=mid)
+		tec = cls.employee(cls.tecnico, reports_to=mid)
+		cls.aprendiz_employee = cls.employee(cls.aprendiz, reports_to=tec)
+		cls.employee(cls.otro, reports_to=top)
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("org_chart_tree")
+		self.turn_on()
 
 	def tearDown(self):
 		frappe.set_user("Administrator")
@@ -48,11 +56,17 @@ class TestSalesHierarchyOrgChart(IntegrationTestCase):
 
 	# ── helpers ──
 
-	def user(self, name, roles):
+	@staticmethod
+	def turn_on():
+		frappe.db.set_single_value("FCRM Settings", "sales_hierarchy_own_tree", 0)
+		frappe.db.set_single_value("FCRM Settings", "enable_sales_hierarchy", 1)
+
+	@classmethod
+	def user(cls, name, roles):
 		doc = frappe.get_doc(
 			{
 				"doctype": "User",
-				"email": f"{name}-{self.suffix}@org-chart.test",
+				"email": f"{name}-{cls.suffix}@org-chart.test",
 				"first_name": name,
 				"send_welcome_email": 0,
 				"roles": [{"role": r} for r in roles if frappe.db.exists("Role", r)],
@@ -61,17 +75,18 @@ class TestSalesHierarchyOrgChart(IntegrationTestCase):
 		doc.flags.no_welcome_mail = True
 		return doc.insert(ignore_permissions=True).name
 
-	def employee(self, user=None, reports_to=None, first=None):
+	@classmethod
+	def employee(cls, user, reports_to=None):
 		return (
 			frappe.get_doc(
 				{
 					"doctype": "Employee",
-					"first_name": first or (user or "nobody").split("-")[0],
-					"last_name": self.suffix,
+					"first_name": user.split("-")[0],
+					"last_name": cls.suffix,
 					"gender": frappe.get_all("Gender", limit=1, pluck="name")[0],
 					"date_of_birth": "1990-01-01",
 					"date_of_joining": "2026-01-01",
-					"company": self.company,
+					"company": cls.company,
 					"status": "Active",
 					"user_id": user,
 					"reports_to": reports_to,

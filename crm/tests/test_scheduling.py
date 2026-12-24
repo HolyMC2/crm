@@ -293,6 +293,8 @@ class TestOutboxSweepIdleExit(unittest.TestCase):
 		with (
 			patch.object(outbox, "_worker_only"),
 			patch.object(outbox.idle_gate, "table_ready", return_value=True),
+			# The shop's time zone would be one more query on a cold cache.
+			patch.object(outbox, "now_datetime", return_value=now_datetime()),
 			patch.object(outbox.frappe.db, "sql", side_effect=rows) as sql,
 			patch.object(outbox, "_enqueue") as enqueue,
 			patch.object(outbox, "release_dead_reservations") as release,

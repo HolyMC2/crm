@@ -51,7 +51,10 @@ class TestHoursForMeta(unittest.TestCase):
 		self.assertEqual(hours.for_meta(frappe._dict(), date(2026, 12, 21)), {"status": "DISABLED"})
 
 	def test_a_holiday_closes_its_weekday_until_it_has_passed(self):
-		with patch.object(frappe, "get_all", return_value=[date(2026, 12, 22)]) as read:
+		with (
+			patch.object(frappe.utils, "get_system_timezone", return_value="America/Bogota"),
+			patch.object(frappe, "get_all", return_value=[date(2026, 12, 22)]) as read,
+		):
 			out = hours.for_meta(self.settings(holiday_list="Días feriados"), date(2026, 12, 21))
 		self.assertEqual({row["day_of_week"] for row in out["weekly_operating_hours"]}, {"MONDAY"})
 		window = read.call_args.kwargs["filters"]["date"][1]

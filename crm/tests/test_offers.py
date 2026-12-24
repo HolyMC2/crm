@@ -409,22 +409,20 @@ class TestOfferConcurrency(TestCase):
 
 
 class TestOfferERP(OfferFixture, IntegrationTestCase):
-	def setUp(self):
-		super().setUp()
-		self.assertIn(
-			"erpnext", frappe.get_installed_apps(), "Run this module in the full-graph native environment"
-		)
-		self.make_fixture()
-		self.assertTrue(
-			frappe.get_meta("CRM Product").has_field("erpnext_item_code"),
-			"Enable same-site ERPNext CRM Settings before taking the test transaction baseline",
-		)
+	@classmethod
+	def setUpClass(cls):
+		"""What no test changes, once: a Company brings its chart of accounts, seconds each."""
+		super().setUpClass()
+		if "erpnext" not in frappe.get_installed_apps():
+			raise AssertionError("Run this module in the full-graph native environment")
+		frappe.set_user("Administrator")
 		frappe.db.set_single_value("ERPNext CRM Settings", {"enabled": 0, "is_erpnext_in_different_site": 0})
-		self.company = frappe.get_doc(
+		key = frappe.generate_hash(length=8)
+		cls.company = frappe.get_doc(
 			{
 				"doctype": "Company",
-				"company_name": "Offer ERP " + self.key,
-				"abbr": self.key[:5].upper(),
+				"company_name": "Offer ERP " + key,
+				"abbr": key[:5].upper(),
 				"default_currency": "USD",
 				"country": "United States",
 				"chart_of_accounts": "Standard",
@@ -433,32 +431,45 @@ class TestOfferERP(OfferFixture, IntegrationTestCase):
 		# Native US company setup creates a default sales tax template. This
 		# scenario explicitly configures untaxed service prices in its own company;
 		# a separate test below restores that native tax to verify financial drift.
-		self.default_tax_templates = frappe.get_all(
+		cls.default_tax_templates = frappe.get_all(
 			"Sales Taxes and Charges Template",
-			filters={"company": self.company.name, "is_default": 1},
+			filters={"company": cls.company.name, "is_default": 1},
 			pluck="name",
 		)
-		for name in self.default_tax_templates:
-			template = frappe.get_doc("Sales Taxes and Charges Template", name)
-			template.is_default = 0
-			template.save()
-		self.price_list = frappe.get_doc(
+		for name in cls.default_tax_templates:
+			cls.set_default_tax(name, 0)
+		cls.price_list = frappe.get_doc(
 			{
 				"doctype": "Price List",
-				"price_list_name": "Offers " + self.key,
+				"price_list_name": "Offers " + key,
 				"currency": "USD",
 				"selling": 1,
 				"enabled": 1,
 			}
 		).insert()
-		self.customer_group = frappe.get_doc(
+		cls.customer_group = frappe.get_doc(
 			{
 				"doctype": "Customer Group",
-				"customer_group_name": "Offer customers " + self.key,
+				"customer_group_name": "Offer customers " + key,
 				"parent_customer_group": "All Customer Groups",
 				"is_group": 0,
 			}
 		).insert()
+
+	@staticmethod
+	def set_default_tax(name, is_default):
+		template = frappe.get_doc("Sales Taxes and Charges Template", name)
+		template.is_default = is_default
+		template.save()
+
+	def setUp(self):
+		super().setUp()
+		self.make_fixture()
+		self.assertTrue(
+			frappe.get_meta("CRM Product").has_field("erpnext_item_code"),
+			"Enable same-site ERPNext CRM Settings before taking the test transaction baseline",
+		)
+		frappe.db.set_single_value("ERPNext CRM Settings", {"enabled": 0, "is_erpnext_in_different_site": 0})
 		self.customer = frappe.get_doc(
 			{
 				"doctype": "Customer",
@@ -583,9 +594,8 @@ class TestOfferERP(OfferFixture, IntegrationTestCase):
 
 	def test_native_tax_template_is_included_in_reviewed_drift(self):
 		self.assertTrue(self.default_tax_templates, "Native US Company must create its tax fixture")
-		template = frappe.get_doc("Sales Taxes and Charges Template", self.default_tax_templates[0])
-		template.is_default = 1
-		template.save()
+		self.set_default_tax(self.default_tax_templates[0], 1)
+		self.addCleanup(self.set_default_tax, self.default_tax_templates[0], 0)
 		accepted = self.accepted()
 		preview = offers.preview_erp(accepted["name"])
 		self.assertEqual((preview["net_total"], preview["taxes"], preview["grand_total"]), (100, 6, 106))
