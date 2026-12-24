@@ -210,6 +210,7 @@ describe('TikTokCard', () => {
         onDisconnect: (name) => events.push(['disconnect', name]),
         onSync: (name) => events.push(['sync', name]),
         onEnable: (on) => events.push(['enable', on]),
+        onDrafts: (on) => events.push(['drafts', on]),
       }),
     )
   }
@@ -295,6 +296,27 @@ describe('TikTokCard', () => {
     expect($('[data-testid="tiktok-switch"]')).toBe(null)
     expect($$('[data-testid^="tiktok-disconnect"]').length).toBe(0)
     expect($$('[data-testid^="tiktok-connect"]').length).toBe(0)
+  })
+
+  it('the drafts have their own switch, and an account that lacks the permission asks for it', () => {
+    const drafts = { available: true, enabled: false }
+    mountCard({ ...PAGE, drafts: { ...drafts, available: false } })
+    expect($('[data-testid="tiktok-drafts"]')).toBe(null)
+    app.unmount()
+    host.remove()
+    mountCard({ ...PAGE, drafts })
+    expect($('[data-testid="tiktok-needs-drafts"]')).toBe(null)
+    $('[data-testid="tiktok-drafts"]').click()
+    expect(events).toEqual([['drafts', true]])
+    app.unmount()
+    host.remove()
+    const on = { ...drafts, enabled: true }
+    const given = { ...CENTRO, name: 'TIKTOK-0003', can_draft: true }
+    mountCard({ ...PAGE, drafts: on, accounts: [CENTRO, given] })
+    expect($$('[data-testid="tiktok-needs-drafts"]')).toHaveLength(1)
+    expect($('[data-testid="tiktok-permit-TIKTOK-0003"]')).toBe(null)
+    $('[data-testid="tiktok-permit-TIKTOK-0001"]').click()
+    expect(events).toEqual([['connect', { account: 'TIKTOK-0001' }]])
   })
 
   it('shows why the last connect did not finish', async () => {
@@ -447,6 +469,21 @@ describe('Canales page', () => {
     expect(state.calls.at(-1)).toEqual([`${API}.set_enabled`, { enabled: 1 }])
     expect(state.bad).toHaveBeenCalledWith('No tienes permiso.')
     expect(toggle().getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('the switch of the drafts saves on its own', async () => {
+    const page = { ...PAGE, drafts: { available: true, enabled: false } }
+    state.answers.set_drafts = {
+      ...PAGE,
+      drafts: { available: true, enabled: true },
+    }
+    await mountPage('/ventas/canales', page)
+    const toggle = () => $('[data-testid="tiktok-drafts"]')
+    toggle().click()
+    await flush()
+    expect(state.calls.at(-1)).toEqual([`${API}.set_drafts`, { enabled: 1 }])
+    expect(toggle().getAttribute('aria-checked')).toBe('true')
+    expect($('[data-testid="tiktok-needs-drafts"]')).not.toBe(null)
   })
 
   it('who may not read it gets the reason, with no retry', async () => {

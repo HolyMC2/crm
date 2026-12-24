@@ -282,6 +282,13 @@
           @changed="refreshPost"
           @manual="setManual"
         />
+        <TikTokPanel
+          v-if="form.name"
+          :post-name="form.name"
+          :shop="form.shop"
+          :media="form.media"
+          :caption="mainCaption"
+        />
         <p
           v-if="form.source === 'AI Auto' && !form.media.length"
           class="mb-3 rounded-5 bg-surface-amber-1 px-2 py-1.5 text-[0.6875rem] text-ink-amber-9"
@@ -575,6 +582,7 @@ import TallerPhotosPanel from '@/components/doco/social/composer/TallerPhotosPan
 import MusicPanel from '@/components/doco/social/composer/MusicPanel.vue'
 import ManualPublishPanel from '@/components/doco/social/composer/ManualPublishPanel.vue'
 import PublishStatusPanel from '@/components/doco/social/composer/PublishStatusPanel.vue'
+import TikTokPanel from '@/components/doco/social/composer/TikTokPanel.vue'
 import { hasReel, nextStep } from '@/composables/socialDaily'
 import { FEED_OF, dropUnsaved, videoHold } from '@/composables/socialVideo'
 import {

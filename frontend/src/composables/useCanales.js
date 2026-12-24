@@ -3,8 +3,9 @@ import { relativeTime } from '@/utils/display'
 import { formatNumber } from '@/utils/tenantFormat'
 
 // Ventas › Canales: the networks the shop connects itself. TikTok reads the
-// account's public posts and numbers into the planner; Muelle holds the TikTok
-// app, so the shop types no key. Reads and writes go through
+// account's public posts and numbers into the planner and, when the shop turns it
+// on, takes a post into its drafts; Muelle holds the TikTok app, so the shop types
+// no key. Reads and writes go through
 // doco_marketing.api.tiktok, which decides who may change what.
 
 const SERVICE = 'doco_marketing.api.tiktok'
@@ -48,6 +49,13 @@ export function accountTitle(row) {
 /** Whether the row offers «Conectar» (never connected, disconnected or expired). */
 export function needsConnect(row) {
   return row?.state !== 'connected'
+}
+
+/** A connected account whose owner has not let Muelle leave drafts in it. */
+export function needsDrafts(overview, row) {
+  return Boolean(
+    overview?.drafts?.enabled && row?.state === 'connected' && !row.can_draft,
+  )
 }
 
 export function connectLabel(row) {

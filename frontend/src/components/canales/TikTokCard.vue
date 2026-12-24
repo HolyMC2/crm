@@ -19,6 +19,17 @@
       </h2>
     </div>
 
+    <div v-if="showDrafts" class="flex min-h-14 items-center px-4 py-2">
+      <Switch
+        class="min-w-0 flex-1"
+        :label="__('Send posts to TikTok drafts', null, CTX)"
+        :model-value="overview.drafts.enabled"
+        :disabled="busy === 'drafts'"
+        data-testid="tiktok-drafts"
+        @update:model-value="(on) => emit('drafts', on)"
+      />
+    </div>
+
     <div
       v-if="!overview.available"
       class="flex flex-col items-start gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-3"
@@ -85,6 +96,13 @@
         >
           {{ syncLine(row) }}
         </p>
+        <p
+          v-if="needsDrafts(overview, row)"
+          class="text-sm text-ink-gray-8"
+          data-testid="tiktok-needs-drafts"
+        >
+          {{ __('Permission to leave drafts is missing.', null, CTX) }}
+        </p>
       </div>
       <div class="ml-auto flex flex-none items-center">
         <Button
@@ -109,6 +127,14 @@
             @click="emit('connect', { account: row.name })"
           />
           <template v-else>
+            <Button
+              v-if="needsDrafts(overview, row)"
+              class="min-h-11 sm:min-h-0"
+              :label="__('Give permission', null, CTX)"
+              :loading="busy === row.name"
+              :data-testid="`tiktok-permit-${row.name}`"
+              @click="emit('connect', { account: row.name })"
+            />
             <Button
               variant="ghost"
               size="lg"
@@ -176,6 +202,7 @@ import {
   accountTitle,
   connectLabel,
   needsConnect,
+  needsDrafts,
   shopLine,
   stateChip,
   supportRequest,
@@ -184,12 +211,12 @@ import {
 
 const props = defineProps({
   overview: { type: Object, required: true },
-  /** What is in flight: 'switch', an account, `sync:<account>` or `shop:<branch>`. */
+  /** What is in flight: 'switch', 'drafts', an account, `sync:<account>` or `shop:<branch>`. */
   busy: { type: String, default: '' },
   /** Why the last connect did not finish, in the person's words. */
   problem: { type: String, default: '' },
 })
-const emit = defineEmits(['connect', 'disconnect', 'sync', 'enable'])
+const emit = defineEmits(['connect', 'disconnect', 'sync', 'enable', 'drafts'])
 
 const confirming = ref('')
 
@@ -198,6 +225,13 @@ const showSwitch = computed(
     props.overview.can_manage &&
     props.overview.available &&
     props.overview.accounts.length > 0,
+)
+// Only where TikTok approved it for Muelle's app, and once there is an account to receive them.
+const showDrafts = computed(
+  () =>
+    showSwitch.value &&
+    props.overview.enabled &&
+    Boolean(props.overview.drafts?.available),
 )
 // A site with no account and no branch still connects: the server names the branch.
 const openRows = computed(() => {

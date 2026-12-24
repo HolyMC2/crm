@@ -62365,6 +62365,18 @@ msgid "Bring posts now"
 msgstr "Traer publicaciones ahora"
 
 msgctxt "Canales"
+msgid "Send posts to TikTok drafts"
+msgstr "Mandar publicaciones a sus borradores"
+
+msgctxt "Canales"
+msgid "Permission to leave drafts is missing."
+msgstr "Falta el permiso de dejar borradores."
+
+msgctxt "Canales"
+msgid "Give permission"
+msgstr "Dar permiso"
+
+msgctxt "Canales"
 msgid "Disconnect"
 msgstr "Desconectar"
 

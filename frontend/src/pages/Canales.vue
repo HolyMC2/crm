@@ -32,7 +32,8 @@
           @connect="connect"
           @disconnect="disconnect"
           @sync="syncNow"
-          @enable="setEnabled"
+          @enable="(on) => turn('switch', 'set_enabled', page, on)"
+          @drafts="(on) => turn('drafts', 'set_drafts', page.drafts, on)"
         />
       </div>
     </div>
@@ -134,15 +135,16 @@ async function syncNow(account) {
   }
 }
 
-async function setEnabled(on) {
-  if (busy.value || !page.value) return
-  busy.value = 'switch'
-  const before = page.value.enabled
-  page.value.enabled = on
+// A switch shows what was asked at the tap and goes back if the server refuses.
+async function turn(which, method, holder, on) {
+  if (busy.value || !holder) return
+  busy.value = which
+  const before = holder.enabled
+  holder.enabled = on
   try {
-    page.value = await tiktokApi('set_enabled', { enabled: on ? 1 : 0 })
+    page.value = await tiktokApi(method, { enabled: on ? 1 : 0 })
   } catch (error) {
-    page.value.enabled = before
+    holder.enabled = before
     toast.error(said(error))
   } finally {
     busy.value = ''

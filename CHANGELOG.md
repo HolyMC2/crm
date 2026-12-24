@@ -34,6 +34,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Facebook card:** a lone photo keeps its shape (a wide one was cropped to a tall frame), in Comentarios too. With three photos the first fills its two rows; it left a white hole. A post with no photo shows its link's site, without the button Facebook never draws.
 - **Estimates:** Meta publishes no figure for the profile's tile (3:4 here), for line breaks before «más», nor for the grid of several photos on Facebook.
 - **Tests:** `postPreview.test.js` (new), `socialComposer.test.js`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — «Mandar a TikTok» in the composer, with the steps left and the songs people use there (lane tiktok-borradores, with doco_marketing and doco; not deployed)
+
+- **Why:** a post for TikTok meant downloading the video, passing it to the phone and starting again there.
+- **Composer:** one tap leaves the post in the drafts of its branch's TikTok. The panel says what would go before it goes (without sound when the song is Meta's, with the shop's name on it), follows the send, lists the steps left in TikTok with «Copiar» beside the text, and ends with the link. A change that is not saved yet is not sent.
+- **«Canciones de moda»:** what people use on TikTok this week, in the shop's country or «Mundo», to listen and to copy the name.
+- **Ventas, Canales:** a switch for the drafts, off, and «Dar permiso» on an account that connected before it existed.
+- **Who sees it:** nobody until TikTok approves Muelle's app and the shop turns it on.
+- **Tests:** `tiktokPanel.test.js` (new), `canales.test.js`. Settings and migration: in doco_marketing. Rollback: revert.
 ## 2026-12-24 — A Reel or a story takes Meta's music, from the part the person chooses (lane musica-redes, with doco_marketing; not deployed)
 
 - **Why:** the owner asked for music on Reels and stories in the social calendar, with help to choose the part of the song.
