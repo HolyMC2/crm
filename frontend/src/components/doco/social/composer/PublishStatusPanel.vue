@@ -3,7 +3,8 @@
   live, the wait, or why it failed with the next step and «Reintentar». Above them, the
   post that waits because its products ran out: «Publicar igual» or «Cambiar producto».
   While a network is being sent the panel asks again every few seconds and emits `settled`
-  with the post's new state; `replaced` when the post is now about another product.
+  with the post's new state; `replaced` when the post is now about another product, and
+  `crop` when a network refused a picture for its shape and it has to be framed again.
   Server: doco_marketing api/social_retry.py.
 -->
 <template>
@@ -214,7 +215,15 @@
               @click="openSettings"
             />
             <Button
-              v-if="c.can_retry"
+              v-if="c.can_retry && c.fix_crop"
+              class="min-h-11"
+              :variant="needsCrop(c) ? 'subtle' : 'ghost'"
+              :label="needsCrop(c) ? __('Recortar') : __('Cambiar recorte')"
+              :data-testid="`crop-${c.channel}`"
+              @click="$emit('crop', c.channel)"
+            />
+            <Button
+              v-if="c.can_retry && !needsCrop(c)"
               class="min-h-11"
               :label="__('Reintentar')"
               :disabled="c.fix_text && !fits(c)"
@@ -253,15 +262,17 @@ import {
   channelEmoji,
   channelName,
 } from '@/composables/socialCalendar'
+import { cropFor, refusedBy, sentCrops } from '@/composables/socialFrame'
+import { isVideo, piecesOf } from '@/composables/socialVideo'
 import { activeSettingsPage, showSettings } from '@/composables/settings'
 import { errorText } from '@/utils/errorText'
 import { formatNumber } from '@/utils/tenantFormat'
 
 const props = defineProps({
-  /** The composer's form: name, status, held and channelStates (channel, status, permalink, native_scheduled). */
+  /** The composer's form: name, status, held, media and channelStates (channel, status, permalink, native_scheduled). */
   post: { type: Object, required: true },
 })
-const emit = defineEmits(['settled', 'replaced', 'leave'])
+const emit = defineEmits(['settled', 'replaced', 'leave', 'crop'])
 
 const API = 'doco_marketing.api.social_retry.'
 // Instagram's own limit; Facebook has none a shop would reach.
@@ -272,6 +283,23 @@ const fits = (c) => {
     Boolean(text) && (!limitOf(c.channel) || text.length <= limitOf(c.channel))
   )
 }
+
+// A network that refused the shape of a picture goes again once each one has its crop.
+const picturesOf = (channel) =>
+  piecesOf(channel, props.post.media).filter((m) => !isVideo(m))
+const needsCrop = (c) =>
+  Boolean(c.fix_crop) &&
+  (refusedBy(c.channel, props.post.media).length > 0 ||
+    !picturesOf(c.channel).some((m) => cropFor(m, c.channel)))
+const cropsOf = (channel) =>
+  Object.fromEntries(
+    picturesOf(channel)
+      .filter((m) => cropFor(m, channel))
+      .map((m) => [
+        m.media_file,
+        sentCrops({ [channel]: cropFor(m, channel) })[channel],
+      ]),
+  )
 
 const answer = ref(null)
 const busy = reactive({})
@@ -410,6 +438,7 @@ async function send(key, method, args, fallback) {
 function retry(c) {
   const args = { channel: c.channel }
   if (c.fix_text) args.caption = texts[c.channel]
+  if (c.fix_crop) args.crops = JSON.stringify(cropsOf(c.channel))
   return send(c.channel, 'retry', args, __('No se pudo reintentar.'))
 }
 

@@ -115,7 +115,7 @@ describe('mediaViewer', () => {
         bound[key] = value
         events.push([`update:${key}`, value])
       }
-    for (const name of ['cancel', 'save'])
+    for (const name of ['cancel', 'save', 'change'])
       listeners[`on${name[0].toUpperCase()}${name.slice(1)}`] = (value) =>
         events.push([name, value])
     const router = createRouter({
@@ -368,6 +368,56 @@ describe('mediaViewer', () => {
     })
   })
 
+  describe('PhotoEditor on a crop somebody already made', () => {
+    const start = {
+      ...newEdit(),
+      ratio: 1,
+      crop: { x: 0, y: 0, w: 0.75, h: 1 },
+    }
+    const props = {
+      src: '/files/a.jpg',
+      reader: async () => ({ source: {}, width: 400, height: 300 }),
+      start,
+      shapes: [{ key: '4:5', ratio: 0.8 }],
+      tools: ['tilt'],
+      bake: false,
+    }
+
+    it('opens on it, with the tools and shapes of the page, and brings back only numbers', async () => {
+      const { events } = await mount(PhotoEditor, props)
+      expect(one('[data-ui-editor-light]')).toBeNull()
+      expect(one('[data-ui-editor-tool="mirror"]')).toBeNull()
+      expect(one('[data-ui-editor-shape="free"]')).toBeNull()
+      const tilt = one('[data-ui-editor-tilt]')
+      tilt.value = '3'
+      tilt.dispatchEvent(new Event('input'))
+      await flush()
+      one('[data-ui-editor-save]').click()
+      await flush()
+      expect(baked.calls).toHaveLength(0)
+      const saved = events.find(([name]) => name === 'save')[1]
+      expect(saved).toEqual({ edit: { ...start, tilt: 3 } })
+      expect(events.at(-2)[0]).toBe('change')
+    })
+
+    it('says why it cannot be saved, and undoes to where the page says', async () => {
+      const { events, bound } = await mount(PhotoEditor, {
+        ...props,
+        home: start,
+        blocked: 'Muy alta',
+      })
+      expect(one('[data-ui-editor-hint]').textContent).toContain('Muy alta')
+      expect(one('[data-ui-editor-save]').disabled).toBe(true)
+      expect(one('[data-ui-editor-tool="undo"]')).toBeNull()
+      one('[data-ui-editor-tool="right"]').click()
+      await flush()
+      one('[data-ui-editor-tool="undo"]').click()
+      await flush()
+      expect(events.at(-1)[1]).toEqual(start)
+      expect(bound).toBeTruthy()
+    })
+  })
+
   describe('the arithmetic of an edit', () => {
     it('turns and mirrors the crop with the picture', () => {
       const cropped = {
@@ -396,6 +446,22 @@ describe('mediaViewer', () => {
       expect(mirrored.crop.x).toBeCloseTo(0.4)
       expect(isEdited(flipEdit(mirrored))).toBe(true) // the crop is still there
       expect(isEdited(flipEdit(flipEdit(newEdit())))).toBe(false)
+    })
+
+    it('straightens without leaving an empty corner, and the mirror turns the tilt round', () => {
+      expect(edits.tiltScale(400, 300, 0)).toBe(1)
+      expect(edits.tiltScale(400, 300, 10)).toBeCloseTo(
+        Math.cos(Math.PI / 18) + (Math.sin(Math.PI / 18) * 4) / 3,
+      )
+      expect(edits.tiltScale(400, 300, -10)).toBe(edits.tiltScale(300, 400, 10))
+      const tilted = { ...newEdit(), tilt: 4 }
+      expect(isEdited(tilted)).toBe(true)
+      expect(flipEdit(tilted).tilt).toBe(-4)
+      expect(turnEdit(tilted, 1).tilt).toBe(4)
+      expect(edits.sameEdit(tilted, { ...newEdit(), tilt: 4, ratio: 1 })).toBe(
+        true,
+      )
+      expect(edits.croppedRatio(400, 300, turnEdit(newEdit(), 1))).toBe(0.75)
     })
 
     it('fits a shape inside the picture as it shows', () => {

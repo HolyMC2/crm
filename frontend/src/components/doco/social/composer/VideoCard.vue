@@ -1,6 +1,6 @@
 <!--
   VideoCard — the post's video in the composer: it plays from the moment it is picked,
-  its cover is the frame under the slider, and it says how its upload and its preparation
+  its cover is chosen here (ReelCover), and it says how its upload and its preparation
   go and what each chosen network publishes. An upload keeps going without this card
   (composables/socialVideo.js); here it is only shown.
 -->
@@ -36,29 +36,18 @@
       </div>
     </div>
     <div class="min-w-[9.5rem] flex-1 space-y-3">
-      <label
+      <ReelCover
         v-if="editable && length && source"
-        class="block"
         :class="!wide && 'pr-10'"
-      >
-        <span
-          class="flex items-baseline justify-between gap-2 text-[0.75rem] font-semibold text-ink-gray-8"
-        >
-          {{ __('Portada') }}
-          <span class="num font-normal">{{ clock(cover) }}</span>
-        </span>
-        <input
-          type="range"
-          class="mt-1 h-11 w-full accent-[var(--muelle-accent)]"
-          min="0"
-          :max="lastFrame"
-          step="0.1"
-          :value="cover"
-          :aria-valuetext="clock(cover)"
-          data-testid="video-cover"
-          @input="pickCover(Number($event.target.value))"
-        />
-      </label>
+        :row="row"
+        :media="media"
+        :channels="channels"
+        :second="cover"
+        :last="lastFrame"
+        :clock="clock"
+        @second="pickCover"
+        @photo="$emit('cover-photo', $event)"
+      />
 
       <div
         v-if="status"
@@ -168,6 +157,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { toast } from 'frappe-ui'
+import ReelCover from '@/components/doco/social/composer/ReelCover.vue'
 import {
   isSettled,
   refreshVideos,
@@ -188,7 +178,13 @@ const props = defineProps({
   channels: { type: Array, default: () => [] },
   editable: { type: Boolean, default: false },
 })
-const emit = defineEmits(['remove', 'drop-channel', 'cover', 'ready'])
+const emit = defineEmits([
+  'remove',
+  'drop-channel',
+  'cover',
+  'cover-photo',
+  'ready',
+])
 
 const player = ref(null)
 const again = ref(null)

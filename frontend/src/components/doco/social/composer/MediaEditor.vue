@@ -3,7 +3,9 @@
   drag to reorder), the public unattached picture uploads (Meta fetches the URL, so never
   private; save_post adopts them), the alt text of each picture (Meta takes none for a
   video) and the one video of the post, after its pictures: recorded, picked or replaced
-  here, checked against the chosen networks before a byte travels. It emits replacement
+  here, checked against the chosen networks before a byte travels. Each picture is framed
+  for its networks (PictureFrame), and one that some chosen network would refuse says so
+  here and opens on the shape that network takes. It emits replacement
   arrays through v-model so the form and the preview stay current without mutating a prop.
   Read-only once the post is live (canCancel=false).
 -->
@@ -31,7 +33,7 @@
         @drop.prevent="onMediaDrop(i)"
       >
         <img
-          :src="m.media_file"
+          :src="fileFor(m)"
           class="size-full object-cover"
           :alt="m.alt_text || ''"
         />
@@ -52,6 +54,26 @@
             class="flex size-6 items-center justify-center rounded-full bg-black/60 text-white"
           >
             <span class="lucide-x size-3.5" aria-hidden="true" />
+          </span>
+        </button>
+        <button
+          v-if="canCancel && m.media_file"
+          type="button"
+          class="absolute bottom-0 right-0 flex size-9 items-end justify-end p-1"
+          :aria-label="__('Recortar foto {0}', [i + 1])"
+          :title="__('Recortar foto')"
+          :data-testid="`frame-${i}`"
+          @click="open([m])"
+        >
+          <span
+            class="flex size-6 items-center justify-center rounded-full"
+            :class="
+              refusals.some((r) => r.row === m)
+                ? 'bg-surface-red-7 text-white'
+                : 'bg-black/60 text-white'
+            "
+          >
+            <span class="lucide-crop size-3.5" aria-hidden="true" />
           </span>
         </button>
       </div>
@@ -92,6 +114,25 @@
       </template>
     </div>
 
+    <div
+      v-if="canCancel && refusals.length"
+      role="status"
+      class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-7 bg-surface-amber-1 p-3 text-[0.8125rem] text-ink-amber-9 dark:bg-amber-300/10 dark:text-amber-200"
+      data-testid="picture-refused"
+    >
+      <div class="min-w-0 flex-1 basis-48">
+        <p v-for="line in refusalLines" :key="line">{{ line }}</p>
+      </div>
+      <button
+        type="button"
+        class="press min-h-10 flex-none rounded-full bg-[var(--muelle-secondary-container)] px-4 font-semibold text-[var(--muelle-on-secondary-container)]"
+        data-testid="frame-refused"
+        @click="frame()"
+      >
+        {{ __('Recortar') }}
+      </button>
+    </div>
+
     <VideoCard
       v-if="clip"
       :row="clip"
@@ -100,6 +141,9 @@
       :editable="canCancel"
       @remove="removeVideo"
       @cover="(second) => patchVideo({ cover_second: second })"
+      @cover-photo="
+        (crop) => patchVideo({ crops: crop ? { cover: crop } : {} })
+      "
       @ready="(url) => patchVideo({ media_file: url })"
       @drop-channel="(c) => (channels = channels.filter((x) => x !== c))"
     />
@@ -182,7 +226,7 @@
         class="mb-1.5 flex items-center gap-2"
       >
         <img
-          :src="m.media_file"
+          :src="fileFor(m)"
           class="size-8 flex-none rounded-4 object-cover"
           alt=""
         />
@@ -199,11 +243,17 @@
         />
       </div>
     </template>
+    <PictureFrame
+      v-if="framing"
+      v-bind="framing"
+      @framed="setCrops"
+      @close="framing = null"
+    />
   </section>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { toast, FileUploadHandler } from 'frappe-ui'
 import {
   VIDEO_CHANNELS,
@@ -213,9 +263,21 @@ import {
   isVideo,
   mostPictures,
   needsVideo,
+  piecesOf,
 } from '@/composables/socialVideo'
+import { channelName } from '@/composables/socialCalendar'
+import {
+  fileFor,
+  learnRatio,
+  pictureChannels,
+  refusedBy,
+  refusedPictures,
+} from '@/composables/socialFrame'
 import { errorText } from '@/utils/errorText'
 
+const PictureFrame = defineAsyncComponent(
+  () => import('@/components/doco/social/composer/PictureFrame.vue'),
+)
 const VideoCard = defineAsyncComponent(
   () => import('@/components/doco/social/composer/VideoCard.vue'),
 )
@@ -272,6 +334,46 @@ function updateAlt(i, value) {
     ),
   )
 }
+
+// ── each picture in the shape its networks take ──
+const showing = computed(() => pictureChannels(channels.value, media.value))
+watch(
+  () => [
+    ...pictures.value.map((m) => m.media_file),
+    ...pictures.value.flatMap((m) => showing.value.map((c) => fileFor(m, c))),
+  ],
+  (files) => files.forEach(learnRatio),
+  { immediate: true },
+)
+const refusals = computed(() => refusedPictures(channels.value, media.value))
+const refusalLines = computed(() => [
+  ...new Set(
+    refusals.value.map(({ channel, n, why }) => {
+      const words = [channelName(channel), n]
+      return why === 'alta'
+        ? __('{0} no publica la foto {1}: es muy alta.', words)
+        : __('{0} no publica la foto {1}: es muy ancha.', words)
+    }),
+  ),
+])
+
+const framing = ref(null)
+function open(queue, only = '') {
+  framing.value = { queue, only, channels: showing.value }
+}
+/** Frame what the chosen networks would refuse; with a channel, the pictures it refused of a post already sent. */
+function frame(channel = '') {
+  const found = channel
+    ? refusedBy(channel, media.value).map((r) => r.row)
+    : refusals.value.map((r) => r.row)
+  const all = piecesOf(channel, media.value).filter((m) => !isVideo(m))
+  const queue = found.length ? [...new Set(found)] : all
+  if (queue.length) open(queue, channel)
+}
+function setCrops({ row, crops }) {
+  setPictures(pictures.value.map((m) => (m === row ? { ...m, crops } : m)))
+}
+defineExpose({ frame })
 
 const videoInput = ref(null)
 const cameraInput = ref(null)

@@ -96,6 +96,8 @@ import { computed, ref } from 'vue'
 import { call, toast } from 'frappe-ui'
 import { errorText } from '@/utils/errorText'
 import { linkPlatform } from '@/composables/socialDaily'
+import { ALL, fileFor } from '@/composables/socialFrame'
+import { isVideo } from '@/composables/socialVideo'
 
 const props = defineProps({
   postName: { type: String, required: true },
@@ -110,7 +112,19 @@ const ig = ref('')
 const busy = ref(false)
 const copied = ref(false)
 
-const files = computed(() => props.media.filter((m) => m.media_file))
+// What goes up by hand is what each network would get: every crop once.
+const files = computed(() =>
+  props.media
+    .filter((m) => m.media_file)
+    .flatMap((m) =>
+      isVideo(m)
+        ? [m]
+        : [ALL, ...Object.keys(m.crops || {})]
+            .map((who) => fileFor(m, who))
+            .filter((url, i, all) => all.indexOf(url) === i)
+            .map((media_file) => ({ ...m, media_file })),
+    ),
+)
 const wrong = computed(() => {
   if (fb.value.trim() && linkPlatform(fb.value) !== 'Facebook')
     return __('El primer enlace no es de Facebook.')
