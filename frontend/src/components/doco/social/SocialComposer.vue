@@ -1,13 +1,14 @@
 <!--
   SocialComposer — the create/edit post dialog (W6 B0 extract from SocialCalendar.vue;
-  W6 B3 upgrades). Owns the form, per-channel captions, first-comment, live FB preview,
-  publish-outcome surfacing and the save/schedule/publish/approve/reject/cancel/regenerate
-  actions. Three composer/ sub-components carry the heavier pieces: MediaEditor (photo
-  tiles + reorder + upload + alt text), VariantsPanel (manager AI caption variants) and
-  SuggestTimeButton (best-time picker). The page opens it imperatively via the exposed
-  openNew(day) / openEdit(post); it emits `reload` when a mutation should refresh the
-  calendar, and `decided` with the post's fields when «Aprobar» or «Rechazar» paints
-  it in place. Read-layer data (shops, channels) comes in as props.
+  W6 B3 upgrades). Owns the form, per-channel captions, first-comment, live FB preview
+  and the save/schedule/publish/approve/reject/cancel/regenerate actions. The composer/
+  sub-components carry the heavier pieces: PublishStatusPanel (how it went out, network by
+  network, and what to do about it), MediaEditor (photo tiles + reorder + upload + alt
+  text), VariantsPanel (manager AI caption variants) and SuggestTimeButton (best-time
+  picker). The page opens it imperatively via the exposed openNew(day) / openEdit(post);
+  it emits `reload` when a mutation should refresh the calendar, and `decided` with the
+  post's fields when «Aprobar» or «Rechazar» paints it in place. Read-layer data (shops,
+  channels) comes in as props.
 -->
 <template>
   <!-- frappe-ui carries overlay/Esc/focus/scroll-lock; the markup inside is ours.
@@ -55,45 +56,13 @@
         {{ refusal }}
       </p>
 
-      <!-- publish outcome: live FB/IG post link(s) · scheduled-in-Meta badge · failure reason -->
-      <div
-        v-if="liveLinks.length || scheduledMeta.length || failedChannels.length"
-        class="flex flex-col gap-1.5 border-b border-outline-gray-1 bg-surface-gray-1 px-4 py-2.5"
-      >
-        <a
-          v-for="c in liveLinks"
-          :key="'live-' + c.channel"
-          :href="c.permalink"
-          target="_blank"
-          rel="noopener"
-          class="flex items-center gap-2 rounded-5 bg-surface-green-2 px-2.5 py-1.5 text-[0.75rem] font-semibold text-ink-green-8 hover:brightness-95"
-        >
-          <span>{{ channelEmoji(c.channel) }}</span>
-          <span>{{ __('Publicado') }} · {{ c.channel }}</span>
-          <span class="ml-auto underline">{{ chLabel(c.channel) }} ↗</span>
-        </a>
-        <div
-          v-for="c in scheduledMeta"
-          :key="'sch-' + c.channel"
-          class="flex items-center gap-2 rounded-5 bg-surface-blue-2 px-2.5 py-1.5 text-[0.75rem] font-semibold text-ink-blue-9"
-        >
-          <span>{{ channelEmoji(c.channel) }}</span>
-          <span>{{ __('Programado en Meta') }} · {{ c.channel }}</span>
-          <span class="ml-auto text-[0.6875rem] font-normal text-ink-gray-6">{{
-            __('el enlace aparece al publicarse')
-          }}</span>
-        </div>
-        <div
-          v-for="c in failedChannels"
-          :key="'fail-' + c.channel"
-          class="rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-[0.71875rem] text-ink-red-8"
-        >
-          <span class="font-semibold"
-            >{{ c.channel }} · {{ __('Falló') }}:</span
-          >
-          {{ c.error }}
-        </div>
-      </div>
+      <PublishStatusPanel
+        v-if="form.name"
+        :post="form"
+        @settled="paintPublish"
+        @replaced="refreshPost"
+        @leave="showComposer = false"
+      />
 
       <!-- sheet: body flexes inside the 70vh region so header/footer stay reachable -->
       <div
@@ -606,11 +575,10 @@ import ReviewPanel from '@/components/doco/social/composer/ReviewPanel.vue'
 import TallerPhotosPanel from '@/components/doco/social/composer/TallerPhotosPanel.vue'
 import MusicPanel from '@/components/doco/social/composer/MusicPanel.vue'
 import ManualPublishPanel from '@/components/doco/social/composer/ManualPublishPanel.vue'
+import PublishStatusPanel from '@/components/doco/social/composer/PublishStatusPanel.vue'
 import { hasReel, nextStep } from '@/composables/socialDaily'
 import {
   chip,
-  chLabel,
-  channelEmoji,
   toDtLocal,
   blankForm,
   mapComposerMedia,
@@ -747,6 +715,12 @@ const mainCaption = computed(() => {
     ''
   )
 })
+// The panel saw a network go out or fail: the form takes the post's new state.
+function paintPublish({ status, channelStates, captions }) {
+  Object.assign(form.value, { status, channelStates })
+  Object.assign(form.value.captions, captions)
+  emit('reload')
+}
 async function refreshPost() {
   if (!form.value.name) return
   await openEdit({ name: form.value.name })
@@ -807,22 +781,9 @@ function pickSuggestedTime(dtLocal) {
   toast.success(__('Hora sugerida aplicada'))
 }
 
-// A live channel carries a permalink → link straight to the FB/IG post. A natively-
-// scheduled channel is handed to Meta but not public yet (link would 404) → info
-// badge, no link. A failed channel shows WHY instead of silently vanishing.
 const liveLinks = computed(() =>
   (form.value.channelStates || []).filter(
     (c) => c.status === 'Published' && c.permalink,
-  ),
-)
-const scheduledMeta = computed(() =>
-  (form.value.channelStates || []).filter(
-    (c) => c.status === 'Scheduled' && c.native_scheduled,
-  ),
-)
-const failedChannels = computed(() =>
-  (form.value.channelStates || []).filter(
-    (c) => c.status === 'Failed' && c.error,
   ),
 )
 // FB post to hang off the preview card (prefer an FB channel, else any live one)
@@ -967,14 +928,16 @@ async function openEdit(p) {
     review: doc.review || [],
     can_approve: Boolean(doc.can_approve),
     caption_issues: doc.caption_issues || [],
-    // per-channel publish state (permalink/status/error) so the composer can link
-    // the live FB post + surface a failure instead of hiding the outcome.
+    // its products ran out at its hour: it waits for a person (PublishStatusPanel)
+    held: Boolean(
+      doc.status === 'Scheduled' &&
+        doc.stock_held_at &&
+        doc.scheduled_time <= doc.stock_held_at,
+    ),
     channelStates: (doc.channels || []).map((c) => ({
       channel: c.channel,
       status: c.status,
       permalink: c.permalink || '',
-      meta_post_id: c.meta_post_id || '',
-      error: c.error || '',
       native_scheduled: c.native_scheduled,
     })),
   }

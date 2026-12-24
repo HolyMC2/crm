@@ -146,3 +146,111 @@ describe('SocialComposer on a post that is live', () => {
     expect(host.textContent).toContain('Despublica desde la cola')
   })
 })
+
+describe('SocialComposer on a post that did not go out', () => {
+  const FAILED = {
+    ...FACEBOOK,
+    status: 'Failed',
+    channels: [
+      {
+        channel: 'FB Feed',
+        status: 'Failed',
+        caption: 'Texto viejo',
+        error: 'Traceback (most recent call last): HTTP 400',
+      },
+    ],
+  }
+  const failed = {
+    channel: 'FB Feed',
+    status: 'Failed',
+    state: 'failed',
+    caption: 'Texto viejo',
+    why: 'Es igual a la última publicación de la página.',
+    next: 'Cambia el texto y toca Reintentar.',
+    can_retry: true,
+    fix_text: true,
+  }
+  const answer = (channel, status) => ({
+    status,
+    can_publish: true,
+    channels: [channel],
+    held: null,
+  })
+
+  async function openWith(doc, answers) {
+    await open(doc)
+    app.unmount()
+    host.remove()
+    const composer = ref(null)
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    state.call.mockImplementation(async (url) => {
+      const method = url.split('.').pop()
+      return method in answers ? answers[method] : doc
+    })
+    app = createApp({
+      render: () => h(SocialComposer, { ref: composer, channels: ['FB Feed'] }),
+    })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(host)
+    await composer.value.openEdit({ name: doc.name })
+    for (let i = 0; i < 4; i++) await nextTick()
+  }
+
+  it('says the reason in words, and takes the text and the state it went out with', async () => {
+    await openWith(FAILED, {
+      state: answer(failed, 'Failed'),
+      retry: answer(
+        {
+          ...failed,
+          status: 'Published',
+          state: 'live',
+          permalink: 'https://www.facebook.example/2',
+        },
+        'Published',
+      ),
+    })
+    expect(host.textContent).toContain('Es igual a la última publicación')
+    expect(host.textContent).not.toContain('Traceback')
+    const field = host.querySelector('[data-testid="text-FB Feed"]')
+    field.value = 'Texto nuevo'
+    field.dispatchEvent(new Event('input'))
+    await nextTick()
+    host.querySelector('[data-testid="retry-FB Feed"]').click()
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector('a[href="https://www.facebook.example/2"]'),
+      ).not.toBe(null),
+    )
+    await nextTick()
+    expect(host.textContent).toContain('Publicada')
+    expect(
+      [...host.querySelectorAll('textarea')].map((el) => el.value),
+    ).toContain('Texto nuevo')
+  })
+
+  it('a post held for stock does not promise to go out by itself', async () => {
+    const scheduled = {
+      ...FACEBOOK,
+      status: 'Scheduled',
+      scheduled_time: '2026-07-15 09:30:00',
+      media: [{ media_file: '/files/a.jpg', media_type: 'Image' }],
+      channels: [{ channel: 'FB Feed', status: 'Pending', caption: 'Funda' }],
+    }
+    await openWith(scheduled, {})
+    expect(host.textContent).toContain('Sale sola a las 09:30.')
+    app.unmount()
+    host.remove()
+    await openWith(
+      { ...scheduled, stock_held_at: '2026-07-15 09:30:04.120000' },
+      {
+        state: {
+          ...answer({ ...failed, status: 'Pending', state: '' }, 'Scheduled'),
+          held: { why: 'Se agotó Funda azul.', back: false },
+        },
+      },
+    )
+    expect(host.textContent).not.toContain('Sale sola')
+    expect(host.textContent).toContain('Se agotó Funda azul.')
+  })
+})

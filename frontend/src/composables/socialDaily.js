@@ -21,7 +21,8 @@ function timeOf(value) {
 
 /** The one next step of a saved post, in the worker's words: { key, text } with key fotos | texto | mano | aprobar | gestor | enviar | programada | hecho. */
 export function nextStep(post, { canApprove = false, issues = [] } = {}) {
-  if (!post?.name) return null
+  // held because its products ran out: PublishStatusPanel asks what to do with it
+  if (!post?.name || post.held) return null
   if (DONE.includes(post.status))
     return { key: 'hecho', text: __('Publicada. Ya no hay nada pendiente.') }
   if (post.status === 'Cancelado')

@@ -8,14 +8,20 @@
   here without a second edit and writes go through Frappe's permissions. Password
   fields (page tokens) round-trip safely — Frappe only touches __Auth when a new
   truthy value is typed.
+
+  Before them, the choice that belongs to each branch and not to the site: what to do
+  with a post whose products ran out (SocialStockHold).
 -->
 <template>
   <SettingsPage
     doctype="Social Settings"
     :title="__('Social (redes)')"
     class="p-8"
-  />
+  >
+    <template #before><SocialStockHold class="mb-6" /></template>
+  </SettingsPage>
 </template>
 <script setup>
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
+import SocialStockHold from '@/components/Settings/SocialStockHold.vue'
 </script>

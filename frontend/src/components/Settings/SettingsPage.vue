@@ -66,6 +66,8 @@
           )
         }}
       </p>
+      <!-- what a page keeps outside its doctype, saved on its own -->
+      <slot name="before" />
       <fieldset :disabled="!canWrite || data.save.loading">
         <FieldLayout
           v-if="data?.doc && tabs"

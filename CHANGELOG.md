@@ -24,6 +24,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **After a move** the notice says where the post went, with «Deshacer», and the calendar is not read again. A drop on today at an hour already gone takes the next half hour; it was refused before.
 - **With several branches on screen** each post in the list names its own.
 - **Tests:** `calendarPlan.test.js` (new), `socialCalendar.composable.test.js`, `socialCalendar.pure.test.js`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — A post that did not go out says why, and one tap retries it (lane redes-reintentar, with doco_marketing; not deployed)
+
+- **Why:** a network that failed three times showed a Python traceback in the composer and had no way back but to take the channel off, save, put it back and save again; a partly published post had none.
+- **The composer's status panel** (`components/doco/social/composer/PublishStatusPanel.vue`) has one row per network: its link when it is live, «enviando…», «espera su turno», or why it failed with the next step. «Reintentar» sends that network again and the row follows it without closing the composer. A text that was too long is corrected in the row. An expired key opens Ajustes › Social (redes). Who may not publish reads who to ask.
+- **Sold out:** a scheduled post that waits because its products ran out says which, with «Publicar igual» and «Cambiar producto» (search among what the branch has, two taps). The composer no longer says that it goes out by itself.
+- **Setting:** Ajustes › Social (redes), «Detener publicaciones de productos agotados», one switch per branch, off at first. `SettingsPage` gained a `before` slot for it.
+- **Rollout:** with or after doco_marketing. **Rollback:** revert.
+- **Tests:** `social/publishStatusPanel.test.js`, `social/socialComposer.test.js`.
+
 ## 2026-12-24 — Muelle's text follows the size each person chose in their phone (lane letra-del-telefono, with taller, scanner_kit, mercado and muelle; not deployed)
 
 - **Why:** the owner set the phone's text to 130 % and Muelle did not change (F-210). The sizes were ready since the entry before.
