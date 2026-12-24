@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 import { computed, onBeforeUnmount, reactive } from 'vue'
 
 // A card that follows the finger and decides on release: the decision deck

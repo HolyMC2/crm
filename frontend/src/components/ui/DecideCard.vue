@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- One decision, big and visual (the deck) or compact (a chat card): what
        it is, its picture, the money, what the filled button does, and the

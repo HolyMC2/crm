@@ -1,4 +1,5 @@
 // What follows the text size of the person's phone (kit textScale.js) and the guard that keeps it so (textSizeGuard.js).
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import postcss from 'postcss'
 import tailwindcss from 'tailwindcss'
@@ -13,6 +14,11 @@ const px = (value, root) =>
   )
 
 describe('the text scale', () => {
+  it('is asked for by the page, and by the frame a mail is read in', () => {
+    const tag = /<meta name="text-scale" content="scale" ?\/?>/g
+    for (const file of ['index.html', 'src/pages/CorreoMensaje.vue'])
+      expect(readFileSync(file, 'utf8').match(tag), file).toHaveLength(1)
+  })
   it('is Tailwind’s own at the usual size, to the pixel', () => {
     for (const [key, steps] of Object.entries(textScale))
       for (const [n, value] of Object.entries(steps))

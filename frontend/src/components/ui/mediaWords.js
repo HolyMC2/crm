@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // The words of MediaViewer and PhotoEditor. They go through the app's
 // translation like every kit string; where the app has none for one of them
 // and the page is in Spanish, the kit's own es-MX word shows. Kept here and

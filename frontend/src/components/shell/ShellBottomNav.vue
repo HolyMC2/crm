@@ -101,7 +101,7 @@ const TAB_OFF = 'font-medium text-[var(--muelle-on-surface-variant)]'
 // indicator, on the secondary container), so the eye follows the tap to the
 // place it opened. 56 px wide: five tabs at 305 px are 61 px each.
 const PILL_BOX =
-  'relative flex h-8 w-14 items-center justify-center rounded-full group-active:bg-[color:color-mix(in_srgb,currentColor_10%,transparent)] group-focus-visible:bg-[color:color-mix(in_srgb,currentColor_10%,transparent)]'
+  'relative flex h-8 w-14 max-w-full items-center justify-center rounded-full group-active:bg-[color:color-mix(in_srgb,currentColor_10%,transparent)] group-focus-visible:bg-[color:color-mix(in_srgb,currentColor_10%,transparent)]'
 const PILL =
   'absolute inset-0 rounded-full bg-[var(--muelle-secondary-container)] transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none'
 const ICON = 'relative size-5'

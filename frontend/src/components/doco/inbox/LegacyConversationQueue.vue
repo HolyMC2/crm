@@ -823,7 +823,7 @@
                   v-if="
                     dueChip(r) || r.snoozed_until || r.reactivated || rowMeta(r)
                   "
-                  class="mt-1 flex min-w-0 items-center gap-1.5 text-[0.75rem] text-ink-gray-5"
+                  class="mt-1 flex min-w-0 items-center gap-1.5 text-[0.75rem] text-ink-gray-5 large-text:flex-wrap"
                 >
                   <!-- The one due chip («Venció hace 25 min» red · «Vence en 12 min»
                        amber · «Esperando 3 h» with no limit set): the customer is

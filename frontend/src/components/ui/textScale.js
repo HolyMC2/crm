@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // What grows when a person makes the text of their phone (or browser) larger. For an app's Tailwind config:
 //   import { textScale } from './src/vendor/muelle-ui/textScale.js'
 //   theme: { extend: { ...textScale, fontSize: { sm: [rem(13), …], … } } }
@@ -36,7 +36,8 @@ const wrapped = { display: '-webkit-box', '-webkit-box-orient': 'vertical', '-we
 // plugins: [largeText]
 //   There, what is one line with «…» at the usual size takes the lines it needs, five at most.
 //   A field's hint keeps its line: `truncate whitespace-nowrap`.
-//   `large-text:` is the variant for what a page must move itself: `grid-cols-4 large-text:grid-cols-2`.
+//   `large-text:` is the variant for what a page must move itself: `grid-cols-4 large-text:grid-cols-2`. In an app's
+//   own CSS the same is `@media (--large-text) { … }` (textInRem writes it out).
 export function largeText({ addBase, addVariant }) {
   addVariant('large-text', LARGE)
   addBase({
@@ -46,14 +47,16 @@ export function largeText({ addBase, addVariant }) {
       // What holds such a line at a fixed height, a button or a pill, grows with it.
       ...Object.fromEntries([5, 6, 7, 8, 9, 10, 11, 12].map((n) => [`:root ${named(`h-${n}`)}:has(> ${named('truncate')})`, { height: 'auto', 'min-height': box(n) }])),
       ':root [data-kit-button]': { 'max-width': '100%' },
+      // In a row that may wrap, the words keep room for a word: what stands beside them goes under.
+      [`:root ${named('flex-wrap')} > ${named('min-w-0')}${named('flex-1')}`]: { 'min-width': 'min(6rem, 100%)' },
     },
   })
 }
 
 // postcss plugins, after Tailwind: textInRem(). The sizes a package writes in px (frappe-ui's text-sm-medium, a toast)
 // go out in rem, so they grow with the rest. `except` is the path of a sheet that stays as it is, such as a map's.
-// `wrap` is for an app that writes its own CSS (Mercado): there a rule that cuts its line with «…» wraps as `truncate`
-// does. Leave it off where a cut line sits in a box of a fixed height, as the Agenda's events do.
+// `wrap` is for an app that writes its own CSS (Mercado): there a rule that cuts its line with «…», or its text at two
+// or three lines, gives up to five where the text is larger, as `truncate` does. Leave it off where a cut line sits in a box of a fixed height, as the Agenda's events do.
 export const textInRem = ({ except, wrap = false } = {}) => ({
   postcssPlugin: 'text-in-rem',
   OnceExit(root, { AtRule, Declaration, Rule }) {
@@ -61,15 +64,19 @@ export const textInRem = ({ except, wrap = false } = {}) => ({
     root.walkDecls(/^(font|font-size|line-height)$/, (decl) => {
       decl.value = decl.value.replace(/(^|[\s/])(\d*\.?\d+)px\b/g, (_, before, px) => before + rem(px))
     })
+    root.walkAtRules('media', (at) => {
+      if (at.params === '(--large-text)') at.params = LARGE.replace('@media ', '')
+    })
     if (!wrap) return
     const cut = []
     root.walkRules((rule) => {
       const says = Object.fromEntries(rule.nodes.filter((node) => node.type === 'decl').map((node) => [node.prop, node.value]))
-      if (says['text-overflow'] === 'ellipsis' && says['white-space'] === 'nowrap' && !/flex|grid/.test(says.display ?? '') && !rule.selector.includes('truncate')) cut.push(rule)
+      if (says['text-overflow'] === 'ellipsis' && says['white-space'] === 'nowrap' && !/flex|grid/.test(says.display ?? '') && !rule.selector.includes('truncate')) cut.push([rule, wrapped])
+      if (Number(says['-webkit-line-clamp']) < 5 && !rule.selector.includes('line-clamp')) cut.push([rule, { '-webkit-line-clamp': '5' }])
     })
-    for (const rule of cut) {
+    for (const [rule, gives] of cut) {
       const large = new AtRule({ name: 'media', params: LARGE.replace('@media ', '') })
-      large.append(new Rule({ selector: rule.selector, nodes: Object.entries(wrapped).map(([prop, value]) => new Declaration({ prop, value })) }))
+      large.append(new Rule({ selector: rule.selector, nodes: Object.entries(gives).map(([prop, value]) => new Declaration({ prop, value })) }))
       rule.after(large)
     }
   },

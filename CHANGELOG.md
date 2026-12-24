@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — Muelle's text follows the size each person chose in their phone (lane letra-del-telefono, with taller, scanner_kit, mercado and muelle; not deployed)
+
+- **Why:** the owner set the phone's text to 130 % and Muelle did not change (F-210). The sizes were ready since the entry before.
+- **Change:** the page carries `<meta name="text-scale" content="scale">`, and so does the frame a mail is read in. The three sibling apps take it in the same landing: a frame obeys its own tag, not the shell's.
+- **Who sees it:** Chrome 146 and later, also as the installed app. Safari and Firefox do not know the tag and stay as they were.
+- **Not yet:** the till (`/posapp`) and Clínica keep their size. A person with larger text sees them smaller than the rest until each has its own turn.
+- **Tests:** `textScale.test.js`. Settings: none. Migration: none. Rollback: remove the tag from the page; the sizes stay right without it.
 ## 2026-12-24 — What is sent with no signal waits and leaves by itself, whatever the browser says about the network (lane sin-senal-de-verdad, with muelle; not deployed)
 
 - **Why (F-207, F-208):** in airplane mode with a VPN on, a WhatsApp reply said «No se envió. Sin conexión» and was in no queue. `navigator.onLine` stays true there and on a Wi-Fi with no internet, and it decided what waited. The queue had no timer. And a file that did not load read as «Hay una versión nueva de Muelle», whose «Recargar» left Muelle for the browser's error page.
