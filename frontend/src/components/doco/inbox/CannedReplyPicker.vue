@@ -7,17 +7,18 @@
   <div class="relative">
     <button
       type="button"
-      class="flex size-4.5 items-center justify-center text-ink-gray-5 hover:text-ink-gray-8"
+      class="press flex h-10 w-9 items-center justify-center rounded-full text-current opacity-80 hover:opacity-100"
       :title="__('Respuestas rápidas')"
       :aria-label="__('Respuestas rápidas')"
       @click.stop="toggle"
     >
-      <LucideZap class="size-4.5" />
+      <span class="lucide-message-square-text size-5" aria-hidden="true" />
     </button>
     <div
       v-if="open"
       ref="pop"
-      class="absolute bottom-7 left-0 z-30 max-h-72 w-72 overflow-y-auto rounded-7 border border-outline-gray-2 bg-surface-base p-1 shadow-lg"
+      class="absolute bottom-full z-30 mb-1 max-h-72 w-72 max-w-[80vw] overflow-y-auto rounded-7 bg-surface-gray-1 p-1 shadow-lg"
+      :class="align === 'end' ? 'right-0' : 'left-0'"
     >
       <div
         v-if="res.loading"
@@ -52,9 +53,12 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { createResource } from 'frappe-ui'
-import LucideZap from '~icons/lucide/zap'
 
-const props = defineProps({ channel: { type: String, default: '' } })
+const props = defineProps({
+  channel: { type: String, default: '' },
+  /** `end` where the button sits at the right of its field. */
+  align: { type: String, default: 'start' },
+})
 const emit = defineEmits(['pick'])
 
 const open = ref(false)

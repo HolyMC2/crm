@@ -87,6 +87,8 @@ vi.mock('@/composables/inbox', async () => {
     composerDraft: ref(null),
     hasTaller: ref(true),
     tallerPhotosRequest: ref(null),
+    threadTools: ref([]),
+    openThreadTool: vi.fn(),
   }
   return api.inbox
 })

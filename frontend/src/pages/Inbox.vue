@@ -37,36 +37,33 @@
     </div>
     <nav
       v-else-if="addonAvailable && !isMobile"
-      class="flex flex-none gap-4 border-b border-outline-gray-1 px-4 text-sm sm:py-3"
+      class="flex flex-none gap-2 border-b border-outline-gray-1 px-3"
       :aria-label="__('Espacios de la bandeja')"
     >
       <button
         type="button"
-        class="min-h-11 sm:min-h-0"
+        :class="chipClass(space === 'conversations')"
         :aria-pressed="space === 'conversations'"
         :disabled="pending"
-        :class="space === 'conversations' ? 'font-semibold underline' : ''"
         @click="selectWorkspace('conversations')"
       >
         {{ __('Conversations') }}
       </button>
       <button
         type="button"
-        class="min-h-11 sm:min-h-0"
+        :class="chipClass(space === 'activity')"
         :aria-pressed="space === 'activity'"
         :disabled="pending"
-        :class="space === 'activity' ? 'font-semibold underline' : ''"
         @click="selectWorkspace('activity')"
       >
         {{ __('Deals and activity') }}
       </button>
       <button
         type="button"
-        class="min-h-11 sm:min-h-0"
+        :class="chipClass(space === 'review')"
         data-testid="inbox-review"
         :aria-pressed="space === 'review'"
         :disabled="pending"
-        :class="space === 'review' ? 'font-semibold underline' : ''"
         @click="selectWorkspace('review')"
       >
         {{ __('To approve') }}
@@ -106,7 +103,7 @@ import { inboxSpace, inboxSpaceQuery } from '@/utils/inboxSpaces'
 import { openInboxSettings } from '@/components/Inbox/inboxSettings'
 import InboxShape from '@/components/doco/inbox/InboxShape.vue'
 import PaneState from '@/components/ui/PaneState.vue'
-import { Segmented } from '@/components/ui'
+import { Segmented, chipClass } from '@/components/ui'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
 const phoneSpaces = [
   { value: 'conversations', label: __('Chats') },

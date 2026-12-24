@@ -6,15 +6,7 @@
   as WhatsAppBox (IconPicker + FileUploader/Dropdown) for a consistent composer.
 -->
 <template>
-  <div
-    class="border-t border-outline-gray-1 bg-surface-base px-3 py-2 dark:bg-surface-gray-1 sm:px-10"
-  >
-    <div
-      class="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide"
-      style="color: #0084ff"
-    >
-      {{ __('Responder · Messenger') }}
-    </div>
+  <div class="px-2 pb-2 pt-1.5 sm:px-10 sm:pb-3">
     <div v-if="holes.length" class="mb-1.5">
       <TemplateHoles
         :holes="holes"
@@ -24,7 +16,29 @@
         @dismiss="holes = []"
       />
     </div>
-    <div class="relative flex items-end gap-2">
+    <!-- Meta's window: what a reply may say now -->
+    <div class="mb-1.5 flex justify-center">
+      <p
+        class="chat-pill text-center"
+        :class="window24h && !window24h.open && '!text-ink-amber-9'"
+      >
+        {{
+          window24h?.open
+            ? __(
+                'Ventana de 24 h abierta · respuesta gratis ({0} h restantes)',
+                [window24h.hoursLeft],
+              )
+            : window24h
+              ? __(
+                  'Fuera de la ventana de 24 h — Meta solo entrega con etiqueta de agente humano (sin promociones).',
+                )
+              : __(
+                  'Fuera de la ventana de 24 h, Meta solo permite mensajes con etiqueta de agente humano.',
+                )
+        }}
+      </p>
+    </div>
+    <div class="relative flex items-end gap-1.5 sm:gap-2">
       <SlashCommandMenu
         v-if="slashEnabled && slashOpen"
         class="!left-0"
@@ -38,87 +52,73 @@
         @hover="setSlashIndex"
         @pick="(item) => slash.pick(item)"
       />
-      <div class="flex h-8 items-center gap-2">
-        <FileUploader @success="(file) => uploadFile(file)">
-          <template #default="{ openFileSelector }">
-            <div class="flex items-center space-x-2">
+      <div class="chat-field">
+        <div class="flex min-h-11 items-end sm:min-h-10">
+          <FileUploader @success="(file) => uploadFile(file)">
+            <template #default="{ openFileSelector }">
               <Dropdown :options="uploadOptions(openFileSelector)">
-                <LucidePlus class="size-4.5 cursor-pointer text-ink-gray-5" />
+                <button
+                  type="button"
+                  class="chat-tool"
+                  :title="__('Adjuntar')"
+                  :aria-label="__('Adjuntar')"
+                >
+                  <span class="lucide-plus size-5.5" aria-hidden="true" />
+                </button>
               </Dropdown>
-            </div>
-          </template>
-        </FileUploader>
-        <IconPicker
-          v-slot="{ togglePopover }"
-          v-model="emoji"
-          @update:modelValue="onEmoji"
-        >
-          <SmileIcon
-            class="flex size-4.5 cursor-pointer rounded-1 text-2xl leading-none text-ink-gray-4"
-            @click="togglePopover"
+            </template>
+          </FileUploader>
+          <IconPicker
+            v-slot="{ togglePopover }"
+            v-model="emoji"
+            @update:modelValue="onEmoji"
+          >
+            <button
+              type="button"
+              class="chat-tool"
+              :title="__('Emojis')"
+              :aria-label="__('Emojis')"
+              @click="togglePopover"
+            >
+              <span class="lucide-smile size-5.5" aria-hidden="true" />
+            </button>
+          </IconPicker>
+          <textarea
+            ref="textareaRef"
+            v-model="text"
+            rows="1"
+            :placeholder="__('Mensaje')"
+            :aria-label="__('Mensaje')"
+            class="chat-write scb"
+            @input="(e) => syncSlash(e.target)"
+            @click="(e) => syncSlash(e.target)"
+            @blur="slash.close()"
+            @keydown="onKeydown"
           />
-        </IconPicker>
-        <CannedReplyPicker channel="Messenger" @pick="onCanned" />
-        <button
-          type="button"
-          class="rounded-5 bg-surface-green-2 px-1.5 py-0.5 text-[0.75rem] font-semibold text-ink-green-8 hover:bg-surface-green-7"
-          :title="__('Catálogo (o escribe /cat)')"
-          @click="emit('catalog', '')"
-        >
-          📦
-        </button>
+          <ChatMuelle />
+          <CannedReplyPicker channel="Messenger" align="end" @pick="onCanned" />
+          <button
+            type="button"
+            class="chat-tool"
+            :title="__('Catálogo (o escribe /cat)')"
+            :aria-label="__('Catálogo')"
+            @click="emit('catalog', '')"
+          >
+            <span class="lucide-package size-5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
-      <textarea
-        ref="textareaRef"
-        v-model="text"
-        rows="1"
-        :placeholder="
-          slashEnabled
-            ? __('Escribe un mensaje… (/ para comandos)')
-            : __('Escribe un mensaje…')
-        "
-        class="min-h-9.5 flex-1 resize-none rounded-6 border border-outline-gray-2 px-3 py-2 text-[0.8125rem] text-ink-gray-8 dark:bg-surface-gray-2"
-        @input="(e) => syncSlash(e.target)"
-        @click="(e) => syncSlash(e.target)"
-        @blur="slash.close()"
-        @keydown="onKeydown"
-      />
       <button
-        class="flex-none rounded-6 px-4 py-2 text-[0.8125rem] font-semibold text-white disabled:opacity-50"
-        style="background: #0084ff"
+        type="button"
+        class="chat-send press"
         :disabled="busy || !text.trim()"
+        :title="__('Enviar')"
+        :aria-label="__('Enviar')"
         @click="send"
       >
-        {{ busy ? '…' : __('Enviar') }}
+        <span class="lucide-send-horizontal size-5.5" aria-hidden="true" />
       </button>
     </div>
-    <p
-      v-if="window24h && window24h.open"
-      class="mt-1 text-[0.625rem] font-medium text-ink-green-7"
-    >
-      {{
-        __('Ventana de 24 h abierta · respuesta gratis ({0} h restantes)', [
-          window24h.hoursLeft,
-        ])
-      }}
-    </p>
-    <p
-      v-else-if="window24h && !window24h.open"
-      class="mt-1 text-[0.625rem] font-medium text-ink-amber-9"
-    >
-      {{
-        __(
-          'Fuera de la ventana de 24 h — Meta solo entrega con etiqueta de agente humano (sin promociones).',
-        )
-      }}
-    </p>
-    <p v-else class="mt-1 text-[0.625rem] text-ink-gray-4">
-      {{
-        __(
-          'Fuera de la ventana de 24 h, Meta solo permite mensajes con etiqueta de agente humano.',
-        )
-      }}
-    </p>
     <SendDocumentDialog
       v-if="commandsEnabled"
       v-model="docDialog.open"
@@ -139,10 +139,10 @@
 </template>
 
 <script setup>
+import ChatMuelle from '@/components/chat/ChatMuelle.vue'
 import { ref, watch, nextTick } from 'vue'
 import { call, toast, FileUploader, Dropdown } from 'frappe-ui'
 import IconPicker from '@/components/IconPicker.vue'
-import SmileIcon from '@/components/Icons/SmileIcon.vue'
 import CannedReplyPicker from '@/components/doco/inbox/CannedReplyPicker.vue'
 import SlashCommandMenu from '@/components/Composer/SlashCommandMenu.vue'
 import SendDocumentDialog from '@/components/Composer/SendDocumentDialog.vue'
@@ -156,7 +156,6 @@ import {
 import LucideImage from '~icons/lucide/image'
 import LucideVideo from '~icons/lucide/video'
 import LucideFile from '~icons/lucide/file'
-import LucidePlus from '~icons/lucide/plus'
 
 const props = defineProps({
   doctype: { type: String, required: true },

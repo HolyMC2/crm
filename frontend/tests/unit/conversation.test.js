@@ -303,7 +303,9 @@ describe('conversationWorkspace', () => {
       ).not.toBeNull()
     })
     it('renders exact account/peer choice and never creates from an arbitrary text entry', () => {
+      const onSelect = vi.fn()
       const el = mount(ConversationQueue, {
+        onSelect,
         accounts: [account],
         account,
         threads: [
@@ -315,9 +317,14 @@ describe('conversationWorkspace', () => {
         ],
       })
       expect(el.textContent).toContain('123')
-      expect(el.textContent).toContain('5215550100000')
-      expect(el.textContent).toContain('Abrir historial de esta cuenta')
+      expect(el.textContent).toContain('+52 555 010 0000')
+      expect(el.textContent).toContain('<script>no</script>')
       expect(el.querySelector('input, textarea, script')).toBeNull()
+      // the row opens that very number of that account
+      el.querySelector('[data-key-row]').click()
+      expect(onSelect).toHaveBeenCalledWith(
+        expect.objectContaining({ peer_id: '5215550100000' }),
+      )
     })
     it('offers only server-authorized control actions and preserves pending retry affordance', async () => {
       const retried = vi.fn()

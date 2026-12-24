@@ -5,12 +5,12 @@
          an opaque bg so the message thread scrolls underneath them. -->
     <div
       v-if="contact?.phone || contact?.name || pinnedNotes.length"
-      class="sticky top-0 z-20 bg-surface-base pt-2 dark:bg-surface-gray-1"
+      class="sticky top-0 z-20 pt-2"
     >
       <!-- WhatsApp-style conversation header: avatar + name + phone -->
       <div
         v-if="contact?.phone || contact?.name"
-        class="wa-contact-header mx-3 mb-3 flex items-center gap-3 rounded-5 border bg-surface-base px-3 py-2 shadow-sm dark:bg-surface-gray-2 sm:mx-10"
+        class="wa-contact-header mb-3 flex items-center gap-3 rounded-6 bg-[var(--chat-chip)] px-3 py-2 text-[var(--chat-ink)] shadow-[var(--chat-edge)]"
       >
         <div
           class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-gray-3 text-sm font-semibold text-ink-gray-7"
@@ -35,14 +35,11 @@
 
       <!-- pinned notes, kept on top of the conversation. Phone: one line per
            note (title only); tapping it opens the full note. -->
-      <div
-        v-if="pinnedNotes.length"
-        class="wa-pins mx-3 mb-2 flex flex-col gap-1.5 sm:mx-10 sm:mb-3 sm:gap-2"
-      >
+      <div v-if="pinnedNotes.length" class="wa-pins mb-2 flex flex-col gap-1">
         <div
           v-for="note in pinnedNotes"
           :key="note.name"
-          class="flex items-start gap-2 rounded-5 border border-amber-200 bg-surface-amber-1 px-3 py-1.5 dark:border-amber-900/40 sm:py-2"
+          class="flex items-start gap-2 rounded-5 bg-surface-amber-2 px-3 py-1.5"
         >
           <LucideBookmark class="mt-0.5 size-4 shrink-0 text-ink-amber-9" />
           <div
@@ -129,22 +126,52 @@
       </div>
     </div>
 
-    <WhatsAppBubble
-      v-for="m in messages"
-      :key="m.name"
-      :message="m"
-      :archivos="archivosEnabled"
-      :saved-doc="archivosEnabled && m.attach ? saved[m.attach] || '' : ''"
-      :archivos-busy="archivosEnabled && !!m.attach && isBusy(m.attach)"
-      :native-busy="nativeBusy === m.name"
-      @reply="(r) => (reply = r)"
-      @react="(e) => reactOnMessage(m.name, e)"
-      @save="saveToArchivos(m)"
-      @link="linkToArchivos(m)"
-      @native="(action) => nativeAction(m, action)"
-      @retry="emit('retry', m)"
-      @edit="emit('edit', m)"
-      @discard="emit('discard', m)"
+    <!-- one section per day, so its pill stays over it while it scrolls -->
+    <section v-for="day in days" :key="day.day">
+      <div
+        v-if="day.day"
+        class="pointer-events-none flex justify-center py-2"
+        :class="pinnedNotes.length ? '' : 'sticky top-1 z-10'"
+      >
+        <span class="chat-pill font-medium" data-testid="chat-day">{{
+          dayLabel(day.day)
+        }}</span>
+      </div>
+      <WhatsAppBubble
+        v-for="{ m, first } in day.items"
+        :key="m.name"
+        :message="m"
+        :first="first"
+        :archivos="archivosEnabled"
+        :saved-doc="archivosEnabled && m.attach ? saved[m.attach] || '' : ''"
+        :archivos-busy="archivosEnabled && !!m.attach && isBusy(m.attach)"
+        :native-busy="nativeBusy === m.name"
+        @reply="(r) => (reply = r)"
+        @react="(e) => reactOnMessage(m.name, e)"
+        @save="saveToArchivos(m)"
+        @link="linkToArchivos(m)"
+        @native="(action) => nativeAction(m, action)"
+        @retry="emit('retry', m)"
+        @edit="emit('edit', m)"
+        @discard="emit('discard', m)"
+        @view="openPicture"
+        @menu="openMenu"
+      />
+    </section>
+    <!-- a held message on a phone: its reactions, its actions and who sent it -->
+    <ChatMessageSheet
+      v-if="menu"
+      v-model:open="menuOpen"
+      :menu="menu"
+      @react="(e) => reactOnMessage(menu.message.name, e)"
+    />
+    <!-- every photo and video of the thread, a swipe from one to the next -->
+    <MediaViewer
+      v-if="viewerWanted"
+      v-model:open="viewerOpen"
+      v-model:index="viewerAt"
+      :items="pictures"
+      :title="contact?.name || ''"
     />
   </div>
 </template>
@@ -155,9 +182,11 @@ import { Button } from '@/components/ui'
 import { formatDateTime, formatTimestampFull, sanitizeHTML } from '@/utils'
 import { useTelemetry } from '@framework/ui'
 import { call, createResource, toast } from 'frappe-ui'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { shellBoot } from '@/composables/muelleShell'
+import { chatDays } from '@/utils/chatDays'
+import { dayLabel } from '@/salas/when'
 import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
 import {
   useConversationArchivos,
@@ -166,6 +195,13 @@ import {
 } from '@/composables/useConversationArchivos'
 import LucideBookmark from '~icons/lucide/bookmark'
 import LucideX from '~icons/lucide/x'
+
+const ChatMessageSheet = defineAsyncComponent(
+  () => import('@/components/chat/ChatMessageSheet.vue'),
+)
+const MediaViewer = defineAsyncComponent(
+  () => import('@/components/ui/MediaViewer.vue'),
+)
 
 const props = defineProps({
   messages: { type: Array, default: () => [] },
@@ -191,6 +227,32 @@ const list = defineModel({ type: Object })
 
 // a note the composer is saving or could not save: no note page to open, nothing to unpin
 const unsaved = (note) => !!(note._pending || note._failed)
+
+const days = computed(() => chatDays(props.messages))
+
+const menu = ref(null)
+const menuOpen = ref(false)
+function openMenu(told) {
+  menu.value = told
+  menuOpen.value = true
+}
+
+const pictures = computed(() =>
+  props.messages
+    .filter((m) => m.attach && ['image', 'video'].includes(m.content_type))
+    .map((m) => ({ key: m.name, url: m.attach, kind: m.content_type })),
+)
+const viewerWanted = ref(false)
+const viewerOpen = ref(false)
+const viewerAt = ref(0)
+function openPicture(m) {
+  viewerAt.value = Math.max(
+    0,
+    pictures.value.findIndex((p) => p.key === m.name),
+  )
+  viewerWanted.value = true
+  viewerOpen.value = true
+}
 
 const headerInitials = computed(() => {
   const n = (props.contact?.name || props.contact?.phone || '?').trim()

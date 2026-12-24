@@ -130,6 +130,8 @@ const props = defineProps({
   name: { type: String, required: true },
   compact: Boolean,
 })
+// `shown`: how many there are to open, so its bar takes room only then.
+const emit = defineEmits(['shown'])
 const router = useRouter()
 const items = ref([]),
   cursor = ref(null),
@@ -164,6 +166,7 @@ async function load() {
     const result = hit ? hit.data : await call(method, args)
     items.value.push(...result.items)
     cursor.value = result.next_cursor
+    emit('shown', items.value.length)
   } catch {
     error.value = __(
       'No se pudieron cargar las conversaciones. Reintenta o revisa tu acceso a la cuenta.',
@@ -193,5 +196,13 @@ async function open(item) {
     opening.value = ''
   }
 }
+// The phone's ⋮ opens the record's conversation without a line over the thread.
+function show() {
+  const [item] = items.value
+  if (!item) return
+  if (item.name) router.push(conversationRoute(item.name))
+  else open(item)
+}
+defineExpose({ show })
 onMounted(() => afterThread(load)) // after the conversation's messages (utils/threadGate)
 </script>

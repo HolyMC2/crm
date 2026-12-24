@@ -6,11 +6,11 @@
   on. Nothing sends from here: the new text replaces the draft, with «Deshacer».
 -->
 <template>
-  <Dropdown v-if="shown" :options="options" side="top" align="start">
+  <Dropdown v-if="shown && !bare" :options="options" side="top" align="start">
     <template #default="{ open }">
       <button
         type="button"
-        class="press flex size-4.5 items-center justify-center text-ink-gray-5 hover:text-ink-gray-8 disabled:opacity-50"
+        class="press flex h-10 w-9 items-center justify-center rounded-full text-current opacity-80 hover:opacity-100 disabled:opacity-50"
         :disabled="busy || disabled"
         :title="busy ? __('Reescribiendo…') : __('Mejorar el texto')"
         :aria-label="__('Mejorar el texto')"
@@ -20,7 +20,7 @@
         @mousedown.prevent
       >
         <span
-          class="lucide-pencil-line size-4.5"
+          class="lucide-wand-sparkles size-5"
           :class="busy && 'animate-pulse'"
           aria-hidden="true"
         />
@@ -41,6 +41,8 @@ const props = defineProps({
   referenceDoctype: { type: String, required: true },
   referenceName: { type: String, required: true },
   disabled: Boolean,
+  /** No button of its own: the chat's star runs its actions (`options`). */
+  bare: Boolean,
 })
 const emit = defineEmits(['update'])
 
@@ -70,9 +72,15 @@ const shown = computed(
 const options = computed(() =>
   rewriteActions().map((action) => ({
     label: action.label,
+    icon: action.icon,
     onClick: () => rewrite(action.value),
   })),
 )
+
+defineExpose({
+  options: computed(() => (shown.value ? options.value : [])),
+  busy,
+})
 
 async function rewrite(action) {
   if (busy.value) return

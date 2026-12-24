@@ -102,7 +102,7 @@ vi.mock('@/utils', async (importOriginal) => {
   api.times = vi.fn((d) => `t:${d}`)
   return {
     ...real,
-    formatDateTime: (d) => api.times(d),
+    formatClock: (d) => api.times(d),
     formatTimestampFull: (d) => `full:${d}`,
   }
 })
@@ -114,6 +114,8 @@ vi.mock('@/composables/inbox', async () => {
     composerDraft: ref(null),
     hasTaller: ref(false),
     tallerPhotosRequest: ref(null),
+    threadTools: ref([]),
+    openThreadTool: vi.fn(),
     catalogResults: reactive({ data: null, loading: false, error: null }),
     catalogQuery: ref('bocina'),
     catalogCtx: ref(null),
@@ -248,6 +250,7 @@ import {
 } from '@/composables/threadSends'
 import { toast } from 'frappe-ui'
 import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'
+import { isMobile } from '@/composables/breakpoint'
 import WhatsAppBox from '@/components/Activities/WhatsAppBox.vue'
 import CatalogPicker from '@/components/doco/inbox/CatalogPicker.vue'
 import {
@@ -1236,10 +1239,11 @@ describe('the composer’s files, notes and documents', () => {
     expect(api.call).not.toHaveBeenCalled()
   })
 
+  // with a mouse the note has its own button; on a phone it is a tile of «Adjuntar»
   async function noteMode() {
-    ;[...root.querySelectorAll('button')]
-      .find((b) => b.textContent.includes('Private note'))
-      .click()
+    isMobile.value = false
+    await nextTick()
+    root.querySelector('[data-testid="composer-note"]').click()
     await nextTick()
   }
 
@@ -1557,6 +1561,7 @@ describe('a voice note right after another', () => {
       await flush()
       recorders[0].ondataavailable({ data: new Blob(['a'.repeat(2000)]) })
       send()
+      await nextTick()
       // the first recorder has not handed over its last part yet
       mic().click()
       await flush()

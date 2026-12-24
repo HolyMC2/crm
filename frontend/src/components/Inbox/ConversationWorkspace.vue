@@ -27,7 +27,7 @@
     </button>
     <div v-else class="flex min-h-0 min-w-0 flex-1">
       <ConversationQueue
-        class="w-full sm:w-72 sm:flex-none"
+        class="w-full sm:w-[360px] sm:flex-none"
         :class="
           state.conversation || state.historyLoading ? 'hidden sm:flex' : 'flex'
         "

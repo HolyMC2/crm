@@ -14,18 +14,17 @@
       :class="
         isMobile
           ? 'w-full flex-1'
-          : 'w-[286px] flex-none border-r border-outline-gray-1'
+          : 'w-[360px] flex-none border-r border-outline-gray-1'
       "
       aria-hidden="true"
     >
-      <!-- the desktop queue's tools: one row of buttons, the search, the chips -->
-      <div v-if="!isMobile" class="flex-none px-3.5 pb-2.5">
-        <div class="flex h-12 items-center gap-2">
-          <span v-for="i in 3" :key="i" class="skel size-6 rounded-full" />
-          <span class="skel ml-auto h-8 w-24 rounded-full" />
+      <!-- the desktop queue's tools: the search, its buttons, one line of chips -->
+      <div v-if="!isMobile" class="flex-none px-3 pb-1.5 pt-2.5">
+        <div class="flex h-10 items-center gap-2">
+          <span class="skel h-10 flex-1 rounded-full" />
+          <span class="skel size-10 rounded-full" />
         </div>
-        <span class="skel mb-1 block h-8 rounded-[9px]" />
-        <div v-for="i in 3" :key="i" class="flex h-11 items-center gap-2">
+        <div class="flex h-11 items-center gap-2">
           <span class="skel h-8 w-20 rounded-4" />
           <span class="skel h-8 w-24 rounded-4" />
         </div>

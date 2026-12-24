@@ -108,7 +108,7 @@
         {{ accountName(account) }}
       </p>
     </div>
-    <div class="min-h-0 flex-1 overflow-y-auto">
+    <div class="min-h-0 flex-1 overflow-y-auto px-2">
       <p v-if="!threads.length && !loading" class="p-4 text-sm text-ink-gray-5">
         {{
           (sort === 'waiting' && view !== 'account' && EMPTY.waiting) ||
@@ -116,61 +116,59 @@
           EMPTY.account
         }}
       </p>
-      <button
+      <QueueRow
         v-for="thread in threads"
         :key="thread.name || thread.peer_id"
-        type="button"
         data-key-row
         :data-row-current="
           (selected === thread.name && thread.name) || undefined
         "
         :disabled="disabled"
-        class="block w-full min-w-0 border-b border-outline-gray-1 p-3 text-left hover:bg-surface-gray-2 [overflow-wrap:anywhere]"
-        :class="
-          selected === thread.name && thread.name ? 'bg-surface-gray-2' : ''
+        :title="threadTitle(thread)"
+        :name="personName(thread.display_name)"
+        :subtitle="
+          thread.preview ||
+          (thread.materialized
+            ? thread.human_owner || 'Sin responsable'
+            : 'Abrir historial de esta cuenta')
         "
+        :meta="chatWhen(thread.last_message_at)"
+        :channel="thread.provider"
+        :selected="!!thread.name && selected === thread.name"
         @click="$emit('select', thread)"
       >
-        <span class="block text-sm font-medium">{{
-          thread.display_name || thread.peer_id
-        }}</span>
-        <span class="mt-1 block text-xs text-ink-gray-5">{{
-          thread.materialized
-            ? thread.human_owner || 'Sin responsable'
-            : 'Abrir historial de esta cuenta y destinatario'
-        }}</span>
-        <span
-          v-if="view !== 'account'"
-          class="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-ink-gray-5"
-          >{{ thread.provider }}
+        <template
+          v-if="
+            (thread.waiting_since && view !== 'account') ||
+            thread.snoozed_until ||
+            thread.labels?.length
+          "
+          #chip
+        >
           <span
-            v-if="thread.waiting_since"
-            class="num"
+            v-if="thread.waiting_since && view !== 'account'"
+            class="num flex-none text-xs"
             :class="waitTone(thread.waiting_since)"
             >Espera {{ waited(thread.waiting_since) }}</span
-          ></span
-        >
-        <span v-if="thread.preview" class="mt-2 line-clamp-2 text-sm">{{
-          thread.preview
-        }}</span>
-        <span
-          v-if="thread.labels?.length || thread.snoozed_until"
-          class="mt-2 flex flex-wrap gap-1"
-        >
+          >
           <span
             v-if="thread.snoozed_until"
-            class="rounded-4 bg-surface-gray-3 px-1.5 py-0.5 text-xs"
-            >Pospuesta hasta {{ when(thread.snoozed_until) }}</span
+            class="flex-none rounded-4 bg-surface-gray-3 px-1.5 py-0.5 text-xs"
+            :title="`Pospuesta hasta ${when(thread.snoozed_until)}`"
+            >Pospuesta</span
           >
           <span
-            v-for="item in thread.labels"
-            :key="item"
-            class="rounded-4 border px-1.5 py-0.5 text-xs"
-            :class="labelClass(item)"
-            >{{ item }}</span
+            v-if="thread.labels?.length"
+            class="max-w-[45%] flex-none truncate rounded-4 border px-1.5 py-0.5 text-xs"
+            :class="labelClass(thread.labels[0])"
+            :title="thread.labels.join(', ')"
+            >{{ thread.labels[0]
+            }}<template v-if="thread.labels.length > 1">
+              +{{ thread.labels.length - 1 }}</template
+            ></span
           >
-        </span>
-      </button>
+        </template>
+      </QueueRow>
       <button
         v-if="more"
         type="button"
@@ -193,6 +191,9 @@ import ListRow from '@/components/ui/ListRow.vue'
 import Segmented from '@/components/ui/Segmented.vue'
 import { useListKeys } from '@/composables/pageKeys'
 import { formatDateTime, parseServerDate } from '@/utils/display'
+import QueueRow from '@/components/doco/inbox/QueueRow.vue'
+import { formatPhone, personName } from '@/composables/crmFormat'
+import { chatWhen } from '@/utils/chatDays'
 import { labelColorClass } from './labelColors'
 import { openInboxSettings } from './inboxSettings'
 
@@ -251,6 +252,13 @@ const emit = defineEmits([
 const labelClass = (name) =>
   labelColorClass(props.labels.find((l) => l.name === name)?.color)
 const when = (value) => formatDateTime(value)
+const threadTitle = (thread) => {
+  const name = personName(thread.display_name)
+  if (name) return name
+  const number = thread.display_name || thread.peer_id
+  // a webchat's id is not a phone
+  return /^\+?\d{10,15}$/.test(number) ? formatPhone(number) : number
+}
 // The wait figures move with the clock, one tick a minute.
 const now = ref(Date.now())
 let clock

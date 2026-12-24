@@ -228,3 +228,17 @@ utilities and takes the tonal surfaces, the corner sizes and the shop's colour t
 
 Sources were checked 2026-10-17. Screenshots belong to their owners and are kept here as internal
 design references only.
+
+## A chat with a customer (2026-12-24)
+
+WhatsApp is the reference, screen by screen: Marco compared both and asked for it. `frontend/src/components/chat/chat.css` holds the look.
+
+| Do | Don't |
+| --- | --- |
+| `.chat-look` on the thread and on the composer, with `data-channel="messenger"` for Meta's blue. The colours are the channel's, never the shop's accent. | A bubble with its own colours, border or shadow. |
+| `.chat-bubble` with `data-out`, and `data-first` on the first of a run (`utils/chatDays.js`): only that one has the tail. | A photo or a name beside a message in a chat of two. They are for groups (Salas). |
+| The hour inside the bubble (`.chat-meta`), the day on its pill. | A date on every message. |
+| One field (`.chat-field`, `.chat-write`, `.chat-tool`) and one round button (`.chat-send`). | A second row of modes or icons over the field. |
+| `whatsappHtml` for a message's words. | A regular expression of your own: the old one took digits out of the text. |
+| `useStickToEnd` on a list of messages. | A chat that opens on its oldest message. |
+| One star (`ChatMuelle.vue`), its list naming each thing Muelle does. A new one goes in `threadTools`. | A second sparkle on the screen. |

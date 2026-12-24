@@ -10,7 +10,7 @@ import {
 // frappe-ui mock: every createResource is registered by url so tests can drive
 // `data` + observe `submit` params. call/toast are inert.
 vi.mock('frappe-ui', async () => {
-  const { reactive } = await import('vue')
+  const { h, reactive } = await import('vue')
   const resources = {}
   // NOTE: `call` routes through a swappable plain behavior fn (NOT a vi.fn
   // returning rejections — vitest-4 false-unhandled trap, see outbox.test.js).
@@ -38,6 +38,19 @@ vi.mock('frappe-ui', async () => {
     },
     call: (...a) => callState.behavior(...a),
     toast: { success: vi.fn(), error: vi.fn() },
+    // a menu with its options in sight, so a test reads and taps them
+    Dropdown: {
+      props: ['options'],
+      render() {
+        const flat = this.options.flatMap((o) => o.options || [o])
+        return h('div', { 'data-menu': '' }, [
+          this.$slots.default?.(),
+          ...flat.map((o) =>
+            h('button', { 'data-option': o.label, onClick: o.onClick }),
+          ),
+        ])
+      },
+    },
   }
 })
 // statusGuard pulls dialog machinery — irrelevant here
@@ -1122,13 +1135,21 @@ describe('Bandeja queue: groups over the conversations', () => {
     expect(orphanRows(el)).toHaveLength(3)
   })
 
-  it('shows the channels as kit chips with «Todos» first and on', async () => {
+  it('keeps the views on one line: «Todos» first and on, «Por responder», the rest behind the arrow', async () => {
     const { inbox, el } = await mountQueue()
-    const chips = [...el.querySelectorAll('[data-chip]')]
-    expect(chips[0].textContent).toContain('Todos')
-    expect(chips[0].getAttribute('aria-pressed')).toBe('true')
-    chips.find((chip) => chip.dataset.chip === 'whatsapp').click()
+    const chips = () => [...el.querySelectorAll('[data-chip]')]
+    expect(chips().map((chip) => chip.dataset.chip)).toEqual([
+      '',
+      'por-responder',
+    ])
+    expect(chips()[0].textContent).toContain('Todos')
+    expect(chips()[0].getAttribute('aria-pressed')).toBe('true')
+    el.querySelector('[data-option^="WhatsApp"]').click()
     expect(inbox.inboxTab.value).toBe('whatsapp')
+    await nextTick()
+    // the one that is on is in sight, and «Todos» is still the way back
+    expect(chips().map((chip) => chip.dataset.chip)).toEqual(['', 'whatsapp'])
+    expect(chips()[1].getAttribute('aria-pressed')).toBe('true')
   })
 
   it('the open conversation takes the secondary container, with no stripe', async () => {

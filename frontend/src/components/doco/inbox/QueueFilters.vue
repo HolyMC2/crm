@@ -28,7 +28,8 @@
 -->
 <template>
   <!-- active filters, so a narrowed queue can never look like an empty inbox -->
-  <div v-if="summary && narrowCount" class="flex items-center gap-1">
+  <!-- the view that is on says itself in its own chip, over this line -->
+  <div v-if="summary && chips.length" class="flex items-center gap-1">
     <!-- the chips wrap inside a padded box: each × keeps its 44 px hit area, and
          no chip hides off screen (Marco, 2026-10-21) -->
     <div class="-my-3 flex min-w-0 flex-1 flex-wrap gap-1 py-3 sm:my-0 sm:py-0">
@@ -132,22 +133,23 @@
 
   <div v-else-if="!summary" class="relative flex-none">
     <button
-      class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[0.75rem] font-semibold sm:min-h-0 sm:gap-1 sm:px-2.5 sm:py-1 sm:text-[0.6875rem]"
+      type="button"
+      class="press relative flex size-8 items-center justify-center rounded-full"
       :class="
-        narrowCount
-          ? 'bg-surface-green-2 text-ink-green-8'
-          : 'bg-surface-gray-2 text-ink-gray-6 hover:bg-surface-gray-3'
+        chips.length
+          ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+          : 'text-ink-gray-7'
       "
       :aria-expanded="open"
+      :aria-label="__('Filtros')"
       :title="__('Filtrar por estado, reparación o fecha')"
       @click="open = !open"
     >
-      <LucideSlidersHorizontal class="size-4 sm:size-3" />
-      {{ __('Filtros') }}
+      <LucideSlidersHorizontal class="size-4.5" />
       <span
-        v-if="narrowCount"
-        class="min-w-4 rounded-full bg-surface-green-7 px-1 text-center text-[0.625rem] font-bold leading-4 text-white"
-        >{{ narrowCount }}</span
+        v-if="chips.length"
+        class="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-[var(--muelle-accent)] px-1 text-center text-[0.625rem] font-bold leading-4 text-[var(--muelle-accent-ink)]"
+        >{{ chips.length }}</span
       >
     </button>
 

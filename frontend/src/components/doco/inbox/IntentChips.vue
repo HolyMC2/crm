@@ -39,7 +39,8 @@ const props = defineProps({
   name: { type: String, default: null },
 })
 // One per intent bucket; the parent wires each to an existing surface.
-const emit = defineEmits(['cobrar', 'factura', 'taller', 'catalogo'])
+// `shown`: whether there is a chip, so the bar that holds it takes room only then.
+const emit = defineEmits(['cobrar', 'factura', 'taller', 'catalogo', 'shown'])
 
 const data = ref(null)
 // Guards against a stale response landing after the operator has already switched
@@ -54,6 +55,8 @@ const chip = computed(() => {
 // Wrap in __() so the static es-MX defaults stay translatable; a dynamic backend
 // label passes through unchanged.
 const label = computed(() => (chip.value ? __(chip.value.label) : ''))
+
+watch(chip, (now) => emit('shown', !!now))
 
 async function load() {
   data.value = null

@@ -1,43 +1,49 @@
 <template>
-  <!-- One group above the Bandeja's conversations, folded to its header row:
-       the name, the count in one right-hand column and the chevron. A tap
-       opens the rows in place. The count takes the warning ink only while
+  <!-- One group above the Bandeja's conversations, folded to a door: the name,
+       and the count. The doors share one line (the caller's
+       flex-wrap row) so the first chat is near the top, and a tap opens the
+       group's rows under them. The count takes the warning ink only while
        something in the group still needs an answer in time (`warm`). A
        group that is the whole list (`fold` off) shows its rows bare. -->
-  <section class="mb-1.5" :data-cola-grupo="id">
+  <section class="contents" :data-cola-grupo="id">
     <button
       v-if="fold"
       type="button"
-      class="state-layer flex min-h-12 w-full items-center gap-2 rounded-[11px] pl-[14px] pr-[11px] text-left"
+      class="press flex min-h-11 items-center sm:min-h-9"
       :aria-expanded="String(open)"
       :aria-controls="`cola-grupo-${id}`"
       data-cola-plegar
       @click="$emit('toggle')"
     >
       <span
-        class="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold text-ink-gray-9"
-        >{{ label }}</span
-      >
-      <span
-        class="num w-12 flex-none text-right text-[0.9375rem] font-semibold"
+        class="flex h-8 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[0.78125rem] font-medium sm:h-7"
         :class="
-          warm ? 'text-[var(--muelle-status-orange-ink)]' : 'text-ink-gray-7'
+          open
+            ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+            : 'bg-surface-gray-2 text-ink-gray-7'
         "
-        data-cola-cuenta
-        >{{ count ?? '' }}</span
       >
-      <span
-        class="lucide-chevron-down size-5 flex-none text-ink-gray-6 transition-transform motion-reduce:transition-none"
-        :class="open ? 'rotate-180' : ''"
-        aria-hidden="true"
-      />
+        {{ label }}
+        <span
+          class="num font-semibold empty:hidden"
+          :class="warm ? 'text-[var(--muelle-status-orange-ink)]' : ''"
+          data-cola-cuenta
+          >{{ count ?? '' }}</span
+        >
+        <span
+          v-if="open"
+          class="lucide-chevron-up size-3.5 flex-none"
+          aria-hidden="true"
+        />
+      </span>
     </button>
-    <ExpandTransition>
-      <div v-if="open || !fold" :id="`cola-grupo-${id}`" class="pt-0.5">
-        <slot />
-      </div>
-    </ExpandTransition>
-    <div v-if="fold" class="mx-1 mt-0.5 border-b border-outline-gray-1" />
+    <div class="order-1 min-w-0 basis-full empty:hidden">
+      <ExpandTransition>
+        <div v-if="open || !fold" :id="`cola-grupo-${id}`" class="pt-0.5">
+          <slot />
+        </div>
+      </ExpandTransition>
+    </div>
   </section>
 </template>
 

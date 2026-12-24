@@ -2,6 +2,19 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — A chat looks and works like WhatsApp, on the phone and on the desk (lane chat-como-whatsapp; not deployed)
+
+- **Why:** the owner compared the Bandeja with WhatsApp side by side. The messages worked; the screen spent its room on bars, grey boxes and tiny icons.
+- **The thread:** green and white bubbles over a drawn wallpaper (`components/chat/`), a tail on the first of a run, the hour inside the bubble, and «Hoy» / «Ayer» pills instead of a date on every message. A chat of two has no photo and no name beside a message. A teammate's name shows once per run and only on what somebody else sent; the bot and the automatic messages are an icon. Photos and videos open in the viewer, voice notes have a player with speed. Also for a number with no record, Messenger, and «Conversaciones».
+- **With a finger:** a held message opens its reactions, «Responder» and «Copiar»; pulled to the right it is quoted.
+- **The field:** one pill and one round button that records, and sends once there is something to send. «Adjuntar» is a grid of tiles on a phone and the «+» menu with a mouse. The line of tabs («Responder», «Nota privada», «Interno») is gone: a note is a button, and its field is amber.
+- **A note never waits in the reply:** its words stayed in the box when the person went back to answer the customer, one tap from being sent. Each keeps its own draft now.
+- **Words that were lost:** «a las 11:00. Hoy abrimos hasta las 8» showed as «a las 11:» and a bullet, because any number and full stop read as a list. The text follows WhatsApp's own rules now (`utils/whatsappText.js`), and no character is taken out. What was sent was always right; only our screen was wrong.
+- **One star:** there were three with the same drawing (the summary, Muelle's jobs, the suggested answers). One is left, in the field, and its list says what each does: «Tu texto» (clearer, spelling, shorter, kinder, more formal), «Este chat» (short answers, the summary, the translation) and «Que Muelle lo haga» (write the answer, quote, register the repair, send its state). The repair jobs show only where the shop repairs.
+- **Past WhatsApp's 24 h** the field says that only a template goes out, with «Elegir plantilla» beside it. Before, the message was written, sent and came back refused.
+- **The list:** a round search, one line of views («Todos», the one that is on, the rest behind an arrow), and «Sin asignar», «Limpiados», «Archivados» and «Comentarios» in one line instead of four rows. The hour, «ayer» or the date as WhatsApp says them. On the desk a chat opens on its messages (it opened on Resumen), and Ventas' column starts as icons in the Bandeja until the person chooses.
+- **An unknown number's chat** opened at its oldest message with the field under the fold; it opens at the newest.
+- **Tests:** `chatComoWhatsapp.test.js`, `inboxQueue.test.js`, `whatsappEnviar.test.js`, `convoSpeed.test.js`, `conversation.test.js`. Settings: none. Migration: none. Rollback: revert.
 ## 2026-12-24 — A Reel or a story takes Meta's music, from the part the person chooses (lane musica-redes, with doco_marketing; not deployed)
 
 - **Why:** the owner asked for music on Reels and stories in the social calendar, with help to choose the part of the song.

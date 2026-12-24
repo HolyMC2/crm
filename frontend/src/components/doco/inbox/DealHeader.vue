@@ -21,7 +21,7 @@
       <!-- grey initials, as every avatar in the shell; nothing while the name
            loads (never «?») -->
       <span
-        class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-sm-semibold text-ink-gray-7 sm:size-9.5"
+        class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-sm-semibold text-ink-gray-7 large-text:hidden sm:size-9.5"
         :class="isMobile ? 'cursor-pointer' : ''"
         aria-hidden="true"
         @click="isMobile && openContext()"
@@ -60,7 +60,7 @@
           <span
             v-if="row.device"
             class="max-w-[52vw] truncate whitespace-nowrap sm:max-w-none"
-            >🔧 {{ row.device }}</span
+            >{{ row.device }}</span
           >
           <span v-if="row.device" class="hidden text-ink-gray-4 sm:inline"
             >·</span
@@ -78,11 +78,11 @@
           </button>
           <template v-if="row.last_message_ts">
             <span class="text-ink-gray-4">·</span>
-            <span class="whitespace-nowrap text-ink-gray-5">
-              <span class="hidden sm:inline"
-                >{{ __('último mensaje enviado') }} </span
-              >{{ timeAgo(row.last_message_ts) }}
-            </span>
+            <span
+              class="whitespace-nowrap text-ink-gray-5"
+              :title="__('Último mensaje')"
+              >{{ chatWhen(row.last_message_ts) }}</span
+            >
           </template>
           <span
             v-if="waWindow"
@@ -528,10 +528,11 @@ import {
   openContext,
   openLedger,
   openThreadSearch,
+  openThreadTool,
+  linkedConversation,
   mobileBackOr,
   mobileView,
   initials,
-  timeAgo,
   salesDocsEnabled,
   conversationTags,
   hasTaller,
@@ -550,6 +551,7 @@ import {
 import { formatMoney, formatPhone } from '@/composables/crmFormat'
 import { useRecordActions } from '@/composables/recordActions'
 import { dealRecordActions } from '@/utils/dealRecordActions'
+import { chatWhen } from '@/utils/chatDays'
 import { openNextStep } from '@/composables/useNextStep'
 import { dealRepairs, loadDealRepairs } from '@/composables/dealRepairs'
 
@@ -723,13 +725,16 @@ watch(dealSaved, (saved) => {
     return
   dealFetch.setData({ ...data, status: saved.doc.status })
 })
-const name = computed(
-  () =>
-    (isDeal.value && fetched.value && dealFetch.data?.deal_name) ||
-    row.value.contact_name ||
-    row.value.mobile_no ||
-    '',
-)
+// A chat is with a person, so the Bandeja names them, as its list does; the deal's
+// own page (Deal 360) names the deal. The device is on the line under it.
+const name = computed(() => {
+  const deal =
+    (isDeal.value && fetched.value && dealFetch.data?.deal_name) || ''
+  const person = row.value.contact_name || ''
+  return (
+    (dealBackRef ? deal || person : person || deal) || row.value.mobile_no || ''
+  )
+})
 
 // Responsible owner: the CRM Deal's deal_owner (rides the existing assignment /
 // cascade — no parallel ACL). Resolved to a full name for the header chip.
@@ -1076,7 +1081,12 @@ const mobileMenu = computed(() => [
         icon: 'lucide-images',
         onClick: () => (mediaUsed.value = mediaOpen.value = true),
       },
-    ],
+      linkedConversation.value && {
+        label: __('Quién atiende el chat'),
+        icon: 'lucide-user-round-cog',
+        onClick: () => openThreadTool('conversacion'),
+      },
+    ].filter(Boolean),
   },
   {
     group: __('Trato'),

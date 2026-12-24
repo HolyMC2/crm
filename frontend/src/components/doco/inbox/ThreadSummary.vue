@@ -13,24 +13,22 @@
        card over the top of the thread, so the messages never move. -->
   <div v-if="!hidden" class="flex-none" @keydown.esc="expanded = false">
     <button
+      v-if="!bare"
       type="button"
-      class="press inline-flex h-8 items-center gap-1.5 rounded-6 px-2 text-xs font-medium text-ink-gray-7 hover:bg-surface-gray-2"
-      :class="expanded && 'bg-surface-gray-2 text-ink-gray-9'"
+      class="press flex size-9 items-center justify-center rounded-full text-ink-gray-7"
+      :class="expanded && 'bg-surface-gray-3 text-ink-gray-9'"
       :aria-expanded="expanded"
       :title="__('Resumir el chat con IA')"
+      :aria-label="__('Resumir')"
       data-testid="summary-toggle"
       @click="toggle"
     >
-      <span
-        class="lucide-sparkles size-4 text-ink-violet-7"
-        aria-hidden="true"
-      />
-      <span class="max-sm:sr-only">{{ __('Resumir') }}</span>
+      <span class="lucide-align-left size-4.5" aria-hidden="true" />
     </button>
 
     <div
       v-if="expanded"
-      class="absolute inset-x-2 top-full z-30 mt-1 rounded-7 border border-outline-gray-2 bg-surface-base p-3 shadow-lg sm:inset-x-4"
+      class="absolute inset-x-2 top-full z-30 mt-1 rounded-7 bg-surface-gray-1 p-3 shadow-lg sm:inset-x-4"
       role="region"
       :aria-label="__('Resumen del chat')"
     >
@@ -38,10 +36,7 @@
         <div
           class="inline-flex items-center gap-1.5 text-[0.78125rem] font-semibold text-ink-gray-8"
         >
-          <span
-            class="lucide-sparkles size-3.5 text-ink-violet-7"
-            aria-hidden="true"
-          />
+          <span class="lucide-align-left size-3.5" aria-hidden="true" />
           {{ __('Resumen del chat') }}
         </div>
         <div class="flex items-center gap-1">
@@ -109,6 +104,11 @@ import LucideChevronUp from '~icons/lucide/chevron-up'
 import { activeDeal, activeDealDoctype, aiEnabled } from '@/composables/inbox'
 import { stalenessBucket } from '@/utils/summaryStaleness'
 
+defineProps({
+  /** No button of its own: the chat's star opens it (`show`). */
+  bare: { type: Boolean, default: false },
+})
+
 const expanded = ref(false)
 const loading = ref(false)
 const data = ref(null)
@@ -167,6 +167,10 @@ function toggle() {
 function refresh() {
   load(true)
 }
+defineExpose({
+  available: computed(() => !hidden.value),
+  show: () => expanded.value || toggle(),
+})
 
 // Switching conversation resets the chip: collapse + drop the previous deal's summary.
 watch([activeDeal, activeDealDoctype], () => {

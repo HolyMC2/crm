@@ -1,11 +1,11 @@
-<!-- The Bandeja's queue (286 px on the desk): its search, the channel chips, the folded groups and the conversation rows. -->
+<!-- The Bandeja's queue (360 px on the desk): its search, the channel chips, the folded groups and the conversation rows. -->
 <template>
   <div
     class="flex flex-col bg-surface-base"
     :class="
       isMobile
         ? 'relative min-h-0 w-full flex-1'
-        : 'w-[286px] flex-none border-r border-outline-gray-1'
+        : 'w-[360px] flex-none border-r border-outline-gray-1'
     "
   >
     <!-- Phone: the shared search panel (ui/SearchPanel, WhatsApp pattern):
@@ -111,130 +111,83 @@
         @update:model-value="(tag) => setQueueTag(tag || queueTag)"
       />
     </SearchPanel>
-    <div v-else class="flex-none px-3.5 pb-2.5">
-      <!-- One 48 px row: message search, sound and push, the unattended
-           count, the one filled «Nuevo trato» and the fold. The shell's bar
-           already names the page. -->
-      <div class="flex h-12 items-center gap-0.5">
-        <button
-          type="button"
-          class="press flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-6"
-          :title="__('Buscar mensajes')"
-          :aria-label="__('Buscar mensajes')"
-          @click="showGlobalSearch = true"
-        >
-          <LucideSearch class="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          class="press flex size-8 flex-none items-center justify-center rounded-full"
-          :class="soundEnabled ? 'text-ink-green-7' : 'text-ink-gray-6'"
-          :title="
-            soundEnabled
-              ? __('Sonido de notificación activado')
-              : __('Activar sonido de notificación')
-          "
-          :aria-label="__('Sonido de notificación')"
-          :aria-pressed="String(soundEnabled)"
-          @click="toggleSound"
-        >
-          <LucideVolume2 v-if="soundEnabled" class="h-4 w-4" />
-          <LucideVolumeX v-else class="h-4 w-4" />
-        </button>
-        <!-- Web Push for this browser; hidden where it can't work -->
-        <button
-          v-if="!['unsupported', 'unconfigured'].includes(pushState)"
-          type="button"
-          class="press flex size-8 flex-none items-center justify-center rounded-full"
-          :class="pushState === 'on' ? 'text-ink-green-7' : 'text-ink-gray-6'"
-          :disabled="pushBusy || pushState === 'denied'"
-          :title="
-            pushState === 'denied'
-              ? __('Notificaciones bloqueadas en el navegador')
-              : pushState === 'on'
-                ? __('Notificaciones push activadas')
-                : __('Activar notificaciones push')
-          "
-          :aria-label="__('Notificaciones push')"
-          :aria-pressed="String(pushState === 'on')"
-          @click="togglePush"
-        >
-          <LucideBellRing v-if="pushState === 'on'" class="h-4 w-4" />
-          <LucideBellOff v-else class="h-4 w-4" />
-        </button>
-        <span
-          class="ml-1 flex-none rounded-full px-2 py-0.5 text-[0.75rem] font-semibold tabular-nums"
-          :class="
-            unattendedTotal
-              ? 'text-ink-amber-9 bg-surface-amber-2'
-              : 'text-ink-green-8 bg-surface-green-2'
-          "
-          :title="
-            __(
-              'Cosas sin atender (sin asignar + vencidos + comentarios nuevos)',
-            )
-          "
-          :aria-label="__('Cosas sin atender') + ': ' + unattendedTotal"
-        >
-          {{ unattendedTotal }}
-        </span>
-        <Button
-          variant="solid"
-          size="md"
-          class="ml-auto"
-          :label="__('Nuevo trato')"
-          @click="newDeal"
-        />
-        <button
-          type="button"
-          class="press flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-6"
-          :aria-label="__('Ocultar bandeja')"
-          :title="__('Ocultar bandeja')"
-          @click="queueCollapsed = true"
-        >
-          <span class="lucide-chevron-left size-4" aria-hidden="true" />
-        </button>
-      </div>
-      <!-- one row for the in-list search and «Filtros» -->
-      <div class="mb-1 flex items-center gap-1">
+    <!-- Desktop, as WhatsApp Web: the search, what narrows it, the list's
+         menu and the one filled button; then one line of views. -->
+    <div v-else class="flex-none px-3 pb-1.5 pt-2.5">
+      <div class="flex items-center gap-1">
         <div
-          class="flex min-w-0 flex-1 items-center gap-2 rounded-[9px] border border-outline-gray-2 px-2.5 py-[7px] focus-within:border-outline-gray-4 focus-within:ring-1 focus-within:ring-outline-gray-3"
+          class="ui-focus-within flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-surface-gray-3 px-3.5"
         >
-          <LucideSearch class="h-3.5 w-3.5 flex-none text-ink-gray-4" />
+          <LucideSearch class="size-4 flex-none text-ink-gray-6" />
           <input
             ref="searchEl"
             data-list-search
+            aria-keyshortcuts="/"
             :value="queueSearch"
             :aria-label="__('Buscar en la bandeja')"
-            :placeholder="__('Buscar equipo, cliente…') + '  ( / )'"
-            class="w-full border-0 bg-transparent text-[0.78125rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
+            :placeholder="__('Buscar equipo, cliente…')"
+            class="h-full w-full min-w-0 border-0 bg-transparent p-0 text-sm text-ink-gray-9 placeholder:text-ink-gray-6 focus:outline-none focus:ring-0"
             @input="onSearchInput($event.target.value)"
             @keydown.esc="clearQueueSearch"
           />
           <button
             v-if="queueSearch"
-            class="flex size-4 flex-none items-center justify-center rounded-full text-ink-gray-5 hover:bg-surface-gray-3 hover:text-ink-gray-7"
+            type="button"
+            class="press -mr-1.5 flex size-7 flex-none items-center justify-center rounded-full text-ink-gray-6"
             :aria-label="__('Limpiar búsqueda')"
             :title="__('Limpiar búsqueda')"
             @click="clearQueueSearch"
           >
-            <LucideX class="h-3 w-3" />
+            <LucideX class="size-4" />
           </button>
         </div>
+        <Dropdown :options="deskMenu" align="end">
+          <button
+            type="button"
+            class="press flex size-10 flex-none items-center justify-center rounded-full text-ink-gray-7"
+            :title="__('Más opciones de la bandeja')"
+            :aria-label="__('Más opciones de la bandeja')"
+            data-testid="queue-menu"
+          >
+            <LucideEllipsisVertical class="size-5" />
+          </button>
+        </Dropdown>
+        <button
+          type="button"
+          class="press flex size-10 flex-none items-center justify-center rounded-full bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+          :title="__('Nuevo trato')"
+          :aria-label="__('Nuevo trato')"
+          @click="newDeal"
+        >
+          <span class="lucide-plus size-5" aria-hidden="true" />
+        </button>
+      </div>
+      <!-- «Todos» first, then the view that is on (or «Por responder»), and the
+           rest with the etiquetas behind the arrow: one line, never four -->
+      <div class="flex items-center">
+        <FilterChips
+          class="-mx-4 min-w-0 flex-1"
+          :label="__('Mostrar')"
+          :chips="mainChips"
+          :model-value="inboxTab === 'all' ? '' : inboxTab"
+          @update:model-value="(tab) => setInboxTab(tab || 'all')"
+        />
+        <Dropdown :options="moreViews" align="end">
+          <button
+            type="button"
+            class="press flex size-8 flex-none items-center justify-center rounded-full text-ink-gray-7"
+            :title="__('Más vistas')"
+            :aria-label="__('Más vistas')"
+            data-testid="queue-views"
+          >
+            <span class="lucide-chevron-down size-5" aria-hidden="true" />
+          </button>
+        </Dropdown>
         <!-- record filters: estado del trato / lead / reparación + rango de
              fechas. Only on the conversation-list tabs — Por responder, Comentarios
              and Por aprobar are separate surfaces with their own queries. -->
         <QueueFilters v-if="filterableTab" />
       </div>
-      <!-- the channels and views as the kit's filter chips, «Todos» first;
-           with a mouse the row wraps, so every chip stays in reach -->
-      <FilterChips
-        class="-mx-4"
-        :label="__('Mostrar')"
-        :chips="above.chips"
-        :model-value="inboxTab === 'all' ? '' : inboxTab"
-        @update:model-value="(tab) => setInboxTab(tab || 'all')"
-      />
       <!-- «Por responder»: everyone's conversations, or only mine (deal/lead owner) -->
       <div v-if="replying" class="flex items-center gap-2">
         <button
@@ -256,23 +209,18 @@
       <!-- what narrows the list beyond the default view, and «Limpiar»; renders
            nothing in the default view -->
       <QueueFilters v-if="filterableTab" summary class="mt-2" />
-      <!-- 🏷 etiqueta filter (spec 2.2) — wraps, tap toggles -->
-      <div v-if="above.tags.length" class="mt-2 flex flex-wrap gap-1.5">
-        <button
-          v-for="tg in above.tags"
-          :key="tg"
-          class="press flex-none whitespace-nowrap rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold"
-          :class="
-            queueTag === tg
-              ? 'bg-surface-violet-2 text-ink-violet-8'
-              : 'bg-surface-gray-2 text-ink-gray-6 hover:bg-surface-gray-3'
-          "
-          :aria-pressed="queueTag === tg"
-          @click="setQueueTag(tg)"
-        >
-          🏷 {{ tg }}
-        </button>
-      </div>
+      <!-- 🏷 the etiqueta the list is filtered by (spec 2.2); the rest are in «Más vistas» -->
+      <button
+        v-if="queueTag"
+        type="button"
+        :class="chipClass(true)"
+        :aria-label="__('Quitar filtro {0}', [queueTag])"
+        data-testid="queue-active-tag"
+        @click="setQueueTag(queueTag)"
+      >
+        #{{ queueTag }}
+        <LucideX class="size-3.5" aria-hidden="true" />
+      </button>
     </div>
 
     <!-- Nothing read yet: the list's shape, until all of it lands together
@@ -311,342 +259,350 @@
           :style="!ptrRefreshing ? `transform:rotate(${ptrY * 2.4}deg)` : ''"
         />
       </div>
-      <!-- The groups above the conversations. With two or more, each starts
+      <div
+        class="mb-1 flex flex-wrap items-center gap-x-1.5 px-1"
+        data-cola-grupos
+      >
+        <!-- The groups above the conversations. With two or more, each starts
            folded to its header row so the conversations with known customers
            show first; Sin asignar and Comentarios remember what the person
            opened on this device (utils/inboxGroups), Limpiados and Archivados
            read their rows when opened. -->
-      <!-- «Sin asignar»: inbound messages from numbers with no Lead or Deal;
+        <!-- «Sin asignar»: inbound messages from numbers with no Lead or Deal;
            a row opens the chat with «Capturar y convertir». -->
-      <QueueGroup
-        v-if="groupShown('unassigned')"
-        id="sin-asignar"
-        :label="__('Sin asignar')"
-        :count="unassigned.data ? shownUnassigned.length : null"
-        :open="groupIsOpen('unassigned')"
-        :warm="unassignedWarm"
-        @toggle="toggleGroup('unassigned')"
-      >
-        <QueueRow
-          v-for="u in shownUnassigned"
-          :key="orphanKey(u)"
-          data-key-row
-          role="option"
-          :aria-selected="String(orphanSelected(u))"
-          :tabindex="rovingKey === orphanKey(u) ? 0 : -1"
-          :title="orphanTitle(u)"
-          :subtitle="orphanSubtitle(u)"
-          :meta="timeAgo(u.last_message_ts)"
-          :name="u.contact_name || ''"
-          :icon="
-            u.last_channel === 'messenger' ? 'lucide-user' : 'lucide-phone'
-          "
-          :channel="chName(u.last_channel || 'whatsapp')"
-          :selected="orphanSelected(u)"
-          @click="
-            selectUnassigned(
-              u.last_channel === 'messenger' ? u.psid : u.phone,
-              u.last_channel,
-            )
-          "
+        <QueueGroup
+          v-if="groupShown('unassigned')"
+          id="sin-asignar"
+          :label="__('Sin asignar')"
+          :count="unassigned.data ? shownUnassigned.length : null"
+          :open="groupIsOpen('unassigned')"
+          :warm="unassignedWarm"
+          @toggle="toggleGroup('unassigned')"
         >
-          <template v-if="orphanChip(u) || u.registered" #chip>
-            <!-- the customer still waits inside the free 24 h window -->
-            <StatusChip
-              v-if="orphanChip(u)"
-              :label="orphanChip(u).text"
-              tone="warning"
-              class="flex-none"
-              data-testid="orphan-chip"
-            />
-            <!-- registered with «+ Cliente», still no Lead/Deal: stays here
+          <QueueRow
+            v-for="u in shownUnassigned"
+            :key="orphanKey(u)"
+            data-key-row
+            role="option"
+            :aria-selected="String(orphanSelected(u))"
+            :tabindex="rovingKey === orphanKey(u) ? 0 : -1"
+            :title="orphanTitle(u)"
+            :subtitle="orphanSubtitle(u)"
+            :meta="chatWhen(u.last_message_ts)"
+            :name="u.contact_name || ''"
+            :icon="
+              u.last_channel === 'messenger' ? 'lucide-user' : 'lucide-phone'
+            "
+            :channel="chName(u.last_channel || 'whatsapp')"
+            :selected="orphanSelected(u)"
+            @click="
+              selectUnassigned(
+                u.last_channel === 'messenger' ? u.psid : u.phone,
+                u.last_channel,
+              )
+            "
+          >
+            <template v-if="orphanChip(u) || u.registered" #chip>
+              <!-- the customer still waits inside the free 24 h window -->
+              <StatusChip
+                v-if="orphanChip(u)"
+                :label="orphanChip(u).text"
+                tone="warning"
+                class="flex-none"
+                data-testid="orphan-chip"
+              />
+              <!-- registered with «+ Cliente», still no Lead/Deal: stays here
                  until archived (notes and follow-ups live on the contact) -->
-            <StatusChip
-              v-if="u.registered"
-              :label="__('Contacto')"
-              tone="neutral"
-              class="flex-none"
-            />
-          </template>
-        </QueueRow>
-      </QueueGroup>
+              <StatusChip
+                v-if="u.registered"
+                :label="__('Contacto')"
+                tone="neutral"
+                class="flex-none"
+              />
+            </template>
+          </QueueRow>
+        </QueueGroup>
 
-      <!-- «Limpiados»: the ledger of conversations an operator marked handled with the
+        <!-- «Limpiados»: the ledger of conversations an operator marked handled with the
            × on the Responder chip. On a CLOSED deal that also takes it out of the queue,
            so this is where it went — with who cleared it and when. A «Sin asignar» chat
            the assistant cleared after a bare «ok» (`unassigned`) opens as that chat. -->
-      <QueueGroup
-        v-if="ledgersShown"
-        id="limpiados"
-        :label="__('Limpiados')"
-        :count="cleared.data ? cleared.data.length : null"
-        :open="showCleared"
-        @toggle="toggleCleared"
-      >
-        <div
-          v-if="cleared.loading && !clearedWasRead()"
-          class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
+        <QueueGroup
+          v-if="ledgersShown"
+          id="limpiados"
+          :label="__('Limpiados')"
+          :count="cleared.data ? cleared.data.length : null"
+          :open="showCleared"
+          @toggle="toggleCleared"
         >
-          {{ __('Cargando…') }}
-        </div>
-        <p
-          v-else-if="clearedFailed && !clearedWasRead()"
-          role="alert"
-          class="flex items-center justify-center gap-2 px-2 text-[0.75rem] text-ink-red-7"
-          data-limpiados-error
-        >
-          {{ __('This could not be loaded') }}
-          <Button
-            variant="ghost"
-            class="min-h-11 min-w-32"
-            :label="__('Retry')"
-            @click="readCleared"
+          <div
+            v-if="cleared.loading && !clearedWasRead()"
+            class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
+          >
+            {{ __('Cargando…') }}
+          </div>
+          <p
+            v-else-if="clearedFailed && !clearedWasRead()"
+            role="alert"
+            class="flex items-center justify-center gap-2 px-2 text-[0.75rem] text-ink-red-7"
+            data-limpiados-error
+          >
+            {{ __('This could not be loaded') }}
+            <Button
+              variant="ghost"
+              class="min-h-11 min-w-32"
+              :label="__('Retry')"
+              @click="readCleared"
+            />
+          </p>
+          <div
+            v-else-if="!(cleared.data || []).length"
+            class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
+          >
+            {{ __('Nada limpiado todavía') }}
+          </div>
+          <QueueRow
+            v-for="c in cleared.data || []"
+            :key="'cleared:' + clearedKey(c)"
+            :title="
+              c.contact_name ||
+              (c.unassigned ? orphanTitle(c) : formatPhone(c.mobile_no))
+            "
+            :subtitle="
+              [
+                c.unassigned
+                  ? __('Sin asignar')
+                  : recordStageLabel(c.status, c.ref_doctype) || '—',
+                clearedBy(c),
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            "
+            :meta="timeAgo(c.cleared_at)"
+            :name="c.contact_name || ''"
+            @click="openCleared(c)"
           />
-        </p>
-        <div
-          v-else-if="!(cleared.data || []).length"
-          class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
-        >
-          {{ __('Nada limpiado todavía') }}
-        </div>
-        <QueueRow
-          v-for="c in cleared.data || []"
-          :key="'cleared:' + clearedKey(c)"
-          :title="
-            c.contact_name ||
-            (c.unassigned ? orphanTitle(c) : formatPhone(c.mobile_no))
-          "
-          :subtitle="
-            [
-              c.unassigned
-                ? __('Sin asignar')
-                : recordStageLabel(c.status, c.ref_doctype) || '—',
-              clearedBy(c),
-            ]
-              .filter(Boolean)
-              .join(' · ')
-          "
-          :meta="timeAgo(c.cleared_at)"
-          :name="c.contact_name || ''"
-          @click="openCleared(c)"
-        />
-        <!-- a failed re-read keeps what was read (rows or «Nada limpiado todavía») and
+          <!-- a failed re-read keeps what was read (rows or «Nada limpiado todavía») and
              says so under it, so nothing moves; it stays while «Reintentar» reads, and
              the button keeps its width while it spins -->
-        <p
-          v-if="clearedFailed && clearedWasRead()"
-          role="status"
-          class="flex items-center justify-center gap-2 px-2 text-[0.75rem] text-ink-gray-6"
-          data-limpiados-error
-        >
-          {{ __('Could not refresh') }}
-          <Button
-            variant="ghost"
-            class="min-h-11 min-w-32"
-            :label="__('Retry')"
-            :loading="cleared.loading"
-            @click="readCleared"
-          />
-        </p>
-      </QueueGroup>
+          <p
+            v-if="clearedFailed && clearedWasRead()"
+            role="status"
+            class="flex items-center justify-center gap-2 px-2 text-[0.75rem] text-ink-gray-6"
+            data-limpiados-error
+          >
+            {{ __('Could not refresh') }}
+            <Button
+              variant="ghost"
+              class="min-h-11 min-w-32"
+              :label="__('Retry')"
+              :loading="cleared.loading"
+              @click="readCleared"
+            />
+          </p>
+        </QueueGroup>
 
-      <!-- «Archivados»: orphans the operator closed but kept (no lead or deal worth
+        <!-- «Archivados»: orphans the operator closed but kept (no lead or deal worth
            opening), read on demand. The chat stays reachable and replyable, and a
            newer inbound brings it back into «Sin asignar» by itself. Orphans carry
            no deal, lead or repair status, so a record filter hides them. -->
-      <QueueGroup
-        v-if="ledgersShown"
-        id="archivados"
-        :label="__('Archivados')"
-        :count="archived.data ? visibleArchived.length : null"
-        :open="showArchived"
-        @toggle="toggleArchived"
-      >
-        <div
-          v-if="archived.loading && !visibleArchived.length"
-          class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
+        <QueueGroup
+          v-if="ledgersShown"
+          id="archivados"
+          :label="__('Archivados')"
+          :count="archived.data ? visibleArchived.length : null"
+          :open="showArchived"
+          @toggle="toggleArchived"
         >
-          {{ __('Cargando…') }}
-        </div>
-        <div
-          v-else-if="!visibleArchived.length"
-          class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
-        >
-          {{ __('Nada archivado') }}
-        </div>
-        <QueueRow
-          v-for="u in visibleArchived"
-          :key="'arch:' + orphanKey(u)"
-          :title="orphanTitle(u)"
-          :subtitle="orphanSubtitle(u)"
-          :meta="timeAgo(u.last_message_ts)"
-          :name="u.contact_name || ''"
-          :icon="
-            u.last_channel === 'messenger' ? 'lucide-user' : 'lucide-phone'
-          "
-          :channel="chName(u.last_channel || 'whatsapp')"
-          :selected="orphanSelected(u)"
-          @click="
-            selectUnassigned(
-              u.last_channel === 'messenger' ? u.psid : u.phone,
-              u.last_channel,
-              true,
-            )
-          "
-        />
-      </QueueGroup>
+          <div
+            v-if="archived.loading && !visibleArchived.length"
+            class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
+          >
+            {{ __('Cargando…') }}
+          </div>
+          <div
+            v-else-if="!visibleArchived.length"
+            class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
+          >
+            {{ __('Nada archivado') }}
+          </div>
+          <QueueRow
+            v-for="u in visibleArchived"
+            :key="'arch:' + orphanKey(u)"
+            :title="orphanTitle(u)"
+            :subtitle="orphanSubtitle(u)"
+            :meta="chatWhen(u.last_message_ts)"
+            :name="u.contact_name || ''"
+            :icon="
+              u.last_channel === 'messenger' ? 'lucide-user' : 'lucide-phone'
+            "
+            :channel="chName(u.last_channel || 'whatsapp')"
+            :selected="orphanSelected(u)"
+            @click="
+              selectUnassigned(
+                u.last_channel === 'messenger' ? u.psid : u.phone,
+                u.last_channel,
+                true,
+              )
+            "
+          />
+        </QueueGroup>
 
-      <!-- «Comentarios»: comments on our Facebook posts, grouped by post. On Todos a
+        <!-- «Comentarios»: comments on our Facebook posts, grouped by post. On Todos a
            group like the others; on the Comentarios tab they are the list, with
            the status chips (Nuevos/Respondidos/Todos) and their own search. A
            comment has no deal, lead or repair status either, so a record filter
            hides the group on Todos. -->
-      <QueueGroup
-        v-if="commentsShown"
-        id="comentarios"
-        :fold="inboxTab !== 'comments'"
-        :label="__('Comentarios')"
-        :count="commentPosts.data ? commentGroups.length : null"
-        :open="groupIsOpen('comments')"
-        @toggle="toggleGroup('comments')"
-      >
-        <!-- status sub-filter — answered comments stay reviewable, never lost -->
-        <div v-if="inboxTab === 'comments'" class="mb-1.5 flex gap-1.5 px-1.5">
-          <button
-            v-for="s in commentStatusChips"
-            :key="s.id"
-            class="rounded-full px-2 py-0.5 text-[0.625rem] font-semibold"
-            :class="
-              commentStatus === s.id
-                ? 'bg-surface-blue-2 text-ink-blue-9'
-                : 'bg-surface-gray-2 text-ink-gray-6 hover:bg-surface-gray-3'
-            "
-            :aria-pressed="commentStatus === s.id"
-            @click="setCommentStatus(s.id)"
+        <QueueGroup
+          v-if="commentsShown"
+          id="comentarios"
+          :fold="inboxTab !== 'comments'"
+          :label="__('Comentarios')"
+          :count="commentPosts.data ? commentGroups.length : null"
+          :open="groupIsOpen('comments')"
+          @toggle="toggleGroup('comments')"
+        >
+          <!-- status sub-filter — answered comments stay reviewable, never lost -->
+          <div
+            v-if="inboxTab === 'comments'"
+            class="mb-1.5 flex gap-1.5 px-1.5"
           >
-            {{ s.label
-            }}<span v-if="s.count != null" class="ml-1 opacity-70">{{
-              s.count
-            }}</span>
-          </button>
-        </div>
-        <!-- search by commenter / text -->
-        <div
-          v-if="inboxTab === 'comments'"
-          class="mb-1.5 flex items-center gap-2 rounded-[9px] border border-outline-gray-2 px-2.5 py-[6px] focus-within:border-outline-gray-4 focus-within:ring-1 focus-within:ring-outline-gray-3"
-        >
-          <LucideSearch class="h-3.5 w-3.5 flex-none text-ink-gray-4" />
-          <input
-            :value="commentSearch"
-            :aria-label="__('Buscar comentario o usuario')"
-            @input="setCommentSearch($event.target.value)"
-            @keydown.esc="clearCommentSearch"
-            :placeholder="__('Buscar comentario o usuario…')"
-            class="w-full border-0 bg-transparent text-[0.75rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
-          />
-          <button
-            v-if="commentSearch"
-            class="-my-2 -mr-2 flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-5 hover:bg-surface-gray-3 hover:text-ink-gray-7 sm:my-0 sm:mr-0 sm:size-4"
-            :aria-label="__('Limpiar búsqueda')"
-            :title="__('Limpiar búsqueda')"
-            @click="clearCommentSearch"
-          >
-            <LucideX class="h-3 w-3" />
-          </button>
-        </div>
-        <div
-          v-if="
-            inboxTab === 'comments' &&
-            commentPosts.error &&
-            !commentGroups.length
-          "
-          class="px-2 py-6 text-center text-xs text-ink-red-7"
-        >
-          {{ __('No se pudieron cargar los comentarios.') }}
-          <button
-            class="ml-1 font-semibold underline hover:text-ink-red-7"
-            @click="reloadComments"
-          >
-            {{ __('Reintentar') }}
-          </button>
-        </div>
-        <div
-          v-else-if="inboxTab === 'comments' && !commentGroups.length"
-          class="px-2 py-6 text-center text-xs text-ink-gray-4"
-        >
-          {{ commentSearch ? __('Sin resultados') : __('Sin comentarios') }}
-        </div>
-        <!-- one row per POST (grouped) — opens the post + all its comments -->
-        <button
-          v-for="g in commentGroups"
-          :key="g.post_id || g.latest_name"
-          data-key-row
-          role="option"
-          :aria-selected="activeCommentPost === (g.post_id || g.latest_name)"
-          :tabindex="rovingKey === commentKey(g) ? 0 : -1"
-          class="mb-1 block w-full rounded-[11px] p-[11px] text-left hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-blue-4"
-          :class="
-            activeCommentPost === (g.post_id || g.latest_name)
-              ? 'bg-surface-blue-1'
-              : ''
-          "
-          :style="`border-left:3px solid ${(g.channel === 'IG' ? '#E4405F' : '#1877f2') + (activeCommentPost === (g.post_id || g.latest_name) ? '' : '66')}`"
-          @click="selectCommentGroup(g.post_id || g.latest_name)"
-        >
-          <div class="mb-1 flex items-center gap-2">
-            <span
-              class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-full text-white"
-              :style="
-                g.channel === 'IG'
-                  ? 'background: linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)'
-                  : 'background: #1877f2'
+            <button
+              v-for="s in commentStatusChips"
+              :key="s.id"
+              class="rounded-full px-2 py-0.5 text-[0.625rem] font-semibold"
+              :class="
+                commentStatus === s.id
+                  ? 'bg-surface-blue-2 text-ink-blue-9'
+                  : 'bg-surface-gray-2 text-ink-gray-6 hover:bg-surface-gray-3'
               "
+              :aria-pressed="commentStatus === s.id"
+              @click="setCommentStatus(s.id)"
             >
-              <InstagramIcon v-if="g.channel === 'IG'" class="h-3.5 w-3.5" />
-              <FacebookIcon
-                v-else
-                aria-hidden="true"
-                focusable="false"
-                class="h-3.5 w-3.5"
-              />
-            </span>
-            <div class="min-w-0 flex-1">
-              <div
-                class="truncate text-[0.8125rem] font-semibold text-ink-gray-9"
-              >
-                {{
+              {{ s.label
+              }}<span v-if="s.count != null" class="ml-1 opacity-70">{{
+                s.count
+              }}</span>
+            </button>
+          </div>
+          <!-- search by commenter / text -->
+          <div
+            v-if="inboxTab === 'comments'"
+            class="mb-1.5 flex items-center gap-2 rounded-[9px] border border-outline-gray-2 px-2.5 py-[6px] focus-within:border-outline-gray-4 focus-within:ring-1 focus-within:ring-outline-gray-3"
+          >
+            <LucideSearch class="h-3.5 w-3.5 flex-none text-ink-gray-4" />
+            <input
+              :value="commentSearch"
+              :aria-label="__('Buscar comentario o usuario')"
+              @input="setCommentSearch($event.target.value)"
+              @keydown.esc="clearCommentSearch"
+              :placeholder="__('Buscar comentario o usuario…')"
+              class="w-full border-0 bg-transparent text-[0.75rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
+            />
+            <button
+              v-if="commentSearch"
+              class="-my-2 -mr-2 flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-5 hover:bg-surface-gray-3 hover:text-ink-gray-7 sm:my-0 sm:mr-0 sm:size-4"
+              :aria-label="__('Limpiar búsqueda')"
+              :title="__('Limpiar búsqueda')"
+              @click="clearCommentSearch"
+            >
+              <LucideX class="h-3 w-3" />
+            </button>
+          </div>
+          <div
+            v-if="
+              inboxTab === 'comments' &&
+              commentPosts.error &&
+              !commentGroups.length
+            "
+            class="px-2 py-6 text-center text-xs text-ink-red-7"
+          >
+            {{ __('No se pudieron cargar los comentarios.') }}
+            <button
+              class="ml-1 font-semibold underline hover:text-ink-red-7"
+              @click="reloadComments"
+            >
+              {{ __('Reintentar') }}
+            </button>
+          </div>
+          <div
+            v-else-if="inboxTab === 'comments' && !commentGroups.length"
+            class="px-2 py-6 text-center text-xs text-ink-gray-4"
+          >
+            {{ commentSearch ? __('Sin resultados') : __('Sin comentarios') }}
+          </div>
+          <!-- one row per POST (grouped) — opens the post + all its comments -->
+          <button
+            v-for="g in commentGroups"
+            :key="g.post_id || g.latest_name"
+            data-key-row
+            role="option"
+            :aria-selected="activeCommentPost === (g.post_id || g.latest_name)"
+            :tabindex="rovingKey === commentKey(g) ? 0 : -1"
+            class="mb-1 block w-full rounded-[11px] p-[11px] text-left hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-blue-4"
+            :class="
+              activeCommentPost === (g.post_id || g.latest_name)
+                ? 'bg-surface-blue-1'
+                : ''
+            "
+            :style="`border-left:3px solid ${(g.channel === 'IG' ? '#E4405F' : '#1877f2') + (activeCommentPost === (g.post_id || g.latest_name) ? '' : '66')}`"
+            @click="selectCommentGroup(g.post_id || g.latest_name)"
+          >
+            <div class="mb-1 flex items-center gap-2">
+              <span
+                class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-full text-white"
+                :style="
                   g.channel === 'IG'
-                    ? __('Publicación de Instagram')
-                    : __('Publicación')
-                }}
+                    ? 'background: linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)'
+                    : 'background: #1877f2'
+                "
+              >
+                <InstagramIcon v-if="g.channel === 'IG'" class="h-3.5 w-3.5" />
+                <FacebookIcon
+                  v-else
+                  aria-hidden="true"
+                  focusable="false"
+                  class="h-3.5 w-3.5"
+                />
+              </span>
+              <div class="min-w-0 flex-1">
+                <div
+                  class="truncate text-[0.8125rem] font-semibold text-ink-gray-9"
+                >
+                  {{
+                    g.channel === 'IG'
+                      ? __('Publicación de Instagram')
+                      : __('Publicación')
+                  }}
+                </div>
+                <div class="truncate text-[0.6875rem] text-ink-gray-5">
+                  {{ g.count }}
+                  {{ g.count === 1 ? __('comentario') : __('comentarios') }}
+                </div>
               </div>
-              <div class="truncate text-[0.6875rem] text-ink-gray-5">
-                {{ g.count }}
-                {{ g.count === 1 ? __('comentario') : __('comentarios') }}
+              <div
+                class="flex-none text-right text-[0.625rem] font-semibold text-ink-gray-4"
+              >
+                {{ timeAgo(g.latest_ts) }}
               </div>
             </div>
             <div
-              class="flex-none text-right text-[0.625rem] font-semibold text-ink-gray-4"
+              class="flex items-center gap-1.5 text-[0.71875rem] text-ink-gray-6"
             >
-              {{ timeAgo(g.latest_ts) }}
+              <span
+                class="inline-flex flex-none items-center font-semibold text-ink-gray-8"
+                >{{ g.from_name || g.channel || 'FB' }}:</span
+              >
+              <span class="truncate">{{ g.message || '—' }}</span>
+              <span
+                v-if="g.lead"
+                class="flex-none rounded-4 px-1 text-[0.5625rem] font-semibold text-ink-violet-8 bg-surface-violet-2"
+                >{{ __('Lead') }}</span
+              >
             </div>
-          </div>
-          <div
-            class="flex items-center gap-1.5 text-[0.71875rem] text-ink-gray-6"
-          >
-            <span
-              class="inline-flex flex-none items-center font-semibold text-ink-gray-8"
-              >{{ g.from_name || g.channel || 'FB' }}:</span
-            >
-            <span class="truncate">{{ g.message || '—' }}</span>
-            <span
-              v-if="g.lead"
-              class="flex-none rounded-4 px-1 text-[0.5625rem] font-semibold text-ink-violet-8 bg-surface-violet-2"
-              >{{ __('Lead') }}</span
-            >
-          </div>
-        </button>
-      </QueueGroup>
+          </button>
+        </QueueGroup>
+      </div>
 
       <!-- "Por aprobar": review-gated auto-acuses (#22) swap the whole list for the
         approval panel — nothing here has been sent to a customer yet. -->
@@ -719,9 +675,7 @@
               activeDeal === r.name &&
               activeDealDoctype === (r.ref_doctype || 'CRM Deal')
                 ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
-                : r.mine_to_reply
-                  ? 'bg-surface-amber-1'
-                  : '',
+                : '',
               swipeKey === convKey(r) ? 'bg-surface-base' : '',
             ]"
             :style="
@@ -744,16 +698,23 @@
             <div class="flex items-start gap-3">
               <span
                 class="mt-0.5 flex size-12 flex-none items-center justify-center rounded-full text-[0.9375rem] font-semibold"
-                :style="`background:${avatarColor(r.contact_name)[0]};color:${avatarColor(r.contact_name)[1]}`"
+                :style="`background:${avatarColor(personOf(r))[0]};color:${avatarColor(personOf(r))[1]}`"
               >
-                {{ initials(r.contact_name) }}
+                <template v-if="personOf(r)">{{
+                  initials(personOf(r))
+                }}</template>
+                <span v-else class="lucide-user size-5" aria-hidden="true" />
               </span>
               <div class="min-w-0 flex-1">
                 <div class="flex items-baseline gap-2">
                   <span
                     class="min-w-0 flex-1 truncate text-[1rem] font-semibold text-ink-gray-9"
                   >
-                    {{ r.contact_name || r.mobile_no || __('Sin nombre') }}
+                    {{
+                      personOf(r) ||
+                      formatPhone(r.contact_name || r.mobile_no) ||
+                      __('Sin nombre')
+                    }}
                   </span>
                   <span
                     class="flex-none text-[0.75rem]"
@@ -765,14 +726,18 @@
                           : 'text-ink-gray-5'
                     "
                   >
-                    {{ timeAgo(r.last_message_ts) }}
+                    {{ chatWhen(r.last_message_ts) }}
                   </span>
                 </div>
                 <div class="mt-0.5 flex items-center gap-2">
-                  <!-- the channel as a coloured dot, its name for screen readers:
-                       «WA» before every line read as jargon (Shell S4) -->
+                  <!-- WhatsApp is the rule here and says nothing; another channel
+                       is a coloured dot. Every one has its name for screen readers -->
                   <span
-                    v-if="r.last_channel && r.last_message"
+                    v-if="
+                      r.last_channel &&
+                      r.last_channel !== 'whatsapp' &&
+                      r.last_message
+                    "
                     class="size-1.5 flex-none rounded-full"
                     :style="`background:${chColor(r.last_channel)}`"
                     :title="chName(r.last_channel)"
@@ -781,6 +746,14 @@
                     class="sr-only"
                     >{{ chName(r.last_channel) }}</span
                   >
+                  <!-- we spoke last -->
+                  <span
+                    v-if="r.last_message && r.last_direction === 'out'"
+                    class="lucide-check size-4 flex-none text-ink-gray-5"
+                    role="img"
+                    :aria-label="__('Enviado')"
+                    :title="__('Enviado')"
+                  />
                   <!-- the Tratos-list identity line (equipo · reparación · teléfono)
                        stands in when there is no message yet -->
                   <span
@@ -986,10 +959,10 @@ import StatusChip from '@/components/ui/StatusChip.vue'
 import LucideX from '~icons/lucide/x'
 import FacebookIcon from '@/components/Icons/FacebookIcon.vue'
 import InstagramIcon from '@/components/Icons/InstagramIcon.vue'
-import LucideVolume2 from '~icons/lucide/volume-2'
-import LucideVolumeX from '~icons/lucide/volume-x'
 import LucideRefreshCw from '~icons/lucide/refresh-cw'
 import { useRoute } from 'vue-router'
+import { Dropdown } from 'frappe-ui'
+import { chatWhen } from '@/utils/chatDays'
 import { statusesStore } from '@/stores/statuses'
 import { usersStore } from '@/stores/users'
 import { recordStageLabel } from '@/utils/stageLabel'
@@ -1022,7 +995,7 @@ import {
 } from '@/utils/inboxOrphans'
 import { bandejaPliegue, groupOpen } from '@/utils/inboxGroups'
 import { shellBoot } from '@/composables/muelleShell'
-import { formatMoney, formatPhone } from '@/composables/crmFormat'
+import { formatMoney, formatPhone, personName } from '@/composables/crmFormat'
 import { useListKeys } from '@/composables/pageKeys'
 import AutoAckReview from '@/components/doco/inbox/AutoAckReview.vue'
 import GlobalSearch from '@/components/doco/inbox/GlobalSearch.vue'
@@ -1125,6 +1098,71 @@ const tabOptions = computed(() =>
     count: t.count,
     title: t.title,
   })),
+)
+// The desktop's line of views: «Todos», and the one that is on or «Por responder».
+const mainChips = computed(() => {
+  const on = inboxTab.value === 'all' ? REPLY_TAB : inboxTab.value
+  return above.value.chips.filter((c) => !c.value || c.value === on)
+})
+const moreViews = computed(() =>
+  [
+    {
+      group: __('Mostrar'),
+      hideLabel: true,
+      options: above.value.chips
+        .filter((c) => !mainChips.value.some((m) => m.value === c.value))
+        .map((c) => ({
+          label: c.count == null ? c.label : `${c.label}  ${c.count}`,
+          onClick: () => setInboxTab(c.value),
+        })),
+    },
+    {
+      group: __('Etiquetas'),
+      options: above.value.tags.map((tag) => ({
+        label: tag,
+        icon: queueTag.value === tag ? 'lucide-check' : 'lucide-tag',
+        onClick: () => setQueueTag(tag),
+      })),
+    },
+  ].filter((g) => g.options.length),
+)
+// Sound and push say what a tap does to them now.
+const deskMenu = computed(() =>
+  [
+    unattendedTotal.value && {
+      label: __('{0} sin atender', [unattendedTotal.value]),
+      icon: 'lucide-inbox',
+      onClick: () => setInboxTab(REPLY_TAB),
+    },
+    {
+      label: __('Buscar en los mensajes'),
+      icon: 'lucide-search',
+      onClick: () => (showGlobalSearch.value = true),
+    },
+    {
+      label: soundEnabled.value
+        ? __('Apagar el sonido de avisos')
+        : __('Encender el sonido de avisos'),
+      icon: soundEnabled.value ? 'lucide-volume-2' : 'lucide-volume-x',
+      onClick: toggleSound,
+    },
+    !['unsupported', 'unconfigured'].includes(pushState.value) && {
+      label:
+        pushState.value === 'denied'
+          ? __('Avisos bloqueados en el navegador')
+          : pushState.value === 'on'
+            ? __('Apagar los avisos de este navegador')
+            : __('Encender los avisos de este navegador'),
+      icon: pushState.value === 'on' ? 'lucide-bell-ring' : 'lucide-bell-off',
+      disabled: pushBusy.value || pushState.value === 'denied',
+      onClick: togglePush,
+    },
+    {
+      label: __('Ocultar bandeja'),
+      icon: 'lucide-panel-left-close',
+      onClick: () => (queueCollapsed.value = true),
+    },
+  ].filter(Boolean),
 )
 const tagOptions = computed(() =>
   (conversationTags.data || []).map((tag) => ({
@@ -1639,6 +1677,8 @@ function togglePush() {
 // other one shows the phone. Appending the phone to the repair line looked richer
 // but at 390px it truncated mid-number — worse than not showing it, and the number
 // is one tap away inside the conversation.
+const personOf = (r) => personName(r.contact_name)
+
 function subtitle(r) {
   const job = [r.device, r.repair_type].filter((p) => p && String(p).trim())
   if (job.length) return job.join(' · ')

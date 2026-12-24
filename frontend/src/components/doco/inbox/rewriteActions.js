@@ -3,10 +3,18 @@
 // are translated when the menu opens, not when the module loads.
 export function rewriteActions() {
   return [
-    { value: 'mejorar', label: __('Que se entienda mejor') },
-    { value: 'corregir', label: __('Corregir ortografía') },
-    { value: 'acortar', label: __('Más corto') },
-    { value: 'amable', label: __('Más amable') },
-    { value: 'formal', label: __('Más formal') },
+    {
+      value: 'mejorar',
+      label: __('Que se entienda mejor'),
+      icon: 'lucide-wand-sparkles',
+    },
+    {
+      value: 'corregir',
+      label: __('Corregir ortografía'),
+      icon: 'lucide-spell-check',
+    },
+    { value: 'acortar', label: __('Más corto'), icon: 'lucide-fold-vertical' },
+    { value: 'amable', label: __('Más amable'), icon: 'lucide-smile' },
+    { value: 'formal', label: __('Más formal'), icon: 'lucide-briefcase' },
   ]
 }

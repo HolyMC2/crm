@@ -9,15 +9,15 @@
   <div v-if="shown" class="flex-none" @keydown.esc="expanded = false">
     <button
       type="button"
-      class="press inline-flex h-8 items-center gap-1.5 rounded-6 px-2 text-xs font-medium text-ink-gray-7 hover:bg-surface-gray-2"
-      :class="expanded && 'bg-surface-gray-2 text-ink-gray-9'"
+      class="press flex size-9 items-center justify-center rounded-full text-ink-gray-7"
+      :class="expanded && 'bg-surface-gray-3 text-ink-gray-9'"
       :aria-expanded="expanded"
       :title="__('Traducir del {0}', [language.label])"
+      :aria-label="__('Traducir')"
       data-testid="translate-toggle"
       @click="toggle"
     >
-      <span class="lucide-languages size-4" aria-hidden="true" />
-      <span class="max-sm:sr-only">{{ __('Traducir') }}</span>
+      <span class="lucide-languages size-4.5" aria-hidden="true" />
     </button>
     <div
       v-if="expanded"
@@ -165,4 +165,8 @@ async function translateReply() {
 }
 
 watch([activeDeal, activeDealDoctype], check, { immediate: true })
+defineExpose({
+  label: computed(() => (shown.value ? language.value.label : '')),
+  show: () => expanded.value || toggle(),
+})
 </script>

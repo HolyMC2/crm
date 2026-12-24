@@ -1,0 +1,314 @@
+/* The look of a chat with a customer: WhatsApp's own, so nobody learns it twice
+   (Marco, 2026-12-24). `.chat-look` carries the colours by channel and theme;
+   the thread and the composer under it are both `.chat-paper`, whose pictures
+   meet at the line between them. A chat has two people: no photo and no name
+   beside a message, that is for groups (salas). */
+.chat-look {
+  --chat-bg: #f5f1eb;
+  --chat-in: #ffffff;
+  --chat-out: #d9fdd3;
+  --chat-ink: #111b21;
+  --chat-meta: #5b6770;
+  --chat-meta-out: #4b6650;
+  --chat-link: #0a6ac7;
+  --chat-read: #0a84c6;
+  --chat-quote: #0000000d;
+  --chat-accent: #1b7f4b;
+  --chat-action: #1b8748;
+  --chat-action-ink: #ffffff;
+  --chat-field: #ffffff;
+  --chat-chip: #ffffff;
+  --chat-edge: 0 1px 1px #0b141a24;
+}
+[data-theme='dark'] .chat-look {
+  --chat-bg: #0b1014;
+  --chat-in: #22272b;
+  --chat-out: #1f4a38;
+  --chat-ink: #e9edef;
+  --chat-meta: #a3adb3;
+  --chat-meta-out: #a9c2b5;
+  --chat-link: #7cc4ff;
+  --chat-read: #5cc6f5;
+  --chat-quote: #0000002e;
+  --chat-accent: #6fd391;
+  --chat-action: #5cbd6c;
+  --chat-action-ink: #0b1014;
+  --chat-field: #22272b;
+  --chat-chip: #1b2126;
+  --chat-edge: none;
+}
+.chat-look[data-channel='messenger'] {
+  --chat-out: #d6e8ff;
+  --chat-meta-out: #46607e;
+  --chat-accent: #0a66c2;
+  --chat-action: #0a6fdb;
+  --chat-action-ink: #ffffff;
+}
+[data-theme='dark'] .chat-look[data-channel='messenger'] {
+  --chat-out: #1b426f;
+  --chat-meta-out: #aec5e0;
+  --chat-accent: #7cb8ff;
+  --chat-action: #58a6ff;
+  --chat-action-ink: #0b1014;
+}
+
+.chat-paper {
+  background: var(--chat-bg) url('./doodles.svg?no-inline') left bottom / 24rem
+    repeat;
+  color: var(--chat-ink);
+  /* a scroller's edge fade would wash the paper out */
+  mask-image: none !important;
+}
+.chat-paper-foot {
+  background-position: left top;
+}
+/* a short thread sits on the composer, as every chat does */
+.chat-paper > .activities {
+  margin-top: auto;
+}
+
+/* the day, and a line of the thread's own: a pill over the paper */
+.chat-pill {
+  max-width: 100%;
+  border-radius: 0.625rem;
+  background: var(--chat-chip);
+  box-shadow: var(--chat-edge);
+  color: var(--chat-meta);
+  font-size: 0.78125rem;
+  line-height: 1.15rem;
+  padding: 0.3rem 0.7rem;
+}
+
+.chat-bubble {
+  position: relative;
+  max-width: 82%;
+  min-width: 0;
+  border-radius: 1.05rem;
+  background: var(--bubble);
+  box-shadow: var(--chat-edge);
+  color: var(--chat-ink);
+  font-size: 1rem;
+  line-height: 1.36;
+  overflow-wrap: anywhere;
+  padding: 0.4rem 0.7rem 0.45rem;
+  --bubble: var(--chat-in);
+  --meta: var(--chat-meta);
+}
+.chat-bubble[data-out] {
+  --bubble: var(--chat-out);
+  --meta: var(--chat-meta-out);
+}
+/* the first of a run points at who said it */
+.chat-bubble[data-first]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -0.45rem;
+  width: 1.1rem;
+  height: 0.85rem;
+  background: var(--bubble);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 41% 100%, 38% 62%, 3% 14%);
+  pointer-events: none;
+}
+.chat-bubble[data-first][data-out]::before {
+  left: auto;
+  right: -0.45rem;
+  transform: scaleX(-1);
+}
+.chat-bubble[data-first]:not([data-out]) {
+  border-top-left-radius: 0.2rem;
+}
+.chat-bubble[data-first][data-out] {
+  border-top-right-radius: 0.2rem;
+}
+/* a picture goes to the bubble's edge */
+.chat-bubble[data-media] {
+  padding: 0.25rem;
+}
+.chat-bubble[data-media] .chat-said {
+  padding: 0.25rem 0.45rem 0.1rem;
+}
+.chat-bubble[data-media] .chat-said[data-bare] {
+  padding: 0;
+}
+/* one, two or three emoji and nothing else read big */
+.chat-said[data-emoji] .chat-text {
+  font-size: 2.4rem;
+  line-height: 1.2;
+}
+.chat-said {
+  display: flow-root;
+}
+.chat-text a {
+  color: var(--chat-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.chat-text code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.92em;
+}
+.chat-text blockquote {
+  border-left: 3px solid var(--chat-accent);
+  margin: 0;
+  padding-left: 0.5rem;
+}
+/* the hour sits at the end of the last line when it fits there, else under it */
+.chat-meta {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  max-width: 100%;
+  margin: 0.5rem -0.15rem -0.2rem 0.6rem;
+  color: var(--meta);
+  font-size: 0.71875rem;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+/* over a picture with no words */
+.chat-meta[data-over] {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  float: none;
+  margin: 0;
+  border-radius: 999px;
+  background: #0009;
+  color: #fff;
+  padding: 0.05rem 0.45rem;
+}
+.chat-quote {
+  display: block;
+  width: 100%;
+  border-radius: 0.6rem;
+  border-left: 4px solid var(--chat-accent);
+  background: var(--chat-quote);
+  margin-bottom: 0.25rem;
+  overflow: hidden;
+  padding: 0.3rem 0.55rem;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.chat-found {
+  animation: chat-found 1.4s ease-out;
+}
+@keyframes chat-found {
+  from {
+    filter: brightness(1.35) saturate(1.3);
+  }
+}
+
+/* the composer: one field and one round button over the paper */
+.chat-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  gap: 0.35rem;
+  min-width: 0;
+  border-radius: 1.5rem;
+  background: var(--chat-field);
+  box-shadow: var(--chat-edge);
+  color: var(--chat-ink);
+  padding: 0.125rem;
+}
+.chat-field:has(> :nth-child(2)) {
+  padding: 0.35rem 0.35rem 0.125rem;
+}
+.chat-field[data-drop] {
+  outline: 2px dashed var(--chat-action);
+}
+/* what only the team reads never looks like a message to the customer */
+.chat-field[data-mode='note'] {
+  background: var(--surface-amber-2);
+}
+.chat-field[data-mode='comment'] {
+  background: var(--surface-blue-2);
+}
+.chat-tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* with the letters at their largest the icons stop growing: the words need it */
+  width: min(2.625rem, 52px);
+  height: 2.75rem;
+  border-radius: 999px;
+  color: var(--chat-meta);
+}
+.chat-tool:disabled {
+  opacity: 0.5;
+}
+.chat-write {
+  flex: 1 1 0%;
+  min-width: 0;
+  max-height: 9.25rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1.375rem;
+  outline: none;
+  padding: 0.6875rem 0.25rem;
+  resize: none;
+}
+.chat-write:first-child {
+  padding-left: 0.875rem;
+}
+.chat-write:focus {
+  box-shadow: none;
+  outline: none;
+}
+.chat-write::placeholder {
+  color: var(--chat-meta);
+  white-space: nowrap;
+}
+.chat-send {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: min(3rem, 64px);
+  height: min(3rem, 64px);
+  border-radius: 999px;
+  background: var(--chat-action);
+  color: var(--chat-action-ink);
+}
+.chat-send:disabled {
+  background: var(--chat-field);
+  color: var(--chat-meta);
+}
+
+@media (min-width: 640px) {
+  .chat-tool {
+    width: 2.375rem;
+    height: 2.5rem;
+  }
+  .chat-tool:not(:disabled):hover {
+    color: var(--chat-ink);
+  }
+  .chat-write {
+    font-size: 0.90625rem;
+    padding-block: 0.5625rem;
+  }
+  .chat-send {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .chat-bubble {
+    max-width: min(36rem, 72%);
+    font-size: 0.90625rem;
+  }
+}
+@media (pointer: coarse) {
+  /* a held finger opens the message's menu, «Copiar» is in it */
+  .chat-bubble {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-found {
+    animation: none;
+  }
+}

@@ -79,16 +79,19 @@ function setOpen(section, value) {
 const COMPACT_BASE = 'muelle.ventas.compact'
 function readCompact() {
   try {
-    return localStorage.getItem(userScopedKey(COMPACT_BASE)) === '1'
+    const kept = localStorage.getItem(userScopedKey(COMPACT_BASE))
+    return kept === null ? null : kept === '1'
   } catch {
-    return false
+    return null
   }
 }
+/** null while the person has not chosen: each page takes what suits it. */
 export const ventasCompact = ref(
-  typeof localStorage === 'undefined' ? false : readCompact(),
+  typeof localStorage === 'undefined' ? null : readCompact(),
 )
-export function toggleVentasCompact() {
-  ventasCompact.value = !ventasCompact.value
+/** `now` is how the column stands on this page. */
+export function toggleVentasCompact(now = !!ventasCompact.value) {
+  ventasCompact.value = !now
   try {
     localStorage.setItem(
       userScopedKey(COMPACT_BASE),

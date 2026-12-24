@@ -1,7 +1,8 @@
+<!-- eslint-disable vue/no-v-html -->
 <!--
   Messenger conversation display (MA-23 / Phase D follow-on). Renders the PSID thread
   returned by doco_marketing.api.inbox.get_communications(channel='messenger'):
-  in = left/grey, out = left-blue (#0084ff). Shows message_reactions as an emoji badge
+  in = left/grey, out = right/blue. Shows message_reactions as an emoji badge
   on the bubble + a CTWA/ad referral chip (which ad/link drove the DM). Attachments
   shown as a link. Mirrors the slot WhatsAppArea occupies.
   Each reply says who sent it (teammate · Bot · Desde Meta · Automático de Meta, see
@@ -10,157 +11,168 @@
 <template>
   <div
     ref="scrollEl"
-    class="flex max-h-full flex-col gap-2 overflow-y-auto px-3 py-3 sm:px-10"
+    class="chat-look chat-paper flex max-h-full flex-col overflow-y-auto px-3 pb-2 sm:px-10"
+    :data-channel="isMetaChat ? 'messenger' : 'whatsapp'"
   >
-    <div
-      v-if="!messages.length"
-      class="py-10 text-center text-[0.8125rem] text-ink-gray-4"
-    >
+    <p v-if="!messages.length" class="chat-pill m-auto">
       {{ __('Sin mensajes todavía.') }}
-    </div>
-    <div
-      v-for="m in messages"
-      :key="m.id"
-      class="flex flex-col"
-      :class="[
-        m.direction === 'out' ? 'items-end' : 'items-start',
-        m.reaction ? 'pb-2' : '',
-      ]"
-    >
-      <!-- attribution: the ad / m.me link / CTWA that drove this conversation -->
+    </p>
+    <section v-for="day in days" :key="day.day" class="first:mt-auto">
       <div
-        v-if="m.referral_ref || m.referral_source"
-        class="mb-0.5 inline-flex items-center gap-1 rounded-full bg-surface-blue-1 px-2 py-0.5 text-[0.625rem] font-semibold text-ink-blue-9"
-        :title="__('Origen del mensaje (anuncio / enlace)')"
+        v-if="day.day"
+        class="pointer-events-none sticky top-1 z-10 flex justify-center py-2"
       >
-        📣 {{ __('vino de') }}: {{ m.referral_ref || m.referral_source }}
-        <span v-if="m.referral_source && m.referral_ref" class="opacity-70"
-          >· {{ m.referral_source }}</span
-        >
+        <span class="chat-pill font-medium">{{ dayLabel(day.day) }}</span>
       </div>
       <div
-        class="relative max-w-[78%] rounded-8 px-3 py-2 text-[0.8125rem] leading-snug"
+        v-for="{ m, first } in day.items"
+        :key="m.id"
+        class="flex flex-col"
         :class="[
-          m.direction !== 'out'
-            ? 'bg-surface-gray-2 text-ink-gray-8 dark:bg-surface-gray-3'
-            : solidOut(m)
-              ? 'bg-[#0084ff] text-white'
-              : 'border border-dashed border-[#0084ff] bg-[#0084ff]/10 text-ink-gray-8',
-          m._optimistic ? 'opacity-60' : '',
+          m.direction === 'out' ? 'items-end' : 'items-start',
+          first ? 'mt-2.5' : 'mt-[3px]',
+          m.reaction ? 'pb-5' : '',
         ]"
       >
-        <!-- image attachment inline; other types as a typed link -->
-        <a
-          v-if="m.attach && m.content_type === 'image'"
-          :href="m.attach"
-          target="_blank"
-          rel="noopener"
-          class="block"
+        <!-- attribution: the ad / m.me link / CTWA that drove this conversation -->
+        <div
+          v-if="m.referral_ref || m.referral_source"
+          class="chat-pill mb-1 inline-flex items-center gap-1"
+          :title="__('Origen del mensaje (anuncio / enlace)')"
         >
-          <img
-            :src="m.attach"
-            class="mb-1 max-h-60 rounded-6"
-            :alt="__('imagen')"
-          />
-        </a>
-        <a
-          v-else-if="m.attach"
-          :href="m.attach"
-          target="_blank"
-          rel="noopener"
-          class="block break-all underline"
-          :class="solidOut(m) ? 'text-white' : 'text-ink-blue-9'"
+          <span class="lucide-megaphone size-3.5" aria-hidden="true" />
+          {{ __('vino de') }} {{ m.referral_ref || m.referral_source
+          }}<template v-if="m.referral_source && m.referral_ref"
+            >, {{ m.referral_source }}</template
+          >
+        </div>
+        <div
+          class="chat-bubble"
+          :class="[
+            m.direction === 'out' && !solidOut(m)
+              ? 'outline-dashed outline-1 -outline-offset-1 outline-[var(--chat-accent)]'
+              : '',
+            m._optimistic ? 'opacity-60' : '',
+          ]"
+          :data-out="m.direction === 'out' || undefined"
+          :data-first="first || undefined"
         >
-          {{ attachLabel(m.content_type) }}
-        </a>
-        <!-- Archivos: only offered when this is a true WhatsApp Message (its
+          <!-- image attachment inline; other types as a typed link -->
+          <a
+            v-if="m.attach && m.content_type === 'image'"
+            :href="m.attach"
+            target="_blank"
+            rel="noopener"
+            class="block"
+          >
+            <img
+              :src="m.attach"
+              class="mb-1 max-h-60 rounded-6"
+              :alt="__('imagen')"
+            />
+          </a>
+          <a
+            v-else-if="m.attach"
+            :href="m.attach"
+            target="_blank"
+            rel="noopener"
+            class="block break-all text-[var(--chat-link)] underline"
+          >
+            {{ attachLabel(m.content_type) }}
+          </a>
+          <!-- Archivos: only offered when this is a true WhatsApp Message (its
              `id` resolves there); Webchat/Messenger/Instagram rows are a
              different doctype the save endpoint does not accept (see
              conversation_threads._message/_scope, crm/api). -->
-        <div
-          v-if="
-            archivosEnabled &&
-            m.attach &&
-            isWhatsappInboxMessage(m, conversation)
-          "
-        >
-          <a
-            v-if="saved[m.attach]"
-            :href="archivosHref({ document: saved[m.attach] })"
-            class="mt-1 inline-flex items-center gap-1 rounded-4 bg-surface-green-1 px-1.5 py-0.5 text-2xs font-medium text-ink-green-9 hover:underline"
+          <div
+            v-if="
+              archivosEnabled &&
+              m.attach &&
+              isWhatsappInboxMessage(m, conversation)
+            "
           >
-            {{ __('In Files') }}
-          </a>
-          <Dropdown v-else :options="attachmentOptions(m)">
-            <button
-              type="button"
-              class="mt-1 inline-flex items-center gap-1 rounded-4 px-1.5 py-0.5 text-2xs underline opacity-80 hover:opacity-100 disabled:opacity-60"
-              :disabled="isBusy(m.attach)"
+            <a
+              v-if="saved[m.attach]"
+              :href="archivosHref({ document: saved[m.attach] })"
+              class="mt-1 inline-flex items-center gap-1 rounded-4 bg-surface-green-1 px-1.5 py-0.5 text-2xs font-medium text-ink-green-9 hover:underline"
             >
-              {{ isBusy(m.attach) ? __('Saving…') : __('Files…') }}
-            </button>
-          </Dropdown>
-        </div>
-        <!-- What doco's reading found in a picture or document (a payment proof opens its check). -->
-        <MediaReadingChip
-          v-if="m.media_state"
-          :message="{ ...m, name: m.id }"
-          :doctype="readingDoctype(conversation?.provider)"
-        />
-        <!-- A customer's voice note in words (doco_marketing voice_notes). -->
-        <p
-          v-if="m.transcript"
-          class="mt-1 whitespace-pre-wrap italic [overflow-wrap:anywhere]"
-          data-testid="voice-transcript"
-        >
-          <span
-            class="lucide-mic mr-1 inline-block size-3 align-[-1px]"
-            aria-hidden="true"
-          />{{ m.transcript }}
-        </p>
-        <p
-          v-else-if="
-            m.content_type === 'audio' && m.transcript_state === 'Pendiente'
-          "
-          class="mt-1 text-2xs italic"
-        >
-          {{ __('Transcribiendo…') }}
-        </p>
-        <div
-          v-if="m.content && !(m.transcript && m.content === 'Audio')"
-          class="whitespace-pre-wrap [overflow-wrap:anywhere]"
-        >
-          {{ m.content }}
-        </div>
-        <div
-          class="mt-0.5 flex items-center justify-end gap-1 text-[0.625rem] opacity-70"
-        >
-          <span
-            v-if="originOf(m)"
-            class="font-semibold"
-            :title="originOf(m).title"
-            data-testid="messenger-origin"
-            >{{ originOf(m).text }} ·</span
+              {{ __('In Files') }}
+            </a>
+            <Dropdown v-else :options="attachmentOptions(m)">
+              <button
+                type="button"
+                class="mt-1 inline-flex items-center gap-1 rounded-4 px-1.5 py-0.5 text-2xs underline opacity-80 hover:opacity-100 disabled:opacity-60"
+                :disabled="isBusy(m.attach)"
+              >
+                {{ isBusy(m.attach) ? __('Saving…') : __('Files…') }}
+              </button>
+            </Dropdown>
+          </div>
+          <!-- What doco's reading found in a picture or document (a payment proof opens its check). -->
+          <MediaReadingChip
+            v-if="m.media_state"
+            :message="{ ...m, name: m.id }"
+            :doctype="readingDoctype(conversation?.provider)"
+          />
+          <!-- A customer's voice note in words (doco_marketing voice_notes). -->
+          <p
+            v-if="m.transcript"
+            class="mt-1 whitespace-pre-wrap italic [overflow-wrap:anywhere]"
+            data-testid="voice-transcript"
           >
-          <span>{{ fmtTime(m.timestamp) }}</span>
-          <span
-            v-if="statusTick(m)"
-            :title="statusTick(m).title"
-            :class="tickClass(m)"
-            data-testid="messenger-tick"
-            >{{ statusTick(m).text }}</span
+            <span
+              class="lucide-mic mr-1 inline-block size-3 align-[-1px]"
+              aria-hidden="true"
+            />{{ m.transcript }}
+          </p>
+          <p
+            v-else-if="
+              m.content_type === 'audio' && m.transcript_state === 'Pendiente'
+            "
+            class="mt-1 text-2xs italic"
           >
+            {{ __('Transcribiendo…') }}
+          </p>
+          <div class="chat-said">
+            <span
+              v-if="m.content && !(m.transcript && m.content === 'Audio')"
+              class="chat-text [overflow-wrap:anywhere]"
+              v-html="
+                whatsappHtml(escapeHtml(m.content), {
+                  marks: conversation?.provider === 'WhatsApp',
+                })
+              "
+            />
+            <span class="chat-meta">
+              <span
+                v-if="originOf(m)"
+                :title="originOf(m).title"
+                data-testid="messenger-origin"
+                >{{ originOf(m).text }}</span
+              >
+              <span>{{ formatClock(m.timestamp) }}</span>
+              <span
+                v-if="statusTick(m)"
+                :title="statusTick(m).title"
+                :class="
+                  statusTick(m).read && 'font-bold text-[var(--chat-read)]'
+                "
+                data-testid="messenger-tick"
+                >{{ statusTick(m).text }}</span
+              >
+            </span>
+          </div>
+          <!-- message_reaction: the emoji the customer tapped on this message -->
+          <span
+            v-if="m.reaction"
+            class="absolute -bottom-4 flex h-6 min-w-8 items-center justify-center rounded-full bg-[var(--chat-chip)] px-1.5 text-sm shadow-[0_0_0_2px_var(--chat-bg)]"
+            :class="m.direction === 'out' ? 'right-2' : 'left-2'"
+          >
+            {{ m.reaction }}
+          </span>
         </div>
-        <!-- message_reaction: the emoji the customer tapped on this message -->
-        <span
-          v-if="m.reaction"
-          class="absolute -bottom-2.5 rounded-full border border-white bg-surface-base px-1 text-[0.6875rem] leading-tight shadow-sm dark:border-surface-gray-4 dark:bg-surface-gray-3"
-          :class="m.direction === 'out' ? 'left-1.5' : 'right-1.5'"
-        >
-          {{ m.reaction }}
-        </span>
       </div>
-    </div>
+    </section>
     <!-- Meta's reply window: free replies 24 h after the customer's last message,
          then only with the «Agente humano» tag up to 7 days. -->
     <div
@@ -200,7 +212,11 @@ import {
   isWhatsappInboxMessage,
   collectFileUrls,
 } from '@/composables/useConversationArchivos'
-import { tenantLocale } from '@/utils/tenantFormat'
+import { formatClock } from '@/utils'
+import { byDirection, chatDays } from '@/utils/chatDays'
+import { whatsappHtml } from '@/utils/whatsappText'
+import { dayLabel } from '@/salas/when'
+import '@/components/chat/chat.css'
 
 const MediaReadingChip = defineAsyncComponent(
   () => import('@/components/doco/inbox/MediaReadingChip.vue'),
@@ -273,11 +289,6 @@ function solidOut(m) {
   return m.direction === 'out' && !originOf(m)?.auto
 }
 
-function tickClass(m) {
-  if (!statusTick(m)?.read) return ''
-  return solidOut(m) ? 'font-bold text-[#bae6fd]' : 'font-bold text-[#0084ff]'
-}
-
 const now = ref(Date.now())
 const ticker = setInterval(() => (now.value = Date.now()), 60 * 1000)
 onBeforeUnmount(() => clearInterval(ticker))
@@ -347,22 +358,14 @@ function attachLabel(ct) {
       : '📎 ' + __('Ver adjunto')
 }
 
-function fmtTime(ts) {
-  if (!ts) return ''
-  try {
-    return new Date(String(ts).replace(' ', 'T')).toLocaleString(
-      tenantLocale(),
-      {
-        hour: '2-digit',
-        minute: '2-digit',
-        day: '2-digit',
-        month: 'short',
-      },
-    )
-  } catch {
-    return String(ts).slice(0, 16)
-  }
-}
+const days = computed(() => chatDays(props.messages, byDirection))
+
+// These channels' words are kept as they were typed, so a «<» is a «<».
+const escapeHtml = (text) =>
+  String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
 
 // Stick to the newest message ONLY when the user is already near the bottom (#21).
 // Measured BEFORE the DOM updates (watch flushes pre-render), so an incoming message

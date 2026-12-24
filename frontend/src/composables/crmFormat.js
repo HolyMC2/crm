@@ -26,6 +26,11 @@ export function avatarColor(s) {
 export function avatarClass(s) {
   return AVATAR_CLASSES[nameHash(s) % AVATAR_CLASSES.length]
 }
+/** `name`, or '' when it is only a phone number: that reads as a phone, with no initials. */
+export function personName(name) {
+  return /[^\d\s+()-]/.test(name || '') ? name : ''
+}
+
 export function initials(name) {
   const n = String(name || '').trim()
   if (!n) return '?'

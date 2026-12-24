@@ -902,11 +902,11 @@ describe('messengerOrigin', () => {
         ],
       })
       expect(texts(root, 'messenger-origin')).toEqual([
-        'Automático de Meta ·',
-        'Tere ·',
+        'Automático de Meta',
+        'Tere',
       ])
       expect(texts(root, 'messenger-tick')).toEqual(['✓', '✓✓'])
-      expect(root.querySelector('.border-dashed').textContent).toContain(
+      expect(root.querySelector('.outline-dashed').textContent).toContain(
         'Hola, gracias',
       )
       expect(texts(root, 'messenger-window')[0]).toContain('quedan 6 h')
@@ -938,7 +938,7 @@ describe('messengerOrigin', () => {
       expect(api2.calls).toEqual([
         ['doco_marketing.api.inbox.get_messenger_origins', { names: ['MM-2'] }],
       ])
-      expect(texts(root, 'messenger-origin')).toEqual(['Desde Meta ·'])
+      expect(texts(root, 'messenger-origin')).toEqual(['Desde Meta'])
     })
 
     it('leaves the window line to the composer when asked', async () => {

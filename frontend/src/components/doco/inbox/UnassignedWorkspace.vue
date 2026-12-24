@@ -7,12 +7,10 @@
   notes and follow-ups beside it, until someone archives it.
 -->
 <template>
-  <div class="flex min-w-0 flex-1 flex-col">
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
     <CatalogPicker v-if="catalogOpen" @sent="onCatalogSent" />
-    <!-- header (mobile: pinned so back stays reachable while scrolling the thread) -->
     <div
       class="flex h-15 flex-none items-center gap-2.5 border-b border-outline-gray-1 bg-surface-base px-4"
-      :class="isMobile ? 'sticky top-0 z-20' : ''"
     >
       <button
         v-if="isMobile"
@@ -86,9 +84,7 @@
           :class="isArchived ? 'text-ink-gray-5' : 'text-ink-amber-9'"
         >
           {{
-            isArchived
-              ? __('Archivado — sigue disponible')
-              : __('Sin asignar — captura y convierte')
+            isArchived ? __('Archivado — sigue disponible') : __('Sin asignar')
           }}
         </div>
       </div>
@@ -96,9 +92,19 @@
       <!-- Archive = "cerrar sin trato pero conservar". Leaves "Sin asignar"; the thread
            stays here in Archivados and a nuevo mensaje la reaparece sola. -->
       <template v-if="!moving">
+        <!-- phone: the next step for this number, up here so the chat keeps its foot -->
+        <button
+          v-if="isMobile"
+          type="button"
+          class="press ml-auto flex h-9 flex-none items-center rounded-full bg-[var(--muelle-accent)] px-3.5 text-sm font-medium text-[var(--muelle-accent-ink)]"
+          data-testid="orphan-capture"
+          @click="captureOpen = true"
+        >
+          {{ boundContact ? __('Crear Trato') : __('Capturar') }}
+        </button>
         <button
           v-if="!isArchived"
-          class="ml-auto flex flex-none items-center gap-1 rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.71875rem] font-semibold text-ink-gray-6 hover:bg-surface-gray-2"
+          class="flex flex-none sm:ml-auto items-center gap-1 rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.71875rem] font-semibold text-ink-gray-6 hover:bg-surface-gray-2"
           :aria-label="__('Archivar')"
           :title="__('Archivar sin crear prospecto/trato — seguirá disponible')"
           @click="onArchive"
@@ -108,7 +114,7 @@
         </button>
         <button
           v-else
-          class="ml-auto flex flex-none items-center gap-1 rounded-5 border border-outline-blue-4 bg-surface-blue-1 px-2 py-1.5 text-[0.71875rem] font-semibold text-ink-blue-9 hover:bg-surface-blue-2"
+          class="flex flex-none items-center gap-1 rounded-5 border border-outline-blue-4 sm:ml-auto bg-surface-blue-1 px-2 py-1.5 text-[0.71875rem] font-semibold text-ink-blue-9 hover:bg-surface-blue-2"
           :aria-label="__('Desarchivar')"
           @click="onUnarchive"
         >
@@ -135,61 +141,70 @@
         />
         <div
           v-else
-          class="scb flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-4"
+          ref="threadEl"
+          class="chat-look chat-paper scb min-h-0 flex-1 overflow-y-auto px-3 pb-1.5 sm:px-10"
         >
-          <div
-            v-if="unassignedThread.loading && !messages.length"
-            class="py-8 text-center text-xs text-ink-gray-4"
-          >
-            {{ __('Cargando…') }}
-          </div>
-          <div
-            v-else-if="unassignedThread.error && !messages.length"
-            class="py-8 text-center text-xs text-ink-red-7"
-          >
-            {{ __('No se pudo cargar la conversación.') }}
-            <button
-              class="ml-1 font-semibold underline hover:text-ink-red-7"
-              @click="unassignedThread.reload()"
+          <!-- the scroller's one child: useStickToEnd follows its height -->
+          <div class="flex min-h-full flex-col">
+            <div
+              v-if="unassignedThread.loading && !messages.length"
+              class="chat-pill m-auto text-center"
             >
-              {{ __('Reintentar') }}
-            </button>
-          </div>
-          <div
-            v-else-if="!messages.length"
-            class="py-8 text-center text-xs text-ink-gray-4"
-          >
-            {{ __('Sin mensajes') }}
-          </div>
-          <!-- Reuse the real conversation renderer (templates, media, receipts, replies,
+              {{ __('Cargando…') }}
+            </div>
+            <div
+              v-else-if="unassignedThread.error && !messages.length"
+              class="chat-pill m-auto text-center !text-ink-red-7"
+            >
+              {{ __('No se pudo cargar la conversación.') }}
+              <button
+                class="ml-1 font-semibold underline hover:text-ink-red-7"
+                @click="unassignedThread.reload()"
+              >
+                {{ __('Reintentar') }}
+              </button>
+            </div>
+            <div
+              v-else-if="!messages.length"
+              class="chat-pill m-auto text-center"
+            >
+              {{ __('Sin mensajes') }}
+            </div>
+            <!-- Reuse the real conversation renderer (templates, media, receipts, replies,
                provenance) — the same component the assigned deal thread uses, so an
                outbound Template (e.g. "orden recibida") shows its body instead of a blank
                bubble. WhatsAppArea's own contact header is suppressed (:contact empty);
                the workspace header above carries the identity. -->
-          <WhatsAppArea
-            v-else
-            v-model="waList"
-            v-model:reply="waReply"
-            :messages="messages"
-            :contact="{}"
-          />
+            <WhatsAppArea
+              v-else
+              v-model="waList"
+              v-model:reply="waReply"
+              class="mt-auto"
+              :messages="messages"
+              :contact="{}"
+            />
+          </div>
         </div>
         <!-- reply bar: chat the unknown number BEFORE deciding lead/deal/wrong number.
              Sends a reference-less WhatsApp message; it stays in this thread until
              you convert, then assign_unassigned re-points every message to the new
              record. replyOnly hides notes/comments/templates (no reference doc yet). -->
-        <div class="flex-none border-t border-outline-gray-1">
+        <div
+          class="chat-look chat-paper chat-paper-foot flex-none"
+          :data-channel="isMessenger ? 'messenger' : 'whatsapp'"
+        >
           <!-- WhatsApp's 24 h: past it only an approved template goes out, and this
                reply bar (no record yet) has none, so it says what to do. -->
           <div
             v-if="!isMessenger && waNotice && !moving"
-            class="px-3 pt-2 text-[0.71875rem] leading-snug"
-            :class="
-              waNotice.tone === 'gray' ? 'text-ink-gray-5' : 'text-ink-amber-9'
-            "
+            class="flex justify-center px-3 pt-2"
             data-testid="wa-window"
           >
-            {{ waNotice.text }}
+            <span
+              class="chat-pill text-center"
+              :class="waNotice.tone !== 'gray' && '!text-ink-amber-9'"
+              >{{ waNotice.text }}</span
+            >
           </div>
           <WhatsAppBox
             v-if="!isMessenger"
@@ -205,69 +220,72 @@
           <!-- Messenger orphan: reply directly by PSID — no assignment needed (the
                PSID is the recipient). The row stays in this orphan thread and is
                re-pointed onto the record when you convert/link below. -->
-          <div v-else class="flex items-end gap-2 px-3 py-2.5">
-            <div class="flex h-8 items-center gap-2">
-              <FileUploader @success="(file) => onMsgrFile(file)">
-                <template #default="{ openFileSelector }">
-                  <div class="flex items-center space-x-2">
+          <div
+            v-else
+            class="flex items-end gap-1.5 px-2 pb-2 pt-1.5 sm:gap-2 sm:px-10 sm:pb-3"
+          >
+            <div class="chat-field">
+              <div class="flex min-h-11 items-end sm:min-h-10">
+                <FileUploader @success="(file) => onMsgrFile(file)">
+                  <template #default="{ openFileSelector }">
                     <Dropdown :options="msgrUploadOptions(openFileSelector)">
-                      <LucidePlus
-                        class="size-4.5 cursor-pointer text-ink-gray-5"
+                      <button
+                        type="button"
+                        class="chat-tool"
+                        :title="__('Adjuntar')"
                         :aria-label="__('Adjuntar')"
-                      />
+                      >
+                        <span class="lucide-plus size-5.5" aria-hidden="true" />
+                      </button>
                     </Dropdown>
-                  </div>
-                </template>
-              </FileUploader>
-              <IconPicker
-                v-slot="{ togglePopover }"
-                v-model="msgrEmoji"
-                @update:modelValue="onMsgrEmoji"
-              >
-                <SmileIcon
-                  class="flex size-4.5 cursor-pointer rounded-1 text-2xl leading-none text-ink-gray-4"
-                  :aria-label="__('Emojis')"
-                  @click="togglePopover"
+                  </template>
+                </FileUploader>
+                <IconPicker
+                  v-slot="{ togglePopover }"
+                  v-model="msgrEmoji"
+                  @update:modelValue="onMsgrEmoji"
+                >
+                  <button
+                    type="button"
+                    class="chat-tool"
+                    :title="__('Emojis')"
+                    :aria-label="__('Emojis')"
+                    @click="togglePopover"
+                  >
+                    <span class="lucide-smile size-5.5" aria-hidden="true" />
+                  </button>
+                </IconPicker>
+                <textarea
+                  ref="msgrTextareaRef"
+                  v-model="msgrReply"
+                  rows="1"
+                  :aria-label="__('Responder por Messenger')"
+                  :placeholder="__('Mensaje')"
+                  class="chat-write scb"
+                  @keydown.enter.exact.prevent="sendMsgr"
                 />
-              </IconPicker>
-              <CannedReplyPicker channel="Messenger" @pick="onMsgrCanned" />
+                <CannedReplyPicker
+                  channel="Messenger"
+                  align="end"
+                  @pick="onMsgrCanned"
+                />
+              </div>
             </div>
-            <textarea
-              ref="msgrTextareaRef"
-              v-model="msgrReply"
-              rows="1"
-              :aria-label="__('Responder por Messenger')"
-              :placeholder="__('Responder por Messenger…')"
-              class="scb max-h-28 flex-1 resize-none rounded-6 border border-outline-gray-2 px-2.5 py-2 text-[0.8125rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-1 focus:ring-outline-blue-4"
-              @keydown.enter.exact.prevent="sendMsgr"
-            />
             <button
-              class="rounded-6 px-3 py-2 text-[0.8125rem] font-semibold text-white disabled:opacity-50"
-              style="background: #0084ff"
+              type="button"
+              class="chat-send press"
               :disabled="!msgrReply.trim()"
+              :title="__('Enviar')"
+              :aria-label="__('Enviar')"
               @click="sendMsgr"
             >
-              {{ __('Enviar') }}
+              <span
+                class="lucide-send-horizontal size-5.5"
+                aria-hidden="true"
+              />
             </button>
           </div>
         </div>
-      </div>
-
-      <!-- mobile CTA: opens the capture sheet (replaces the scroll-to-form UX) -->
-      <div
-        v-if="isMobile && !moving"
-        class="flex flex-none gap-2 border-t border-outline-gray-1 bg-surface-base px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+8px)]"
-      >
-        <button
-          class="press flex-1 rounded-[10px] py-2.5 text-[0.84375rem] font-bold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
-          @click="captureOpen = true"
-        >
-          {{
-            boundContact
-              ? '✚ ' + __('Crear Trato')
-              : '✚ ' + __('Capturar y convertir')
-          }}
-        </button>
       </div>
 
       <!-- backdrop for the mobile capture sheet -->
@@ -684,9 +702,10 @@ import LucideArchive from '~icons/lucide/archive'
 import LucideArchiveRestore from '~icons/lucide/archive-restore'
 import WhatsAppBox from '@/components/Activities/WhatsAppBox.vue'
 import WhatsAppArea from '@/components/Activities/WhatsAppArea.vue'
+import '@/components/chat/chat.css'
+import { useStickToEnd } from '@/composables/stickToEnd'
 import MessengerArea from '@/components/Activities/MessengerArea.vue'
 import IconPicker from '@/components/IconPicker.vue'
-import SmileIcon from '@/components/Icons/SmileIcon.vue'
 import CannedReplyPicker from '@/components/doco/inbox/CannedReplyPicker.vue'
 import { isMobile } from '@/composables/breakpoint'
 import CatalogPicker from '@/components/doco/inbox/CatalogPicker.vue'
@@ -719,7 +738,6 @@ import PaneFold from '@/components/doco/inbox/PaneFold.vue'
 import LucideImage from '~icons/lucide/image'
 import LucideVideo from '~icons/lucide/video'
 import LucideFile from '~icons/lucide/file'
-import LucidePlus from '~icons/lucide/plus'
 import LucidePackage from '~icons/lucide/package'
 import LucideLoader from '~icons/lucide/loader'
 
@@ -953,6 +971,9 @@ const messengerMessages = computed(() => [
 const waNow = ref(Date.now())
 const waTicker = setInterval(() => (waNow.value = Date.now()), 60 * 1000)
 onBeforeUnmount(() => clearInterval(waTicker))
+const threadEl = ref(null)
+useStickToEnd(threadEl, activeUnassigned)
+
 const waNotice = computed(() => {
   if (isMessenger.value) return null
   const win = replyWindow(

@@ -108,7 +108,7 @@
       :aria-expanded="wide"
       :title="wide ? __('Icons only') : __('Expand sidebar')"
       data-testid="ventas-sidebar-toggle"
-      @click="toggleVentasCompact"
+      @click="toggleVentasCompact(compact)"
     >
       <span
         :class="[
@@ -133,7 +133,9 @@ import {
 } from '@/composables/ventasNav'
 
 const route = useRoute()
-const wide = computed(() => !ventasCompact.value)
+// In the Bandeja the room is for the chats: the column starts as icons there.
+const compact = computed(() => ventasCompact.value ?? route.name === 'Inbox')
+const wide = computed(() => !compact.value)
 const {
   primary,
   more,

@@ -1,61 +1,37 @@
-<!-- eslint-disable vue/no-v-html -->
 <template>
-  <!-- reply-to preview (reply mode only) -->
+  <!-- what the team writes for itself: which of its two kinds, and the way back
+       to the customer (never offered where there is no record to keep it) -->
   <div
-    v-if="mode === 'reply' && reply?.message"
-    class="flex items-center justify-around gap-2 px-3 pt-2 sm:px-10"
-  >
-    <div
-      class="mb-1 ml-13 flex-1 cursor-pointer rounded-4 border-0 border-l-4 border-green-500 bg-surface-gray-2 p-2 text-base text-ink-gray-5"
-      :class="reply.type == 'Incoming' ? 'border-green-500' : 'border-blue-400'"
-    >
-      <div
-        class="mb-1 text-sm-bold"
-        :class="
-          reply.type == 'Incoming' ? 'text-ink-green-7' : 'text-ink-blue-link'
-        "
-      >
-        {{ reply.from_name || __('You') }}
-      </div>
-      <div
-        class="max-h-12 overflow-hidden"
-        v-html="sanitizeHTML(reply.message)"
-      />
-    </div>
-
-    <Button variant="ghost" icon="lucide-x" @click="reply = {}" />
-  </div>
-
-  <!-- composer mode toggle: Reply / Private Note / Internal comment.
-       Hidden in replyOnly (unassigned threads have no reference doc to attach
-       notes/comments to — only the WhatsApp reply applies). -->
-  <!-- single scrollable line on mobile (was wrapping into two rows) -->
-  <div
-    v-if="!replyOnly"
-    class="flex items-center gap-2 overflow-x-auto px-3 pt-2 sm:px-10 sm:pt-2.5"
+    v-if="mode !== 'reply'"
+    class="flex items-center gap-1.5 px-2 pt-2 sm:px-10"
+    role="radiogroup"
+    :aria-label="__('Solo para el equipo')"
+    data-testid="composer-team"
   >
     <button
-      v-for="m in modes"
+      v-for="m in TEAM_MODES"
       :key="m.value"
       type="button"
-      class="press flex-none whitespace-nowrap rounded-full px-3 py-1 text-xs-semibold transition-colors"
-      :class="
-        mode === m.value
-          ? m.activeClass
-          : 'text-ink-gray-6 hover:bg-surface-gray-2'
-      "
+      role="radio"
+      :aria-checked="mode === m.value"
+      :class="[
+        chipClass(mode === m.value),
+        mode !== m.value && '!bg-[var(--chat-chip)]',
+      ]"
       @click="mode = m.value"
     >
-      {{ m.icon }} {{ __(m.label)
-      }}{{ m.value === 'reply' ? ` · ${channelLabel}` : '' }}
+      {{ __(m.label) }}
     </button>
-    <!-- Enter sends a reply, as in WhatsApp; only a comment needs the hint -->
-    <span
-      v-if="mode === 'comment'"
-      class="ml-auto hidden flex-none text-xs text-ink-gray-4 sm:inline"
+    <button
+      type="button"
+      class="press ml-auto flex size-9 items-center justify-center rounded-full bg-[var(--chat-chip)] text-[var(--chat-meta)]"
+      :title="__('Volver a responder al cliente')"
+      :aria-label="__('Volver a responder al cliente')"
+      data-testid="composer-to-reply"
+      @click="toReply"
     >
-      {{ __('Ctrl/⌘+Enter to send') }}
-    </span>
+      <span class="lucide-x size-5" aria-hidden="true" />
+    </button>
   </div>
 
   <!-- Saved replies and templates live in the «/» menu (the «Respuestas y
@@ -63,14 +39,14 @@
        addon, an unknown number's thread) the same button opens this panel. -->
   <div
     v-if="mode === 'reply' && quickBarOpen && !slashEnabled"
-    class="flex flex-wrap items-center gap-1.5 px-3 pt-2 sm:px-10"
+    class="flex flex-wrap items-center gap-1.5 px-2 pt-2 sm:px-10"
     data-testid="quick-panel"
   >
     <button
       v-for="(qr, i) in quickReplies.data || []"
       :key="`qr-${i}`"
       type="button"
-      class="press max-w-full truncate rounded-5 bg-surface-gray-2 px-2 py-1 text-xs-medium text-ink-gray-7 hover:bg-surface-gray-3"
+      class="chat-pill press truncate"
       :title="qr.text"
       @click="insertQuickReply(qr), (quickBarOpen = false)"
     >
@@ -80,7 +56,7 @@
       v-for="t in replyOnly ? [] : quickTemplates.data || []"
       :key="`tpl-${t.name}`"
       type="button"
-      class="press max-w-full truncate rounded-5 border border-outline-gray-2 px-2 py-1 text-xs-medium text-ink-gray-7 hover:bg-surface-gray-2"
+      class="chat-pill press truncate"
       :title="t.template"
       @click="emit('pickTemplate', t.name), (quickBarOpen = false)"
     >
@@ -88,129 +64,43 @@
     </button>
     <button
       type="button"
-      class="press flex size-7 items-center justify-center rounded-5 text-ink-gray-5 hover:bg-surface-gray-2"
+      class="chat-pill press flex items-center"
       :title="__('Edit quick replies')"
       :aria-label="__('Edit quick replies')"
       @click="openEditor"
     >
-      <LucidePen class="size-3.5" />
+      <LucidePen class="size-4" />
     </button>
-  </div>
-
-  <!-- pending attach (a picked file, a catálogo photo) — sent together with the edited text;
-       a picked photo shows at once and uploads behind, a thin line over its foot the progress -->
-  <div
-    v-if="mode === 'reply' && (picked || whatsapp.attach)"
-    class="flex items-center px-3 pt-2 sm:px-10"
-  >
-    <span
-      class="relative inline-flex max-w-full items-center gap-2 overflow-hidden bg-surface-gray-2 py-1 pr-2.5 text-xs text-ink-gray-7"
-      :class="[
-        picked?.thumb
-          ? 'rounded-5 pl-1'
-          : picked?.error
-            ? 'rounded-5 pl-2.5'
-            : 'rounded-full pl-2.5',
-        picked?.error && 'flex-wrap',
-      ]"
-      data-testid="pending-attach"
-    >
-      <img
-        v-if="picked?.thumb"
-        :src="picked.thumb"
-        :alt="attachKindLabel(picked.kind || 'image')"
-        class="size-10 flex-none rounded-4 bg-surface-gray-4 object-cover"
-        decoding="async"
-        @error="picked.thumb = ''"
-      />
-      <span
-        v-else
-        class="lucide-file size-4 flex-none text-ink-gray-5"
-        aria-hidden="true"
-      />
-      <span v-if="picked?.error" class="min-w-0 flex-1 basis-48">
-        <span class="font-semibold text-ink-red-7">{{
-          __('Not uploaded.')
-        }}</span>
-        {{ picked.error }}
-      </span>
-      <!-- the picture says what goes; without one, its kind -->
-      <span v-else-if="!picked?.thumb" class="min-w-0 flex-1">
-        {{
-          attachKindLabel(picked?.kind || whatsapp.content_type || 'image') ||
-          attachKindLabel('document')
-        }}
-      </span>
-      <!-- on a phone the reason takes the line and these go under it -->
-      <span class="ml-auto flex items-center gap-2">
-        <Button
-          v-if="picked?.error && !picked.final"
-          variant="ghost"
-          size="sm"
-          @mousedown.prevent
-          @click="retryPicked"
-        >
-          {{ __('Retry') }}
-        </Button>
-        <button
-          type="button"
-          class="press -m-2 p-2 text-ink-gray-6"
-          :aria-label="__('Quitar adjunto')"
-          :title="__('Quitar adjunto')"
-          @click="removeAttachment"
-        >
-          <span class="lucide-x block size-4" aria-hidden="true" />
-        </button>
-      </span>
-      <span
-        v-if="picked && !picked.url && !picked.error"
-        role="progressbar"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        :aria-valuenow="Math.round(picked.progress * 100)"
-        :aria-label="__('Subiendo archivo…')"
-        class="absolute h-0.5 overflow-hidden rounded-full bg-[var(--muelle-secondary-container)]"
-        :class="
-          picked.thumb ? 'bottom-2 left-2 w-8' : 'bottom-0.5 left-3 right-3'
-        "
-      >
-        <span
-          class="block h-full rounded-full bg-[var(--muelle-accent)]"
-          :style="{
-            width: `${Math.max(4, Math.round(picked.progress * 100))}%`,
-          }"
-        />
-      </span>
-    </span>
   </div>
 
   <!-- ✨ suggestions (tap to insert into the composer; verbatim send attributes canned:ai) -->
   <div
     v-if="suggestions.length"
-    class="flex flex-wrap items-center gap-1.5 px-3 pt-2 sm:px-10"
+    class="flex flex-wrap items-center gap-1.5 px-2 pt-2 sm:px-10"
   >
     <button
       v-for="(sg, i) in suggestions"
       :key="'sg' + i"
       type="button"
-      class="press max-w-full truncate rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-left text-xs text-ink-gray-8 hover:bg-surface-gray-2"
+      class="chat-pill press line-clamp-2 text-left !text-[var(--chat-ink)]"
       :title="sg"
       @click="useSuggestion(sg)"
     >
-      ✨ {{ sg }}
+      {{ sg }}
     </button>
     <button
       type="button"
-      class="press rounded-full px-2 py-1 text-xs text-ink-gray-5 hover:bg-surface-gray-2"
+      class="chat-pill press flex items-center"
+      :title="__('Descartar sugerencias')"
       :aria-label="__('Descartar sugerencias')"
       @click="suggestions = []"
     >
-      ✕
+      <span class="lucide-x size-4" aria-hidden="true" />
     </button>
   </div>
 
   <!-- unresolved {{variables}} of the template just inserted -->
-  <div v-if="mode === 'reply' && holes.length" class="px-3 pt-2 sm:px-10">
+  <div v-if="mode === 'reply' && holes.length" class="px-2 pt-2 sm:px-10">
     <TemplateHoles
       :holes="holes"
       :template="holesTemplate"
@@ -220,10 +110,31 @@
     />
   </div>
 
-  <!-- input row -->
+  <!-- WhatsApp's 24 h: past them only an approved template goes out, so the way to
+       send one is right here instead of a message that comes back refused -->
   <div
-    class="relative flex items-end gap-2 px-3 py-2.5 sm:px-10"
-    :class="dropping && 'bg-surface-gray-2'"
+    v-if="mode === 'reply' && replyWindowNotice"
+    class="flex flex-wrap items-center justify-center gap-1.5 px-2 pt-2 sm:px-10"
+    data-testid="composer-window"
+  >
+    <span class="chat-pill !text-ink-amber-9">{{
+      replyWindowNotice.text
+    }}</span>
+    <button
+      v-if="replyWindowNotice.closed"
+      type="button"
+      class="press rounded-full bg-[var(--chat-action)] px-3 py-1.5 text-sm font-medium text-[var(--chat-action-ink)]"
+      data-testid="composer-window-template"
+      @click="emit('openTemplates')"
+    >
+      {{ __('Elegir plantilla') }}
+    </button>
+  </div>
+
+  <!-- the field and its one round button, as WhatsApp has them: it records while
+       there is nothing to send and sends once there is -->
+  <div
+    class="relative flex items-end gap-1.5 px-2 pb-2 pt-1.5 sm:gap-2 sm:px-10 sm:pb-3"
     v-bind="$attrs"
     data-testid="composer-drop"
     @dragenter.prevent="onDragOver"
@@ -245,186 +156,333 @@
       @pick="(item) => slash.pick(item)"
       @manage="slash.close(), openEditor()"
     />
-    <!-- hidden, not unmounted, while recording: stopping is one frame -->
+    <input ref="fileInput" type="file" class="hidden" @change="onFilePicked" />
+    <!-- camera-direct (spec 1.3): capture="environment" opens the rear camera,
+         one tap for a photo of the equipo -->
+    <input
+      ref="cameraInput"
+      type="file"
+      accept="image/*"
+      capture="environment"
+      class="hidden"
+      @change="onCameraCapture"
+    />
     <div
-      v-if="mode === 'reply'"
-      v-show="!recording"
-      class="flex h-8 items-center gap-2"
+      class="chat-field"
+      :data-mode="mode"
+      :data-drop="dropping || undefined"
     >
-      <Dropdown :options="uploadOptions()">
-        <span
-          class="lucide-plus size-4.5 cursor-pointer text-ink-gray-5"
-          aria-hidden="true"
-        />
-      </Dropdown>
-      <input
-        ref="fileInput"
-        type="file"
-        class="hidden"
-        @change="onFilePicked"
-      />
-      <!-- camera-direct (spec 1.3): capture="environment" opens the rear camera
-           straight from the + menu — one tap photo of the equipo -->
-      <input
-        ref="cameraInput"
-        type="file"
-        accept="image/*"
-        capture="environment"
-        class="hidden"
-        @change="onCameraCapture"
-      />
-      <IconPicker
-        v-slot="{ togglePopover }"
-        v-model="emoji"
-        @update:modelValue="
-          () => {
-            content += emoji
-            composerEl()?.focus()
-            capture('whatsapp_emoji_added')
-          }
-        "
+      <!-- the message being answered -->
+      <div
+        v-if="mode === 'reply' && reply?.message"
+        class="chat-quote !mb-0 !flex items-start gap-2"
+        data-testid="composer-quote"
       >
-        <SmileIcon
-          class="flex size-4.5 cursor-pointer rounded-1 text-2xl leading-none text-ink-gray-4"
-          @click="togglePopover"
-        />
-      </IconPicker>
-      <!-- voice note (spec 1.2) — hidden when MediaRecorder can't produce a
-           Meta-compatible container on this browser -->
-      <button
-        v-if="recMime"
-        type="button"
-        class="press flex size-4.5 items-center justify-center text-ink-gray-5 hover:text-ink-gray-8"
-        :title="__('Grabar nota de voz')"
-        :aria-label="__('Grabar nota de voz')"
-        @click="startRecording"
-      >
-        <LucideMic class="size-4.5" />
-      </button>
-      <button
-        v-if="hasReplies"
-        type="button"
-        class="press flex size-4.5 items-center justify-center text-ink-gray-5 hover:text-ink-gray-8"
-        :title="__('Respuestas y plantillas (o escribe /)')"
-        :aria-label="__('Respuestas y plantillas')"
-        :aria-expanded="slashOpen || quickBarOpen"
-        data-testid="replies-button"
-        @mousedown.prevent
-        @click="openReplies"
-      >
-        <span class="lucide-message-square-text size-4.5" aria-hidden="true" />
-      </button>
-      <!-- ✨ AI suggested replies (spec 5.1) — fetched on demand, the worker edits and sends -->
-      <button
-        v-if="
-          aiEnabled && !replyOnly && ['CRM Deal', 'CRM Lead'].includes(doctype)
-        "
-        type="button"
-        class="press flex size-4.5 items-center justify-center text-ink-violet-7 hover:text-ink-violet-9 disabled:opacity-50"
-        :disabled="suggestLoading"
-        :title="
-          suggestLoading
-            ? __('Pensando…')
-            : __('Sugerir respuestas con IA (local)')
-        "
-        :aria-label="__('Sugerir respuestas con IA (local)')"
-        @click="fetchSuggestions"
+        <div class="min-w-0 flex-1">
+          <div class="font-semibold text-[var(--chat-accent)]">
+            {{ reply.type == 'Incoming' ? reply.from_name : __('You') }}
+          </div>
+          <div class="line-clamp-2" v-html="sanitizeHTML(reply.message)" />
+        </div>
+        <button
+          type="button"
+          class="press -mr-1 flex size-7 flex-none items-center justify-center rounded-full text-[var(--chat-meta)]"
+          :title="__('Quitar la cita')"
+          :aria-label="__('Quitar la cita')"
+          @click="reply = {}"
+        >
+          <span class="lucide-x size-4" aria-hidden="true" />
+        </button>
+      </div>
+      <!-- pending attach (a picked file, a catálogo photo), sent with the edited text;
+           a picked photo shows at once and uploads behind, a thin line over its foot
+           the progress -->
+      <div
+        v-if="mode === 'reply' && (picked || whatsapp.attach)"
+        class="flex items-center"
       >
         <span
-          class="lucide-sparkles size-4.5"
-          :class="suggestLoading && 'animate-pulse'"
+          class="relative inline-flex max-w-full items-center gap-2 overflow-hidden bg-[var(--chat-quote)] py-1 pr-2.5 text-xs text-[var(--chat-ink)]"
+          :class="[
+            picked?.thumb
+              ? 'rounded-5 pl-1'
+              : picked?.error
+                ? 'rounded-5 pl-2.5'
+                : 'rounded-full pl-2.5',
+            picked?.error && 'flex-wrap',
+          ]"
+          data-testid="pending-attach"
+        >
+          <img
+            v-if="picked?.thumb"
+            :src="picked.thumb"
+            :alt="attachKindLabel(picked.kind || 'image')"
+            class="size-16 flex-none rounded-4 bg-surface-gray-4 object-cover"
+            decoding="async"
+            @error="picked.thumb = ''"
+          />
+          <span
+            v-else
+            class="lucide-file size-4 flex-none text-[var(--chat-meta)]"
+            aria-hidden="true"
+          />
+          <span v-if="picked?.error" class="min-w-0 flex-1 basis-48">
+            <span class="font-semibold text-ink-red-7">{{
+              __('Not uploaded.')
+            }}</span>
+            {{ picked.error }}
+          </span>
+          <!-- the picture says what goes; without one, its kind -->
+          <span v-else-if="!picked?.thumb" class="min-w-0 flex-1">
+            {{
+              attachKindLabel(
+                picked?.kind || whatsapp.content_type || 'image',
+              ) || attachKindLabel('document')
+            }}
+          </span>
+          <!-- on a phone the reason takes the line and these go under it -->
+          <span class="ml-auto flex items-center gap-2">
+            <Button
+              v-if="picked?.error && !picked.final"
+              variant="ghost"
+              size="sm"
+              @mousedown.prevent
+              @click="retryPicked"
+            >
+              {{ __('Retry') }}
+            </Button>
+            <button
+              type="button"
+              class="press -m-2 p-2 text-[var(--chat-meta)]"
+              :aria-label="__('Quitar adjunto')"
+              :title="__('Quitar adjunto')"
+              @click="removeAttachment"
+            >
+              <span class="lucide-x block size-4" aria-hidden="true" />
+            </button>
+          </span>
+          <span
+            v-if="picked && !picked.url && !picked.error"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="Math.round(picked.progress * 100)"
+            :aria-label="__('Subiendo archivo…')"
+            class="absolute h-0.5 overflow-hidden rounded-full bg-[var(--chat-quote)]"
+            :class="
+              picked.thumb
+                ? 'bottom-2 left-2 w-14'
+                : 'bottom-0.5 left-3 right-3'
+            "
+          >
+            <span
+              class="block h-full rounded-full bg-[var(--chat-action)]"
+              :style="{
+                width: `${Math.max(4, Math.round(picked.progress * 100))}%`,
+              }"
+            />
+          </span>
+        </span>
+      </div>
+
+      <!-- the recording takes the field's place; the field is hidden, not
+           unmounted, so stopping is one frame -->
+      <div
+        v-if="mode === 'reply' && recording"
+        class="flex min-h-11 items-center gap-2 sm:min-h-10"
+      >
+        <button
+          type="button"
+          class="chat-tool"
+          :title="__('Cancelar')"
+          :aria-label="__('Cancelar')"
+          @click="cancelRecording"
+        >
+          <span class="lucide-trash-2 size-5.5" aria-hidden="true" />
+        </button>
+        <span
+          class="size-2.5 flex-none animate-pulse rounded-full bg-surface-red-7"
           aria-hidden="true"
         />
-      </button>
-      <RewriteMenu
-        v-if="aiEnabled && ['CRM Deal', 'CRM Lead'].includes(doctype)"
-        :text="content"
-        :reference-doctype="doctype"
-        :reference-name="doc.name || ''"
-        @update="setRewritten"
-      />
+        <span class="num flex-none">
+          {{ Math.floor(recSecs / 60) }}:{{
+            String(recSecs % 60).padStart(2, '0')
+          }}
+        </span>
+        <span
+          class="min-w-0 flex-1 truncate pr-3 text-sm text-[var(--chat-meta)]"
+          >{{ __('Grabando nota de voz…') }}</span
+        >
+      </div>
+      <div
+        v-show="!(mode === 'reply' && recording)"
+        class="flex min-h-11 items-end sm:min-h-10"
+      >
+        <!-- with a mouse «+» goes first, as WhatsApp Web has it -->
+        <Dropdown
+          v-if="mode === 'reply' && !isMobile"
+          :options="attachOptions"
+          side="top"
+        >
+          <button
+            type="button"
+            class="chat-tool"
+            :title="__('Adjuntar')"
+            :aria-label="__('Adjuntar')"
+          >
+            <span class="lucide-plus size-5.5" aria-hidden="true" />
+          </button>
+        </Dropdown>
+        <IconPicker
+          v-if="mode === 'reply'"
+          v-slot="{ togglePopover }"
+          v-model="emoji"
+          @update:modelValue="
+            () => {
+              content += emoji
+              composerEl()?.focus()
+              capture('whatsapp_emoji_added')
+            }
+          "
+        >
+          <button
+            type="button"
+            class="chat-tool"
+            :title="__('Emojis')"
+            :aria-label="__('Emojis')"
+            @click="togglePopover"
+          >
+            <span class="lucide-smile size-5.5" aria-hidden="true" />
+          </button>
+        </IconPicker>
+        <textarea
+          v-if="mode !== 'comment'"
+          ref="textareaRef"
+          v-model="content"
+          rows="1"
+          enterkeyhint="send"
+          class="chat-write scb"
+          :placeholder="placeholder"
+          :aria-label="placeholder"
+          @focus="markRead"
+          @blur="slash.close()"
+          @input="onTyping"
+          @paste="onPaste"
+          @click="onCaretMove"
+          @keydown="onSlashKeydown"
+          @keydown.enter.stop="(e) => onEnter(e)"
+        />
+        <!-- Internal comment: mention-capable rich editor so @mentions notify
+             (notify_mentions parses <span class="mention" data-id>…). Plain Enter
+             is left to the editor (newline / pick mention); Ctrl/Cmd+Enter sends.
+             Capture phase so we intercept before tiptap's own Enter handling. -->
+        <div
+          v-else
+          class="min-w-0 flex-1 px-3 py-2"
+          :title="__('Ctrl/⌘+Enter to send')"
+          @keydown.ctrl.enter.capture.prevent.stop="dispatchSend()"
+          @keydown.meta.enter.capture.prevent.stop="dispatchSend()"
+        >
+          <TextEditor
+            :key="commentEditorKey"
+            :content="commentHtml"
+            :editable="true"
+            :editor-class="['prose-sm max-w-none min-h-6']"
+            :mentions="users"
+            :placeholder="placeholder"
+            @change="commentHtml = $event"
+          />
+        </div>
+        <template v-if="mode === 'reply'">
+          <ChatMuelle
+            :draft="rewriter?.options || []"
+            :field="fieldHelp"
+            :busy="suggestLoading || !!rewriter?.busy"
+          />
+          <RewriteMenu
+            v-if="aiEnabled && onRecord"
+            ref="rewriter"
+            bare
+            :text="content"
+            :reference-doctype="doctype"
+            :reference-name="doc.name || ''"
+            @update="setRewritten"
+          />
+          <template v-if="!isMobile">
+            <button
+              v-if="hasReplies"
+              type="button"
+              class="chat-tool"
+              :title="__('Respuestas y plantillas (o escribe /)')"
+              :aria-label="__('Respuestas y plantillas')"
+              :aria-expanded="slashOpen || quickBarOpen"
+              data-testid="replies-button"
+              @mousedown.prevent
+              @click="openReplies"
+            >
+              <span
+                class="lucide-message-square-text size-5"
+                aria-hidden="true"
+              />
+            </button>
+            <button
+              v-if="!replyOnly"
+              type="button"
+              class="chat-tool"
+              :title="__('Private note')"
+              :aria-label="__('Private note')"
+              data-testid="composer-note"
+              @click="toNote"
+            >
+              <span class="lucide-sticky-note size-5" aria-hidden="true" />
+            </button>
+          </template>
+          <template v-else>
+            <button
+              type="button"
+              class="chat-tool"
+              :title="__('Adjuntar')"
+              :aria-label="__('Adjuntar')"
+              data-testid="composer-attach"
+              @click="openAttach"
+            >
+              <span class="lucide-paperclip size-5.5" aria-hidden="true" />
+            </button>
+            <!-- it leaves the room to the words once there are some -->
+            <button
+              v-if="!content"
+              type="button"
+              class="chat-tool large-text:!hidden"
+              :title="__('Tomar foto')"
+              :aria-label="__('Tomar foto')"
+              @click="cameraInput?.click()"
+            >
+              <span class="lucide-camera size-5.5" aria-hidden="true" />
+            </button>
+          </template>
+        </template>
+      </div>
     </div>
-    <!-- recording bar replaces the textarea while capturing -->
-    <div
-      v-if="mode === 'reply' && recording"
-      class="flex h-10 w-full items-center gap-3 rounded-6 border border-outline-red-4 bg-surface-red-1 px-3"
+    <button
+      type="button"
+      class="chat-send press"
+      :data-mode="mode"
+      :disabled="round.disabled"
+      :title="round.label"
+      :aria-label="round.label"
+      data-testid="composer-send"
+      @mousedown.prevent
+      @click="round.go"
     >
-      <span
-        class="h-2.5 w-2.5 flex-none animate-pulse rounded-full"
-        style="background: #e5484d"
-      />
-      <span
-        class="w-12 flex-none font-mono text-[0.8125rem] font-semibold text-ink-gray-8"
-      >
-        {{ Math.floor(recSecs / 60) }}:{{
-          String(recSecs % 60).padStart(2, '0')
-        }}
-      </span>
-      <span class="min-w-0 flex-1 truncate text-[0.75rem] text-ink-gray-6">{{
-        __('Grabando nota de voz…')
-      }}</span>
-      <button
-        type="button"
-        class="press flex-none rounded-5 px-2.5 py-1 text-[0.75rem] font-medium text-ink-gray-7 hover:bg-surface-gray-2"
-        @click="cancelRecording"
-      >
-        {{ __('Cancelar') }}
-      </button>
-      <button
-        type="button"
-        class="press flex-none rounded-5 px-3 py-1 text-[0.75rem] font-bold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
-        :disabled="recUploading"
-        @click="sendRecording"
-      >
-        {{ recUploading ? __('Enviando…') : __('Enviar') }}
-      </button>
-    </div>
-    <Textarea
-      v-if="mode !== 'comment'"
-      v-show="!(mode === 'reply' && recording)"
-      ref="textareaRef"
-      v-model="content"
-      type="textarea"
-      class="min-h-8 w-full"
-      :rows="rows"
-      :placeholder="placeholder"
-      @focus="(rows = isMobile ? 3 : 6), markRead()"
-      @blur="onBlur"
-      @input="onTyping"
-      @paste="onPaste"
-      @click="onCaretMove"
-      @keydown="onSlashKeydown"
-      @keydown.enter.stop="(e) => onEnter(e)"
-    />
-    <!-- Internal comment: mention-capable rich editor so @mentions notify
-         (notify_mentions parses <span class="mention" data-id>…). Plain Enter
-         is left to the editor (newline / pick mention); Ctrl/Cmd+Enter sends.
-         Capture phase so we intercept before tiptap's own Enter handling. -->
-    <div
-      v-else
-      class="w-full rounded-4 border border-outline-gray-2 bg-surface-base px-2 py-1 dark:bg-surface-gray-2"
-      @keydown.ctrl.enter.capture.prevent.stop="dispatchSend()"
-      @keydown.meta.enter.capture.prevent.stop="dispatchSend()"
-    >
-      <TextEditor
-        :key="commentEditorKey"
-        :content="commentHtml"
-        :editable="true"
-        :editor-class="['prose-sm max-w-none min-h-[2rem]']"
-        :mentions="users"
-        :placeholder="placeholder"
-        @change="commentHtml = $event"
-      />
-    </div>
-    <Button
-      v-if="mode !== 'reply'"
-      :variant="'solid'"
-      :theme="mode === 'note' ? 'orange' : 'blue'"
-      :label="sendLabel"
-      :disabled="sendDisabled"
-      @click="dispatchSend()"
-    />
+      <span :class="[round.icon, 'size-5.5']" aria-hidden="true" />
+      <span class="sr-only">{{ round.label }}</span>
+    </button>
   </div>
+  <ChatAttachSheet
+    v-if="attachMounted"
+    v-model:open="attachOpen"
+    :options="attachOptions"
+  />
 
   <!-- quick replies editor -->
   <Dialog v-model="showEditor" :title="__('Quick replies')" size="lg">
@@ -513,8 +571,6 @@
 
 <script setup>
 import IconPicker from '@/components/IconPicker.vue'
-import SmileIcon from '@/components/Icons/SmileIcon.vue'
-import LucideMic from '~icons/lucide/mic'
 import SlashCommandMenu from '@/components/Composer/SlashCommandMenu.vue'
 import SendDocumentDialog from '@/components/Composer/SendDocumentDialog.vue'
 import SaveTemplateDialog from '@/components/Composer/SaveTemplateDialog.vue'
@@ -542,7 +598,10 @@ import {
   Button,
   toast,
 } from 'frappe-ui'
+import ChatMuelle from '@/components/chat/ChatMuelle.vue'
+import { chipClass } from '@/components/ui'
 import { mediaKind, prepareImage } from '@/components/ui/imageFiles'
+import '@/components/chat/chat.css'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { TextEditor } from '@/components/Controls/lazyTextEditor'
 import { usersStore } from '@/stores/users'
@@ -574,7 +633,9 @@ import {
 } from '@/composables/threadSends'
 import { displayName } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
+import { replyWindow, windowNotice } from '@/utils/messengerOrigin'
 import { ahead, noSignal } from '@/utils/signal'
+import { useNow } from '@vueuse/core'
 import { uploadReply } from '@/utils/uploadReply'
 import {
   ref,
@@ -585,14 +646,9 @@ import {
   onBeforeUnmount,
   defineAsyncComponent,
 } from 'vue'
-import LucideFile from '~icons/lucide/file'
-import LucideImage from '~icons/lucide/image'
-import LucideCamera from '~icons/lucide/camera'
-import LucideVideo from '~icons/lucide/video'
 import LucidePen from '~icons/lucide/pen'
 import LucideTrash2 from '~icons/lucide/trash-2'
 import LucidePlus from '~icons/lucide/plus'
-import LucidePackage from '~icons/lucide/package'
 import { afterThread } from '@/utils/threadGate'
 import { sendCustomerSignal } from '@/composables/customerSignals'
 import {
@@ -614,7 +670,6 @@ const props = defineProps({
   toName: { type: String, default: '' },
   // The business number the customer wrote to; empty = the default outgoing account.
   whatsappAccount: { type: String, default: '' },
-  channelLabel: { type: String, default: 'WhatsApp' },
   // Unassigned/orphan threads: only the WhatsApp reply applies (no reference doc
   // for notes/comments/templates). Sends a reference-less WhatsApp Message to the
   // number; it stays in the "Sin asignar" thread until the number is converted.
@@ -647,13 +702,8 @@ const reply = defineModel('reply', { type: Object, default: () => ({}) })
 
 const { capture } = useTelemetry()
 
-const rows = ref(1)
 const textareaRef = ref(null)
-// frappe-ui's Textarea exposes its element as `inputElement` (it was `el`): every
-// focus and caret read here went to undefined, so the composer never took the
-// focus back after a quick reply, a template or an emoji (the emoji one threw).
-const composerEl = () =>
-  textareaRef.value?.inputElement ?? textareaRef.value?.el ?? null
+const composerEl = () => textareaRef.value
 const emoji = ref('')
 // The saved replies' panel, for composers without the «/» menu (see openReplies).
 const quickBarOpen = ref(false)
@@ -676,43 +726,119 @@ const users = computed(
 const commentEmpty = computed(
   () => !commentHtml.value || commentHtml.value === '<p></p>',
 )
-const sendDisabled = computed(() =>
-  mode.value === 'comment' ? commentEmpty.value : !content.value.trim(),
-)
 
 const mode = ref('reply')
-const modes = [
-  {
-    value: 'reply',
-    icon: '↩',
-    label: 'Reply',
-    activeClass: 'bg-surface-green-2 text-ink-green-8',
-  },
-  {
-    value: 'note',
-    icon: '✐',
-    label: 'Private note',
-    activeClass: 'bg-surface-amber-2 text-ink-amber-9',
-  },
-  {
-    value: 'comment',
-    icon: '💬',
-    label: 'Internal',
-    activeClass: 'bg-surface-blue-2 text-ink-blue-9',
-  },
+// What the team writes for itself: a note pinned over the thread, or a comment
+// that can name a teammate.
+const TEAM_MODES = [
+  { value: 'note', label: 'Private note' },
+  { value: 'comment', label: 'Internal' },
 ]
+// Each keeps its own words: a note for the team never waits in the field that
+// answers the customer, one tap from being sent.
+const drafts = { reply: '', note: '', comment: '' }
+watch(
+  mode,
+  (now, before) => {
+    drafts[before] = content.value
+    content.value = drafts[now]
+    drafts[now] = ''
+  },
+  { flush: 'sync' },
+)
+function toNote() {
+  mode.value = 'note'
+  show()
+}
+function toReply() {
+  mode.value = 'reply'
+  show()
+}
+
+// the field grows with its words, up to about six lines
+function fitWords() {
+  const el = composerEl()
+  if (!el) return
+  el.style.height = 'auto'
+  if (el.scrollHeight) el.style.height = `${el.scrollHeight}px`
+}
+watch([content, mode], () => nextTick(fitWords))
+
+const onRecord = computed(() =>
+  ['CRM Deal', 'CRM Lead'].includes(props.doctype),
+)
+const canSuggest = computed(
+  () => aiEnabled.value && !props.replyOnly && onRecord.value,
+)
 
 const placeholder = computed(() => {
   if (mode.value === 'note') return __('Private note — only your team sees it…')
   if (mode.value === 'comment') return __('Internal comment for your team…')
-  return slashEnabled.value
-    ? __('Escribe tu mensaje… (/ para comandos)')
-    : __('Type your message here...')
+  return __('Mensaje')
 })
 
-const sendLabel = computed(() =>
-  mode.value === 'note' ? __('Save note') : __('Comment'),
-)
+// The last message this number sent, and whether WhatsApp still lets us write freely.
+const digits = (v) => String(v || '').replace(/\D/g, '')
+const now = useNow({ interval: 60000 })
+const replyWindowNotice = computed(() => {
+  // an unknown number's chat says it itself, with its own way on
+  if (props.replyOnly || !onRecord.value) return null
+  const rows = whatsapp.value?.data
+  if (!Array.isArray(rows)) return null
+  const peer = digits(props.toOverride).slice(-10)
+  const win = replyWindow(
+    rows
+      .filter(
+        (m) =>
+          m?.type === 'Incoming' && (!peer || digits(m.from).endsWith(peer)),
+      )
+      .map((m) => ({ direction: 'in', timestamp: m.creation })),
+    now.value.getTime(),
+    'whatsapp',
+  )
+  if (win.state === 'template')
+    return {
+      closed: true,
+      text: __('Pasaron 24 h: WhatsApp solo deja enviarle una plantilla.'),
+    }
+  const notice = windowNotice(win, now.value.getTime())
+  return notice && notice.tone !== 'gray' ? notice : null
+})
+
+// The round button: what it does now, with its icon. A second tap right after a
+// send lands on the mic that took its place: it was meant for the send.
+const DOUBLE_TAP_MS = 400
+let sentAt = -DOUBLE_TAP_MS
+function sendTapped() {
+  sentAt = performance.now()
+  dispatchSend()
+}
+function micTapped() {
+  if (performance.now() - sentAt > DOUBLE_TAP_MS) startRecording()
+}
+const round = computed(() => {
+  if (mode.value !== 'reply')
+    return {
+      label: mode.value === 'note' ? __('Save note') : __('Comment'),
+      icon: 'lucide-check',
+      disabled:
+        mode.value === 'comment' ? commentEmpty.value : !content.value.trim(),
+      go: dispatchSend,
+    }
+  const send = { label: __('Enviar'), icon: 'lucide-send-horizontal' }
+  if (recording.value)
+    return { ...send, disabled: recUploading.value, go: sendRecording }
+  const nothing =
+    !content.value.trim() && !picked.value && !whatsapp.value.attach
+  // the mic hides where this browser records nothing Meta takes
+  if (nothing && recMime)
+    return {
+      label: __('Grabar nota de voz'),
+      icon: 'lucide-mic',
+      go: micTapped,
+    }
+  return { ...send, disabled: nothing, go: sendTapped }
+})
 
 const quickReplies = createResource({
   url: 'crm.api.whatsapp.get_quick_replies',
@@ -808,10 +934,6 @@ function syncSlash(el) {
 }
 function onCaretMove(e) {
   syncSlash(e?.target)
-}
-function onBlur() {
-  rows.value = 1
-  slash.close()
 }
 // Arrow/Tab/Escape while the palette is open; Enter goes through onEnter.
 function onSlashKeydown(e) {
@@ -1385,6 +1507,18 @@ function useSuggestion(text) {
 const RewriteMenu = defineAsyncComponent(
   () => import('@/components/doco/inbox/RewriteMenu.vue'),
 )
+const rewriter = ref(null)
+const fieldHelp = computed(() =>
+  canSuggest.value
+    ? [
+        {
+          label: __('Sugerir respuestas cortas'),
+          icon: 'lucide-message-circle',
+          onClick: fetchSuggestions,
+        },
+      ]
+    : [],
+)
 function setRewritten(text) {
   content.value = text
   nextTick(() => composerEl()?.focus())
@@ -1912,47 +2046,79 @@ function editNote(row) {
   show()
 }
 
-function uploadOptions() {
-  return [
+// What a chat can send besides words: the «+» menu with a mouse, the sheet's tiles
+// on a phone (which also holds what the desktop's field has room for).
+const attachOptions = computed(() =>
+  [
     {
-      label: __('Upload Document'),
-      icon: LucideFile,
-      onClick: () => openPicker('document'),
+      label: __('Fotos y videos'),
+      icon: 'lucide-images',
+      tone: 'text-ink-blue-7',
+      onClick: () => openPicker('', 'image/*,video/*'),
     },
     {
-      label: __('Upload Image'),
-      icon: LucideImage,
-      onClick: () => openPicker('image', 'image/*'),
-    },
-    {
-      label: __('Tomar foto'),
-      icon: LucideCamera,
+      label: __('Cámara'),
+      icon: 'lucide-camera',
+      tone: 'text-ink-red-6',
       onClick: () => cameraInput.value?.click(),
     },
     {
-      label: __('Upload Video'),
-      icon: LucideVideo,
-      onClick: () => openPicker('video', 'video/*'),
+      label: __('Document'),
+      icon: 'lucide-file-text',
+      tone: 'text-ink-violet-7',
+      onClick: () => openPicker('document'),
     },
-    ...(tallerPhotosOn.value
+    tallerPhotosOn.value && {
+      label: __('Fotos del taller'),
+      icon: 'lucide-wrench',
+      tone: 'text-ink-amber-7',
+      onClick: () => openTallerPhotos(),
+    },
+    addonAvailable.value && {
+      label: __('Catálogo'),
+      icon: 'lucide-package',
+      tone: 'text-ink-green-7',
+      onClick: () => emit('catalog', ''),
+    },
+    commandsEnabled.value &&
+      onRecord.value && {
+        label: __('Cotización o recibo'),
+        icon: 'lucide-receipt',
+        tone: 'text-ink-green-7',
+        onClick: () => commands.openDocument(),
+      },
+    ...(isMobile.value
       ? [
+          !props.replyOnly && {
+            label: __('Plantilla'),
+            icon: 'lucide-layout-template',
+            tone: 'text-ink-blue-7',
+            onClick: () => emit('openTemplates'),
+          },
           {
-            label: __('Fotos del taller'),
-            icon: LucideImage,
-            onClick: () => openTallerPhotos(),
+            label: __('Respuestas'),
+            icon: 'lucide-message-square-text',
+            tone: 'text-ink-violet-7',
+            onClick: openReplies,
+          },
+          !props.replyOnly && {
+            label: __('Private note'),
+            icon: 'lucide-sticky-note',
+            tone: 'text-ink-amber-7',
+            onClick: toNote,
           },
         ]
       : []),
-    ...(addonAvailable.value
-      ? [
-          {
-            label: __('Catálogo'),
-            icon: LucidePackage,
-            onClick: () => emit('catalog', ''),
-          },
-        ]
-      : []),
-  ]
+  ].filter(Boolean),
+)
+const ChatAttachSheet = defineAsyncComponent(
+  () => import('@/components/chat/ChatAttachSheet.vue'),
+)
+const attachMounted = ref(false)
+const attachOpen = ref(false)
+function openAttach() {
+  attachMounted.value = true
+  attachOpen.value = true
 }
 
 // «Fotos del taller»: the photos the technician uploaded to this conversation's

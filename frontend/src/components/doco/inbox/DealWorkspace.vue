@@ -35,35 +35,90 @@
            «Reparación», Marco 2026-10-28) and use short labels. The underline
            slides to the picked tab. -->
       <div
-        ref="tabListEl"
-        role="tablist"
-        class="relative flex h-11 flex-none items-center border-b border-outline-gray-1 text-[0.8125rem] max-sm:px-1 sm:gap-0.5 sm:overflow-x-auto sm:px-3 large-text:overflow-x-auto"
+        class="relative flex h-11 flex-none items-center border-b border-outline-gray-1"
       >
-        <button
-          v-for="t in visibleTabs"
-          :key="t.key"
-          :ref="(el) => (tabEls[t.key] = el)"
-          role="tab"
-          :aria-selected="activeTab === t.key"
-          :aria-label="t.label"
-          class="press flex h-11 items-center justify-center whitespace-nowrap px-[11px] transition-colors duration-150 max-sm:min-w-0 max-sm:flex-1 max-sm:px-1 max-sm:text-[0.78125rem] sm:flex-none large-text:!min-w-fit large-text:!flex-none large-text:!px-3"
-          :class="
-            activeTab === t.key
-              ? 'font-semibold text-ink-gray-9'
-              : 'text-ink-gray-5'
-          "
-          @click="activeTab = t.key"
+        <div
+          ref="tabListEl"
+          role="tablist"
+          class="relative flex h-11 min-w-0 flex-1 items-center text-[0.8125rem] max-sm:px-1 sm:gap-0.5 sm:overflow-x-auto sm:px-3 large-text:overflow-x-auto"
         >
-          <span class="truncate whitespace-nowrap sm:hidden">{{
-            t.short || t.label
-          }}</span>
-          <span class="max-sm:hidden">{{ t.label }}</span>
-        </button>
-        <span
-          class="pointer-events-none absolute bottom-[-1px] left-0 h-0.5 rounded-full bg-[var(--muelle-accent)] transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
-          :style="indicator"
-          aria-hidden="true"
-        />
+          <button
+            v-for="t in visibleTabs"
+            :key="t.key"
+            :ref="(el) => (tabEls[t.key] = el)"
+            role="tab"
+            :aria-selected="activeTab === t.key"
+            :aria-label="t.label"
+            class="press flex h-11 items-center justify-center whitespace-nowrap px-[11px] transition-colors duration-150 max-sm:min-w-0 max-sm:flex-1 max-sm:px-1 max-sm:text-[0.78125rem] sm:flex-none large-text:!min-w-fit large-text:!flex-none large-text:!px-3"
+            :class="
+              activeTab === t.key
+                ? 'font-semibold text-ink-gray-9'
+                : 'text-ink-gray-5'
+            "
+            @click="activeTab = t.key"
+          >
+            <span class="truncate whitespace-nowrap sm:hidden">{{
+              t.short || t.label
+            }}</span>
+            <span class="max-sm:hidden">{{ t.label }}</span>
+          </button>
+          <span
+            class="pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-[var(--muelle-accent)] transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
+            :style="indicator"
+            aria-hidden="true"
+          />
+        </div>
+        <!-- The chat's own tools at the end of the tabs, so the thread starts under
+             one line. Their cards open over the thread's top: the messages never
+             move. What Muelle does with the chat is behind the field's star. -->
+        <div
+          v-if="kept.conversation"
+          v-show="activeTab === 'conversation'"
+          class="flex flex-none items-center sm:pr-2"
+          data-testid="convo-tools"
+        >
+          <!-- AI summary of the thread (P2 S3 / spec 5.2); hides itself when AI is off -->
+          <ThreadSummary ref="threadSummary" bare />
+          <!-- the customer writes in another language: «Traducir» (S46) -->
+          <ThreadTranslate ref="threadTranslate" />
+          <!-- Pregúntale a Muelle about this customer (S46) -->
+          <ThreadAssistant ref="threadAssistant" />
+          <template v-if="!isMobile">
+            <button
+              v-if="linkedConversation && !linked"
+              type="button"
+              class="chat-door press"
+              :title="__('Quién atiende el chat')"
+              :aria-label="__('Quién atiende el chat')"
+              @click="dealConversations?.show()"
+            >
+              <span class="lucide-user-round-cog size-4.5" aria-hidden="true" />
+            </button>
+            <button
+              v-if="canSendTemplate"
+              type="button"
+              class="chat-door press"
+              :title="__('Enviar plantilla de WhatsApp')"
+              :aria-label="__('Enviar plantilla de WhatsApp')"
+              data-testid="convo-template"
+              @click="convoTemplateOpen = true"
+            >
+              <span
+                class="lucide-layout-template size-4.5"
+                aria-hidden="true"
+              />
+            </button>
+            <button
+              type="button"
+              class="chat-door press"
+              :title="__('Buscar en la conversación')"
+              :aria-label="__('Buscar en la conversación')"
+              @click="threadSearch?.toggle()"
+            >
+              <LucideSearch class="size-4.5" aria-hidden="true" />
+            </button>
+          </template>
+        </div>
       </div>
 
       <!-- Each tab stays mounted once opened for this record, so going back to it
@@ -82,61 +137,33 @@
         class="flex min-h-0 flex-1 flex-col"
         data-testid="pane-conversation"
       >
-        <!-- One bar over the thread (it was three rows: the summary chip, the
-             linked conversations, the «WhatsApp» title with «Enviar plantilla»).
-             Left: the record's conversations and the intent chip; right:
-             «Resumir», «Plantilla» and search. The summary opens over the
-             thread's top, so the messages never move. -->
+        <!-- A line of its own only while there is something to press in it: the
+             record's native conversations and the intent chip. -->
         <div
-          class="relative flex flex-none flex-wrap items-center gap-x-2 gap-y-1 border-b border-outline-gray-1 px-3 py-1 sm:px-4"
+          v-show="linked || intent"
+          class="flex flex-none flex-wrap items-center gap-x-2 gap-y-1 border-b border-outline-gray-1 px-3 py-1 sm:px-4"
           data-testid="convo-bar"
         >
           <!-- the record's native conversation threads; hidden when none -->
           <DealConversations
+            ref="dealConversations"
             :key="activeDealDoctype + activeDeal"
             compact
             :doctype="activeDealDoctype"
             :name="activeDeal"
+            @shown="onLinked"
           />
           <!-- 💡 intent → one action chip (P2 S10 / spec 5.3); hides itself when AI
                is off or unsure. Chips NEVER send / NEVER auto-charge. -->
           <IntentChips
             :doctype="activeDealDoctype"
             :name="activeDeal"
+            @shown="intent = $event"
             @catalogo="onIntentCatalogo"
             @cobrar="onIntentCobrar"
             @factura="onIntentFactura"
             @taller="onIntentTaller"
           />
-          <div class="ml-auto flex flex-none items-center gap-0.5">
-            <!-- AI summary of the thread (P2 S3 / spec 5.2); hides itself when AI is off -->
-            <ThreadSummary />
-            <!-- the customer writes in another language: «Traducir» (S46) -->
-            <ThreadTranslate />
-            <!-- Pregúntale a Muelle about this customer (S46) -->
-            <ThreadAssistant />
-            <button
-              v-if="canSendTemplate"
-              type="button"
-              class="press inline-flex h-8 items-center gap-1.5 rounded-6 px-2 text-xs font-medium text-ink-gray-7 hover:bg-surface-gray-2"
-              :title="__('Enviar plantilla de WhatsApp')"
-              data-testid="convo-template"
-              @click="convoTemplateOpen = true"
-            >
-              <span class="lucide-file-text size-4" aria-hidden="true" />
-              <span class="max-sm:sr-only">{{ __('Plantilla') }}</span>
-            </button>
-            <!-- phone: «Buscar» lives in the chat's ⋮ menu, as in WhatsApp -->
-            <button
-              type="button"
-              class="press flex size-8 items-center justify-center rounded-6 text-ink-gray-6 hover:bg-surface-gray-2 max-sm:hidden"
-              :title="__('Buscar en la conversación')"
-              :aria-label="__('Buscar en la conversación')"
-              @click="threadSearch?.toggle()"
-            >
-              <LucideSearch class="size-4" aria-hidden="true" />
-            </button>
-          </div>
         </div>
 
         <!-- Conversación = the real WhatsApp (WhatsAppArea + WhatsAppBox): private notes,
@@ -162,12 +189,12 @@
           <button
             v-show="showJump"
             :style="{ bottom: jumpBottom + 'px' }"
-            class="absolute right-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-outline-gray-2 bg-surface-base text-ink-gray-7 shadow-md transition hover:bg-surface-gray-2"
+            class="chat-look press absolute right-3 z-10 flex size-10 items-center justify-center rounded-full !bg-[var(--chat-chip)] !text-[var(--chat-meta)] shadow-md"
             :aria-label="__('Ir al último mensaje')"
             :title="__('Ir al último mensaje')"
             @click="jumpToBottom"
           >
-            <LucideChevronDown class="h-5 w-5" />
+            <span class="lucide-chevrons-down size-5" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -259,7 +286,6 @@ import { whenIdle } from '@/utils/idleWarm'
 import { constrainedLine } from '@/utils/prefetch'
 import { isMobile } from '@/composables/breakpoint'
 import LucideMessagesSquare from '~icons/lucide/messages-square'
-import LucideChevronDown from '~icons/lucide/chevron-down'
 import LucideSearch from '~icons/lucide/search'
 import ActivityIcon from '@/components/Icons/ActivityIcon.vue'
 import EmailIcon from '@/components/Icons/EmailIcon.vue'
@@ -280,6 +306,9 @@ import {
   pulseSalesDocs,
   salesDocsEnabled,
   threadSearchRequest,
+  threadToolRequest,
+  threadTools,
+  linkedConversation,
 } from '@/composables/inbox'
 
 // Everything below renders only for an open conversation; the inbox list and
@@ -419,6 +448,60 @@ function showRequestedSearch() {
   searchPending = false
   threadSearch.value.show()
 }
+// What the bar over the thread holds now, told by each piece.
+// The record's only conversation is a button beside the tabs (a line of the header's
+// ⋮ on a phone); two or more take the bar.
+const linked = ref(false)
+const intent = ref(false)
+const dealConversations = ref(null)
+function onLinked(count) {
+  linkedConversation.value = count > 0
+  linked.value = count > 1
+}
+watch([activeDeal, activeDealDoctype], () => {
+  onLinked(0)
+  intent.value = false
+})
+// The chat's star and the header's ⋮ open its tools (composables/inbox).
+const threadSummary = ref(null)
+const threadTranslate = ref(null)
+const threadAssistant = ref(null)
+// The field's one star lists what Muelle can do here, each by what it does.
+watchEffect(() => {
+  const translate = threadTranslate.value?.label
+  threadTools.value = [
+    threadSummary.value?.available && {
+      key: 'resumir',
+      label: __('Resumir el chat'),
+      icon: 'lucide-align-left',
+    },
+    translate && {
+      key: 'traducir',
+      label: __('Traducir del {0}', [translate]),
+      icon: 'lucide-languages',
+    },
+    ...(threadAssistant.value?.asks || []).map((a) => ({
+      key: `pedir:${a.key}`,
+      label: a.label,
+      icon: a.icon,
+      does: true,
+    })),
+  ].filter(Boolean)
+})
+onBeforeUnmount(() => (threadTools.value = []))
+watch(threadToolRequest, (asked) => {
+  if (!asked) return
+  threadToolRequest.value = ''
+  if (asked.startsWith('pedir:'))
+    return threadAssistant.value?.ask?.(asked.slice(6))
+  const tool = {
+    resumir: threadSummary,
+    traducir: threadTranslate,
+    conversacion: dealConversations,
+  }[asked]
+  // the tools mount with the conversation's tab
+  nextTick(() => tool?.value?.show?.())
+})
 watch(threadSearchRequest, () => {
   searchPending = true
   nextTick(showRequestedSearch)
@@ -465,6 +548,7 @@ let scrollEl = null
 // resize, because a shrinking list (keyboard, a growing composer, the reply
 // bar) moves the tail out of view by exactly the height it lost.
 let atTail = true
+let lastTop = 0
 let resizeObserver = null
 function onScroll() {
   if (!scrollEl) return
@@ -473,7 +557,10 @@ function onScroll() {
   const distFromBottom =
     scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight
   showJump.value = distFromBottom > 240
-  atTail = distFromBottom < 120
+  // only a scroll up leaves the tail: a photo that loaded meanwhile moved it away
+  if (distFromBottom < 120) atTail = true
+  else if (scrollEl.scrollTop < lastTop) atTail = false
+  lastTop = scrollEl.scrollTop
 }
 function onListResize() {
   if (scrollEl && atTail) scrollEl.scrollTop = scrollEl.scrollHeight
@@ -486,6 +573,7 @@ function detachScroll() {
   resizeObserver?.disconnect()
   resizeObserver = null
   atTail = true
+  lastTop = 0
   scrollEl = null
   showJump.value = false
 }
@@ -499,6 +587,9 @@ function bindScroll() {
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(onListResize)
       resizeObserver.observe(scrollEl)
+      // a photo that loads makes the thread taller, not the list
+      if (scrollEl.firstElementChild)
+        resizeObserver.observe(scrollEl.firstElementChild)
     }
     setTimeout(onScroll, 400) // after the thread renders + auto-scrolls to bottom
   })
@@ -575,6 +666,16 @@ const convoTabs = [{ name: 'WhatsApp', label: 'WhatsApp', icon: WhatsAppIcon }]
 </script>
 
 <style scoped>
+.chat-door {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: var(--ink-gray-7);
+}
+
 /* Hide the WhatsAppArea single-contact header inside the inbox — DealHeader already
    identifies the deal, and the per-contact chat strip (shown when a deal has >1
    WhatsApp contact) is the switcher here. Pinned notes + the strip stay visible.

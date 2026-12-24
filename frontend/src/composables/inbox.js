@@ -97,6 +97,21 @@ export function openContext() {
 // The chat's ⋮ «Buscar» (WhatsApp): show the conversation and open its search
 // bar; DealWorkspace answers each bump.
 export const threadSearchRequest = ref(0)
+/** The open record has a native conversation behind it (DealConversations). */
+export const linkedConversation = ref(false)
+/**
+ * What Muelle can do with the open conversation, told by its workspace and listed by
+ * the field's one star (components/chat/ChatMuelle): `{ key, label, icon, does }`,
+ * `does` for a job it prepares.
+ */
+export const threadTools = ref([])
+/** One of them, asked for by its key, or 'conversacion' (who attends the chat). */
+export const threadToolRequest = ref('')
+export function openThreadTool(tool) {
+  activeTab.value = 'conversation'
+  mobileView.value = 'thread'
+  threadToolRequest.value = tool
+}
 export function openThreadSearch() {
   activeTab.value = 'conversation'
   mobileView.value = 'thread'
@@ -1878,9 +1893,16 @@ export function selectDeal(name, doctype = 'CRM Deal', opts = {}) {
   }
   activeDeal.value = name
   activeDealDoctype.value = doctype
-  // A phone opens the chat, as WhatsApp does; desktop starts on the summary.
+  // A chat opens on its messages, as WhatsApp does; on a desktop a deal nobody has
+  // written in starts on its summary.
+  const talked = queueRows.value.some(
+    (x) =>
+      x.name === name &&
+      (x.ref_doctype || 'CRM Deal') === doctype &&
+      x.last_message_ts,
+  )
   activeTab.value =
-    doctype === 'CRM Deal' && !opts.fromReplyQueue && !isMobile.value
+    doctype === 'CRM Deal' && !opts.fromReplyQueue && !isMobile.value && !talked
       ? 'overview'
       : 'conversation'
   loadThread()

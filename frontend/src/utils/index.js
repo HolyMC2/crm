@@ -115,6 +115,26 @@ export function formatDateTime(date) {
     : ''
 }
 
+/** The hour alone, as a chat shows it under its day («5:17 p.m.»). */
+export function formatClock(date) {
+  return date
+    ? new Intl.DateTimeFormat(tenantLocale(), {
+        hour: 'numeric',
+        minute: '2-digit',
+      }).format(new Date(String(date).replace(' ', 'T')))
+    : ''
+}
+
+/** The day and the hour in the shop's words («miércoles, 23 de diciembre de 2026, 5:17 p.m.»). */
+export function formatDayAndClock(date) {
+  return date
+    ? new Intl.DateTimeFormat(tenantLocale(), {
+        dateStyle: 'full',
+        timeStyle: 'short',
+      }).format(new Date(String(date).replace(' ', 'T')))
+    : ''
+}
+
 export function formatTimestampFull(date) {
   // Full timestamp: weekday, date, year and seconds — for hover tooltips / audit.
   return date ? formatDate(date, 'dddd, D MMM YYYY · h:mm:ss a') : ''

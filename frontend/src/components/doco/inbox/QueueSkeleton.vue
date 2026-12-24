@@ -2,12 +2,15 @@
      header rows and the conversations, each as tall as the real one. -->
 <template>
   <div aria-hidden="true" data-cola-forma>
-    <div v-for="i in groups" :key="'grupo' + i" class="mb-1.5">
-      <div class="flex min-h-12 items-center gap-2 pl-[14px] pr-[11px]">
-        <span class="skel h-3 rounded-4" :style="{ width: `${26 + i * 5}%` }" />
-        <span class="skel ml-auto h-3 w-8 flex-none rounded-4" />
-      </div>
-      <div class="mx-1 mt-0.5 border-b border-outline-gray-1" />
+    <div
+      v-if="groups"
+      class="mb-1 flex min-h-11 items-center gap-5 px-2.5 sm:min-h-9"
+    >
+      <span
+        v-for="i in groups"
+        :key="'grupo' + i"
+        class="skel h-3 w-20 rounded-4"
+      />
     </div>
     <div
       v-for="i in 7"

@@ -54,6 +54,9 @@ vi.mock('@/composables/inbox', async () => {
     pulseSalesDocs: () => {},
     salesDocsEnabled: ref(true),
     threadSearchRequest: ref(0),
+    threadToolRequest: ref(''),
+    threadTools: ref([]),
+    linkedConversation: ref(false),
   }
 })
 
@@ -212,12 +215,14 @@ describe('DealWorkspace tabs', () => {
     )
   })
 
-  it('puts the summary, the template and search in one bar over the thread', async () => {
+  it('puts the summary, the template and search at the end of the tabs', async () => {
     inbox.activeDeal.value = 'CRM-DEAL-1'
     const el = await mount()
-    const bar = el.querySelector('[data-testid="convo-bar"]')
+    const bar = el.querySelector('[data-testid="convo-tools"]')
+    expect(
+      bar.parentElement.querySelector(':scope > [role="tablist"]'),
+    ).not.toBeNull()
     expect(bar.querySelector('[data-summary]')).not.toBeNull()
-    expect(bar.querySelector('[data-threads]')).not.toBeNull()
     bar.querySelector('[data-testid="convo-template"]').click()
     await flush()
     expect(inbox.convoTemplateOpen.value).toBe(true)

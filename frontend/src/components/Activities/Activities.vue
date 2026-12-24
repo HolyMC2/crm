@@ -15,6 +15,8 @@
   <FadedScrollableDiv
     ref="listRef"
     class="flex flex-col h-full overflow-y-auto"
+    :class="title == 'WhatsApp' && 'chat-look chat-paper'"
+    :data-channel="activeChannelTab"
   >
     <div
       v-if="firstLoading"
@@ -36,27 +38,26 @@
       <!-- channel tabs: WhatsApp | Messenger | … — only when 2+ channels have msgs -->
       <div
         v-if="title == 'WhatsApp' && availableChannels.length > 1"
-        class="mx-3 mb-2 mt-1 flex gap-1.5 px-1 sm:mx-10"
+        class="flex justify-center gap-1.5 px-3 pt-2"
       >
         <button
           v-for="ch in availableChannels"
           :key="ch.id"
           type="button"
-          class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-5 border px-3 py-1.5 text-xs font-semibold"
+          class="chat-pill press inline-flex items-center gap-1.5 whitespace-nowrap"
           :class="
-            activeChannelTab === ch.id
-              ? 'border-transparent text-white'
-              : 'border-outline-gray-2 bg-surface-gray-1 text-ink-gray-7 hover:bg-surface-gray-2'
+            activeChannelTab === ch.id &&
+            '!bg-[var(--muelle-secondary-container)] font-semibold !text-[var(--muelle-on-secondary-container)]'
           "
-          :style="activeChannelTab === ch.id ? `background:${ch.color}` : ''"
+          :aria-pressed="String(activeChannelTab === ch.id)"
           @click="selectChannelTab(ch.id)"
         >
           <span
-            class="h-1.5 w-1.5 rounded-full"
-            :style="`background:${activeChannelTab === ch.id ? '#fff' : ch.color}`"
+            class="size-1.5 rounded-full"
+            :style="`background:${ch.color}`"
           />
           {{ ch.label }}
-          <span class="text-[0.625rem] opacity-70">{{ ch.count }}</span>
+          <span class="num font-normal">{{ ch.count }}</span>
         </button>
       </div>
 
@@ -69,18 +70,18 @@
              Hidden when there's only one contact (header alone is enough). -->
         <div
           v-if="(whatsappContacts.data || []).length > 1"
-          class="mx-3 mb-2 flex gap-1 overflow-x-auto px-1 sm:mx-10"
+          class="mb-1 flex gap-1.5 overflow-x-auto px-3 pt-2 sm:px-10"
         >
           <button
             v-for="(c, i) in whatsappContacts.data"
             :key="c.phone"
             type="button"
-            class="whitespace-nowrap rounded-5 border px-3 py-1.5 text-xs font-medium"
+            class="chat-pill press whitespace-nowrap"
             :class="
-              activeWhatsappContactIdx === i
-                ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-200'
-                : 'border-transparent bg-surface-gray-1 text-ink-gray-7 hover:bg-surface-gray-2'
+              activeWhatsappContactIdx === i &&
+              '!bg-[var(--muelle-secondary-container)] font-semibold !text-[var(--muelle-on-secondary-container)]'
             "
+            :aria-pressed="String(activeWhatsappContactIdx === i)"
             @click="activeWhatsappContactIdx = i"
           >
             <!-- green dot = open 24h session (customer wrote <24h ago from this
@@ -103,7 +104,7 @@
              contact list is still loading. -->
         <div
           v-if="waBannerState === 'no'"
-          class="mx-3 mb-2 flex items-start gap-2 rounded-5 border border-red-200 bg-surface-red-1 px-3 py-2 dark:border-red-900/40 sm:mx-10"
+          class="mx-3 my-2 flex items-start gap-2 rounded-5 bg-surface-red-2 px-3 py-2 sm:mx-10"
         >
           <LucideSlash class="mt-0.5 size-4 shrink-0 text-ink-red-7" />
           <div class="text-xs leading-snug text-ink-gray-7">
@@ -115,7 +116,7 @@
         </div>
         <div
           v-else-if="waBannerState === 'unknown'"
-          class="mx-3 mb-2 flex items-start gap-2 rounded-5 border border-amber-200 bg-surface-amber-1 px-3 py-2 dark:border-amber-900/40 sm:mx-10"
+          class="mx-3 my-2 flex items-start gap-2 rounded-5 bg-surface-amber-2 px-3 py-2 sm:mx-10"
         >
           <LucideTriangleAlert
             class="mt-0.5 size-4 shrink-0 text-ink-amber-9"
@@ -149,18 +150,16 @@
         <!-- unified customer thread toggle: appears when the phone has >1 deal/RO -->
         <div
           v-if="addonAvailable && contactDealCount > 1"
-          class="mx-3 mb-1.5 sm:mx-10"
+          class="flex justify-center px-3 pt-2"
         >
           <button
-            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold"
-            :class="
-              unifiedThread
-                ? 'bg-surface-green-2 text-ink-green-8'
-                : 'bg-surface-gray-2 text-ink-gray-6 hover:bg-surface-gray-3'
-            "
+            type="button"
+            class="chat-pill press inline-flex items-center gap-1.5"
+            :class="unifiedThread && 'font-semibold !text-[var(--chat-accent)]'"
+            :aria-pressed="String(unifiedThread)"
             @click="toggleUnified"
           >
-            🔗
+            <span class="lucide-link size-3.5 flex-none" aria-hidden="true" />
             {{
               unifiedThread
                 ? __('Viendo toda la conversación · {0} tratos', [
@@ -175,13 +174,17 @@
         <!-- catalog intent: the customer asked about a price/item → one-tap catalog search -->
         <div
           v-if="addonAvailable && catalogSuggest.data?.suggest"
-          class="mx-3 mb-1.5 sm:mx-10"
+          class="flex justify-center px-3 pt-2"
         >
           <button
-            class="inline-flex items-center gap-1.5 rounded-full bg-surface-amber-1 px-2.5 py-1 text-[0.6875rem] font-semibold text-ink-amber-9 hover:bg-surface-amber-2"
+            type="button"
+            class="chat-pill press inline-flex items-center gap-1.5"
             @click="onWaCatalog(catalogSuggest.data.query)"
           >
-            💡
+            <span
+              class="lucide-package size-3.5 flex-none"
+              aria-hidden="true"
+            />
             {{
               __("Buscar '{0}' en catálogo · {1}", [
                 catalogSuggest.data.query,
@@ -193,7 +196,7 @@
         <WhatsAppArea
           v-model="whatsappMessages"
           v-model:reply="replyMessage"
-          class="px-3 sm:px-10"
+          class="px-3 pb-1.5 sm:px-10"
           :messages="threadItems"
           :contact="activeWhatsappContact"
           :pinned-notes="pinnedNotes"
@@ -572,7 +575,10 @@
       :top="top"
     />
   </FadedScrollableDiv>
-  <div>
+  <div
+    :class="title == 'WhatsApp' && 'chat-look chat-paper chat-paper-foot'"
+    :data-channel="activeChannelTab"
+  >
     <CommunicationArea
       v-if="['Emails', 'Comments', 'Activity'].includes(title)"
       ref="emailBox"
@@ -674,6 +680,7 @@
   />
 </template>
 <script setup>
+import '@/components/chat/chat.css'
 import ActivityHeader from '@/components/Activities/ActivityHeader.vue'
 import EmailArea from '@/components/Activities/EmailArea.vue'
 import CommentArea from '@/components/Activities/CommentArea.vue'
