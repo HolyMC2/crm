@@ -21,153 +21,64 @@
       }}</Button>
     </div>
     <template v-else>
-      <!-- Phone: the «Artículos» tab already names this; the actions come first -->
+      <!-- the tab already names this page: its actions come first -->
       <header
-        class="flex flex-wrap items-start justify-between gap-3 border-b border-outline-gray-1 px-5 py-4 max-sm:px-4 max-sm:py-3"
+        class="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-3 pt-3 sm:px-5 sm:pt-4"
       >
-        <div class="max-sm:hidden">
-          <h2 class="text-base font-semibold text-ink-gray-9">
-            {{ __('Artículos y ventas') }}
-          </h2>
-          <p class="mt-1 text-xs text-ink-gray-5">
-            {{ __('Cotiza, da seguimiento y factura desde este trato.') }}
-          </p>
-        </div>
-        <div class="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-row-reverse">
-          <Button
-            :disabled="loading"
-            :icon="LucideRefreshCw"
-            :aria-label="__('Actualizar ventas')"
-            @click="refresh"
-          /><a
-            v-if="intakeHref"
-            :href="intakeHref"
-            class="inline-flex h-7 items-center rounded-4 bg-surface-gray-2 px-2 text-base text-ink-gray-8 hover:bg-surface-gray-3"
-            >{{ __('Nueva reparación') }}</a
-          ><Button
-            :disabled="!data?.can_write"
-            variant="solid"
-            :icon-left="LucidePlus"
-            @click="openPicker"
-            >{{ __('Agregar artículos') }}</Button
-          >
-        </div>
+        <Button
+          :disabled="!data?.can_write"
+          variant="solid"
+          size="lg"
+          class="max-sm:flex-1"
+          :icon-left="LucidePlus"
+          @click="openPicker"
+          >{{ __('Agregar artículos') }}</Button
+        >
+        <a
+          v-if="intakeHref"
+          :href="intakeHref"
+          class="press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-surface-gray-2 px-4 text-sm font-medium text-ink-gray-9"
+        >
+          <span class="lucide-wrench size-4" aria-hidden="true" />
+          {{ __('Nueva reparación') }}</a
+        >
       </header>
       <div
         v-if="error"
         role="alert"
-        class="mx-5 mt-4 rounded-4 border border-outline-red-2 p-3 text-sm text-ink-red-7"
+        class="mx-3 mt-3 rounded-6 bg-surface-red-2 p-3 text-sm text-ink-red-8 sm:mx-5"
       >
         {{ error }}
       </div>
       <div
         v-if="notice"
         role="status"
-        class="mx-5 mt-4 rounded-4 border border-outline-gray-2 p-3 text-sm text-ink-gray-7"
+        class="mx-3 mt-3 rounded-6 bg-surface-gray-2 p-3 text-sm text-ink-gray-8 sm:mx-5"
       >
         {{ notice }}
       </div>
-      <div v-if="loading && !data" class="p-6 text-sm text-ink-gray-5">
-        {{ __('Cargando artículos y documentos…') }}
+      <div
+        v-if="loading && !data"
+        role="status"
+        class="mx-auto flex max-w-5xl flex-col gap-2 p-3 sm:p-5"
+      >
+        <span class="sr-only">{{
+          __('Cargando artículos y documentos…')
+        }}</span>
+        <span class="skel block h-40 rounded-7" />
+        <span class="skel block h-20 rounded-7" />
       </div>
-      <template v-if="data">
-        <section
-          class="border-b border-outline-gray-1 px-5 py-4"
-          :aria-label="__('Estadísticas de ventas')"
-        >
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-medium">{{ __('Resumen de ventas') }}</h3>
-            <select
-              v-model="scope"
-              aria-label="Alcance de estadísticas"
-              class="rounded-4 border border-outline-gray-2 bg-surface-base py-1 pl-2 pr-7 text-xs"
-            >
-              <option value="deal">{{ __('Este trato') }}</option>
-              <option value="customer" :disabled="!data.customers.length">
-                {{ __('Cliente · todos sus tratos') }}
-              </option>
-            </select>
-          </div>
-          <div
-            v-for="g in totals"
-            :key="g.company + g.currency"
-            class="mb-3 last:mb-0"
-          >
-            <p class="mb-2 text-xs text-ink-gray-5">
-              {{ g.company }} · {{ g.currency }}
-            </p>
-            <dl class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-              <div v-for="metric in metrics" :key="metric.key">
-                <dt class="text-xs text-ink-gray-5">{{ metric.label }}</dt>
-                <dd
-                  class="mt-1 text-lg font-semibold tabular-nums"
-                  :class="
-                    metric.key === 'outstanding' && g.outstanding > 0
-                      ? 'text-ink-red-7'
-                      : 'text-ink-gray-9'
-                  "
-                >
-                  {{
-                    metric.key === 'count'
-                      ? g.count
-                      : money(g[metric.key], g.currency)
-                  }}
-                </dd>
-              </div>
-            </dl>
-          </div>
-          <p v-if="!totals.length" class="text-sm text-ink-gray-5">
-            {{ __('Sin facturas confirmadas en este alcance.') }}
-          </p>
-          <p
-            v-if="scope === 'deal' && repairAdvance > 0"
-            class="mt-1 text-sm text-ink-gray-6"
-          >
-            {{
-              __(
-                'Anticipo recibido en reparaciones de este trato: {0}. Un anticipo no es una factura.',
-                [money(repairAdvance, repairCurrency)],
-              )
-            }}
-          </p>
-          <p class="mt-3 text-xs text-ink-gray-5">
-            {{
-              __(
-                'Importes de facturas confirmadas, netos de devoluciones. Cotizaciones y órdenes no suman ventas.',
-              )
-            }}<span v-if="scope === 'customer'" class="ml-1">
-              {{
-                __(
-                  'Histórico completo del cliente, limitado a documentos que puedes consultar.',
-                )
-              }}</span
-            >
-          </p>
-          <p
-            v-if="scope === 'customer' && data.customer_history_restricted"
-            class="mt-1 text-xs text-ink-amber-9"
-          >
-            {{
-              __(
-                'Tu rol no permite consultar todo el historial de facturación.',
-              )
-            }}
-          </p>
-        </section>
-
-        <section class="px-5 py-5" :aria-label="__('Artículos vinculados')">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold">
-              {{ __('Artículos vinculados') }}
-              <span class="font-normal text-ink-gray-5"
-                >· {{ shown?.lines.length || 0 }}</span
-              >
-            </h3>
+      <div
+        v-if="data"
+        class="mx-auto flex max-w-5xl flex-col gap-5 p-3 pb-6 sm:p-5"
+      >
+        <section :aria-label="__('Artículos vinculados')">
+          <div class="mb-2 flex items-center gap-1">
             <select
               v-if="salesDocuments.length"
               v-model="selectedKey"
               aria-label="Documento de artículos"
-              class="max-w-full rounded-4 border border-outline-gray-2 bg-surface-base py-1.5 pl-2 pr-7 text-xs"
+              class="min-h-10 min-w-0 max-w-full truncate rounded-full border-0 bg-surface-gray-2 py-1.5 pl-4 pr-9 text-sm font-medium text-ink-gray-9 max-sm:flex-1"
             >
               <option
                 v-for="doc in salesDocuments"
@@ -177,10 +88,19 @@
                 {{ label(doc.doctype) }} · {{ doc.name }} · {{ status(doc) }}
               </option>
             </select>
+            <Button
+              class="ml-auto flex-none"
+              variant="ghost"
+              size="lg"
+              :disabled="loading"
+              :icon="LucideRefreshCw"
+              :aria-label="__('Actualizar ventas')"
+              @click="refresh"
+            />
           </div>
           <p
             v-if="!salesDocuments.length && !shown"
-            class="rounded-4 border border-dashed border-outline-gray-2 p-6 text-center text-sm text-ink-gray-5"
+            class="rounded-7 bg-surface-gray-1 px-4 py-8 text-center text-sm text-ink-gray-6"
           >
             {{
               __(
@@ -188,21 +108,22 @@
               )
             }}
           </p>
-          <div
-            v-else
-            class="overflow-x-auto rounded-4 border border-outline-gray-2"
-          >
-            <table class="w-full text-left text-sm">
-              <thead class="bg-surface-gray-1 text-xs text-ink-gray-6">
+          <div v-else class="overflow-hidden rounded-7 bg-surface-gray-1">
+            <!-- a table on a desk; on a phone each line is two rows of its own:
+                 what it is and its amount, then how many and at what price -->
+            <table class="block w-full text-left text-sm sm:table">
+              <thead
+                class="hidden text-xs text-ink-gray-6 sm:table-header-group"
+              >
                 <tr>
-                  <th class="px-3 py-2.5 font-medium">{{ __('Artículo') }}</th>
-                  <th class="px-3 py-2.5 text-right font-medium">
+                  <th class="px-4 py-2.5 font-medium">{{ __('Artículo') }}</th>
+                  <th class="px-3 py-2.5 text-center font-medium">
                     {{ __('Cantidad') }}
                   </th>
                   <th class="px-3 py-2.5 text-right font-medium">
                     {{ __('Precio') }}
                   </th>
-                  <th class="px-3 py-2.5 text-right font-medium">
+                  <th class="px-4 py-2.5 text-right font-medium">
                     {{ __('Importe') }}
                   </th>
                   <th v-if="editable" class="w-10">
@@ -210,33 +131,37 @@
                   </th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-outline-gray-1">
-                <tr v-if="detailLoading">
+              <tbody
+                class="block divide-y divide-outline-gray-1 sm:table-row-group"
+              >
+                <tr v-if="detailLoading" class="block sm:table-row">
                   <td
                     :colspan="editable ? 5 : 4"
-                    class="p-5 text-center text-ink-gray-5"
+                    class="block p-4 sm:table-cell"
                   >
-                    {{ __('Cargando artículos…') }}
+                    <span class="sr-only">{{ __('Cargando artículos…') }}</span>
+                    <span class="skel block h-10 rounded-5" />
                   </td>
                 </tr>
                 <template v-else
                   ><tr
                     v-for="line in shown?.lines || []"
                     :key="line.name"
+                    class="grid grid-cols-[1fr_auto] items-center gap-x-3 px-4 py-3 sm:table-row sm:p-0"
                     :data-item-line="line.name"
                   >
-                    <td class="px-3 py-3">
+                    <td class="min-w-0 sm:px-4 sm:py-3">
                       <a
                         :href="desk('Item', line.item_code)"
                         target="_blank"
                         rel="noopener"
-                        class="font-medium text-ink-gray-9 hover:underline"
+                        class="font-medium leading-snug text-ink-gray-9 hover:underline"
                         >{{ line.item_name || line.item_code }}</a
                       >
-                      <div class="mt-1 text-xs text-ink-gray-5">
+                      <div class="num mt-0.5 text-xs text-ink-gray-6">
                         {{ line.item_code
-                        }}<span v-if="line.discount_percentage">
-                          · {{ line.discount_percentage }}%
+                        }}<span v-if="line.discount_percentage"
+                          >, {{ line.discount_percentage }}%
                           {{ __('descuento') }}</span
                         >
                       </div>
@@ -249,38 +174,81 @@
                         {{ refusals[line.name] }}
                       </p>
                     </td>
-                    <td class="px-3 py-3 text-right tabular-nums">
-                      <input
+                    <td
+                      class="mt-2 flex items-center gap-2 max-sm:order-3 sm:mt-0 sm:table-cell sm:px-3 sm:py-2 sm:text-center"
+                    >
+                      <span
                         v-if="editable"
-                        :value="line.qty"
-                        type="number"
-                        min="0.001"
-                        max="999"
-                        step="any"
-                        :disabled="locked || unsaved(line)"
-                        :aria-label="__('Cantidad') + ' ' + line.item_name"
-                        class="w-20 rounded-4 border border-outline-gray-2 bg-surface-base p-1.5 text-right text-sm"
-                        @change="updateQuantity(line, $event)"
-                      /><span v-else>{{ line.qty }}</span>
-                      <div class="mt-1 text-xs text-ink-gray-5">
-                        {{ unitLabel(line.uom, line.qty) }}
-                      </div>
+                        class="inline-flex items-center rounded-full bg-surface-gray-3"
+                      >
+                        <button
+                          type="button"
+                          :class="step"
+                          :disabled="
+                            locked || unsaved(line) || Number(line.qty) <= 1
+                          "
+                          :aria-label="__('Uno menos') + ' ' + line.item_name"
+                          data-qty-less
+                          @click="stepQuantity(line, -1)"
+                        >
+                          <span
+                            class="lucide-minus size-4"
+                            aria-hidden="true"
+                          />
+                        </button>
+                        <input
+                          :value="line.qty"
+                          type="number"
+                          inputmode="decimal"
+                          min="0.001"
+                          max="999"
+                          step="any"
+                          :disabled="locked || unsaved(line)"
+                          :aria-label="__('Cantidad') + ' ' + line.item_name"
+                          class="num h-9 w-11 border-0 bg-transparent p-0 text-center text-sm font-semibold text-ink-gray-9 [appearance:textfield] focus:ring-0 [&::-webkit-inner-spin-button]:appearance-none"
+                          @focus="$event.target.select()"
+                          @change="updateQuantity(line, $event)"
+                        />
+                        <button
+                          type="button"
+                          :class="step"
+                          :disabled="
+                            locked || unsaved(line) || Number(line.qty) >= 999
+                          "
+                          :aria-label="__('Uno más') + ' ' + line.item_name"
+                          data-qty-more
+                          @click="stepQuantity(line, 1)"
+                        >
+                          <span class="lucide-plus size-4" aria-hidden="true" />
+                        </button> </span
+                      ><span v-else class="num">{{ line.qty }}</span>
+                      <span class="text-xs text-ink-gray-6 sm:ml-1.5">{{
+                        unitLabel(line.uom, line.qty)
+                      }}</span>
+                      <!-- a phone reads the price beside how many -->
+                      <span class="num text-xs text-ink-gray-6 sm:hidden"
+                        >× {{ money(line.rate, shown.currency) }}</span
+                      >
                     </td>
                     <td
-                      class="whitespace-nowrap px-3 py-3 text-right tabular-nums"
+                      class="num hidden whitespace-nowrap px-3 py-3 text-right sm:table-cell"
                     >
                       {{ money(line.rate, shown.currency) }}
                     </td>
                     <td
-                      class="whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums"
+                      class="num self-start whitespace-nowrap text-right font-semibold max-sm:order-2 sm:px-4 sm:py-3"
                       :class="line.pending ? 'text-ink-gray-6' : undefined"
                       :aria-busy="line.pending ? 'true' : undefined"
                       data-item-line-amount
                     >
                       {{ money(line.amount, shown.currency) }}
                     </td>
-                    <td v-if="editable" class="px-2">
+                    <td
+                      v-if="editable"
+                      class="mt-2 justify-self-end max-sm:order-4 sm:mt-0 sm:px-2"
+                    >
                       <Button
+                        variant="ghost"
                         :icon="LucideX"
                         :disabled="locked || unsaved(line)"
                         :aria-label="__('Quitar') + ' ' + line.item_name"
@@ -291,21 +259,21 @@
               </tbody>
               <tfoot
                 v-if="shown && !detailLoading"
-                class="border-t border-outline-gray-2 bg-surface-gray-1"
+                class="block bg-surface-gray-2 sm:table-footer-group"
               >
-                <tr>
-                  <td colspan="3" class="px-3 py-3 text-xs text-ink-gray-6">
-                    {{ __('Total del documento · impuestos incluidos') }}
+                <tr class="flex items-center justify-between sm:table-row">
+                  <td colspan="3" class="px-4 py-3 text-sm text-ink-gray-7">
+                    {{ __('Total con impuestos') }}
                   </td>
                   <td
-                    class="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums"
-                    :class="shown.pending ? 'text-ink-gray-6' : undefined"
+                    class="num whitespace-nowrap px-4 py-3 text-right text-lg font-semibold text-ink-gray-9"
+                    :class="shown.pending ? '!text-ink-gray-6' : undefined"
                     :aria-busy="shown.pending ? 'true' : undefined"
                     data-item-total
                   >
                     {{ money(shown.total, shown.currency) }}
                   </td>
-                  <td v-if="editable" />
+                  <td v-if="editable" class="max-sm:hidden" />
                 </tr>
               </tfoot>
             </table>
@@ -362,116 +330,173 @@
           </p>
         </section>
 
-        <section class="border-t border-outline-gray-1 px-5 py-5">
-          <div class="mb-1 flex flex-wrap items-center justify-between gap-3">
-            <h3 class="text-sm font-semibold">
-              {{ __('Historial del trato') }}
-              <span class="font-normal text-ink-gray-5"
-                >· {{ data.documents.length }}</span
-              >
-            </h3>
-            <Button
-              :disabled="!data.can_write"
-              :icon-left="LucideLink"
-              @click="openLink"
-              >{{ __('Vincular documento') }}</Button
+        <section :aria-label="__('Estadísticas de ventas')">
+          <!-- this deal, or everything the customer bought -->
+          <Segmented
+            v-if="data.customers.length"
+            v-model="scope"
+            class="mb-2 sm:max-w-md"
+            :label="__('Alcance de estadísticas')"
+            :options="[
+              { value: 'deal', label: __('Este trato') },
+              { value: 'customer', label: __('Todo el cliente') },
+            ]"
+          />
+          <div
+            v-for="g in totals"
+            :key="g.company + g.currency"
+            class="mb-2 last:mb-0"
+          >
+            <!-- the company and currency only when there is more than one to tell apart -->
+            <p
+              v-if="totals.length > 1"
+              class="mb-1 px-1 text-xs text-ink-gray-6"
             >
+              {{ g.company }}, {{ g.currency }}
+            </p>
+            <dl
+              class="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+              :title="counted"
+            >
+              <div
+                v-for="metric in metrics"
+                :key="metric.key"
+                class="rounded-7 bg-surface-gray-1 px-4 py-3"
+              >
+                <dt class="text-xs text-ink-gray-6">{{ metric.label }}</dt>
+                <dd
+                  class="num mt-0.5 text-lg font-semibold"
+                  :class="
+                    metric.key === 'outstanding' && g.outstanding > 0
+                      ? 'text-ink-red-7'
+                      : 'text-ink-gray-9'
+                  "
+                >
+                  {{
+                    metric.key === 'count'
+                      ? g.count
+                      : money(g[metric.key], g.currency)
+                  }}
+                </dd>
+              </div>
+            </dl>
           </div>
-          <p class="mb-3 text-xs text-ink-gray-5">
+          <p
+            v-if="!totals.length"
+            class="rounded-7 bg-surface-gray-1 px-4 py-3 text-sm text-ink-gray-6"
+          >
+            {{ __('Sin facturas confirmadas en este alcance.') }}
+          </p>
+          <p
+            v-if="scope === 'deal' && repairAdvance > 0"
+            class="mt-2 px-1 text-sm text-ink-gray-7"
+          >
             {{
               __(
-                'Por fecha de creación; se muestra el estado actual. Los pagos usan su fecha contable.',
+                'Anticipo recibido en reparaciones de este trato: {0}. Un anticipo no es una factura.',
+                [money(repairAdvance, repairCurrency)],
               )
             }}
           </p>
-          <div class="mb-3 flex gap-2">
-            <select
-              v-model="typeFilter"
-              aria-label="Tipo de documento"
-              class="min-w-0 flex-1 rounded-4 border border-outline-gray-2 bg-surface-base py-1.5 pl-2 pr-7 text-xs"
-            >
-              <option value="">{{ __('Todos los documentos') }}</option>
-              <option v-for="dt in documentTypes" :key="dt" :value="dt">
-                {{ label(dt) }}
-              </option></select
-            ><Button @click="oldest = !oldest">{{
-              oldest ? __('Más antiguos primero') : __('Más recientes primero')
-            }}</Button>
-          </div>
-          <ol
-            class="divide-y divide-outline-gray-1 border-y border-outline-gray-1"
+          <p
+            v-if="scope === 'customer' && data.customer_history_restricted"
+            class="mt-2 px-1 text-xs text-ink-amber-9"
           >
-            <li
-              v-for="doc in visibleHistory"
-              :key="key(doc)"
-              class="flex flex-wrap items-center gap-x-3 gap-y-1 py-3"
+            {{
+              __(
+                'Tu rol no permite consultar todo el historial de facturación.',
+              )
+            }}
+          </p>
+        </section>
+
+        <section :aria-label="__('Historial del trato')">
+          <div class="mb-1 flex items-center gap-1">
+            <FilterChips
+              class="-ml-4 min-w-0 flex-1"
+              :label="__('Tipo de documento')"
+              :chips="historyChips"
+              :model-value="typeFilter"
+              @update:model-value="(dt) => (typeFilter = dt)"
+            />
+            <button
+              type="button"
+              class="press flex size-10 flex-none items-center justify-center rounded-full text-ink-gray-7"
+              :title="
+                oldest
+                  ? __('Más antiguos primero')
+                  : __('Más recientes primero')
+              "
+              :aria-label="
+                oldest
+                  ? __('Más antiguos primero')
+                  : __('Más recientes primero')
+              "
+              data-history-order
+              @click="oldest = !oldest"
             >
-              <time
-                class="w-24 flex-none text-xs tabular-nums text-ink-gray-5"
-                >{{ date(doc.date) }}</time
-              >
-              <div class="min-w-0 flex-1">
-                <button
-                  v-if="isSale(doc)"
-                  class="text-left text-sm font-medium text-ink-blue-link hover:underline"
-                  @click="selectDocument(doc)"
-                >
-                  {{ doc.name }}</button
-                ><a
-                  v-else
-                  :href="
-                    doc.doctype === 'Repair Order'
-                      ? tallerOrderHref(doc.name)
-                      : desk(doc.doctype, doc.name)
-                  "
-                  :target="
-                    doc.doctype === 'Repair Order' ? undefined : '_blank'
-                  "
-                  :rel="doc.doctype === 'Repair Order' ? undefined : 'noopener'"
-                  class="text-sm font-medium text-ink-blue-link hover:underline"
-                  >{{ doc.name }} ↗</a
-                >
-                <div class="mt-1 text-xs text-ink-gray-5">
-                  {{ label(doc.doctype)
-                  }}<span v-if="doc.device_model">
-                    · {{ doc.device_model }}</span
-                  >
-                </div>
-                <div
-                  v-if="
-                    doc.doctype === 'Repair Order' &&
-                    (Number(doc.quote_amount) || Number(doc.advance_amount))
-                  "
-                  class="mt-0.5 text-xs tabular-nums text-ink-gray-6"
-                >
-                  <span v-if="Number(doc.quote_amount)"
-                    >{{ __('Cotización') }}
-                    {{ money(doc.quote_amount, doc.ro_currency) }}</span
-                  ><span
-                    v-if="
-                      Number(doc.quote_amount) && Number(doc.advance_amount)
-                    "
-                  >
-                    · </span
-                  ><span v-if="Number(doc.advance_amount)"
-                    >{{ __('Anticipo recibido') }}
-                    {{ money(doc.advance_amount, doc.ro_currency) }}</span
-                  >
-                </div>
-              </div>
               <span
-                class="rounded-4 bg-surface-gray-2 px-2 py-1 text-xs text-ink-gray-6"
-                >{{ status(doc) }}</span
-              ><span
-                v-if="doc.currency"
-                class="ml-auto whitespace-nowrap text-sm tabular-nums"
-                >{{ money(doc.grand_total, doc.currency) }}</span
+                :class="
+                  oldest
+                    ? 'lucide-arrow-up-narrow-wide'
+                    : 'lucide-arrow-down-wide-narrow'
+                "
+                class="size-5"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+          <ListGroup tag="ol">
+            <li v-for="doc in visibleHistory" :key="key(doc)">
+              <ListRow
+                :icon="docIcon(doc.doctype)"
+                strong
+                :title="label(doc.doctype)"
+                v-bind="docDoor(doc)"
+                :selected="isSale(doc) && key(doc) === selectedKey"
               >
+                <template #subtitle>
+                  <span class="num">{{ doc.name }}</span
+                  ><template v-if="doc.device_model"
+                    >, {{ doc.device_model }}</template
+                  >
+                  <span class="block">
+                    {{ formatDate(doc.date, { relative: false }) }}
+                    <template v-if="doc.doctype === 'Repair Order'">
+                      <span v-if="Number(doc.quote_amount)" class="num"
+                        >{{ __('Cotización') }}
+                        {{ money(doc.quote_amount, doc.ro_currency) }}</span
+                      >
+                      <span v-if="Number(doc.advance_amount)" class="num">
+                        {{ __('Anticipo recibido') }}
+                        {{ money(doc.advance_amount, doc.ro_currency) }}</span
+                      >
+                    </template>
+                  </span>
+                </template>
+                <template #trailing>
+                  <span
+                    v-if="doc.currency"
+                    class="num whitespace-nowrap text-md font-semibold text-ink-gray-9"
+                    >{{ money(doc.grand_total, doc.currency) }}</span
+                  >
+                  <StatusChip :label="status(doc)" tone="neutral" />
+                </template>
+              </ListRow>
             </li>
-          </ol>
+            <li>
+              <ListRow
+                icon="lucide-link"
+                :title="__('Vincular documento')"
+                :disabled="!data.can_write"
+                class="disabled:opacity-50"
+                @click="openLink"
+              />
+            </li>
+          </ListGroup>
           <p
             v-if="!visibleHistory.length"
-            class="py-5 text-center text-sm text-ink-gray-5"
+            class="rounded-7 bg-surface-gray-1 px-4 py-6 text-center text-sm text-ink-gray-6"
           >
             {{ __('Sin documentos en este filtro.') }}
           </p>
@@ -484,7 +509,7 @@
             }})</Button
           >
         </section>
-      </template>
+      </div>
     </template>
     <WorkspaceItemPicker
       v-model="pickerOpen"
@@ -617,7 +642,14 @@ import LucideRefreshCw from '~icons/lucide/refresh-cw'
 import LucidePlus from '~icons/lucide/plus'
 import LucideX from '~icons/lucide/x'
 import LucideLink from '~icons/lucide/link'
-import { unitLabel } from '@/utils/display'
+import { formatDate, unitLabel } from '@/utils/display'
+import {
+  FilterChips,
+  ListGroup,
+  ListRow,
+  Segmented,
+  StatusChip,
+} from '@/components/ui'
 
 const props = defineProps({
   deal: String,
@@ -705,12 +737,13 @@ const status = (d) =>
 const desk = (dt, name) =>
   `/app/${dt.toLowerCase().replaceAll(' ', '-')}/${encodeURIComponent(name)}`
 const money = (value, currency) => formatMoney(Number(value || 0), currency)
-const date = (value) =>
-  String(value || '')
-    .slice(0, 16)
-    .replace('T', ' ')
 const message = (e) =>
   errorText(e, __('No se pudo completar la operación.'), '\n')
+const counted = __(
+  'Importes de facturas confirmadas, netos de devoluciones. Cotizaciones y órdenes no suman ventas.',
+)
+const step =
+  'press flex size-9 items-center justify-center rounded-full text-ink-gray-8 disabled:opacity-40'
 const metrics = [
   { key: 'invoiced', label: __('Facturado') },
   { key: 'paid', label: __('Pagado') },
@@ -783,6 +816,30 @@ const writes = useTapWrites({ settle: settleRead, settleMs: SETTLE_MS })
 const documentTypes = computed(() => [
   ...new Set(data.value?.documents.map((d) => d.doctype) || []),
 ])
+const historyChips = computed(() => [
+  { value: '', label: __('Todos'), count: data.value?.documents.length },
+  ...documentTypes.value.map((dt) => ({ value: dt, label: label(dt) })),
+])
+// Literal icon classes: one built at runtime is never generated.
+const DOC_ICONS = {
+  Quotation: 'lucide-file-text',
+  'Sales Order': 'lucide-clipboard-list',
+  'Sales Invoice': 'lucide-receipt',
+  'POS Invoice': 'lucide-store',
+  'Payment Entry': 'lucide-banknote',
+  'Repair Order': 'lucide-wrench',
+}
+const docIcon = (dt) => DOC_ICONS[dt] || 'lucide-file'
+// A sale shows its lines up here; the rest opens where it is worked.
+function docDoor(doc) {
+  if (isSale(doc)) return { onClick: () => selectDocument(doc) }
+  if (doc.doctype === 'Repair Order') return { href: tallerOrderHref(doc.name) }
+  return {
+    href: desk(doc.doctype, doc.name),
+    target: '_blank',
+    rel: 'noopener',
+  }
+}
 const filteredHistory = computed(() => {
   const rows = (data.value?.documents || []).filter(
     (d) => !typeFilter.value || d.doctype === typeFilter.value,
@@ -1037,6 +1094,11 @@ async function addLanded(before, items) {
     // no read either: the picker comes back with its choice
     return false
   }
+}
+// «−» and «+»: one more or one less, over the taps still saving.
+function stepQuantity(line, by) {
+  const target = { value: Math.max(1, Math.min(999, Number(line.qty) + by)) }
+  return updateQuantity(line, { target })
 }
 function updateQuantity(line, event) {
   const qty = Number(event.target.value)

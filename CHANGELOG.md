@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — The deal's other tabs, as modern as its chat (lane pestanas-del-chat; not deployed)
+
+- **Why:** after the chat, the owner asked the same of Resumen, Actividad, Artículos and Reparación. They were bordered boxes with headings and sentences around small text.
+- **Resumen:** what comes next with its action lit, and the deal in four facts that are pressed: the stage opens its list (a phone could not change it from here), the closing date opens the calendar and saves at the tap, the value leads to its quote, the owner to the deal's data.
+- **Actividad:** its kinds are chips with their names (they were six icons), one round button makes the one on screen, and the list goes by days with the hour.
+- **Artículos:** the lines come first, with «−» and «+» for how many; on a phone each line has its own two rows instead of a table of five columns. «Este trato» / «Todo el cliente» is one tap, the history filters by chips, and every document says its kind before its number.
+- **Reparación:** the way through the shop is drawn (Recibido, En trabajo, Listo, Entregado; a wait in amber), the money sits side by side, the photos open in the viewer, a swipe from one to the next. A technician's note no longer shows `<br>`, and an amount in the shop's currency reads as everywhere else.
+- **Kept:** every action of the four tabs, their keys (H, P, N) and their refusals.
+- **Tests:** `dealOverview.test.js`, `cotizacionAlToque.test.js`, `item.test.js`, `record.test.js`, `activities.test.js`, `convoSpeed.test.js`. Settings: none. Migration: none. Rollback: revert.
 ## 2026-12-24 — A chat looks and works like WhatsApp, on the phone and on the desk (lane chat-como-whatsapp; not deployed)
 
 - **Why:** the owner compared the Bandeja with WhatsApp side by side. The messages worked; the screen spent its room on bars, grey boxes and tiny icons.

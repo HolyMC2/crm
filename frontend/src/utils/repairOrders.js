@@ -1,5 +1,9 @@
 import { errorText } from '@/utils/errorText'
 import { withReturn } from '@/vendor/muelle-shell/contracts'
+import { formatMoney } from '@/composables/crmFormat'
+import { tenantCurrency } from '@/utils/tenantFormat'
+
+/** An order's amount: as every other amount in the shop's currency, with its code in another. */
 export function repairMoney(value, currency) {
   if (value === null || value === undefined || value === '') return '—'
   const amount = Number(value)
@@ -8,6 +12,7 @@ export function repairMoney(value, currency) {
     return new Intl.NumberFormat(undefined, {
       maximumFractionDigits: 6,
     }).format(amount)
+  if (currency === tenantCurrency()) return formatMoney(amount, currency)
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,
@@ -23,6 +28,28 @@ const REPAIR_TONES = {
 }
 export function repairTone(status) {
   return REPAIR_TONES[status] || 'neutral'
+}
+// The way a device goes through the shop. Waiting for the customer or for a part
+// happens while it is being worked on.
+const PATH = ['Recibido', 'En Trabajo', 'Listo para Entregar', 'Entregado']
+const WAITS = ['Esperando Cliente', 'Esperando Pieza']
+/** `{ steps, at, waiting }` of a status, or null when it is not on the way (cancelled, a shop's own). */
+export function repairPath(status) {
+  const waiting = WAITS.includes(status)
+  const at = waiting ? 1 : PATH.indexOf(status)
+  return at < 0 ? null : { steps: PATH, at, waiting }
+}
+/** Taller's notes carry some HTML (`<br>`): their words, line by line. */
+export function repairText(text) {
+  return String(text || '')
+    .replace(/<br\s*\/?>|<\/(?:p|div|li)>/gi, '\n')
+    .replace(/<[a-z/][^>]*>/gi, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
 }
 export function repairClosed(status) {
   return status === 'Entregado' || status === 'Cancelado'

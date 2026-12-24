@@ -724,6 +724,29 @@ describe('ItemWorkspace', () => {
     expect(ids[1]).toBe(ids[0])
   })
 
+  it('«+» and «−» change how many at the tap; one is the least', async () => {
+    const asked = []
+    state.handler = (name, params) => {
+      if (name === 'get_workspace')
+        return workspace([doc('Quotation', 'Q1', { docstatus: 0 })])
+      if (name === 'get_document_items') return items()
+      if (name === 'update_quotation_line') asked.push(params.qty)
+      return new Promise(() => {})
+    }
+    await mount()
+    const less = () => row('L1').querySelector('[data-qty-less]')
+    const more = () => row('L1').querySelector('[data-qty-more]')
+    expect(row('L1').querySelector('input').value).toBe('1')
+    expect(less().disabled).toBe(true)
+    more().click()
+    await flush()
+    more().click()
+    await flush()
+    expect(row('L1').querySelector('input').value).toBe('3')
+    expect(less().disabled).toBe(false)
+    expect(asked[0]).toBe(2)
+  })
+
   it('«Crear factura» spins only on its own button and sends a request id', async () => {
     const answer = later()
     state.handler = (name) =>

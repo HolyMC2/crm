@@ -521,6 +521,7 @@ import {
   resolveRequest,
   resolveRequested,
   requestStage,
+  stageChoices,
   shownStage,
   dealSaved,
   dealWrites,
@@ -792,6 +793,10 @@ const visibleStages = computed(
       : statusStore.visibleLeadStatuses) ||
     [],
 )
+// The Resumen offers the same stages (a phone has no stepper up here).
+watch(visibleStages, (stages) => (stageChoices.value = stages), {
+  immediate: true,
+})
 // Shared with Resumen's list (composables/dealRepairs): one read per deal.
 watch(
   [activeDeal, isDeal, hasTaller],

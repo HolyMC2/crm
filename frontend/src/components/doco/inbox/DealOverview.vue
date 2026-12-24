@@ -1,47 +1,65 @@
 <template>
   <div
-    class="min-h-0 flex-1 overflow-y-auto bg-surface-gray-1 p-4 sm:p-6"
+    class="scb min-h-0 flex-1 overflow-y-auto bg-surface-base p-3 sm:p-5"
     data-testid="deal-overview"
   >
-    <div class="mx-auto flex max-w-6xl flex-col gap-6">
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-semibold text-ink-gray-9">
-            {{ __('Resumen del trato') }}
-          </h2>
-          <p class="mt-1 hidden text-sm text-ink-gray-5 md:block">
-            {{ __('Seguimiento, trabajo y documentos del mismo cliente.') }}
-          </p>
-        </div>
-        <button
-          class="min-h-11 rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-2 text-sm hover:bg-surface-gray-2 sm:min-h-0"
-          :disabled="record.loading"
-          @click="refresh"
-        >
-          {{ __('Actualizar') }}
-        </button>
+    <div class="mx-auto flex max-w-5xl flex-col gap-4">
+      <div
+        v-if="record.loading && !record.data"
+        role="status"
+        class="flex flex-col gap-2"
+      >
+        <span class="sr-only">{{ __('Cargando resumen…') }}</span>
+        <span class="skel block h-24 rounded-7" />
+        <span class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <span v-for="i in 4" :key="i" class="skel block h-20 rounded-7" />
+        </span>
+        <span class="skel block h-40 rounded-7" />
       </div>
-      <p v-if="record.loading && !record.data" role="status">
-        {{ __('Cargando resumen…') }}
-      </p>
-      <p v-else-if="record.error" role="alert" class="text-sm text-ink-red-8">
-        {{
-          __('No se pudo cargar el trato. Pulsa Actualizar para reintentar.')
-        }}
-      </p>
+      <div
+        v-else-if="record.error"
+        role="alert"
+        class="flex flex-wrap items-center gap-3 rounded-7 bg-surface-gray-1 p-4 text-sm text-ink-red-8"
+      >
+        <span class="min-w-0 flex-1">{{
+          __('No se pudo cargar el trato.')
+        }}</span>
+        <Button variant="subtle" :label="__('Reintentar')" @click="refresh()" />
+      </div>
       <template v-else-if="record.data">
+        <!-- what comes next, with its action lit -->
         <section
-          class="rounded-7 border border-outline-gray-2 bg-surface-base p-4 sm:p-5"
-          aria-label="Próximo seguimiento"
+          class="flex flex-col gap-3 rounded-7 bg-surface-gray-1 p-4 md:flex-row md:items-center"
+          :aria-label="__('Próximo seguimiento')"
         >
-          <div
-            class="flex flex-col items-start justify-between gap-4 sm:flex-row sm:flex-wrap"
-          >
-            <div class="min-w-0 flex-1">
-              <h3 class="text-sm font-semibold text-ink-gray-6">
+          <div class="flex min-w-0 flex-1 items-center gap-3">
+            <span
+              class="flex size-11 flex-none items-center justify-center rounded-full"
+              :class="
+                doc.next_activity_task
+                  ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+                  : 'bg-surface-gray-3 text-ink-gray-6'
+              "
+              aria-hidden="true"
+            >
+              <span
+                :class="[
+                  doc.next_activity_task
+                    ? 'lucide-calendar-check'
+                    : closed
+                      ? 'lucide-check'
+                      : 'lucide-calendar-plus',
+                  'size-5',
+                ]"
+              />
+            </span>
+            <div class="min-w-0">
+              <p class="text-xs text-ink-gray-6">
                 {{ __('Próximo seguimiento') }}
-              </h3>
-              <p class="mt-2 text-lg font-semibold text-ink-gray-9">
+              </p>
+              <p
+                class="break-words text-base font-semibold leading-snug text-ink-gray-9"
+              >
                 {{
                   doc.next_activity_title ||
                   (closed
@@ -51,223 +69,252 @@
               </p>
               <NextActivityChip
                 v-if="doc.next_activity_task"
+                class="mt-1"
                 :at="doc.next_activity_at || ''"
                 :type="doc.next_activity_type || ''"
                 :empty-label="__('Pendiente sin fecha')"
               />
-              <p v-else class="mt-1 max-w-xl text-sm text-ink-gray-5">
-                {{
-                  closed
-                    ? __(
-                        'El historial y los documentos siguen disponibles. Programa otra actividad si necesitas dar seguimiento.',
-                      )
-                    : __(
-                        'Deja una fecha y un responsable para que este trato no se quede sin atención.',
-                      )
-                }}
-              </p>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <button
-                v-if="doc.next_activity_task"
-                class="min-h-11 rounded-6 bg-surface-green-3 px-3 py-2 text-sm font-semibold text-ink-green-9 hover:bg-surface-green-2 sm:min-h-0"
-                :aria-keyshortcuts="'h'"
-                @click="completeTask"
-              >
-                {{ __('Marcar como hecha') }}
-                <kbd class="ml-1 hidden text-xs opacity-70 md:inline">H</kbd>
-              </button>
-              <button
-                v-if="!closed"
-                class="min-h-11 rounded-6 bg-surface-gray-2 px-3 py-2 text-sm font-semibold text-ink-gray-8 hover:bg-surface-gray-3 sm:min-h-0"
-                :aria-keyshortcuts="'p'"
-                @click="snooze"
-              >
-                {{ __('Snooze one day') }}
-                <kbd class="ml-1 hidden text-xs opacity-70 md:inline">P</kbd>
-              </button>
-              <button
-                class="min-h-11 rounded-6 bg-surface-gray-10 px-3 py-2 text-sm font-semibold text-ink-base hover:bg-surface-gray-9 sm:min-h-0"
-                :aria-keyshortcuts="'n'"
-                @click="schedule"
-              >
-                {{
-                  doc.next_activity_task
-                    ? __('Editar seguimiento')
-                    : __('Programar seguimiento')
-                }}
-                <!-- On the filled accent the hint keeps the label's full ink:
-                     faded, it read 3.3:1 on a coloured shop's dark accent. -->
-                <kbd class="ml-1 hidden text-xs font-normal md:inline">N</kbd>
-              </button>
-            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-if="doc.next_activity_task"
+              type="button"
+              :class="tonal"
+              aria-keyshortcuts="h"
+              @click="completeTask"
+            >
+              {{ __('Marcar como hecha') }}
+              <kbd class="ml-1 hidden text-xs font-normal md:inline">H</kbd>
+            </button>
+            <button
+              v-if="!closed"
+              type="button"
+              :class="tonal"
+              aria-keyshortcuts="p"
+              @click="snooze"
+            >
+              {{ __('Snooze one day') }}
+              <kbd class="ml-1 hidden text-xs font-normal md:inline">P</kbd>
+            </button>
+            <button
+              type="button"
+              class="press inline-flex min-h-11 items-center rounded-full bg-[var(--muelle-accent)] px-4 text-sm font-medium text-[var(--muelle-accent-ink)] sm:min-h-9"
+              aria-keyshortcuts="n"
+              @click="schedule"
+            >
+              {{
+                doc.next_activity_task
+                  ? __('Editar seguimiento')
+                  : __('Programar seguimiento')
+              }}
+              <!-- On the filled accent the hint keeps the label's full ink:
+                   faded, it read 3.3:1 on a coloured shop's dark accent. -->
+              <kbd class="ml-1 hidden text-xs font-normal md:inline">N</kbd>
+            </button>
           </div>
         </section>
 
-        <dl
-          class="grid grid-cols-2 gap-x-6 gap-y-5 border-b border-outline-gray-2 pb-6 sm:grid-cols-4"
-        >
-          <div>
+        <!-- The deal in four facts, each the way to change it: the value comes
+             from its quote, the date opens the calendar, the stage its list. -->
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" data-deal-facts>
+          <button
+            type="button"
+            :class="fact"
+            :title="
+              value.outlier
+                ? __(
+                    'Unusually large amount: left out of totals and averages. Check the value.',
+                  )
+                : __('Preparar cotización')
+            "
+            data-fact="valor"
+            @click="$emit('navigate', 'items')"
+          >
             <!-- metric contract v2: the same value as the list, board and totals -->
-            <dt class="text-sm text-ink-gray-5">{{ __('Valor') }}</dt>
-            <dd
-              class="mt-1 text-xl font-semibold tabular-nums"
+            <span :class="factLabel">{{ __('Valor') }}</span>
+            <span
+              class="num text-lg font-semibold leading-tight"
               :class="value.outlier ? 'text-ink-amber-9' : 'text-ink-gray-9'"
-              :title="
-                value.outlier
-                  ? __(
-                      'Unusually large amount: left out of totals and averages. Check the value.',
-                    )
-                  : undefined
-              "
             >
               {{
                 value.amount
                   ? formatMoney(value.amount, value.currency)
                   : __('Sin estimar')
               }}<span v-if="value.outlier"> ⚠</span>
-            </dd>
-            <p
-              v-if="value.weighted"
-              class="mt-1 hidden text-xs text-ink-gray-5 md:block"
-            >
+            </span>
+            <span v-if="value.weighted" class="num text-xs text-ink-gray-6">
               {{ __('Pronóstico ponderado') }}
               {{ formatMoney(value.weighted, value.currency) }}
-            </p>
-          </div>
-          <div>
-            <dt class="text-sm text-ink-gray-5">{{ __('Cierre previsto') }}</dt>
-            <dd class="mt-1 text-base font-semibold text-ink-gray-9">
+            </span>
+          </button>
+          <label :class="[fact, 'relative cursor-pointer']" data-fact="cierre">
+            <span :class="factLabel">{{ __('Cierre previsto') }}</span>
+            <span class="text-base font-semibold leading-tight text-ink-gray-9">
               {{ dateLabel(doc.expected_closure_date) }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-sm text-ink-gray-5">
-              {{ __('Responsable del trato') }}
-            </dt>
-            <dd
-              class="mt-1 break-words text-base font-semibold text-ink-gray-9"
+            </span>
+            <!-- the phone's own calendar, over the whole tile -->
+            <input
+              type="date"
+              class="absolute inset-0 size-full cursor-pointer opacity-0"
+              :value="doc.expected_closure_date || ''"
+              :aria-label="__('Cierre previsto')"
+              @click="$event.target.showPicker?.()"
+              @change="saveClosing($event.target.value)"
+            />
+          </label>
+          <button
+            type="button"
+            :class="fact"
+            :title="__('Ver trato y contacto')"
+            data-fact="responsable"
+            @click="openContext"
+          >
+            <span :class="factLabel">{{ __('Responsable del trato') }}</span>
+            <span
+              class="break-words text-base font-semibold leading-tight text-ink-gray-9"
             >
               {{
                 getUser(doc.deal_owner)?.full_name ||
                 ownerWord(doc.deal_owner) ||
                 __('Sin asignar')
               }}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-sm text-ink-gray-5">{{ __('Etapa comercial') }}</dt>
-            <dd class="mt-1 text-base font-semibold text-ink-gray-9">
-              {{ stageLabel(doc.status) || '—' }}
-            </dd>
-            <p class="mt-1 hidden text-xs text-ink-gray-5 md:block">
-              {{ __('El avance del taller se muestra por orden.') }}
-            </p>
-          </div>
-        </dl>
+            </span>
+          </button>
+          <component
+            :is="stageChoices.length ? Dropdown : 'div'"
+            :options="stageOptions"
+          >
+            <button
+              type="button"
+              :class="[fact, 'w-full']"
+              :disabled="!stageChoices.length"
+              :title="__('Cambiar etapa')"
+              data-fact="etapa"
+            >
+              <span :class="factLabel">{{ __('Etapa comercial') }}</span>
+              <span
+                class="flex items-center gap-1 text-base font-semibold leading-tight text-ink-gray-9"
+              >
+                <span class="min-w-0 break-words">{{
+                  stageLabel(doc.status) || '—'
+                }}</span>
+                <span
+                  v-if="stageChoices.length"
+                  class="lucide-chevron-down size-4 flex-none text-ink-gray-6"
+                  aria-hidden="true"
+                />
+              </span>
+            </button>
+          </component>
+        </div>
 
-        <div class="grid items-start gap-6 lg:grid-cols-2">
+        <div class="grid items-start gap-4 lg:grid-cols-2">
           <section
             v-if="hasTaller"
             class="min-w-0"
-            aria-label="Trabajo de reparación"
+            :aria-label="__('Trabajo de reparación')"
           >
-            <div class="mb-3 flex items-center justify-between gap-3">
-              <h3 class="text-base font-semibold">
-                {{ __('Trabajo de reparación') }}
-              </h3>
-              <button
-                class="-my-2.5 min-h-11 text-sm font-medium text-ink-gray-9 underline sm:my-0 sm:min-h-0"
-                @click="$emit('navigate', 'repair')"
-              >
-                {{ __('Gestionar reparaciones') }}
-              </button>
-            </div>
-            <p
-              v-if="repairs.loading"
-              role="status"
-              class="text-sm text-ink-gray-5"
-            >
-              {{ __('Cargando órdenes…') }}
-            </p>
-            <p
-              v-else-if="repairs.error"
-              role="alert"
-              class="text-sm text-ink-red-8"
-            >
-              {{
-                __(
-                  'No se pudieron cargar las órdenes. Reintenta con Actualizar.',
-                )
-              }}
-            </p>
-            <ul
-              v-else-if="repairs.data?.length"
-              class="divide-y divide-outline-gray-2 rounded-6 border border-outline-gray-2 bg-surface-base px-4"
-            >
-              <li v-for="ro in repairs.data" :key="ro.name" class="py-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <a
-                    :href="orderHref(ro.name)"
-                    class="font-semibold text-ink-gray-9 underline"
-                    >{{ ro.device_model || ro.name }}</a
-                  ><span
-                    class="rounded-4 bg-surface-gray-2 px-2 py-1 text-xs font-medium"
-                    >{{ __(ro.status) }}</span
-                  >
-                </div>
-                <!-- a phone reads what it is; the folio stays for desk lookups -->
-                <p class="mt-1 text-xs text-ink-gray-5">
-                  <span class="md:hidden">{{ __('Orden de reparación') }}</span
-                  ><span class="hidden md:inline">{{ ro.name }}</span>
-                </p>
-                <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                  <span
-                    >{{ __('Cotizado') }}:
-                    {{ formatMoney(ro.quote_amount || 0, doc.currency) }}</span
-                  ><span
-                    >{{ __('Saldo de la orden') }}:
-                    {{ formatMoney(ro.balance_due || 0, doc.currency) }}</span
-                  >
-                </div>
+            <ListGroup tag="ul">
+              <li v-if="repairs.loading && !repairs.data" role="status">
+                <span class="sr-only">{{ __('Cargando órdenes…') }}</span>
+                <span class="skel m-4 block h-8 rounded-4" />
               </li>
-            </ul>
-            <p
-              v-else
-              class="rounded-6 border border-dashed border-outline-gray-3 p-4 text-sm text-ink-gray-5"
-            >
-              {{
-                __(
-                  'No hay órdenes visibles vinculadas. Abre Reparación para revisar o crear el trabajo de este trato.',
-                )
-              }}
-            </p>
-          </section>
-          <section class="min-w-0" aria-label="Documentos y cobros">
-            <div class="mb-3 flex items-center justify-between gap-3">
-              <h3 class="text-base font-semibold">
-                {{ __('Documentos y cobros') }}
-              </h3>
-              <button
-                class="-my-2.5 min-h-11 text-sm font-medium text-ink-gray-9 underline sm:my-0 sm:min-h-0"
-                @click="$emit('navigate', 'items')"
+              <li
+                v-else-if="repairs.error"
+                role="alert"
+                class="flex items-center gap-2 px-4 py-2 text-sm text-ink-red-8"
               >
-                {{ __('Preparar cotización') }}
-              </button>
-            </div>
+                <span class="min-w-0 flex-1">{{
+                  __('No se pudieron cargar las órdenes.')
+                }}</span>
+                <Button
+                  variant="ghost"
+                  :label="__('Reintentar')"
+                  @click="loadDealRepairs(name, { force: true })"
+                />
+              </li>
+              <template v-else>
+                <li v-for="ro in repairs.data || []" :key="ro.name">
+                  <ListRow
+                    icon="lucide-wrench"
+                    strong
+                    :title="ro.device_model || ro.name"
+                    :subtitle="repairMoneyLine(ro)"
+                    :subtitle-lines="2"
+                    :href="orderHref(ro.name)"
+                  >
+                    <template #trailing>
+                      <StatusChip
+                        :label="__(ro.status)"
+                        :tone="repairTone(ro.status)"
+                      />
+                      <!-- the folio stays for desk lookups -->
+                      <span
+                        class="num hidden text-xs text-ink-gray-6 md:block"
+                        >{{ ro.name }}</span
+                      >
+                    </template>
+                  </ListRow>
+                </li>
+              </template>
+              <li>
+                <ListRow
+                  :icon="
+                    repairs.data?.length
+                      ? 'lucide-list-checks'
+                      : 'lucide-wrench'
+                  "
+                  :title="
+                    repairs.data?.length
+                      ? __('Gestionar reparaciones')
+                      : __('Recibir un equipo')
+                  "
+                  @click="$emit('navigate', 'repair')"
+                >
+                  <template #trailing>
+                    <span
+                      class="lucide-chevron-right size-5 text-ink-gray-6"
+                      aria-hidden="true"
+                    />
+                  </template>
+                </ListRow>
+              </li>
+            </ListGroup>
+          </section>
+          <section class="min-w-0" :aria-label="__('Documentos y cobros')">
             <div
               v-if="salesDocsEnabled"
-              class="rounded-6 border border-outline-gray-2 bg-surface-base"
+              class="overflow-hidden rounded-7 bg-surface-gray-1"
             >
               <DealCommercialDocs :deal="name" payment-link />
             </div>
-            <p v-else class="text-sm text-ink-gray-5">
-              {{
-                __(
-                  'Los documentos de venta no están habilitados en esta vista. Revisa las opciones disponibles en Artículos.',
-                )
-              }}
-            </p>
+            <ListGroup>
+              <ListRow
+                v-if="salesDocsEnabled"
+                class="mt-2"
+                icon="lucide-receipt"
+                :title="__('Preparar cotización')"
+                @click="$emit('navigate', 'items')"
+              >
+                <template #trailing>
+                  <span
+                    class="lucide-chevron-right size-5 text-ink-gray-6"
+                    aria-hidden="true"
+                  />
+                </template>
+              </ListRow>
+              <ListRow
+                v-else
+                icon="lucide-package"
+                :title="__('Artículos')"
+                :subtitle="
+                  __('Los documentos de venta no están habilitados aquí.')
+                "
+                :subtitle-lines="2"
+                @click="$emit('navigate', 'items')"
+              />
+            </ListGroup>
           </section>
         </div>
         <!-- Shell F14c: the deal's pendientes (everyone's this worker reads) and
@@ -286,7 +333,7 @@
             :return-label="__('the deal')"
           />
         </section>
-        <div class="rounded-6 border border-outline-gray-2 bg-surface-base">
+        <div class="overflow-hidden rounded-7 bg-surface-gray-1">
           <DealConversations :doctype="'CRM Deal'" :name="name" />
         </div>
       </template>
@@ -296,7 +343,9 @@
 
 <script setup>
 import { computed, defineAsyncComponent, onMounted, watch } from 'vue'
-import { createResource } from 'frappe-ui'
+import { Button, Dropdown, call, createResource, toast } from 'frappe-ui'
+import { ListGroup, ListRow, StatusChip } from '@/components/ui'
+import { errorText } from '@/utils/errorText'
 import { DEAL_OVERVIEW_FIELDS, pageRead } from '@/utils/recordPage'
 import { usersStore } from '@/stores/users'
 import { statusesStore } from '@/stores/statuses'
@@ -312,13 +361,16 @@ import {
   dealWrites,
   reloadQueueOnBandeja,
   shownStage,
+  stageChoices,
+  requestStage,
+  openContext,
 } from '@/composables/inbox'
 import { ensureSalesSummary, reloadSalesSummary } from '@/composables/salesDocs'
 import { dealRepairs, loadDealRepairs } from '@/composables/dealRepairs'
 import { formatMoney } from '@/composables/crmFormat'
 import { useReloadOnReturn } from '@/composables/reloadOnReturn'
 import NextActivityChip from '@/components/doco/NextActivityChip.vue'
-import { repairOrderHref } from '@/utils/repairOrders'
+import { repairOrderHref, repairTone } from '@/utils/repairOrders'
 import { stageLabel } from '@/utils/stageLabel'
 import DealConversations from './DealConversations.vue'
 import DealCommercialDocs from '@/components/ventas/DealCommercialDocs.vue'
@@ -340,6 +392,12 @@ const orderHref = (name) =>
     props.name,
     `${window.location.pathname}${window.location.search}`,
   )
+// The kit's shapes for this page: a tonal pill, and a fact that is pressed.
+const tonal =
+  'press inline-flex min-h-11 items-center rounded-full bg-surface-gray-3 px-4 text-sm font-medium text-ink-gray-9 sm:min-h-9'
+const fact =
+  'press flex min-h-[4.75rem] min-w-0 flex-col items-start justify-center gap-0.5 rounded-7 bg-surface-gray-1 px-4 py-2.5 text-left'
+const factLabel = 'text-xs text-ink-gray-6'
 const { getUser } = usersStore(),
   stages = statusesStore()
 // Someone the users list does not know: their name before the «@», never the
@@ -397,6 +455,51 @@ function dateLabel(value) {
         year: 'numeric',
       })
     : __('Sin fecha')
+}
+// What an order says in one line: what was quoted and what is owed.
+function repairMoneyLine(ro) {
+  const money = (v) => formatMoney(v || 0, doc.value.currency)
+  return [
+    `${__('Cotizado')}: ${money(ro.quote_amount)}`,
+    `${__('Saldo de la orden')}: ${money(ro.balance_due)}`,
+  ].join(', ')
+}
+// The stages come from the deal header, which knows the deal's own pipeline.
+const stageOptions = computed(() =>
+  stageChoices.value.map((s) => ({
+    label: stageLabel(s.name),
+    icon: s.name === doc.value.status ? 'lucide-check' : undefined,
+    onClick: () =>
+      s.name !== doc.value.status &&
+      requestStage(s.name, s.type, { from: doc.value.status }),
+  })),
+)
+// The date answers at the tap; a refusal puts it back and says why.
+function saveClosing(date) {
+  const before = doc.value.expected_closure_date || null
+  const next = date || null
+  if (next === before) return
+  const show = (v) =>
+    record.setData({ ...record.data, expected_closure_date: v })
+  show(next)
+  dealWrites('CRM Deal', props.name).run(
+    async () => {
+      try {
+        await call('frappe.client.set_value', {
+          doctype: 'CRM Deal',
+          name: props.name,
+          fieldname: 'expected_closure_date',
+          value: next,
+        })
+        reloadQueueOnBandeja()
+      } catch (error) {
+        // a later pick is already on screen: leave it
+        if ((record.data?.expected_closure_date || null) === next) show(before)
+        toast.error(errorText(error, __('No se pudo guardar la fecha.')))
+      }
+    },
+    { settle: false },
+  )
 }
 // The first read leaves alone what the deal header already asked for (the
 // sales summary, the repair orders); a refresh asks again.

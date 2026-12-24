@@ -79,6 +79,8 @@ import {
 import { recoveryModule } from '@/utils/shellRoutes'
 import Cronograma from '@/components/proyectos/Cronograma.vue'
 import {
+  repairPath,
+  repairText,
   repairMoney,
   repairOrderHref,
   repairReturnPath,
@@ -520,7 +522,7 @@ describe('recordActions', () => {
         'utf8',
       )
       expect(overview).toMatch(
-        /\$emit\('navigate', 'items'\)"\s*>\s*\{\{ __\('Preparar cotización'\) \}\}/,
+        /:title="__\('Preparar cotización'\)"\s*@click="\$emit\('navigate', 'items'\)"/,
       )
     })
 
@@ -1801,6 +1803,25 @@ describe('repairOrders', () => {
   })
 
   describe('repair display and return context', () => {
+    it('places an order on its way through the shop, waits inside the work', () => {
+      expect(repairPath('Recibido')).toMatchObject({ at: 0, waiting: false })
+      expect(repairPath('Esperando Pieza')).toMatchObject({
+        at: 1,
+        waiting: true,
+      })
+      expect(repairPath('Entregado').at).toBe(3)
+      // cancelled, or a shop's own word: no way to draw
+      expect(repairPath('Cancelado')).toBeNull()
+      expect(repairPath('Por Revisar')).toBeNull()
+    })
+    it('reads Taller’s notes as words, line by line', () => {
+      expect(repairText('Pruebas por USB:<br>• carga: 87%<br/>')).toBe(
+        'Pruebas por USB:\n• carga: 87%',
+      )
+      expect(repairText('<p>Pantalla &amp; marco</p>')).toBe('Pantalla & marco')
+      expect(repairText('5 < 6 y 7 > 2')).toBe('5 < 6 y 7 > 2')
+      expect(repairText(null)).toBe('')
+    })
     it('preserves zero and unknown currency without an invented money unit', () => {
       expect(repairMoney(0, 'USD')).toMatch(/USD.*0[.,]00/)
       expect(repairMoney(0, null)).toBe('0')

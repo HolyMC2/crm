@@ -11,6 +11,7 @@
     :doc="doc"
     :whatsappBox="whatsappBox"
     :modalRef="modalRef"
+    :chips="chips"
   />
   <FadedScrollableDiv
     ref="listRef"
@@ -20,9 +21,10 @@
   >
     <div
       v-if="firstLoading"
-      class="flex flex-1 flex-col items-center justify-center gap-3 text-2xl-medium text-ink-gray-4"
+      class="flex flex-1 flex-col items-center justify-center gap-3 text-sm text-ink-gray-6"
+      role="status"
     >
-      <LoadingIndicator class="h-6 w-6" />
+      <LoadingIndicator class="size-6" />
       <span>{{ __('Loading...') }}</span>
     </div>
     <div v-else-if="title == 'Events'" class="h-full activity">
@@ -34,6 +36,7 @@
         (title == 'WhatsApp' && (whatsappEnabled || availableChannels.length))
       "
       class="activities"
+      :class="chips && 'mx-auto w-full max-w-5xl pt-1'"
     >
       <!-- channel tabs: WhatsApp | Messenger | … — only when 2+ channels have msgs -->
       <div
@@ -290,273 +293,275 @@
         />
       </div>
       <template v-else>
-        <div
-          v-for="(activity, i) in activities"
-          :key="activity.name"
-          class="activity px-3 sm:px-10"
-          :class="
-            ['Activity', 'Emails'].includes(title)
-              ? 'grid grid-cols-[30px_minmax(auto,_1fr)] gap-2 sm:gap-4'
-              : ''
-          "
-        >
-          <div
-            v-if="['Activity', 'Emails'].includes(title)"
-            class="z-0 relative flex justify-center before:absolute before:left-[50%] before:-z-[1] before:top-0 before:border-l before:border-outline-elevation-2"
-            :class="[
-              i != activities.length - 1 ? 'before:h-full' : 'before:h-4',
-            ]"
+        <template v-for="(activity, i) in activities" :key="activity.name">
+          <!-- the day once, over what happened in it -->
+          <p
+            v-if="opensDay(i)"
+            class="px-3 pb-2 pt-3 text-sm font-semibold text-ink-gray-7 sm:px-10"
+            data-testid="activity-day"
           >
-            <div
-              class="flex h-7 w-7 items-center justify-center bg-surface-base"
-              :class="{
-                'mt-2.5': ['communication'].includes(activity.activity_type),
-                'bg-surface-base': ['added', 'removed', 'changed'].includes(
-                  activity.activity_type,
-                ),
-                'h-8': [
-                  'comment',
-                  'communication',
-                  'incoming_call',
-                  'outgoing_call',
-                ].includes(activity.activity_type),
-              }"
-            >
-              <UserAvatar
-                v-if="activity.activity_type == 'communication'"
-                :user="activity.data.sender"
-                size="md"
-              />
-              <MissedCallIcon
-                v-else-if="
-                  ['incoming_call', 'outgoing_call'].includes(
-                    activity.activity_type,
-                  ) && activity.status == 'No Answer'
-                "
-                class="text-ink-red-8"
-              />
-              <DeclinedCallIcon
-                v-else-if="
-                  ['incoming_call', 'outgoing_call'].includes(
-                    activity.activity_type,
-                  ) && activity.status == 'Busy'
-                "
-              />
-              <component
-                :is="activity.icon"
-                v-else
-                :class="
-                  ['added', 'removed', 'changed'].includes(
-                    activity.activity_type,
-                  )
-                    ? 'text-ink-gray-4'
-                    : 'text-ink-gray-8'
-                "
-              />
-            </div>
-          </div>
+            {{ dayLabel(dayOf(activity)) }}
+          </p>
           <div
-            v-if="activity.activity_type == 'communication'"
-            class="pb-5 mt-px"
-          >
-            <EmailArea :activity="activity" :emailBox="emailBox" />
-          </div>
-          <div
-            v-else-if="activity.activity_type == 'comment'"
-            :id="activity.name"
-            class="mb-4"
-          >
-            <CommentArea
-              :activity="activity"
-              @reload="all_activities.reload()"
-            />
-          </div>
-          <div
-            v-else-if="activity.activity_type == 'attachment_log'"
-            :id="activity.name"
-            class="mb-4 flex flex-col gap-2 py-1.5"
-          >
-            <div class="flex items-center justify-stretch gap-2 text-base">
-              <div
-                class="inline-flex items-center flex-wrap gap-1.5 text-ink-gray-8 font-medium"
-              >
-                <span class="font-medium">{{ activity.owner_name }}</span>
-                <span class="text-ink-gray-5">{{
-                  __(activity.data.type)
-                }}</span>
-                <a
-                  v-if="activity.data.file_url"
-                  :href="activity.data.file_url"
-                  target="_blank"
-                >
-                  <span>{{ activity.data.file_name }}</span>
-                </a>
-                <span v-else>{{ activity.data.file_name }}</span>
-                <span
-                  v-if="activity.data.is_private"
-                  class="lucide-lock size-3"
-                  aria-hidden="true"
-                />
-              </div>
-              <div class="ml-auto whitespace-nowrap">
-                <TimelineTimestamp :date="activity.creation" />
-              </div>
-            </div>
-          </div>
-          <div
-            v-else-if="
-              activity.activity_type == 'incoming_call' ||
-              activity.activity_type == 'outgoing_call'
+            class="activity px-3 sm:px-10"
+            :class="
+              ['Activity', 'Emails'].includes(title)
+                ? 'grid grid-cols-[32px_minmax(auto,_1fr)] gap-3 sm:gap-4'
+                : ''
             "
-            class="mb-4"
           >
-            <CallArea :activity="activity" />
-          </div>
-          <div v-else class="mb-4 flex flex-col gap-2 py-1.5">
-            <div class="flex items-center justify-stretch gap-2 text-base">
+            <div
+              v-if="['Activity', 'Emails'].includes(title)"
+              class="z-0 relative flex justify-center before:absolute before:left-[50%] before:-z-[1] before:top-0 before:border-l before:border-outline-elevation-2"
+              :class="[
+                i != activities.length - 1 && !opensDay(i + 1)
+                  ? 'before:h-full'
+                  : 'before:h-4',
+              ]"
+            >
               <div
-                v-if="activity.other_versions"
-                class="inline-flex flex-wrap gap-1.5 text-ink-gray-8 font-medium"
+                class="flex size-8 flex-none items-center justify-center rounded-full bg-surface-gray-2 [&_svg]:size-4"
+                :class="activity.activity_type === 'communication' && 'mt-2.5'"
               >
-                <span>{{
-                  activity.show_others ? __('Hide') : __('Show')
-                }}</span>
-                <span> +{{ activity.other_versions.length + 1 }} </span>
-                <span>{{ __('changes from') }}</span>
-                <span>{{ activity.owner_name }}</span>
-                <Button
-                  class="!size-4"
-                  variant="ghost"
-                  :icon="SelectIcon"
-                  @click="activity.show_others = !activity.show_others"
+                <UserAvatar
+                  v-if="activity.activity_type == 'communication'"
+                  :user="activity.data.sender"
+                  size="md"
                 />
-              </div>
-              <div
-                v-else
-                class="inline-flex items-center flex-wrap gap-1 text-ink-gray-5"
-              >
-                <span class="font-medium text-ink-gray-8">
-                  {{ activity.owner_name }}
-                </span>
-                <span v-if="activity.type">{{ __(activity.type) }}</span>
-                <span
-                  v-if="activity.data?.field_label"
-                  class="max-w-xs truncate font-medium text-ink-gray-8"
-                >
-                  {{ __(activity.data.field_label) }}
-                </span>
-                <span v-if="activity.value">{{ __(activity.value) }}</span>
-                <span
-                  v-if="
-                    !activity.data?.values_withheld && activity.data?.old_value
+                <MissedCallIcon
+                  v-else-if="
+                    ['incoming_call', 'outgoing_call'].includes(
+                      activity.activity_type,
+                    ) && activity.status == 'No Answer'
                   "
-                  class="max-w-xs font-medium text-ink-gray-8"
-                >
-                  <div
-                    v-if="activity.options == 'User'"
-                    class="flex items-center gap-1"
-                  >
-                    <UserAvatar :user="activity.data.old_value" size="xs" />
-                    {{ getUser(activity.data.old_value).full_name }}
-                  </div>
-                  <div v-else class="truncate">
-                    {{ activity.data.old_value }}
-                  </div>
-                </span>
-                <span v-if="activity.to">{{ __('to') }}</span>
-                <span
-                  v-if="!activity.data?.values_withheld && activity.data?.value"
-                  class="max-w-xs font-medium text-ink-gray-8"
-                >
-                  <div
-                    v-if="activity.options == 'User'"
-                    class="flex items-center gap-1"
-                  >
-                    <UserAvatar :user="activity.data.value" size="xs" />
-                    {{ getUser(activity.data.value).full_name }}
-                  </div>
-                  <div v-else class="truncate">
-                    {{ activity.data.value }}
-                  </div>
-                </span>
-                <span v-if="activity.data?.values_withheld" class="text-sm">
-                  ({{ __('Valores históricos ocultos') }})
-                </span>
-              </div>
-
-              <div class="ml-auto whitespace-nowrap">
-                <TimelineTimestamp :date="activity.creation" />
+                  class="text-ink-red-8"
+                />
+                <DeclinedCallIcon
+                  v-else-if="
+                    ['incoming_call', 'outgoing_call'].includes(
+                      activity.activity_type,
+                    ) && activity.status == 'Busy'
+                  "
+                />
+                <component
+                  :is="activity.icon"
+                  v-else
+                  :class="
+                    ['added', 'removed', 'changed'].includes(
+                      activity.activity_type,
+                    )
+                      ? 'text-ink-gray-4'
+                      : 'text-ink-gray-8'
+                  "
+                />
               </div>
             </div>
             <div
-              v-if="activity.other_versions && activity.show_others"
-              class="flex flex-col gap-0.5"
+              v-if="activity.activity_type == 'communication'"
+              class="pb-5 mt-px"
             >
-              <div
-                v-for="a in sortByCreation([
-                  activity,
-                  ...activity.other_versions,
-                ])"
-                :key="a.creation"
-                class="flex items-start justify-stretch gap-2 py-1.5 text-base"
-              >
-                <div class="inline-flex flex-wrap gap-1 text-ink-gray-5">
-                  <span
-                    v-if="a.data?.field_label"
-                    class="max-w-xs truncate text-ink-gray-5"
+              <EmailArea :activity="activity" :emailBox="emailBox" />
+            </div>
+            <div
+              v-else-if="activity.activity_type == 'comment'"
+              :id="activity.name"
+              class="mb-4"
+            >
+              <CommentArea
+                :activity="activity"
+                @reload="all_activities.reload()"
+              />
+            </div>
+            <div
+              v-else-if="activity.activity_type == 'attachment_log'"
+              :id="activity.name"
+              class="mb-4 flex flex-col gap-2 py-1.5"
+            >
+              <div class="flex items-center justify-stretch gap-2 text-base">
+                <div
+                  class="inline-flex items-center flex-wrap gap-1.5 text-ink-gray-8 font-medium"
+                >
+                  <span class="font-medium">{{ activity.owner_name }}</span>
+                  <span class="text-ink-gray-5">{{
+                    __(activity.data.type)
+                  }}</span>
+                  <a
+                    v-if="activity.data.file_url"
+                    :href="activity.data.file_url"
+                    target="_blank"
                   >
-                    {{ __(a.data.field_label) }}
-                  </span>
+                    <span>{{ activity.data.file_name }}</span>
+                  </a>
+                  <span v-else>{{ activity.data.file_name }}</span>
                   <span
-                    class="lucide-arrow-right mx-1 h-4 w-4 text-ink-gray-5"
+                    v-if="activity.data.is_private"
+                    class="lucide-lock size-3"
                     aria-hidden="true"
                   />
-                  <span v-if="a.type">
-                    {{ startCase(__(a.type)) }}
+                </div>
+                <div class="ml-auto whitespace-nowrap">
+                  <TimelineTimestamp :date="activity.creation" clock />
+                </div>
+              </div>
+            </div>
+            <div
+              v-else-if="
+                activity.activity_type == 'incoming_call' ||
+                activity.activity_type == 'outgoing_call'
+              "
+              class="mb-4"
+            >
+              <CallArea :activity="activity" />
+            </div>
+            <div v-else class="mb-4 flex flex-col gap-2 py-1.5">
+              <div class="flex items-center justify-stretch gap-2 text-base">
+                <div
+                  v-if="activity.other_versions"
+                  class="inline-flex flex-wrap gap-1.5 text-ink-gray-8 font-medium"
+                >
+                  <span>{{
+                    activity.show_others ? __('Hide') : __('Show')
+                  }}</span>
+                  <span> +{{ activity.other_versions.length + 1 }} </span>
+                  <span>{{ __('changes from') }}</span>
+                  <span>{{ activity.owner_name }}</span>
+                  <Button
+                    class="!size-4"
+                    variant="ghost"
+                    :icon="SelectIcon"
+                    @click="activity.show_others = !activity.show_others"
+                  />
+                </div>
+                <div
+                  v-else
+                  class="inline-flex items-center flex-wrap gap-1 text-ink-gray-5"
+                >
+                  <span class="font-medium text-ink-gray-8">
+                    {{ activity.owner_name }}
                   </span>
+                  <span v-if="activity.type">{{ __(activity.type) }}</span>
                   <span
-                    v-if="!a.data?.values_withheld && a.data?.old_value"
+                    v-if="activity.data?.field_label"
+                    class="max-w-xs truncate font-medium text-ink-gray-8"
+                  >
+                    {{ __(activity.data.field_label) }}
+                  </span>
+                  <span v-if="activity.value">{{ __(activity.value) }}</span>
+                  <span
+                    v-if="
+                      !activity.data?.values_withheld &&
+                      activity.data?.old_value
+                    "
                     class="max-w-xs font-medium text-ink-gray-8"
                   >
                     <div
-                      v-if="a.options == 'User'"
+                      v-if="activity.options == 'User'"
                       class="flex items-center gap-1"
                     >
-                      <UserAvatar :user="a.data.old_value" size="xs" />
-                      {{ getUser(a.data.old_value).full_name }}
+                      <UserAvatar :user="activity.data.old_value" size="xs" />
+                      {{ getUser(activity.data.old_value).full_name }}
                     </div>
                     <div v-else class="truncate">
-                      {{ a.data.old_value }}
+                      {{ activity.data.old_value }}
                     </div>
                   </span>
-                  <span v-if="a.to">{{ __('to') }}</span>
+                  <span v-if="activity.to">{{ __('to') }}</span>
                   <span
-                    v-if="!a.data?.values_withheld && a.data?.value"
+                    v-if="
+                      !activity.data?.values_withheld && activity.data?.value
+                    "
                     class="max-w-xs font-medium text-ink-gray-8"
                   >
                     <div
-                      v-if="a.options == 'User'"
+                      v-if="activity.options == 'User'"
                       class="flex items-center gap-1"
                     >
-                      <UserAvatar :user="a.data.value" size="xs" />
-                      {{ getUser(a.data.value).full_name }}
+                      <UserAvatar :user="activity.data.value" size="xs" />
+                      {{ getUser(activity.data.value).full_name }}
                     </div>
                     <div v-else class="truncate">
-                      {{ a.data.value }}
+                      {{ activity.data.value }}
                     </div>
                   </span>
-                  <span v-if="a.data?.values_withheld" class="text-sm">
+                  <span v-if="activity.data?.values_withheld" class="text-sm">
                     ({{ __('Valores históricos ocultos') }})
                   </span>
                 </div>
 
                 <div class="ml-auto whitespace-nowrap">
-                  <TimelineTimestamp :date="a.creation" />
+                  <TimelineTimestamp :date="activity.creation" clock />
+                </div>
+              </div>
+              <div
+                v-if="activity.other_versions && activity.show_others"
+                class="flex flex-col gap-0.5"
+              >
+                <div
+                  v-for="a in sortByCreation([
+                    activity,
+                    ...activity.other_versions,
+                  ])"
+                  :key="a.creation"
+                  class="flex items-start justify-stretch gap-2 py-1.5 text-base"
+                >
+                  <div class="inline-flex flex-wrap gap-1 text-ink-gray-5">
+                    <span
+                      v-if="a.data?.field_label"
+                      class="max-w-xs truncate text-ink-gray-5"
+                    >
+                      {{ __(a.data.field_label) }}
+                    </span>
+                    <span
+                      class="lucide-arrow-right mx-1 h-4 w-4 text-ink-gray-5"
+                      aria-hidden="true"
+                    />
+                    <span v-if="a.type">
+                      {{ startCase(__(a.type)) }}
+                    </span>
+                    <span
+                      v-if="!a.data?.values_withheld && a.data?.old_value"
+                      class="max-w-xs font-medium text-ink-gray-8"
+                    >
+                      <div
+                        v-if="a.options == 'User'"
+                        class="flex items-center gap-1"
+                      >
+                        <UserAvatar :user="a.data.old_value" size="xs" />
+                        {{ getUser(a.data.old_value).full_name }}
+                      </div>
+                      <div v-else class="truncate">
+                        {{ a.data.old_value }}
+                      </div>
+                    </span>
+                    <span v-if="a.to">{{ __('to') }}</span>
+                    <span
+                      v-if="!a.data?.values_withheld && a.data?.value"
+                      class="max-w-xs font-medium text-ink-gray-8"
+                    >
+                      <div
+                        v-if="a.options == 'User'"
+                        class="flex items-center gap-1"
+                      >
+                        <UserAvatar :user="a.data.value" size="xs" />
+                        {{ getUser(a.data.value).full_name }}
+                      </div>
+                      <div v-else class="truncate">
+                        {{ a.data.value }}
+                      </div>
+                    </span>
+                    <span v-if="a.data?.values_withheld" class="text-sm">
+                      ({{ __('Valores históricos ocultos') }})
+                    </span>
+                  </div>
+
+                  <div class="ml-auto whitespace-nowrap">
+                    <TimelineTimestamp :date="a.creation" clock />
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        </template>
       </template>
     </div>
     <div v-else-if="title == 'Data'" class="h-full flex flex-col px-3 sm:px-10">
@@ -681,6 +686,7 @@
 </template>
 <script setup>
 import '@/components/chat/chat.css'
+import { dayLabel } from '@/salas/when'
 import ActivityHeader from '@/components/Activities/ActivityHeader.vue'
 import EmailArea from '@/components/Activities/EmailArea.vue'
 import CommentArea from '@/components/Activities/CommentArea.vue'
@@ -779,6 +785,8 @@ const { capture } = useTelemetry()
 const { isNewestFirst } = useTimelinePreferences()
 
 const props = defineProps({
+  /** The tabs as chips over the list (ActivityHeader `chips`). */
+  chips: { type: Boolean, default: false },
   doctype: { type: String, default: 'CRM Lead' },
   docname: { type: String, default: '' },
   tabs: { type: Array, default: () => [] },
@@ -799,6 +807,11 @@ const reload_email = ref(false)
 const modalRef = ref(null)
 const showFilesUploader = ref(false)
 
+// The day an activity belongs to, as the server wrote it.
+const dayOf = (a) => String(a?.creation || '').slice(0, 10)
+const opensDay = (i) =>
+  !!dayOf(activities.value[i]) &&
+  dayOf(activities.value[i]) !== dayOf(activities.value[i - 1])
 const title = computed(() => props.tabs?.[tabIndex.value]?.name || 'Activity')
 
 const changeTabTo = (tabName) => {

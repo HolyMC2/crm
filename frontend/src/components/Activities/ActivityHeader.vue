@@ -1,6 +1,42 @@
 <template>
+  <!-- The kinds of activity as chips, by name, and one round button that makes the
+       one on screen (every kind on «Todo»). -->
   <div
-    v-if="title !== 'Data'"
+    v-if="chips"
+    class="activity-chips mx-auto flex w-full max-w-5xl flex-none items-center gap-2 py-1 pr-3 sm:pr-5"
+  >
+    <FilterChips
+      class="min-w-0 flex-1 sm:pl-1"
+      :label="__('Activity')"
+      :chips="kindChips"
+      :model-value="tabIndex ? String(tabIndex) : ''"
+      @update:model-value="(i) => (tabIndex = Number(i) || 0)"
+    />
+    <Dropdown v-if="creates.length > 1" :options="creates" align="end">
+      <button
+        type="button"
+        :class="createClass"
+        :title="__('New')"
+        :aria-label="__('New')"
+        data-testid="activity-new"
+      >
+        <span class="lucide-plus size-5" aria-hidden="true" />
+      </button>
+    </Dropdown>
+    <button
+      v-else
+      type="button"
+      :class="createClass"
+      :title="creates[0].label"
+      :aria-label="creates[0].label"
+      data-testid="activity-new"
+      @click="creates[0].onClick()"
+    >
+      <span class="lucide-plus size-5" aria-hidden="true" />
+    </button>
+  </div>
+  <div
+    v-else-if="title !== 'Data'"
     class="activity-header mx-4 my-3 flex items-center justify-between text-lg-medium sm:mx-10 sm:mb-4 sm:mt-8"
   >
     <div class="flex h-8 items-center text-2xl-semibold text-ink-gray-8">
@@ -104,6 +140,7 @@ import { globalStore } from '@/stores/global'
 import { whatsappManual, whatsappTabEnabled } from '@/composables/whatsapp'
 import { callEnabled } from '@/composables/telephony'
 import { Dropdown } from 'frappe-ui'
+import { FilterChips } from '@/components/ui'
 import { computed, h } from 'vue'
 import LucidePlus from '~icons/lucide/plus'
 import LucideChevronUp from '~icons/lucide/chevron-up'
@@ -117,6 +154,8 @@ const props = defineProps({
   doc: { type: Object, default: () => ({}) },
   modalRef: { type: Object, default: () => ({}) },
   whatsappBox: { type: Object, default: () => ({}) },
+  /** The tabs as chips in one line with the create button (the Bandeja's «Actividad»). */
+  chips: { type: Boolean, default: false },
 })
 
 const { makeCall } = globalStore()
@@ -127,6 +166,34 @@ const showWhatsappTemplates = defineModel('showWhatsappTemplates', {
 })
 const showFilesUploader = defineModel('showFilesUploader', { type: Boolean })
 const emailBox = defineModel('emailBox', { type: Object, default: () => ({}) })
+
+const createClass =
+  'press flex size-10 flex-none items-center justify-center rounded-full bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
+// Literal icon classes: one built at runtime is never generated.
+const KIND_ICONS = {
+  Emails: 'lucide-mail',
+  Comments: 'lucide-message-circle',
+  Calls: 'lucide-phone',
+  Tasks: 'lucide-circle-check',
+  Notes: 'lucide-sticky-note',
+}
+const kindChips = computed(() =>
+  props.tabs.map((tab, i) => ({
+    value: i ? String(i) : '',
+    label: i ? tab.label : __('Todas'),
+    icon: KIND_ICONS[tab.name],
+  })),
+)
+const creates = computed(() => {
+  const one = {
+    Emails: [__('New Email'), () => (emailBox.value.show = true)],
+    Comments: [__('New Comment'), () => (emailBox.value.showComment = true)],
+    Notes: [__('New Note'), () => props.modalRef.showNote()],
+    Tasks: [__('New Task'), () => props.modalRef.showTask()],
+  }[props.title]
+  if (one) return [{ label: one[0], onClick: one[1] }]
+  return props.title === 'Calls' ? callActions.value : defaultActions.value
+})
 
 const defaultActions = computed(() => {
   let actions = [

@@ -49,7 +49,7 @@
             role="tab"
             :aria-selected="activeTab === t.key"
             :aria-label="t.label"
-            class="press flex h-11 items-center justify-center whitespace-nowrap px-[11px] transition-colors duration-150 max-sm:min-w-0 max-sm:flex-1 max-sm:px-1 max-sm:text-[0.78125rem] sm:flex-none large-text:!min-w-fit large-text:!flex-none large-text:!px-3"
+            class="press flex h-11 items-center justify-center whitespace-nowrap rounded-5 px-[11px] transition-colors duration-150 max-sm:min-w-0 max-sm:flex-1 max-sm:px-1 max-sm:text-[0.78125rem] sm:flex-none large-text:!min-w-fit large-text:!flex-none large-text:!px-3"
             :class="
               activeTab === t.key
                 ? 'font-semibold text-ink-gray-9'
@@ -206,23 +206,15 @@
         class="flex min-h-0 flex-1 flex-col"
         data-testid="pane-activity"
       >
-        <Tabs
-          v-model="activityTabIndex"
-          as="div"
+        <Activities
+          :key="activeDeal"
+          ref="timelineActivities"
+          v-model:tabIndex="activityTabIndex"
+          chips
+          :doctype="activeDealDoctype"
+          :docname="activeDeal"
           :tabs="dealTabs"
-          class="flex flex-1 flex-col overflow-hidden [&_[role='tablist']]:min-h-10.5 [&_[role='tablist']]:gap-6 [&_[role='tablist']]:px-4 [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
-        >
-          <template #tab-panel>
-            <Activities
-              :key="activeDeal"
-              ref="timelineActivities"
-              v-model:tabIndex="activityTabIndex"
-              :doctype="activeDealDoctype"
-              :docname="activeDeal"
-              :tabs="dealTabs"
-            />
-          </template>
-        </Tabs>
+        />
       </div>
 
       <!-- Persistent ERP item lines and chronological sales documents. -->
@@ -279,7 +271,6 @@ import {
   onBeforeUnmount,
   defineAsyncComponent,
 } from 'vue'
-import { Tabs } from 'frappe-ui'
 import { indexTabs } from '@/utils/tabs'
 import { holdForThread } from '@/utils/threadGate'
 import { whenIdle } from '@/utils/idleWarm'

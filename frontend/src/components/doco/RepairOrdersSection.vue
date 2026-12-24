@@ -4,7 +4,11 @@
        money, the technician's photos (sent to the chat from here), the latest
        progress. Reception and billing detail fold under «Más detalles»;
        Taller stays the place to work the order. -->
-  <section :class="chat ? '' : 'mt-6 border-t pt-6'">
+  <section
+    :class="
+      chat ? 'mx-auto max-w-3xl' : 'mt-6 border-t border-outline-gray-1 pt-6'
+    "
+  >
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-base font-semibold text-ink-gray-9">
         {{ __('Reparaciones') }}
@@ -32,12 +36,9 @@
         __('No tienes permiso para crear una reparación desde este trato.')
       }}
     </p>
-    <div
-      v-if="state.loading && !state.context"
-      role="status"
-      class="py-3 text-sm text-ink-gray-5"
-    >
-      {{ __('Cargando reparaciones…') }}
+    <div v-if="state.loading && !state.context" role="status">
+      <span class="sr-only">{{ __('Cargando reparaciones…') }}</span>
+      <span class="skel block h-56 rounded-7" />
     </div>
     <div
       v-else-if="state.loadError"
@@ -50,22 +51,16 @@
       </p>
       <Button :label="__('Reintentar consulta')" @click="refresh()" />
     </div>
-    <p
+    <EmptyState
       v-else-if="!orders.length"
-      class="rounded-6 border border-dashed border-outline-gray-3 p-4 text-sm text-ink-gray-5"
-    >
-      {{
-        __(
-          'Este trato aún no tiene órdenes de reparación. Recibe el equipo con «Nueva reparación».',
-        )
-      }}
-    </p>
+      :title="__('Este trato aún no tiene órdenes de reparación')"
+    />
 
     <div v-else class="space-y-4">
       <article
         v-for="ro in orders"
         :key="ro.name"
-        class="overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
+        class="overflow-hidden rounded-7 bg-surface-gray-1"
         :data-order="ro.name"
       >
         <div class="px-4 pt-4">
@@ -84,17 +79,59 @@
           <p class="mt-0.5 text-sm text-ink-gray-6">
             {{ ro.repair_to_be_done || __('Servicio por definir') }}
           </p>
-          <p class="mt-0.5 text-xs text-ink-gray-5">
+          <p class="num mt-0.5 text-xs text-ink-gray-6">
             {{ __('Folio') }} {{ ro.name }}
           </p>
         </div>
 
+        <!-- where it is on its way through the shop, drawn -->
+        <div
+          v-if="repairPath(ro.status)"
+          class="mt-3 grid grid-cols-4 gap-1 px-4"
+          role="img"
+          :aria-label="__(ro.status)"
+          data-path
+        >
+          <div v-for="(step, i) in repairPath(ro.status).steps" :key="step">
+            <span
+              class="block h-1.5 rounded-full"
+              :class="
+                i > repairPath(ro.status).at
+                  ? 'bg-surface-gray-3'
+                  : i === repairPath(ro.status).at &&
+                      repairPath(ro.status).waiting
+                    ? 'bg-surface-amber-7'
+                    : 'bg-surface-green-7'
+              "
+            />
+            <span
+              class="mt-1 block text-[0.6875rem] leading-tight"
+              :class="
+                i === repairPath(ro.status).at
+                  ? 'font-semibold text-ink-gray-9'
+                  : 'text-ink-gray-6'
+              "
+              >{{
+                i === 1 && repairPath(ro.status).waiting
+                  ? __(ro.status)
+                  : i === 2
+                    ? __('Listo')
+                    : __(step)
+              }}</span
+            >
+          </div>
+        </div>
+
         <p
           v-if="nextStep(ro)"
-          class="mx-4 mt-3 rounded-6 bg-surface-gray-1 px-3 py-2 text-sm text-ink-gray-8"
+          class="mx-4 mt-3 flex items-start gap-2 rounded-6 bg-[var(--muelle-secondary-container)] px-3 py-2.5 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
           data-next-step
         >
-          {{ nextStep(ro) }}
+          <span
+            class="lucide-circle-arrow-right mt-0.5 size-4 flex-none"
+            aria-hidden="true"
+          />
+          <span class="min-w-0">{{ nextStep(ro) }}</span>
         </p>
         <p
           v-if="promise(ro)"
@@ -110,34 +147,29 @@
           >
         </p>
 
-        <!-- Receipt rows: an amount never truncates, whatever the width. -->
+        <!-- The money: three figures side by side; an amount never truncates. -->
         <dl
-          class="mx-4 mt-3 max-w-md divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-1 text-sm"
+          class="mx-4 mt-3 grid grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))] gap-1"
         >
-          <div class="flex items-baseline justify-between gap-3 px-3 py-2">
-            <dt class="min-w-0 text-ink-gray-6">
-              {{ __('Cotización') }}
-              <span
-                v-if="decision(ro)"
-                class="ml-1 text-xs"
-                :class="decision(ro).class"
-                >{{ decision(ro).label }}</span
-              >
-            </dt>
-            <dd class="num whitespace-nowrap font-semibold text-ink-gray-9">
+          <div :class="figure">
+            <dt class="text-xs text-ink-gray-6">{{ __('Cotización') }}</dt>
+            <dd class="num text-base font-semibold text-ink-gray-9">
               {{ money(ro.quote_amount, ro.currency) }}
             </dd>
+            <dd v-if="decision(ro)" class="text-xs" :class="decision(ro).class">
+              {{ decision(ro).label }}
+            </dd>
           </div>
-          <div class="flex items-baseline justify-between gap-3 px-3 py-2">
-            <dt class="min-w-0 text-ink-gray-6">{{ __('Anticipo') }}</dt>
-            <dd class="num whitespace-nowrap font-semibold text-ink-gray-9">
+          <div :class="figure">
+            <dt class="text-xs text-ink-gray-6">{{ __('Anticipo') }}</dt>
+            <dd class="num text-base font-semibold text-ink-gray-9">
               {{ money(ro.advance_amount, ro.currency) }}
             </dd>
           </div>
-          <div class="flex items-baseline justify-between gap-3 px-3 py-2">
-            <dt class="min-w-0 text-ink-gray-6">{{ __('Saldo') }}</dt>
+          <div :class="figure">
+            <dt class="text-xs text-ink-gray-6">{{ __('Saldo') }}</dt>
             <dd
-              class="num whitespace-nowrap font-semibold"
+              class="num text-base font-semibold"
               :class="
                 owedAfterDelivery(ro) ? 'text-ink-red-7' : 'text-ink-gray-9'
               "
@@ -159,7 +191,7 @@
               <button
                 v-if="chat && ro.photos?.length"
                 type="button"
-                class="press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3"
+                class="press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-gray-3 px-3 text-sm font-medium text-ink-gray-9"
                 @click="sendToChat(ro)"
               >
                 <span class="lucide-send size-3.5" aria-hidden="true" />
@@ -171,13 +203,13 @@
               class="flex gap-2 overflow-x-auto pb-1"
             >
               <button
-                v-for="ph in ro.photos"
+                v-for="(ph, i) in ro.photos"
                 :key="ph.name"
                 type="button"
-                class="press relative size-20 flex-none overflow-hidden rounded-6 bg-surface-gray-2"
+                class="press relative size-24 flex-none overflow-hidden rounded-6 bg-surface-gray-3"
                 :title="ph.photo_type ? __(ph.photo_type) : __('Foto')"
                 :aria-label="__('Ver foto')"
-                @click="openPhoto(ph)"
+                @click="openPhoto(ro, i)"
               >
                 <img
                   :src="ph.thumbnail_url || ph.image"
@@ -220,18 +252,20 @@
           <div class="mt-4 space-y-3 px-4">
             <Fact
               :label="__('Falla reportada')"
-              :text="ro.falla_reportada || __('Sin falla capturada')"
+              :text="
+                repairText(ro.falla_reportada) || __('Sin falla capturada')
+              "
               :muted="!ro.falla_reportada"
             />
             <Fact
               v-if="ro.diagnosis_summary"
               :label="__('Diagnóstico')"
-              :text="ro.diagnosis_summary"
+              :text="repairText(ro.diagnosis_summary)"
             />
             <Fact
               v-if="ro.work_performed"
               :label="__('Trabajo realizado')"
-              :text="ro.work_performed"
+              :text="repairText(ro.work_performed)"
             />
           </div>
 
@@ -243,7 +277,7 @@
               <li
                 v-for="e in logShown(ro)"
                 :key="e.name"
-                class="rounded-6 border border-outline-gray-1 px-3 py-2"
+                class="rounded-6 bg-surface-gray-2 px-3 py-2"
               >
                 <div
                   class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-gray-6"
@@ -265,13 +299,13 @@
                   v-if="e.description"
                   class="mt-1 whitespace-pre-wrap text-sm text-ink-gray-8"
                 >
-                  {{ e.description }}
+                  {{ repairText(e.description) }}
                 </p>
                 <p
                   v-if="e.resolution"
                   class="mt-1 whitespace-pre-wrap text-sm text-ink-gray-7"
                 >
-                  {{ __('Resolución') }}: {{ e.resolution }}
+                  {{ __('Resolución') }}: {{ repairText(e.resolution) }}
                 </p>
               </li>
             </ul>
@@ -296,7 +330,7 @@
               <span class="num text-ink-gray-5">{{ ro.parts.length }}</span>
             </h4>
             <ul
-              class="divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-1"
+              class="divide-y divide-outline-gray-1 rounded-6 bg-surface-gray-2"
             >
               <li
                 v-for="(p, i) in ro.parts"
@@ -342,7 +376,7 @@
           <div class="mt-4 border-t border-outline-gray-1">
             <button
               type="button"
-              class="flex min-h-11 w-full items-center justify-between px-4 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-1"
+              class="state-layer flex min-h-11 w-full items-center justify-between px-4 text-sm font-medium text-ink-gray-7"
               :aria-expanded="String(!!details[ro.name])"
               @click="details[ro.name] = !details[ro.name]"
             >
@@ -506,15 +540,22 @@
         </div>
       </article>
     </div>
+    <MediaViewer
+      v-if="viewerWanted"
+      v-model:open="viewerOpen"
+      v-model:index="viewerAt"
+      :items="viewed"
+      :title="__('Fotos del taller')"
+    />
   </section>
 </template>
 
 <script setup>
 import { errorText } from '@/utils/errorText'
-import { Button, createResource } from 'frappe-ui'
-import { computed, h, reactive } from 'vue'
+import { Button, call, createResource } from 'frappe-ui'
+import { computed, defineAsyncComponent, h, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ExpandTransition, StatusChip } from '@/components/ui'
+import { EmptyState, ExpandTransition, StatusChip } from '@/components/ui'
 import { hasTaller, requestTallerPhotos } from '@/composables/inbox'
 import { useRepairOrders } from '@/composables/repairOrders'
 import {
@@ -529,9 +570,15 @@ import {
   repairClosed,
   repairMoney as money,
   repairOrderHref,
+  repairPath,
+  repairText,
   repairTone,
   tallerIntakeHref,
 } from '@/utils/repairOrders'
+
+const MediaViewer = defineAsyncComponent(
+  () => import('@/components/ui/MediaViewer.vue'),
+)
 
 // A labelled block of free text (falla, diagnóstico): label over the text.
 const Fact = (props) =>
@@ -597,7 +644,8 @@ function isOpen(ro) {
 }
 
 const moreClass =
-  'press num flex size-20 flex-none items-center justify-center rounded-6 border border-outline-gray-2 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2'
+  'press num flex size-24 flex-none items-center justify-center rounded-6 bg-surface-gray-3 text-sm font-medium text-ink-gray-8'
+const figure = 'flex min-w-0 flex-col rounded-6 bg-surface-gray-2 px-3 py-2'
 function photoTotal(ro) {
   return Math.max(ro.photo_count || 0, ro.photos?.length || 0)
 }
@@ -700,27 +748,40 @@ function sendToChat(ro) {
   requestTallerPhotos({ deal: props.docname, order: ro.name })
 }
 
-// Open a photo full-res. Local files serve directly; S3-backed originals need a
-// short-lived signed URL (thumbnails are always local, served direct).
-function openPhoto(ph) {
-  if (ph.storage_backend === 'S3' && ph.file_name) {
-    createResource({
-      url: 'taller.file_storage.get_signed_url',
-      params: { file_name: ph.file_name },
-      auto: true,
-      onSuccess(data) {
-        window.open(
-          (typeof data === 'string' ? data : data?.url) || ph.image,
-          '_blank',
-        )
-      },
-      onError() {
-        window.open(ph.image || ph.thumbnail_url, '_blank')
-      },
+// The order's photos in the kit's viewer, a swipe from one to the next. Local files
+// serve directly; an S3-backed original needs a short-lived signed URL, asked when the
+// viewer opens (its thumbnail, always local, stands in meanwhile).
+const viewerWanted = ref(false)
+const viewerOpen = ref(false)
+const viewerAt = ref(0)
+const viewed = ref([])
+function openPhoto(ro, index) {
+  viewed.value = ro.photos.map((ph) => ({
+    key: ph.name,
+    kind: 'image',
+    url: isRemote(ph) ? ph.thumbnail_url || ph.image : ph.image,
+    thumb: ph.thumbnail_url || ph.image,
+  }))
+  viewerAt.value = index
+  viewerWanted.value = true
+  viewerOpen.value = true
+  ro.photos.filter(isRemote).forEach(signPhoto)
+}
+const isRemote = (ph) => ph.storage_backend === 'S3' && !!ph.file_name
+async function signPhoto(ph) {
+  let url = ph.image
+  try {
+    const data = await call('taller.file_storage.get_signed_url', {
+      file_name: ph.file_name,
     })
-  } else {
-    window.open(ph.image || ph.thumbnail_url, '_blank')
+    url = (typeof data === 'string' ? data : data?.url) || ph.image
+  } catch {
+    // the plain address may still open it
   }
+  if (url)
+    viewed.value = viewed.value.map((item) =>
+      item.key === ph.name ? { ...item, url } : item,
+    )
 }
 
 function printTicket(roName) {

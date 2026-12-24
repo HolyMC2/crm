@@ -46,7 +46,7 @@
     <div
       v-else-if="error && !model"
       role="alert"
-      class="rounded-6 border border-outline-red-2 p-3 text-sm text-ink-red-7"
+      class="rounded-6 bg-surface-red-2 p-3 text-sm text-ink-red-8"
     >
       <p>{{ error }}</p>
       <Button
@@ -58,12 +58,15 @@
 
     <template v-else-if="model">
       <!-- smart counters (Odoo smart buttons): jump to the group -->
-      <div v-if="!model.empty" class="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+      <div
+        v-if="!model.empty"
+        class="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-1.5"
+      >
         <button
           v-for="c in model.counters"
           :key="c.key"
           type="button"
-          class="flex min-h-11 flex-col items-start rounded-6 px-2.5 py-1.5 text-left large-text:px-1.5 hover:bg-surface-gray-3"
+          class="press flex min-h-11 flex-col items-start rounded-6 px-3 py-2 text-left large-text:px-1.5"
           :class="
             c.key === 'outstanding' && c.amount > 0
               ? 'bg-surface-red-1'
@@ -118,7 +121,7 @@
         class="flex flex-col gap-1.5"
       >
         <div class="flex items-baseline justify-between gap-2">
-          <h4 class="text-xs font-semibold uppercase text-ink-gray-6">
+          <h4 class="text-sm font-medium text-ink-gray-7">
             {{ g.label }} ·
             {{ g.truncated ? g.truncated.total : g.rows.length }}
           </h4>
@@ -135,7 +138,7 @@
           </span>
         </div>
         <ul
-          class="divide-y divide-outline-gray-1 overflow-hidden rounded-6 border border-outline-gray-2"
+          class="divide-y divide-outline-gray-1 overflow-hidden rounded-6 bg-surface-gray-2"
         >
           <li
             v-for="row in g.rows"

@@ -321,6 +321,8 @@ export function dealWrites(doctype, name) {
 }
 // conversation → the stage the worker picked that the server has not answered yet: the
 // header, the data pane, the Resumen and the list row show it over what they read.
+/** The stages the open record may move to, told by its header (`{ name, type }`). */
+export const stageChoices = shallowRef([])
 export const stageShown = reactive(new Map())
 export function shownStage(doctype, name, status) {
   const key = convKey(doctype, name)

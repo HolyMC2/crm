@@ -30,6 +30,9 @@ const mocks = vi.hoisted(() => ({
   hasTaller: { value: false },
   repairs: [],
   loadRepairs: vi.fn(),
+  toastError: vi.fn(),
+  requestStage: vi.fn(),
+  openContext: vi.fn(),
 }))
 
 vi.mock('frappe-ui', async (importOriginal) =>
@@ -38,7 +41,20 @@ vi.mock('frappe-ui', async (importOriginal) =>
       dealOverview: () => ({
         call: mocks.call,
         createResource: () => mocks.resources.shift(),
-        toast: { success: vi.fn() },
+        toast: { success: vi.fn(), error: mocks.toastError },
+        Button: { render: () => null },
+        // a menu with its options in sight, so a test reads and taps them
+        Dropdown: {
+          props: ['options'],
+          render() {
+            return h('div', [
+              this.$slots.default?.(),
+              ...this.options.map((o) =>
+                h('button', { 'data-option': o.label, onClick: o.onClick }),
+              ),
+            ])
+          },
+        },
       }),
       deal360Context: () => ({ call: async () => ({ name: 'CRM-DEAL-1' }) }),
       followUpService: () => ({
@@ -93,6 +109,9 @@ vi.mock('@/composables/inbox', async (importOriginal) =>
           reloadQueueOnBandeja: mocks.reload,
           dealSaved: (mocks.saved = shallowRef(null)),
           stageShown: (mocks.stageShown = reactive(new Map())),
+          stageChoices: (mocks.stageChoices = shallowRef([])),
+          requestStage: mocks.requestStage,
+          openContext: mocks.openContext,
           shownStage: (doctype, name, status) =>
             mocks.stageShown.get(`${doctype}:${name}`) ?? status,
           dealWrites: () => ({
@@ -227,7 +246,11 @@ describe('dealOverview', () => {
     ]
     const el = document.createElement('div')
     document.body.appendChild(el)
-    const app = createApp(DealOverview, { name: 'DEAL-42' })
+    const navigated = []
+    const app = createApp(DealOverview, {
+      name: 'DEAL-42',
+      onNavigate: (tab) => navigated.push(tab),
+    })
     app.config.globalProperties.__ = (s) => s
     app.mount(el)
     cleanup.push(() => {
@@ -238,6 +261,7 @@ describe('dealOverview', () => {
     return {
       el,
       record,
+      navigated,
       button: (label) =>
         [...el.querySelectorAll('button')].find(
           (b) => b.textContent.trim() === label,
@@ -407,6 +431,66 @@ describe('dealOverview', () => {
       expect(ui.el.textContent).toContain('Llamar')
       // the Bandeja's list follows only where it is on screen
       expect(mocks.reload).toHaveBeenCalled()
+    })
+  })
+
+  describe('the deal’s four facts change it', () => {
+    const fact = (ui, name) => ui.el.querySelector(`[data-fact="${name}"]`)
+
+    it('the stage offers the deal’s own stages, on a phone too', async () => {
+      const ui = await mount({ status: 'Nuevo' })
+      expect(fact(ui, 'etapa').disabled).toBe(true)
+      mocks.stageChoices.value = [
+        { name: 'Nuevo', type: 'Open' },
+        { name: 'Perdido', type: 'Lost' },
+      ]
+      await nextTick()
+      const options = [...ui.el.querySelectorAll('[data-option]')]
+      expect(options).toHaveLength(2)
+      // the one it has already asks for nothing
+      options[0].click()
+      expect(mocks.requestStage).not.toHaveBeenCalled()
+      options[1].click()
+      expect(mocks.requestStage).toHaveBeenCalledWith('Perdido', 'Lost', {
+        from: 'Nuevo',
+      })
+    })
+
+    it('the closing date shows at the tap, and a refusal puts it back and says why', async () => {
+      const ui = await mount({ expected_closure_date: '2026-12-20' })
+      const pick = async (value) => {
+        const input = fact(ui, 'cierre').querySelector('input')
+        input.value = value
+        input.dispatchEvent(new Event('change'))
+        await nextTick()
+      }
+      let answer
+      mocks.call.mockImplementationOnce(
+        () => new Promise((_, reject) => (answer = reject)),
+      )
+      await pick('2026-12-31')
+      expect(fact(ui, 'cierre').textContent).toContain('31')
+      await vi.waitFor(() =>
+        expect(mocks.call).toHaveBeenCalledWith('frappe.client.set_value', {
+          doctype: 'CRM Deal',
+          name: 'DEAL-42',
+          fieldname: 'expected_closure_date',
+          value: '2026-12-31',
+        }),
+      )
+      answer(Object.assign(new Error('no'), { messages: ['Sin permiso.'] }))
+      await vi.waitFor(() =>
+        expect(mocks.toastError).toHaveBeenCalledWith('Sin permiso.'),
+      )
+      expect(fact(ui, 'cierre').textContent).toContain('20')
+    })
+
+    it('the value leads to its quote and the owner to the deal’s data', async () => {
+      const ui = await mount({})
+      fact(ui, 'valor').click()
+      expect(ui.navigated).toEqual(['items'])
+      fact(ui, 'responsable').click()
+      expect(mocks.openContext).toHaveBeenCalledOnce()
     })
   })
 
