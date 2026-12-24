@@ -22,6 +22,7 @@ STATIC_CI_PATHS = (
 	"scripts/ci/check_server_translations.py",
 	"scripts/ci/check_slop.py",
 	"scripts/ci/check_whitelist_permissions.py",
+	"scripts/ci/commit.sh",
 	"scripts/ci/gate.py",
 	"scripts/ci/server_translations_baseline.json",
 	"scripts/ci/test_check_slop.py",

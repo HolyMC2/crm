@@ -156,6 +156,7 @@ class ClassifyTests(unittest.TestCase):
 			"scripts/ci/whitelist_permissions.json",
 			"scripts/ci/server_translations_baseline.json",
 			"scripts/ci/check_slop.py",
+			"scripts/ci/commit.sh",
 			"scripts/ci/test_ci.py",
 		):
 			with self.subTest(path=path):
@@ -984,6 +985,10 @@ fi
 		self.assertFalse(any("run-tests" in command for command in commands))
 		self.assertIn("ci phase: tests at", result.stdout)
 
+	def test_the_suite_reads_the_changes_own_contracts_registry(self):
+		self.run_runner()
+		self.assertTrue(self.registry_copied)
+
 	def test_the_modules_the_scope_picked_run_in_shards(self):
 		result, commands, _ = self.run_runner(modules="crm.tests.a crm.tests.b")
 		self.assertEqual(result.returncode, 0, result.stderr)
@@ -1083,6 +1088,41 @@ fi
 		result, commands, _ = self.run_runner("invalid")
 		self.assertEqual(result.returncode, 2)
 		self.assertEqual(commands, [])
+
+
+class LocalGateTests(unittest.TestCase):
+	"""local.sh: every native test runs once at a landing."""
+
+	def fold(self, server="true", shell="true", image="a", shell_image="a", picked=""):
+		text = (SCRIPTS_RUNNER / "local.sh").read_text()
+		function = re.search(r"^fold_shell\(\) \{.*?^\}$", text, re.M | re.S).group()
+		script = (
+			f"{function}\nserver={server} shell={shell} crm_image={image} shell_image={shell_image}\n"
+			f"modules='crm.tests.test_shell_boot crm.tests.test_d12' test_modules='{picked}'\n"
+			'fold_shell >/dev/null\necho "$shell|$test_modules"'
+		)
+		done = subprocess.run(["bash", "-euc", script], text=True, capture_output=True, check=True)
+		return done.stdout.strip()
+
+	def test_the_shell_modules_run_in_tests_on_the_same_image(self):
+		self.assertEqual(self.fold(), "false|")
+
+	def test_a_picked_run_takes_the_shell_modules_along(self):
+		self.assertEqual(
+			self.fold(picked="crm.tests.test_d12 crm.tests.test_hoy"),
+			"false|crm.tests.test_d12 crm.tests.test_hoy crm.tests.test_shell_boot",
+		)
+
+	def test_the_shell_job_stays_alone_without_tests_or_on_another_image(self):
+		self.assertEqual(self.fold(server="false"), "true|")
+		self.assertEqual(self.fold(shell_image="b"), "true|")
+
+	def test_tests_discovers_every_shell_module(self):
+		# The folders and the file Frappe's discover_all_tests leaves out.
+		skipped = {"node_modules", "locals", "public", "__pycache__", "boilerplate", "test_runner"}
+		for module in scope.shell_modules():
+			with self.subTest(module):
+				self.assertFalse(skipped & set(module.split(".")))
 
 
 SCRIPTS_SERVER_TRANSLATIONS = Path(__file__).resolve().parent

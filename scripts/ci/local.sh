@@ -15,11 +15,18 @@
 # against the base).
 # Native tier, its jobs side by side, each on its own disposable Docker stack through
 # scripts/ci/run-integration.sh: Tests (fresh install, CRM_CI_IMAGE), Upgrade base -> candidate
-# (CRM_CI_IMAGE) and Shell APIs (SHELL_CI_IMAGE, only when the scope names shell modules). Tests and
-# Upgrade run the suite in $CRM_CI_SHARDS (default 3) shards, each on its own copy of the site
-# (parallel_tests.py). A change that holds nothing migrate applies skips the upgrade, and one that
-# only edits translations runs the test modules that name their text (changed_scope.py). It starts after the fast tier: beside it, on a busy workstation, the unit
-# tests' 5 s timeouts ran out (2026-11-22).
+# (CRM_CI_IMAGE) and Shell APIs (SHELL_CI_IMAGE). It starts after the fast tier: beside it, on a busy
+# workstation, the unit tests' 5 s timeouts ran out (2026-11-22). Every test runs once:
+#   Tests       the whole suite in $CRM_CI_SHARDS shards, each on its own copy of the site
+#               (parallel_tests.py). A change that only edits translations runs the test modules that
+#               name their text (changed_scope.py).
+#   Shell APIs  its modules are part of that suite: the job runs alone only when Tests does not (a
+#               change to the contracts registry), or when the two images differ.
+#   Upgrade     migrates and verifies. Skipped when the change holds nothing migrate applies. Its own
+#               run of the suite, on the upgraded site, is the nightly's and --native's: in the 67
+#               native runs of 2026-12-11 to 12-23 no red was ever its alone.
+# The installed site is kept by what an install applies (schema_key_for): only a change to that
+# installs one again.
 #
 # --nightly (devflow-crm-nightly.timer, on doco-dev's head) catches what those skips missed. It
 # writes its verdict to last-full.json in the cache folder; the runs after a red one print it.
@@ -343,6 +350,13 @@ case "$want" in
 	never) server=false; shell=false ;;
 	always) server=true; shell=true; migration_suite=true; test_modules="" ;;
 esac
+fold_shell() {  # Tests runs every module on the same site when both jobs name one image, the shell's too
+	[ "$server" = true ] && [ "$shell" = true ] && [ "$crm_image" = "$shell_image" ] || return 0
+	shell=false
+	if [ -n "$test_modules" ]; then test_modules=$(tr ' ' '\n' <<<"$test_modules $modules" | sort -u | paste -sd' '); fi
+	echo "  fold  shell-apis           its $(wc -w <<<"$modules") module(s) run in tests, on the same image and site"
+}
+fold_shell
 if [ "$server" != true ] && [ "$shell" != true ]; then
 	echo "local ci: green (fast tier; the change needs no native job)"
 	exit 0
@@ -377,14 +391,19 @@ PY
 }
 crm_schema_key=$(schema_key_for "$sha")
 crm_base_schema_key=$(schema_key_for "$base")
-crm_img_id=$(docker image inspect --format '{{.Id}}' "$crm_image" | sed 's/^sha256://' | cut -c1-16)
-crm_site_cache="$cache_root/sites-${crm_img_id}-${companion_sha:0:12}"
-mkdir -p "$crm_site_cache"
+sites_of() {  # sites_of <image>: the folder of the sites kept for it
+	local id
+	id=$(docker image inspect --format '{{.Id}}' "$1" | sed 's/^sha256://' | cut -c1-16)
+	mkdir -p "$cache_root/sites-$id-${companion_sha:0:12}"
+	echo "$cache_root/sites-$id-${companion_sha:0:12}"
+}
 find "$cache_root" -mindepth 1 -maxdepth 1 -type d -name 'sites-*' -mtime +30 -exec rm -rf {} + 2>/dev/null
 
 declare -A job_name job_start
 native() {  # native <job> <image> <mode> [modules]: a clean tree, then CI's runner in it, in the background
-	local job=$1 image=$2 mode=$3 mods=${4:-} tree="$run/trees/$1"
+	local job=$1 image=$2 mode=$3 mods=${4:-} tree="$run/trees/$1" suite=false sites
+	sites=$(sites_of "$image")
+	[ "$want" = always ] && suite=true
 	{
 		clone "$tree" "$sha" &&
 			git clone --quiet --no-checkout "$companion_src" "$tree/.ci-companions/frappe_whatsapp" &&
@@ -392,10 +411,10 @@ native() {  # native <job> <image> <mode> [modules]: a clean tree, then CI's run
 			if [ "$mode" = migration ]; then clone "$tree/.ci-base/crm" "$base"; fi &&
 			cd "$tree" &&
 			CRM_CI_IMAGE=$image CRM_CI_MODE=$mode CRM_CI_MODULES=$mods GITHUB_RUN_ID="local-$job" \
-				CRM_CI_MIGRATION_SUITE=${migration_suite:-true} \
+				CRM_CI_MIGRATION_SUITE=$suite \
 				CRM_CI_SHARDS=${CRM_CI_SHARDS:-6} \
 				CRM_CI_SHELL_SHARDS=${CRM_CI_SHELL_SHARDS:-4} \
-				CRM_CI_CACHE_DIR=$crm_site_cache \
+				CRM_CI_CACHE_DIR=$sites \
 				CRM_CI_SCHEMA_KEY=$crm_schema_key \
 				CRM_CI_BASE_SCHEMA_KEY=$crm_base_schema_key \
 				exec scripts/ci/run-integration.sh

@@ -20,16 +20,19 @@ copy_crm() {
   cp "$1/pyproject.toml" apps/crm/pyproject.toml
 }
 copy_crm "$source_root"
+# The contracts registry tests read the frontend copy: the change's, not the one the image baked.
+registry=frontend/src/vendor/muelle-shell/contracts/registry.ts
+if [ -f "/candidate/$registry" ]; then
+  mkdir -p "apps/crm/$(dirname "$registry")"
+  cp "/candidate/$registry" "apps/crm/$registry"
+fi
 if [ "$mode" = shell ]; then
-  # Shell APIs job: only CRM_CI_MODULES run. The contracts registry test reads the frontend copy.
+  # Shell APIs job: only CRM_CI_MODULES run.
   read -r -a shell_modules <<< "${CRM_CI_MODULES:-}"
   if [ "${#shell_modules[@]}" -eq 0 ]; then
     echo "CRM_CI_MODULES is empty: the Shell APIs job has nothing to run" >&2
     exit 2
   fi
-  registry=frontend/src/vendor/muelle-shell/contracts/registry.ts
-  mkdir -p "apps/crm/$(dirname "$registry")"
-  cp "/candidate/$registry" "apps/crm/$registry"
 fi
 # Companion apps are checked out at pinned commits by the shared workflow action.
 shopt -s nullglob
@@ -156,8 +159,9 @@ install_fresh_site() {
   bench --site "$site" execute frappe.defaults.set_global_default --args '["currency", "USD"]'
 }
 
+# Tests and Shell APIs start from the same site: installed, then set up as an initialized tenant.
 setup_done=0
-if [ "$mode" = tests ] && [ -n "${CRM_CI_SCHEMA_KEY:-}" ] && [ -s "/cache/tests-full-${CRM_CI_SCHEMA_KEY}.sql" ] && [ -s "/cache/tests-full-${CRM_CI_SCHEMA_KEY}.meta.json" ]; then
+if [ "$mode" != migration ] && [ -n "${CRM_CI_SCHEMA_KEY:-}" ] && [ -s "/cache/tests-full-${CRM_CI_SCHEMA_KEY}.sql" ] && [ -s "/cache/tests-full-${CRM_CI_SCHEMA_KEY}.meta.json" ]; then
   restore_snapshot "/cache/tests-full-${CRM_CI_SCHEMA_KEY}.sql" "/cache/tests-full-${CRM_CI_SCHEMA_KEY}.meta.json"
   bench --site "$site" set-config allow_tests true
   bench --site "$site" clear-cache
@@ -169,8 +173,11 @@ elif [ "$mode" = migration ] && [ -n "${CRM_CI_BASE_SCHEMA_KEY:-}" ] && [ -s "/c
   echo "snapshot hit: base-${CRM_CI_BASE_SCHEMA_KEY}"
 else
   install_fresh_site
-  if [ "$mode" = migration ] && [ -n "${CRM_CI_BASE_SCHEMA_KEY:-}" ]; then
-    save_snapshot "/cache/base-${CRM_CI_BASE_SCHEMA_KEY}.sql" "/cache/base-${CRM_CI_BASE_SCHEMA_KEY}.meta.json"
+  # The site just installed is the base of the next change's upgrade, whichever job installed it.
+  installed_key=${CRM_CI_SCHEMA_KEY:-}
+  if [ "$mode" = migration ]; then installed_key=${CRM_CI_BASE_SCHEMA_KEY:-}; fi
+  if [ -n "$installed_key" ]; then
+    save_snapshot "/cache/base-$installed_key.sql" "/cache/base-$installed_key.meta.json"
   fi
 fi
 
@@ -188,8 +195,8 @@ if [ "$mode" = migration ]; then
   bench --site "$site" execute crm._ci_migration.verify
   rm apps/crm/crm/_ci_migration.py
   if [ "${CRM_CI_MIGRATION_SUITE:-true}" = false ]; then
-    # changed_scope.py: nothing migrate applies changed, so the upgraded site is what a fresh
-    # install of the candidate is, and the Tests job runs the suite on that.
+    # The Tests job runs the suite on a fresh install of the same candidate; on the upgraded site the
+    # nightly runs it (local.sh).
     echo "migration: upgraded and verified; the suite runs in the Tests job (migration_suite=false)"
     phase done
     exit 0
@@ -206,7 +213,7 @@ if [ "$setup_done" = 0 ]; then
     bench --site "$site" execute "crm._ci_setup.$step"
   done
   rm apps/crm/crm/_ci_setup.py
-  if [ "$mode" = tests ] && [ -n "${CRM_CI_SCHEMA_KEY:-}" ]; then
+  if [ "$mode" != migration ] && [ -n "${CRM_CI_SCHEMA_KEY:-}" ]; then
     save_snapshot "/cache/tests-full-${CRM_CI_SCHEMA_KEY}.sql" "/cache/tests-full-${CRM_CI_SCHEMA_KEY}.meta.json"
   fi
 fi
