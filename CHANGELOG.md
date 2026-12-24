@@ -25,6 +25,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **From memory:** the next opening starts from the last list of that view on the device, with its counts. The copy before was never written, because the default «Abiertos» counts as a filter. It is now a shell list (`utils/listCache`): per site, person and permissions, a day at most, swept on sign-out, and dropped when the server refuses. It carries no due times.
 - **How:** `composables/inbox.js` («Opening the list»), `utils/inboxKept.js`, `InboxShape.vue`, `QueueSkeleton.vue`, `router.js` (`ventasFrame`). No message, permission or read mark changes.
 - **Tests:** `inboxQueue.test.js`, `inboxFirstTap.test.js`, `nav.test.js`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-23 — A customer's link that opens nothing says so, and the rating is signed by the shop (lane lo-que-ve-el-cliente, with taller, doco and muelle-storefront; not deployed)
+
+- **Why:** `/o/<link>` and `/rate/<link>` answered «Error del Servidor, 404» to a wrong or replaced link, and a new shop's rating page was signed «Frappe» (F-185).
+- **Dead link:** a page with the shop's name and what to do, still a 404, with the same words for a wrong, a replaced and a deleted link (`utils/customer_page.py`, `templates/dead_link.html`). It carries the same privacy headers as the real pages.
+- **Rating:** the shop's name comes from `forms.settings.business_name` (the CRM brand, else the company), as in the offer.
+- **Who may:** unchanged; the link is still the only key, and no write was touched.
+- **Tests:** `test_offers.py`, `test_inbox.py`. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-23 — Turning the device never takes a page's search or button away (lane kit-al-girar, with muelle and taller; not deployed)
 

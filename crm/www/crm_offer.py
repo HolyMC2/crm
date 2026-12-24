@@ -5,31 +5,23 @@ from frappe import _
 from frappe.utils import fmt_money, format_date, format_datetime
 
 from crm.offers import share
+from crm.utils import customer_page
 
 no_cache = 1
 
 
 def get_context(context):
+	customer_page.prepare(context)
 	token = frappe.form_dict.get("token") or ""
 	link = share.resolve(token)
 	if not link:
-		raise frappe.DoesNotExistError
-	if frappe.session.user == "Guest":
-		# Customers read the seller's language, not whatever their browser negotiates.
-		frappe.local.lang = frappe.db.get_single_value("System Settings", "language") or frappe.local.lang
-	headers = frappe.local.response_headers
-	headers["Cache-Control"] = "no-store"
-	headers["Referrer-Policy"] = "no-referrer"
-	headers["X-Robots-Tag"] = "noindex, nofollow"
-
+		return customer_page.dead_link(context)
 	view = share.public_view(link)
 	precision = view["currency_precision"]
 
 	def money(value):
 		return fmt_money(value or 0, precision=precision, currency=view["currency"])
 
-	context.no_cache = 1
-	context.lang = frappe.local.lang
 	try:
 		context.csrf_token = frappe.sessions.get_csrf_token()
 	except Exception:

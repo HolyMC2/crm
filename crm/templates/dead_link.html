@@ -1,0 +1,35 @@
+{#- The answer to a customer link that opens nothing (www/crm_offer, www/crm_rating). Frappe's Jinja does not autoescape. #}
+{% autoescape true %}
+<!doctype html>
+<html lang="{{ lang or 'en' }}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{{ dead_link.title }}{% if dead_link.shop %} · {{ dead_link.shop }}{% endif %}</title>
+    <style>
+      :root { --ink: oklch(0.205 0 0); --muted: oklch(0.505 0 0); --border: oklch(0.913 0 0); --bg: oklch(0.964 0 0); --card: oklch(1 0 0); }
+      @media (prefers-color-scheme: dark) {
+        :root { --ink: oklch(0.95 0 0); --muted: oklch(0.72 0 0); --border: oklch(0.32 0 0); --bg: oklch(0.18 0 0); --card: oklch(0.22 0 0); }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 32px 16px 48px; line-height: 1.5; background: var(--bg); color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; -webkit-font-smoothing: antialiased;
+      }
+      .card { max-width: 440px; margin: 0 auto; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+      .brand { font-weight: 600; color: var(--muted); font-size: 14px; margin: 0 0 12px; overflow-wrap: anywhere; }
+      h1 { font-size: 22px; line-height: 1.25; margin: 0 0 8px; }
+      p { margin: 0; font-size: 16px; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      {% if dead_link.shop %}<p class="brand">{{ dead_link.shop }}</p>{% endif %}
+      <h1>{{ dead_link.title }}</h1>
+      <p>{{ dead_link.message }}</p>
+    </main>
+  </body>
+</html>
+{% endautoescape %}

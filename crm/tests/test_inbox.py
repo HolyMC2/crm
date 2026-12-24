@@ -709,6 +709,30 @@ class TestRatings(_Inbox):
 		with self.assertRaises(frappe.ValidationError):
 			csat.submit(token, 9)
 
+	def test_the_rating_page_is_signed_by_the_shop_and_a_dead_link_says_what_to_do(self):
+		from werkzeug.datastructures import Headers
+
+		from crm.www import crm_rating
+
+		self.configure(csat_enabled=1, csat_message="Califícanos: {link}")
+		self.take(self.one)
+		csat.send_request(self.close(self.one))
+		token = re.search(r"/rate/([A-Za-z0-9_-]+)", json.loads(self.notices()[0].payload)["text"]).group(1)
+		frappe.db.set_single_value("FCRM Settings", "brand_name", "Taller <Ñandú>")
+		frappe.db.set_single_value("Website Settings", "app_name", "Frappe")
+		for sent, status in ((token, None), ("y" * 32, 404)):
+			with self.subTest(status=status):
+				frappe.local.form_dict = frappe._dict(token=sent)
+				frappe.local.response_headers = Headers()
+				context = frappe._dict()
+				crm_rating.get_context(context)
+				html = frappe.get_template("crm/www/crm_rating.html").render(context)
+				self.assertEqual(context.http_status_code, status)
+				self.assertEqual(frappe.local.response_headers["Cache-Control"], "no-store")
+				self.assertIn("Taller &lt;Ñandú&gt;", html)
+				self.assertNotIn(">Frappe<", html)
+				self.assertEqual("rating-form" in html, status is None)
+
 	def test_an_expired_link_no_longer_takes_a_rating(self):
 		self.configure(csat_enabled=1, csat_message="Califícanos: {link}")
 		self.take(self.one)

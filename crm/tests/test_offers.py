@@ -16,6 +16,7 @@ from frappe.utils import add_days, add_to_date, now_datetime, nowdate
 from werkzeug.datastructures import Headers
 
 from crm.api import conversations, offers, webchat
+from crm.forms.settings import business_name
 from crm.offers import follow_up, service, share
 from crm.offers import permissions as offers_reader_scope
 from crm.offers.contract import calculate, digest, terms_snapshot
@@ -1124,12 +1125,27 @@ class TestOfferShare(OfferFixture, IntegrationTestCase):
 		crm_offer.get_context(context)
 		return context
 
-	def test_page_404s_for_unknown_token(self):
-		from crm.www import crm_offer
-
-		frappe.local.form_dict = frappe._dict(token="unknown-token-unknown-token-unknown")
-		with self.assertRaises(frappe.DoesNotExistError):
-			crm_offer.get_context(frappe._dict())
+	def test_a_link_that_opens_nothing_says_what_to_do_and_never_why(self):
+		_issued, state = self.shared()
+		replaced = token_of(state)
+		offers.share_link(state["offer"], rotate=True)
+		pages = set()
+		for token in ("unknown-token-unknown-token-unknown", "x", "", replaced):
+			with self.subTest(token=token[:7]):
+				self.as_guest()  # set_user empties form_dict: the link goes in after it
+				frappe.local.form_dict = frappe._dict(token=token)
+				context = self.page_context(token)
+				self.assertEqual(context.http_status_code, 404)
+				self.assertNotIn("offer", context)
+				self.assertEqual(frappe.local.response_headers["Cache-Control"], "no-store")
+				html = frappe.get_template("crm/www/crm_offer.html").render(context)
+				if token:
+					self.assertNotIn(f"{token}<", html)
+				pages.add(html)
+		self.assertEqual(len(pages), 1, "every dead link reads the same")
+		page = pages.pop()
+		self.assertIn(frappe.utils.escape_html(business_name()), page)
+		self.assertNotIn("<table", page)
 
 	def test_customer_accepts_with_typed_name_once_and_seller_sees_it(self):
 		issued, state = self.shared()

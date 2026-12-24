@@ -3,34 +3,26 @@
 import frappe
 from frappe import _
 
+from crm.forms.settings import business_name
 from crm.inbox import csat
+from crm.utils import customer_page
 
 no_cache = 1
 
 
 def get_context(context):
+	customer_page.prepare(context)
 	token = frappe.form_dict.get("token") or ""
 	row = csat.resolve(token)
 	if not row:
-		raise frappe.DoesNotExistError
-	if frappe.session.user == "Guest":
-		# Customers read the seller's language, not whatever their browser negotiates.
-		frappe.local.lang = frappe.db.get_single_value("System Settings", "language") or frappe.local.lang
-	headers = frappe.local.response_headers
-	headers["Cache-Control"] = "no-store"
-	headers["Referrer-Policy"] = "no-referrer"
-	headers["X-Robots-Tag"] = "noindex, nofollow"
-	context.no_cache = 1
-	context.lang = frappe.local.lang
+		return customer_page.dead_link(context)
 	try:
 		context.csrf_token = frappe.sessions.get_csrf_token()
 	except Exception:
 		context.csrf_token = ""
 	context.token = token
 	context.status = row.status
-	context.company = (
-		frappe.db.get_single_value("Website Settings", "app_name") or frappe.db.get_default("company") or ""
-	)
+	context.company = business_name()
 	context.i18n = {
 		"title": _("How did we do?"),
 		"intro": _("Tell us how we helped you in this conversation."),

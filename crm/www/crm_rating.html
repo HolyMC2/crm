@@ -1,5 +1,6 @@
 {#- Frappe's Jinja does not autoescape; every value on this public page must be escaped. #}
 {% autoescape true %}
+{% if dead_link %}{% include "crm/templates/dead_link.html" %}{% else %}
 <!doctype html>
 <html lang="{{ lang or 'en' }}">
   <head>
@@ -143,4 +144,5 @@
     {% endif %}
   </body>
 </html>
+{% endif %}
 {% endautoescape %}
