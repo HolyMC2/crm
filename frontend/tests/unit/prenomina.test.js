@@ -1,6 +1,7 @@
 // Equipo › Pre-nómina: who came late or was missing, the views and the search
 // over one table, free dates that never offer pay, and the period as a file.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { periodFrom } from '@/composables/usePeriodRead'
 import EquipoPrenomina from '@/pages/EquipoPrenomina.vue'
 import {
   cutsAWeek,
@@ -343,6 +344,28 @@ describe('the page', () => {
     await chip('Semana')
     await until(() => $('[data-testid="prenomina-pagar"]'))
     expect($('[data-testid="prenomina-anterior"]')).not.toBeNull()
+  })
+  it('names the week before at the tap, with no figure of the week that was on screen', async () => {
+    await open()
+    await until(() => people().length)
+    let arrive
+    answers['prenomina.get_period'] = ({ start }) =>
+      new Promise((resolve) => {
+        const period = periodFrom('week', start)
+        arrive = () => resolve(answerOf(ROWS, { answer: { period } }))
+      })
+    const before = text('[data-testid="prenomina-periodo"]')
+    await tap('[data-testid="prenomina-anterior"]')
+    expect(text('[data-testid="prenomina-periodo"]')).not.toBe(before)
+    expect(people()).toEqual([])
+    expect($('tfoot')).toBeNull()
+    expect($('[data-testid="prenomina-loading"]')).not.toBeNull()
+    arrive()
+    await until(() => people().length)
+    expect($('[data-testid="prenomina-loading"]')).toBeNull()
+    // The week that was on screen is back at once, while it is read again.
+    await tap('[data-testid="prenomina-siguiente"]')
+    expect(people().length).toBeGreaterThan(0)
   })
   it('lets the dates be corrected when the first ones are refused', async () => {
     answers['prenomina.get_period'] = ({ period }) => {

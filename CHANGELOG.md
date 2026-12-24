@@ -38,6 +38,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Change:** the router decides with the shell's boot, which already says whether the person has Ventas and whether they manage sales. The list of users arrives behind the page; it is waited for only when there is no boot, or one from an older version. Who may open what does not change. A place opened from «Más» shows its name over a skeleton in the next frame, as a tap on the bottom bar does (`openLinkPlace`, `composables/shellBarTap.js`).
 - **Until the list arrives:** the signed-in person is who the boot says (name, picture, role), and other people are asked for by name only when the list left them out.
 - **After:** the name and the skeleton at 66 ms; the page itself at 473 ms the first time and 133 ms with its code stored.
+## 2026-12-23 — A period is named at the tap (lane `periodos-al-toque`)
+
+- **Why:** in Equipo › Bonos, Pre-nómina and Carga the previous or next period, and the change from week to fortnight, waited for the server with a still screen (F-167); people pressed twice.
+- **Change:** the dates change at the tap and the rows are drawn as a skeleton until their figures come in. A period already read is back at once, while it is read again. Three quick presses go three periods back. `usePeriodRead` (`composables/usePeriodRead.js`) keeps each answer under its own period, so no figure shows under another period's name. It steps only from a first day the server gave: a shop's week may begin on any day.
+- **Pre-nómina:** a pay saved from a row or the aguinaldo forgets the other periods, and the pay button waits for the figures of the period on screen, as before.
+- **Automatizaciones › Aprobaciones:** the switch turns at the tap and goes back if the server refuses. The other switches of the finding did so already.
 - **Rollback:** revert.
 
 ## 2026-12-23 — Equipo and Productos keep their title when the buttons don't fit (lane encabezado-que-cede, with muelle; not deployed)

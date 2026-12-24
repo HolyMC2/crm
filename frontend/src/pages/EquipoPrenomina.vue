@@ -8,17 +8,18 @@
       :title="__('Pre-payroll')"
       :back="back"
       :back-label="__('Back to Equipo')"
-      :searchable="Boolean(answer?.rows?.length)"
+      :searchable="Boolean((answer || last)?.rows?.length)"
       :search="search"
       :search-label="__('Search person', null, 'Asistencia')"
       @update:search="(value) => (search = value)"
     >
-      <template v-if="answer?.rows?.length" #actions>
+      <template v-if="(answer || last)?.rows?.length" #actions>
         <button
           type="button"
           class="press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7"
           :aria-label="__('Export CSV', null, 'Asistencia')"
           :title="__('Export CSV', null, 'Asistencia')"
+          :disabled="!answer"
           data-testid="prenomina-csv"
           @click="exportCsv"
         >
@@ -85,9 +86,8 @@
             class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
             :aria-label="__('Previous period')"
             :title="__('Previous period')"
-            :disabled="!answer"
             data-testid="prenomina-anterior"
-            @click="go(wanted.period, answer.period.previous)"
+            @click="go(wanted.period, step('previous'))"
           >
             <span class="lucide-chevron-left size-5" aria-hidden="true" />
           </button>
@@ -95,7 +95,6 @@
             type="button"
             class="press num inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 text-base text-ink-gray-8"
             :aria-label="__('Period and rules', null, 'Asistencia')"
-            :disabled="!answer && !failure"
             data-testid="prenomina-periodo"
             @click="choosing = true"
           >
@@ -108,23 +107,33 @@
             class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
             :aria-label="__('Next period')"
             :title="__('Next period')"
-            :disabled="!answer"
             data-testid="prenomina-siguiente"
-            @click="go(wanted.period, answer.period.next)"
+            @click="go(wanted.period, step('next'))"
           >
             <span class="lucide-chevron-right size-5" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <section v-if="failure" role="alert" class="space-y-3 py-4">
+      <section v-if="refusal" role="alert" class="space-y-3 py-4">
         <p class="text-base text-ink-gray-8">
-          {{ failure.detail || failure.message }}
+          {{ refusal.detail || refusal.message }}
         </p>
         <Button :label="__('Retry', null, 'Equipo')" @click="load" />
       </section>
-      <div v-else-if="!answer" role="status" class="py-10 text-sm">
-        {{ __('Loading…', null, 'Equipo') }}
+      <div
+        v-else-if="!answer"
+        role="status"
+        aria-busy="true"
+        class="space-y-2"
+        data-testid="prenomina-loading"
+      >
+        <span class="sr-only">{{ __('Loading…', null, 'Equipo') }}</span>
+        <div
+          v-for="row in Math.min(last?.rows?.length || 5, 8)"
+          :key="row"
+          class="h-16 animate-pulse rounded-6 bg-surface-gray-2 motion-reduce:animate-none"
+        />
       </div>
 
       <template v-else>
@@ -892,6 +901,7 @@ import {
   sueldosConAjustes,
 } from '@/composables/useEquipo'
 import { bonosPeriodQuery } from '@/composables/useBonos'
+import { usePeriodRead } from '@/composables/usePeriodRead'
 import AguinaldoCard from '@/components/equipo/AguinaldoCard.vue'
 import {
   csvName,
@@ -922,24 +932,33 @@ import { matchTokens } from '@/vendor/muelle-shell/contracts'
 
 const route = useRoute()
 const router = useRouter()
-const answer = ref(null)
-const failure = ref(null)
 const notice = ref('')
 const problem = ref('')
 const confirmingLift = ref(false)
 const lifting = ref(false)
 
 const wanted = computed(() => periodFromQuery(route.query))
+const {
+  answer,
+  last,
+  period: named,
+  failure,
+  load,
+  step,
+  forgetOthers,
+  reads,
+} = usePeriodRead({
+  wanted,
+  read: (asked) => equipoApi(PRENOMINA, asked),
+})
+const refusal = computed(() => failure.value && problemOf(failure.value))
 const periodOptions = computed(() =>
-  (answer.value?.periods || []).map((p) => ({
+  (last.value?.periods || []).map((p) => ({
     value: p.value,
     label: p.label,
   })),
 )
-// The dates on screen, or the ones asked for when the first read was refused.
-const period = computed(
-  () => answer.value?.period || (wanted.value.end ? wanted.value : {}),
-)
+const period = computed(() => named.value || {})
 /** Two free dates: hours only, no pay period to pay in. */
 const free = computed(() => period.value.kind === 'range')
 /** The first day of the pay period on screen. */
@@ -949,7 +968,7 @@ const payStart = computed(() =>
 const lift = computed(() => liftAction(answer.value?.guard))
 // The bonuses column opens Bonos on the same pay period's first day.
 const bonosQuery = computed(() =>
-  bonosPeriodQuery(wanted.value.period, answer.value?.period?.start || null),
+  bonosPeriodQuery(wanted.value.period, period.value.start || null),
 )
 
 // «Ya se le dio» and «Le toca / Le falta»: only when doco's read carries them.
@@ -1061,17 +1080,6 @@ function go(period, start, end) {
   router.replace({ query: from.value ? { ...query, list: from.value } : query })
 }
 
-let asked = 0
-async function load() {
-  const ticket = ++asked
-  failure.value = null
-  try {
-    const next = await equipoApi(PRENOMINA, { ...wanted.value })
-    if (ticket === asked) answer.value = next
-  } catch (error) {
-    if (ticket === asked) failure.value = problemOf(error)
-  }
-}
 async function liftLimit() {
   lifting.value = true
   problem.value = ''
@@ -1171,7 +1179,7 @@ function onPay(attempt) {
     paying.set(employee, (paying.get(employee) || 0) + monto)
   payingPeriod.value = attempt.period
   // What the page read before the tap: a read started since may predate the payment.
-  const seen = { rows: asked, preview: pagarAsked }
+  const seen = { rows: reads(), preview: pagarAsked }
   const back = route.fullPath
   const release = () => {
     for (const [employee, monto] of montos) {
@@ -1245,7 +1253,7 @@ async function settlePay(sent, attempt, { seen, back, montos, release }) {
   // Rows the answer cannot patch are read again while they still say «Pagando».
   const patched =
     !here ||
-    (seen.rows === asked &&
+    (seen.rows === reads() &&
       pagarPatchRows(answer.value, result.preview, new Set(montos.keys())))
   await Promise.all([previewRead, patched ? null : load()])
   release()
@@ -1345,6 +1353,7 @@ function onSueldo(saved) {
 }
 /** A pay saved in the aguinaldo sheet, which reads its own preview again. */
 function onAguinaldoSueldo() {
+  forgetOthers()
   load()
   loadPagar()
 }

@@ -131,6 +131,8 @@ async function load() {
 }
 
 async function toggle(row, value) {
+  const before = row.activo
+  row.activo = value
   busy.value = row.name
   try {
     const out = await autoApi('activar_aprobacion', {
@@ -140,6 +142,7 @@ async function toggle(row, value) {
     row.activo = out.activo
     toast.success(value ? 'Flujo encendido.' : 'Flujo apagado.')
   } catch (failure) {
+    row.activo = before
     toast.error(errorText(failure))
   } finally {
     busy.value = ''

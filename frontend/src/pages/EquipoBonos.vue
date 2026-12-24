@@ -52,36 +52,47 @@
             variant="ghost"
             class="min-h-11 sm:min-h-8"
             :aria-label="__('Previous period')"
-            :disabled="!answer"
-            @click="go(wanted.period, answer.period.previous)"
+            :disabled="!period"
+            @click="go(wanted.period, step('previous'))"
           >
             <LucideChevronLeft class="h-4 w-4" />
           </Button>
           <span
             class="min-w-0 text-sm font-medium text-ink-gray-8"
             data-testid="bonos-range"
-            >{{ periodRange(answer?.period) }}</span
+            >{{ periodRange(period) }}</span
           >
           <Button
             variant="ghost"
             class="min-h-11 sm:min-h-8"
             :aria-label="__('Next period')"
-            :disabled="!answer"
-            @click="go(wanted.period, answer.period.next)"
+            :disabled="!period"
+            @click="go(wanted.period, step('next'))"
           >
             <LucideChevronRight class="h-4 w-4" />
           </Button>
         </div>
       </div>
 
-      <section v-if="failure" role="alert" class="space-y-3 py-4">
+      <section v-if="problem" role="alert" class="space-y-3 py-4">
         <p class="text-base text-ink-gray-8">
-          {{ failure.detail || failure.message }}
+          {{ problem.detail || problem.message }}
         </p>
         <Button :label="__('Retry', null, 'Equipo')" @click="load" />
       </section>
-      <div v-else-if="!answer" role="status" class="py-10 text-sm">
-        {{ __('Loading…', null, 'Equipo') }}
+      <div
+        v-else-if="!answer"
+        role="status"
+        aria-busy="true"
+        class="space-y-2"
+        data-testid="bonos-loading"
+      >
+        <span class="sr-only">{{ __('Loading…', null, 'Equipo') }}</span>
+        <div
+          v-for="row in 4"
+          :key="row"
+          class="h-16 animate-pulse rounded-6 bg-surface-gray-2 motion-reduce:animate-none"
+        />
       </div>
 
       <template v-else>
@@ -328,6 +339,7 @@ import {
   progressText,
   progressWidth,
 } from '@/composables/useBonos'
+import { usePeriodRead } from '@/composables/usePeriodRead'
 import { money } from '@/utils/numberFormat'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
 import LucideChevronLeft from '~icons/lucide/chevron-left'
@@ -336,14 +348,18 @@ import LucideSlidersHorizontal from '~icons/lucide/sliders-horizontal'
 
 const route = useRoute()
 const router = useRouter()
-const answer = ref(null)
-const failure = ref(null)
 const open = ref(null)
 
 const wanted = computed(() => bonosPeriodFromQuery(route.query))
+const { answer, last, period, failure, load, step } = usePeriodRead({
+  wanted,
+  read: ({ period, start }) =>
+    equipoApi(`${BONOS}.get_period`, { period, start }),
+})
+const problem = computed(() => failure.value && problemOf(failure.value))
 const periodOptions = computed(() =>
   (
-    answer.value?.periods || [
+    last.value?.periods || [
       { value: 'week', label: __('Week') },
       { value: 'fortnight', label: __('Fortnight') },
       { value: 'month', label: __('Month') },
@@ -361,21 +377,6 @@ function bonoLine(bono) {
 
 function go(period, start) {
   router.replace({ query: bonosPeriodQuery(period, start) })
-}
-
-let asked = 0
-async function load() {
-  const ticket = ++asked
-  failure.value = null
-  try {
-    const next = await equipoApi(`${BONOS}.get_period`, {
-      period: wanted.value.period,
-      start: wanted.value.start,
-    })
-    if (ticket === asked) answer.value = next
-  } catch (error) {
-    if (ticket === asked) failure.value = problemOf(error)
-  }
 }
 
 watch(wanted, load, { immediate: true, deep: true })

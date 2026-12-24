@@ -57,7 +57,6 @@ import {
 import {
   extraLabel,
   levelClass,
-  shiftDay,
   verdictLabel,
   verdictTone,
 } from '@/components/equipo/carga'
@@ -459,11 +458,6 @@ describe('equipoCarga', () => {
     it('counts extra tasks', () => {
       expect(extraLabel(1)).toBe('1 extra task')
       expect(extraLabel(3)).toBe('3 extra tasks')
-    })
-
-    it('moves a day without drifting across time zones', () => {
-      expect(shiftDay('2026-11-30', 1)).toBe('2026-12-01')
-      expect(shiftDay('2026-11-26', -7)).toBe('2026-11-19')
     })
   })
 })

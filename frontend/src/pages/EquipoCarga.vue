@@ -32,21 +32,21 @@
             class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
             :aria-label="__('Previous', null, 'Equipo')"
             :title="__('Previous', null, 'Equipo')"
-            @click="go(period, shift(-1))"
+            @click="go(period, step('previous'))"
           >
             <span class="lucide-chevron-left size-4" aria-hidden="true" />
           </button>
           <span
             class="min-w-0 text-sm font-medium text-ink-gray-8"
             data-testid="carga-range"
-            >{{ rangeLabel(answer) }}</span
+            >{{ rangeLabel(named) }}</span
           >
           <button
             type="button"
             class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
             :aria-label="__('Next', null, 'Equipo')"
             :title="__('Next', null, 'Equipo')"
-            @click="go(period, shift(1))"
+            @click="go(period, step('next'))"
           >
             <span class="lucide-chevron-right size-4" aria-hidden="true" />
           </button>
@@ -54,24 +54,33 @@
       </div>
 
       <EmptyState
-        v-if="loading && !answer"
-        state="loading"
-        :title="__('Loading…')"
-      />
-      <EmptyState
-        v-else-if="error && !answer"
+        v-if="error"
         state="error"
         :title="__('Could not load the team', null, 'Equipo')"
         :message="error"
         :action="__('Retry')"
         @action="load"
       />
+      <div
+        v-else-if="!answer"
+        role="status"
+        aria-busy="true"
+        class="space-y-2"
+        data-testid="carga-loading"
+      >
+        <span class="sr-only">{{ __('Loading…', null, 'Equipo') }}</span>
+        <div
+          v-for="row in 5"
+          :key="row"
+          class="h-16 animate-pulse rounded-6 bg-surface-gray-2 motion-reduce:animate-none"
+        />
+      </div>
       <EmptyState
-        v-else-if="answer && !answer.people.length"
+        v-else-if="!answer.people.length"
         :title="__('Nobody to show yet', null, 'Equipo')"
       />
 
-      <ListGroup v-else-if="answer" tag="ul" data-testid="carga-people">
+      <ListGroup v-else tag="ul" data-testid="carga-people">
         <li v-for="person in answer.people" :key="person.user">
           <button
             type="button"
@@ -151,20 +160,17 @@ import {
   StatusChip,
 } from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
+import { periodFrom, usePeriodRead } from '@/composables/usePeriodRead'
 import {
   extraLabel,
   levelClass,
   rangeLabel,
-  shiftDay,
   verdictLabel,
   verdictTone,
 } from '@/components/equipo/carga'
 
 const route = useRoute()
 const router = useRouter()
-const answer = ref(null)
-const loading = ref(false)
-const error = ref('')
 const open = ref('')
 const periods = [
   { value: 'day', label: __('Day', null, 'Equipo') },
@@ -173,10 +179,23 @@ const periods = [
 const period = computed(() => (route.query.periodo === 'week' ? 'week' : 'day'))
 const day = computed(() => (route.query.dia ? String(route.query.dia) : ''))
 
-function shift(steps) {
-  const base = answer.value?.start || day.value
-  return base ? shiftDay(base, steps * (period.value === 'week' ? 7 : 1)) : null
-}
+const {
+  answer,
+  period: named,
+  failure,
+  load,
+  step,
+} = usePeriodRead({
+  wanted: computed(() => ({ period: period.value, start: day.value })),
+  read: ({ period, start }) =>
+    call('doco.metas.api.carga', { period, start: start || undefined }),
+  periodOf: ({ kind, start }) => periodFrom(kind, start),
+})
+const error = computed(
+  () =>
+    failure.value &&
+    (failure.value.messages?.[0] || __('Check your connection and try again.')),
+)
 
 function go(nextPeriod, nextDay) {
   router.replace({
@@ -190,22 +209,6 @@ function go(nextPeriod, nextDay) {
 
 function shown(value) {
   return Number.isInteger(value) ? value : Math.round(value * 10) / 10
-}
-
-async function load() {
-  loading.value = true
-  error.value = ''
-  try {
-    answer.value = await call('doco.metas.api.carga', {
-      period: period.value,
-      start: day.value || undefined,
-    })
-  } catch (failure) {
-    error.value =
-      failure?.messages?.[0] || __('Check your connection and try again.')
-  } finally {
-    loading.value = false
-  }
 }
 
 watch(() => [period.value, day.value], load)

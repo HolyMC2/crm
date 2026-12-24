@@ -35,13 +35,6 @@ export function extraLabel(extra) {
     : __('{0} extra tasks', [extra], 'Equipo')
 }
 
-/** YYYY-MM-DD moved `days` days (local calendar, no time zone drift). */
-export function shiftDay(value, days) {
-  const [y, m, d] = String(value).split('-').map(Number)
-  const date = new Date(Date.UTC(y, m - 1, d + days))
-  return date.toISOString().slice(0, 10)
-}
-
 export function rangeLabel(answer) {
   if (!answer) return ''
   const day = (value) => formatDate(value, { weekday: true })
