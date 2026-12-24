@@ -14,12 +14,13 @@ import time
 import tokenize
 
 import frappe
-from frappe.gettext.translate import get_locale_dir
+from frappe.gettext.translate import get_locale_dir, get_translations_from_mo
 from frappe.translate import (
 	get_all_translations,
 	get_parent_language,
 	get_translated_doctypes,
 	get_translations_from_apps,
+	get_translations_from_csv,
 	get_user_translations,
 )
 
@@ -551,9 +552,17 @@ def _dictionary(lang: str, strict: bool = False) -> dict[str, str]:
 
 
 def with_own_wording(messages: dict[str, str], lang: str) -> dict[str, str]:
-	"""The merged dictionary with crm's own words on top, and the site's saved Translations on those. The apps of a site share one dictionary where the last installed wins, so without this a button here takes its word from whatever is installed beside it."""
-	merged = {**messages, **get_translations_from_apps(lang, [APP])}
-	for code in (get_parent_language(lang), lang):
+	"""The merged dictionary with crm's own words over the other apps', and the site's saved Translations on those."""
+	# The apps of a site share one dictionary where the last installed wins: without this a button here
+	# takes its word from whatever is installed beside it. A dialect's file (es-MX) is written over its
+	# parent language's, whoever ships it, so it stays over crm's words of the parent.
+	parent = get_parent_language(lang)
+	merged = {**messages, **get_translations_from_apps(parent or lang, [APP])}
+	if parent:
+		for app in (*frappe.get_installed_apps(_ensure_on_bench=True), APP):
+			merged.update(get_translations_from_csv(lang, app) or {})
+			merged.update(get_translations_from_mo(lang, app) or {})
+	for code in (parent, lang):
 		if code:
 			merged.update(get_user_translations(code))
 	return merged

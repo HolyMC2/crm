@@ -885,6 +885,27 @@ class TestTranslationsScript(IntegrationTestCase):
 		self.assertEqual(said, {**shared, "Import": "Importar", "Late": "Con retraso"})
 		self.assertEqual(shared["Import"], "Importación", "Frappe's cached dictionary stays as it was")
 
+	def test_a_dialects_words_stay_over_crms_words_of_its_parent_language(self):
+		shared = {"High": "Alta", "Import": "Importación", "Late": "Tarde"}
+		dialect = {"doco": {"High": "Alta"}, "crm": {"Late": "Con retraso"}}
+		with (
+			patch("crm.shell_dictionary.get_all_translations", return_value=shared),
+			patch(
+				"crm.shell_dictionary.get_translations_from_apps",
+				return_value={"High": "Alto", "Import": "Importar"},
+			) as own,
+			patch("crm.shell_dictionary.frappe.get_installed_apps", return_value=["crm", "doco"]),
+			patch(
+				"crm.shell_dictionary.get_translations_from_csv",
+				side_effect=lambda lang, app: dialect.get(app) if lang == "es-MX" else None,
+			),
+			patch("crm.shell_dictionary.get_translations_from_mo", return_value={}),
+			patch("crm.shell_dictionary.get_user_translations", return_value={}),
+		):
+			said = shell_dictionary._dictionary("es-MX")
+		self.assertEqual(own.call_args.args, ("es", ["crm"]))
+		self.assertEqual(said, {"High": "Alta", "Import": "Importar", "Late": "Con retraso"})
+
 	def test_a_meta_change_during_the_build_keeps_the_set_but_builds_again(self):
 		messages = {"Ventas": "Sales"}
 		a, b, c, d = self.patched(messages)

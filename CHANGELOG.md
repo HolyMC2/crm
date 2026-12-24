@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — A dialect's words stay over the plain language's (lane dialecto-primero, with payment_terminals; not deployed)
+
+- **Why:** `palabras-de-cada-app`, landed an hour before, put crm's plain Spanish over the words doco ships for es-MX. For a person in es-MX 585 texts got worse: a task's priority said «Alto» for «Alta», «Añadir» came back for «Agregar».
+- **Change:** crm's words of a language go over the other apps' of that language; what any app ships for the dialect stays over them, and crm's own for the dialect over that.
+- **Tests:** `test_install.py`. Settings: none. Migration: none. Rollback: revert together with `palabras-de-cada-app`.
+
 ## 2026-12-24 — Ventas says its own words, whatever is installed beside it (lane palabras-de-cada-app, with muelle, mercado, taller and doco; not deployed)
 
 - **Why:** the apps of a site share one dictionary and the last installed wins (F-192). On crm's screens 90 texts came from another app: «Abierto» on the button that opens, «Duplicado» for Duplicar, «Importación», «Vista», «Pagos del depósito» for the lines of a document.
