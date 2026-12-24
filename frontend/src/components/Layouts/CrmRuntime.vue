@@ -15,6 +15,12 @@
   <EventNotificationPopup v-if="eventAlerts.length" />
 </template>
 
+<script>
+// The Muelle shell owns the rail / phone nav; Ventas adds its sidebar and page header.
+// The router waits for it (ventasFrame in router.js): the first Ventas page then opens
+// inside its frame, never on a blank screen while the frame loads.
+export const loadFrame = () => import('@/components/shell/VentasFrame.vue')
+</script>
 <script setup>
 import DoctypeModals from '@/components/Modals/DoctypeModals.vue'
 
@@ -66,11 +72,7 @@ watch(
 const { setColorScheme } = useColorScheme()
 setColorScheme(localStorage.getItem('theme') || 'light')
 
-// The Muelle shell owns the rail / phone nav; Ventas adds its sidebar and
-// page header (DocoNavRail, MobileTabBar and the drawer are retired).
-const Layout = defineAsyncComponent(
-  () => import('@/components/shell/VentasFrame.vue'),
-)
+const Layout = defineAsyncComponent(loadFrame)
 
 setConfig('systemTimezone', window.timezone?.system || null)
 setConfig('localTimezone', window.timezone?.user || null)

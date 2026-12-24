@@ -42,6 +42,17 @@ import { holdDone, isHold } from '@/components/doco/inbox/agentDraft'
 // inboxPanes reaches the panes only through here, so it rides this chunk
 // instead of splitting a file off every route that loads the inbox state.
 import { inboxPanes, ROOM_W } from '@/utils/inboxPanes'
+import { currentScope, refused } from '@/composables/muelleShell'
+import {
+  dropAbove,
+  dropRows,
+  keepAbove,
+  keepRows,
+  keptAbove,
+  keptRows,
+  sweepOldCopies,
+  viewKey,
+} from '@/utils/inboxKept'
 export { ROOM_W }
 
 export const activeDeal = ref(null) // selected record name (CRM Deal OR CRM Lead)
@@ -901,15 +912,27 @@ export async function sendCatalogItems(
 }
 
 export function initInbox(opts = {}) {
+  forgetAnotherPerson()
   restoreQueueFilters() // before the first fetch, so page 1 already obeys them
-  reloadQueue().then(readClearedWhenShown)
-  reloadUnassigned()
-  reloadComments()
-  commentCounts.fetch()
-  reloadCounts()
-  readAckCount() // "por aprobar" badge — count only on init; the list loads on tab open
-  snoozedCount.fetch() // «Pospuestas» chip
-  conversationTags.fetch() // 🏷 filter chips
+  drawKept()
+  const waitFor = startOpening()
+  reloadQueue({ opening: true }).then(readClearedWhenShown)
+  waitFor(reloadUnassigned(), 'unassigned')
+  waitFor(reloadComments(), 'comments')
+  // The chips and their counts sit over the desktop's list; a phone keeps them
+  // in the search panel, so its list never waits for them.
+  const chips = [
+    commentCounts.fetch(),
+    readAckCount(), // "por aprobar" badge — count only on init; the list loads on tab open
+    snoozedCount.fetch(), // «Pospuestas» chip
+    conversationTags.fetch(), // 🏷 filter chips
+    // the Messenger chip; its own read reports a failure
+    Promise.resolve(features.promise).catch(() => {}),
+  ]
+  if (!isMobile.value) chips.forEach((read) => waitFor(read))
+  const counts = reloadCounts()
+  // «Por responder» lists what this read brings.
+  if (!isMobile.value || inboxTab.value === REPLY_TAB) waitFor(counts)
   queueFilterOptions.fetch() // estado trato / lead / reparación (filter panel)
   // skipRestore: a ?deal= deep link owns the selection — restoreInbox() resolves
   // async and would clobber it with the previously-persisted conversation.
@@ -1453,7 +1476,9 @@ export function resetInbox() {
 export function reloadUnassigned() {
   // a read still out keeps the older generation, so its later answer is judged by it
   if (!unassigned.loading) orphanLists.unassigned.from = orphanWrites.readFrom()
-  return unassigned.submit({ limit: 50 })
+  return unassigned
+    .submit({ limit: 50 })
+    .catch((error) => forgetRefused(error, () => unassigned.setData([])))
 }
 
 // The backend pages via start/limit; the SPA never did, so the queue was capped at the
@@ -1466,38 +1491,169 @@ export const queueLoadingMore = ref(false)
 let _queueStart = 0
 let _queueReqId = 0
 
-// ── cold-start cache: last known queue rows, so the inbox paints instantly on
-// mobile/slow links and the fresh fetch swaps in when it lands. Stale rows are
-// real deals — opening one just loads its live thread. Search/filter reloads
-// overwrite; only the unfiltered first page is persisted. Hardening: key is
-// namespaced PER USER (cookie user_id) so a second operator on the same browser
-// never paints the first one's customers; entries expire after 24h; logout
-// purges every doco-inbox-queue-* key (session store).
-function _cacheUser() {
-  try {
-    const m = document.cookie.match(/(?:^|;\s*)user_id=([^;]*)/)
-    return m ? decodeURIComponent(m[1]) : ''
-  } catch (e) {
-    return ''
+// ── Opening the list ──
+// A conversation's place depends on what sits over it: the groups (Sin asignar,
+// Comentarios) and, on a desktop, the chips with their counts. Each comes from a read
+// of its own, and answers landing one by one would push the rows down each time. So an
+// opening puts them on screen in one go, once the conversations and everything over them
+// have answered. Until then the screen keeps what this person read last (this tab's
+// memory, or the device's copy: utils/inboxKept) or, with nothing read yet, the list's
+// shape. After PLACE_WAIT_MS the conversations wait no longer: a group still out keeps a
+// header row (lateGroups), so its count lands in place.
+const PLACE_WAIT_MS = 1500
+export const opening = ref(false)
+export const queueKnown = ref(false) // some answer, or a copy of one, is in queueRows
+export const lateGroups = reactive(new Set())
+let _openingId = 0
+let _rowsAnswered = () => {}
+let _landing = [] // what the opening's reads put on screen together
+let _stillOut = new Set()
+
+/** Begins an opening; answers `waitFor(read, group)`, for each read that decides where the rows go. */
+function startOpening() {
+  endOpening()
+  const id = ++_openingId
+  const out = new Set()
+  let answered = false
+  let late = false
+  opening.value = true
+  lateGroups.clear()
+  _stillOut = out
+  const check = () => {
+    if (id !== _openingId || !opening.value) return
+    if (answered && (late || !out.size)) endOpening()
+  }
+  setTimeout(() => {
+    late = true
+    check()
+  }, PLACE_WAIT_MS)
+  _rowsAnswered = () => {
+    answered = true
+    check()
+  }
+  return (read, group = Symbol('read')) => {
+    out.add(group)
+    const done = () => {
+      out.delete(group)
+      check()
+    }
+    // A failure still reaches the page as before (networkRecovery's notice).
+    Promise.resolve(read).then(done, (error) => {
+      done()
+      throw error
+    })
   }
 }
-const QUEUE_CACHE_KEY = `doco-inbox-queue-v2:${_cacheUser()}`
-const QUEUE_CACHE_TTL_MS = 24 * 3600 * 1000
+function endOpening() {
+  if (!opening.value) return
+  for (const group of _stillOut)
+    if (typeof group === 'string') lateGroups.add(group)
+  for (const land of _landing.splice(0)) land()
+  opening.value = false
+  keepWhatIsAbove()
+}
+/** Puts an answer on screen with the opening's others, or now when there is none. */
+function landTogether(show) {
+  if (!opening.value) return show()
+  return new Promise((done) => {
+    _landing.push(() => done(show()))
+    _rowsAnswered()
+  })
+}
+
+// The person whose conversations are in this tab's memory.
+let _memoryOf = null
+/** Someone else signed in on this tab, or what this person may see changed: nothing read before is theirs. */
+function forgetAnotherPerson() {
+  const scope = currentScope()
+  if (_memoryOf !== null && _memoryOf !== scope) forgetInbox()
+  _memoryOf = scope
+}
+/** Whether the memory is still the signed-in person's: signing out sweeps the device's copies and then takes the page down, which must not write them again. */
+function stillTheirs() {
+  return _memoryOf === null || _memoryOf === currentScope()
+}
+function forgetInbox() {
+  queueRows.value = []
+  queueKnown.value = false
+  queueHasMore.value = false
+  queueFromCache.value = false
+  for (const read of [
+    unassigned,
+    archived,
+    cleared,
+    commentPosts,
+    commentCounts,
+    channelCounts,
+    replyQueue,
+    snoozedCount,
+    autoAckCount,
+    conversationTags,
+  ])
+    read.setData(null)
+}
+/** A refusal takes back what was on screen from before; any other failure keeps it. */
+function forgetRefused(error, forget) {
+  if (refused(error)) forget()
+  throw error
+}
+
+function queueView() {
+  return viewKey({
+    search: queueSearch.value,
+    channel: queueChannel.value,
+    snoozed: inboxTab.value === 'snoozed',
+    tag: queueTag.value,
+    ...queueFilterParams(),
+  })
+}
 export const queueFromCache = ref(false)
-try {
-  localStorage.removeItem('doco-inbox-queue-v1') // pre-namespace format
-  const cached = JSON.parse(localStorage.getItem(QUEUE_CACHE_KEY) || 'null')
-  if (
-    cached &&
-    Array.isArray(cached.rows) &&
-    cached.rows.length &&
-    Date.now() - (cached.t || 0) < QUEUE_CACHE_TTL_MS
-  ) {
-    queueRows.value = cached.rows
+sweepOldCopies()
+/** The first opening of this tab starts from the device's copy. */
+function drawKept() {
+  if (queueKnown.value) return
+  const rows = keptRows(queueView())
+  if (rows) {
+    queueRows.value = rows
+    queueKnown.value = true
     queueFromCache.value = true
   }
-} catch (e) {
-  /* corrupt cache — ignore, fetch will repopulate */
+  const above = keptAbove()
+  for (const [read, answer] of [
+    [unassigned, above.orphans],
+    [commentPosts, above.comments],
+    [commentCounts, above.commentCounts],
+    [channelCounts, above.channels],
+    [replyQueue, above.reply],
+    [snoozedCount, above.snoozed],
+    [autoAckCount, above.acks],
+    [conversationTags, above.tags],
+  ])
+    if (answer !== undefined && answer !== null && !read.data)
+      read.setData(answer)
+}
+/** Saves what sits over the conversations, for the next opening on this device. */
+export function keepWhatIsAbove() {
+  if (!queueKnown.value || !stillTheirs()) return
+  const reply = replyQueue.data
+  keepAbove({
+    orphans: unassigned.data,
+    // the group on Todos: the new comments, unsearched
+    comments:
+      commentStatus.value === 'New' && !commentSearch.value
+        ? commentPosts.data
+        : null,
+    commentCounts: commentCounts.data,
+    channels: channelCounts.data,
+    reply: reply && {
+      count: reply.count,
+      overdue: reply.overdue,
+      mine: reply.mine,
+    },
+    snoozed: snoozedCount.data,
+    acks: autoAckCount.data,
+    tags: conversationTags.data,
+  })
 }
 
 function _rowKey(r) {
@@ -1530,12 +1686,16 @@ let _lastQueueFetch = 0
 // loaded rows not in it are KEPT below — an inbound message must not throw away
 // the operator's scrolled-in tail (the queue is offset-paged over a live-reordering
 // list; see loadMoreQueue for the companion dedupe).
+// opening=true (initInbox): the page lands with what sits over it. Anything else the
+// person asks for ends an opening: it waits for nothing.
 export function reloadQueue(opts = {}) {
   const merge = !!opts.merge
   if (!merge) _queueStart = 0
   const myId = ++_queueReqId
+  if (!merge && !opts.opening) endOpening()
   const from = tapWrites.readFrom()
   const fromOrphan = orphanWrites.readFrom()
+  const view = queueView()
   _lastQueueFetch = Date.now()
   return queue
     .submit({
@@ -1549,40 +1709,35 @@ export function reloadQueue(opts = {}) {
     })
     .then(() => {
       if (myId !== _queueReqId) return // a newer reload superseded this page
-      const read = shownRows(queue.data || [], from)
-      const fresh = withQueueCame(read, fromOrphan)
-      if (merge) {
-        const freshKeys = new Set(fresh.map(_rowKey))
-        queueRows.value = fresh.concat(
-          queueRows.value.filter((r) => !freshKeys.has(_rowKey(r))),
-        )
-      } else {
-        queueRows.value = fresh
-      }
-      queueHasMore.value = read.length === QUEUE_PAGE
-      queueFromCache.value = false
-      // Only the UNFILTERED list may seed the offline preview cache — caching a
-      // filtered page would repaint it as "the inbox" on the next cold start.
-      if (
-        !queueChannel.value &&
-        !queueSearch.value &&
-        !queueFilterCount.value
-      ) {
-        try {
-          // trim the persisted preview — the cache must paint the list, not
-          // archive conversations
-          const rows = read.slice(0, 30).map((r) => ({
-            ...r,
-            last_message: (r.last_message || '').slice(0, 60),
-          }))
-          localStorage.setItem(
-            QUEUE_CACHE_KEY,
-            JSON.stringify({ t: Date.now(), rows }),
+      const page = queue.data || []
+      return landTogether(() => {
+        if (myId !== _queueReqId) return
+        const read = shownRows(page, from)
+        const fresh = withQueueCame(read, fromOrphan)
+        if (merge) {
+          const freshKeys = new Set(fresh.map(_rowKey))
+          queueRows.value = fresh.concat(
+            queueRows.value.filter((r) => !freshKeys.has(_rowKey(r))),
           )
-        } catch (e) {
-          /* quota — skip */
+        } else {
+          queueRows.value = fresh
         }
-      }
+        queueHasMore.value = read.length === QUEUE_PAGE
+        queueFromCache.value = false
+        queueKnown.value = true
+        if (stillTheirs()) keepRows(view, read)
+      })
+    })
+    .catch((error) => {
+      forgetRefused(error, () => {
+        forgetInbox()
+        dropRows(view)
+        dropAbove()
+      })
+    })
+    .finally(() => {
+      // An opening whose conversations could not be read ends too.
+      if (myId === _queueReqId) _rowsAnswered()
     })
 }
 
@@ -3247,11 +3402,13 @@ export function onThreadUpdate(payload) {
 }
 
 export function reloadComments() {
-  return commentPosts.submit({
-    status: commentStatus.value,
-    search: commentSearch.value || undefined,
-    limit: 60,
-  })
+  return commentPosts
+    .submit({
+      status: commentStatus.value,
+      search: commentSearch.value || undefined,
+      limit: 60,
+    })
+    .catch((error) => forgetRefused(error, () => commentPosts.setData([])))
 }
 let _cSearchTimer = null
 export function setCommentSearch(q) {

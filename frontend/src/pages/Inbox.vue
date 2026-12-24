@@ -77,16 +77,35 @@
     <ConversationWorkspace v-else @pending="pending = $event" />
   </div>
 </template>
+<script>
+import { addonAvailable, loadCapabilities } from '@/utils/crmCapabilities'
+import { whenIdle } from '@/utils/idleWarm'
+// The bar warms this page's chunk (utils/prefetch warmBarChunks). What it opens inside
+// (the Ventas frame) and on («Negocios y actividad») are chunks of their own: this asks
+// for them too, so a first tap waits for its data only.
+const loadActivity = () =>
+  import('@/components/Inbox/ConversationLegacyWorkspace.vue')
+whenIdle(async () => {
+  // A failure is the page's to show when it opens.
+  try {
+    await (await import('@/components/Layouts/CrmRuntime.vue')).loadFrame()
+    await loadCapabilities()
+    if (addonAvailable.value) await loadActivity()
+  } catch {
+    // Offline or a deploy: the navigation asks again.
+  }
+})
+</script>
 <script setup>
 import { computed, defineAsyncComponent, h, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { addonAvailable } from '@/utils/crmCapabilities'
 import { isMobile } from '@/composables/breakpoint'
 import { mobileView } from '@/composables/mobileView'
 import { safeReturn } from '@/composables/useCompras'
 import { goToReturn } from '@/utils/atencion'
 import { inboxSpace, inboxSpaceQuery } from '@/utils/inboxSpaces'
 import { openInboxSettings } from '@/components/Inbox/inboxSettings'
+import InboxShape from '@/components/doco/inbox/InboxShape.vue'
 import PaneState from '@/components/ui/PaneState.vue'
 import { Segmented } from '@/components/ui'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
@@ -95,15 +114,21 @@ const phoneSpaces = [
   { value: 'activity', label: __('Actividad') },
   { value: 'review', label: __('Por aprobar') },
 ]
-// «Negocios y actividad» is its own chunk: say it is loading (after 200 ms)
-// and offer a reload if the chunk cannot be fetched, never a blank pane.
+// While its code loads the page has its shape at once, and offers a reload if the
+// chunk cannot be fetched, never a blank pane. A link to one conversation opens on a
+// phone as that conversation, not as the list: there it says it is loading.
 const ConversationLegacyWorkspace = defineAsyncComponent({
-  loader: () => import('@/components/Inbox/ConversationLegacyWorkspace.vue'),
-  loadingComponent: { render: () => h(PaneState, { state: 'loading' }) },
+  loader: loadActivity,
+  loadingComponent: {
+    render: () =>
+      isMobile.value && route.query.deal
+        ? h(PaneState, { state: 'loading' })
+        : h(InboxShape),
+  },
   errorComponent: {
     render: () => h(PaneState, { state: 'error', reload: true }),
   },
-  delay: 200,
+  delay: 0,
 })
 // «Conversaciones» loads only when it is the open space, like the other two
 // (bundle budget, SPEC §4: the inbox opened on «Negocios y actividad» fetched

@@ -231,7 +231,7 @@
       <FilterChips
         class="-mx-4"
         :label="__('Mostrar')"
-        :chips="tabChips"
+        :chips="above.chips"
         :model-value="inboxTab === 'all' ? '' : inboxTab"
         @update:model-value="(tab) => setInboxTab(tab || 'all')"
       />
@@ -257,12 +257,9 @@
            nothing in the default view -->
       <QueueFilters v-if="filterableTab" summary class="mt-2" />
       <!-- 🏷 etiqueta filter (spec 2.2) — wraps, tap toggles -->
-      <div
-        v-if="(conversationTags.data || []).length"
-        class="mt-2 flex flex-wrap gap-1.5"
-      >
+      <div v-if="above.tags.length" class="mt-2 flex flex-wrap gap-1.5">
         <button
-          v-for="tg in conversationTags.data"
+          v-for="tg in above.tags"
           :key="tg"
           class="press flex-none whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold"
           :class="
@@ -278,12 +275,21 @@
       </div>
     </div>
 
+    <!-- Nothing read yet: the list's shape, until all of it lands together
+         (composables/inbox, «Opening the list»). -->
+    <QueueSkeleton
+      v-if="unread"
+      class="flex-1 overflow-hidden px-2 pt-0.5"
+      :groups="ledgersShown ? 3 : 0"
+    />
     <!-- listbox: roving-tabindex rows (one tab stop), ↑/↓/Home/End move focus, Enter
       opens (native button). Selection is exposed via aria-selected, not colour alone. -->
     <div
+      v-show="!unread"
       ref="listEl"
       role="listbox"
       :aria-label="__('Conversaciones')"
+      :aria-busy="opening || undefined"
       class="scb flex-1 overflow-y-auto px-2 pt-0.5"
       :class="isMobile ? 'pb-24' : 'pb-2.5'"
       @keydown="onListKeydown"
@@ -313,10 +319,10 @@
       <!-- «Sin asignar»: inbound messages from numbers with no Lead or Deal;
            a row opens the chat with «Capturar y convertir». -->
       <QueueGroup
-        v-if="shownUnassigned.length"
+        v-if="groupShown('unassigned')"
         id="sin-asignar"
         :label="__('Sin asignar')"
-        :count="shownUnassigned.length"
+        :count="unassigned.data ? shownUnassigned.length : null"
         :open="groupIsOpen('unassigned')"
         :warm="unassignedWarm"
         @toggle="toggleGroup('unassigned')"
@@ -500,7 +506,7 @@
         id="comentarios"
         :fold="inboxTab !== 'comments'"
         :label="__('Comentarios')"
-        :count="commentGroups.length"
+        :count="commentPosts.data ? commentGroups.length : null"
         :open="groupIsOpen('comments')"
         @toggle="toggleGroup('comments')"
       >
@@ -643,31 +649,11 @@
       <AutoAckReview v-if="inboxTab === 'aprobar'" />
 
       <template v-if="inboxTab !== 'comments' && inboxTab !== 'aprobar'">
-        <!-- cold-start skeleton (no cached rows yet) — paints structure instantly -->
-        <div
+        <!-- another view of the list, with no rows to keep on screen -->
+        <QueueSkeleton
           v-if="queue.loading && !rows.length && !shownUnassigned.length"
-          aria-hidden="true"
-          class="pt-0.5"
-        >
-          <div
-            v-for="i in 7"
-            :key="'skel' + i"
-            class="mb-1 flex items-center gap-2 rounded-[11px] p-[11px]"
-          >
-            <span class="skel h-[30px] w-[30px] flex-none rounded-full" />
-            <div class="min-w-0 flex-1">
-              <div
-                class="skel mb-1.5 h-3 rounded-4"
-                :style="`width:${55 + ((i * 13) % 35)}%`"
-              />
-              <div
-                class="skel h-2.5 rounded-4"
-                :style="`width:${68 - ((i * 9) % 30)}%`"
-              />
-            </div>
-            <span class="skel h-2.5 w-8 flex-none rounded-4" />
-          </div>
-        </div>
+          :groups="0"
+        />
         <div
           v-else-if="listError && !rows.length && !shownUnassigned.length"
           class="px-2 py-6 text-center text-xs text-ink-red-7"
@@ -966,6 +952,7 @@ import {
   computed,
   defineAsyncComponent,
   ref,
+  shallowRef,
   watch,
   onMounted,
   onBeforeUnmount,
@@ -1024,6 +1011,7 @@ import GlobalSearch from '@/components/doco/inbox/GlobalSearch.vue'
 import QueueFilters from '@/components/doco/inbox/QueueFilters.vue'
 import QueueGroup from '@/components/doco/inbox/QueueGroup.vue'
 import QueueRow from '@/components/doco/inbox/QueueRow.vue'
+import QueueSkeleton from '@/components/doco/inbox/QueueSkeleton.vue'
 import SearchPanel from '@/components/ui/SearchPanel.vue'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
 import RecentPicks from '@/components/ui/RecentPicks.vue'
@@ -1031,6 +1019,10 @@ import { chipClass } from '@/components/ui/chipClass'
 import { useRecentPicks } from '@/composables/useRecentPicks'
 import {
   queue,
+  opening,
+  queueKnown,
+  lateGroups,
+  keepWhatIsAbove,
   unassigned,
   archived,
   showArchived,
@@ -1378,18 +1370,34 @@ const visibleArchived = computed(() => {
 function clearedWasRead() {
   return !!cleared.fetched || (cleared.data || []).length > 0
 }
+// A group shows its header while it has rows. During an opening the list keeps the
+// headers it began with, and one whose read is late keeps its place empty: a count that
+// lands never moves a conversation.
+const hasRows = (key) =>
+  key === 'unassigned'
+    ? shownUnassigned.value.length > 0
+    : commentGroups.value.length > 0
+const groupHidden = (key) =>
+  unstatusedHidden.value ||
+  !(key === 'unassigned' ? ['all', 'whatsapp', 'messenger'] : ['all']).includes(
+    inboxTab.value,
+  )
+function groupShown(key) {
+  if (began.value) return began.value.groups[key]
+  return hasRows(key) || (lateGroups.has(key) && !groupHidden(key))
+}
 // The comments are the list on their own tab, a group on Todos.
 const commentsShown = computed(
   () =>
     inboxTab.value === 'comments' ||
     (inboxTab.value === 'all' &&
-      commentGroups.value.length > 0 &&
+      groupShown('comments') &&
       !unstatusedHidden.value),
 )
 // The groups over the conversations right now, for the «two or more» rule.
 const shownGroups = computed(() =>
   [
-    shownUnassigned.value.length ? 'unassigned' : '',
+    groupShown('unassigned') ? 'unassigned' : '',
     ledgersShown.value ? 'cleared' : '',
     ledgersShown.value ? 'archived' : '',
     commentsShown.value ? 'comments' : '',
@@ -1414,6 +1422,9 @@ watch(activeUnassigned, () => {
   if (!queueSearch.value.trim()) tapped.value = {}
 })
 function groupIsOpen(key) {
+  // Its rows would land over the conversations: a late group waits folded.
+  if (lateGroups.has(key) && typeof tapped.value[key] !== 'boolean')
+    return false
   return groupOpen(key, {
     shown: shownGroups.value,
     remembered: remembered.value.open,
@@ -1687,6 +1698,29 @@ const tabChips = computed(() =>
     count: t.count,
   })),
 )
+// What sits over the desktop's list. An opening keeps what it began with (the last
+// counts, or none) until everything lands with the conversations.
+const aboveNow = () => ({
+  chips: tabChips.value,
+  tags: conversationTags.data || [],
+  groups: { unassigned: hasRows('unassigned'), comments: hasRows('comments') },
+})
+const began = shallowRef(null)
+watch(opening, (on) => (began.value = on ? aboveNow() : null), {
+  immediate: true,
+  flush: 'sync',
+})
+const above = computed(() => began.value || aboveNow())
+// Nothing of this list was ever read: neither this visit nor a copy has it.
+const unread = computed(
+  () =>
+    opening.value &&
+    !['comments', 'aprobar'].includes(inboxTab.value) &&
+    !(replying.value
+      ? Array.isArray(replyQueue.data?.conversations)
+      : queueKnown.value),
+)
+onBeforeUnmount(keepWhatIsAbove)
 // Comentarios status sub-filter chips (review answered comments).
 const commentStatusChips = computed(() => [
   { id: 'all', label: __('Todos'), count: commentCounts.data?.all },

@@ -26,6 +26,7 @@ import {
 import { sessionEnded } from '@/utils/sessionGuard'
 import { legacyTasksRoute } from '@/composables/usePendientesRoutes'
 import { prefetchHoy } from '@/utils/hoyPrefetch'
+import { whenWholeDictionary } from '@/utils/translationsReady'
 import { readWorkspace } from '@/utils/automationWorkspace'
 // Before createWebHistory: the sheets' popstate gate must run before the router's.
 import '@/components/ui/sheetGate'
@@ -2186,6 +2187,13 @@ let router = createRouter({
   routes,
 })
 
+/** What a Ventas page opens inside (App.vue, CrmRuntime): two chunks, one after the other, read once the whole dictionary is in. Until then the page being left, or a bar tap's skeleton, stays. A failure is theirs to show. */
+const ventasFrame = () =>
+  Promise.resolve(whenWholeDictionary())
+    .then(() => import('@/components/Layouts/CrmRuntime.vue'))
+    .then((runtime) => runtime.loadFrame())
+    .catch(() => {})
+
 router.beforeEach(async (to, from, next) => {
   router.previousRoute = from
 
@@ -2243,7 +2251,10 @@ router.beforeEach(async (to, from, next) => {
         return next({ name: 'Not Permitted', query: { intended: to.fullPath } })
     }
   }
-  const { usersStore } = await import('@/stores/users')
+  const [{ usersStore }] = await Promise.all([
+    import('@/stores/users'),
+    ventasFrame(),
+  ])
   const { users, isCrmUser, isManager } = usersStore()
 
   // The boot already says both things this guard asks: Ventas enabled means a

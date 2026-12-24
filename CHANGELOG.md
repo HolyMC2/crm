@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-23 — The Bandeja opens with its shape and its rows do not move (lane bandeja-sin-brincos; not deployed)
+
+- **Why:** on a slow line (F-180) the first tap into the Bandeja gave an empty page, then a full-screen loader, then rows that pushed each other down as each count arrived.
+- **The first tap:** the page has the inbox's shape from its first frame. The shell keeps its skeleton until the frame Ventas opens inside is loaded, so no first Ventas page starts blank. With Ventas in the bar, all of it is loaded ahead in idle time.
+- **One landing:** the conversations and what sits over them (Sin asignar, Comentarios and, on a desktop, the chips with their counts and the etiquetas) go on screen together. After 1.5 s the conversations wait no longer, and a group still out keeps its row.
+- **From memory:** the next opening starts from the last list of that view on the device, with its counts. The copy before was never written, because the default «Abiertos» counts as a filter. It is now a shell list (`utils/listCache`): per site, person and permissions, a day at most, swept on sign-out, and dropped when the server refuses. It carries no due times.
+- **How:** `composables/inbox.js` («Opening the list»), `utils/inboxKept.js`, `InboxShape.vue`, `QueueSkeleton.vue`, `router.js` (`ventasFrame`). No message, permission or read mark changes.
+- **Tests:** `inboxQueue.test.js`, `inboxFirstTap.test.js`, `nav.test.js`. Settings: none. Migration: none. Rollback: revert.
+
 ## 2026-12-23 — Turning the device never takes a page's search or button away (lane kit-al-girar, with muelle and taller; not deployed)
 
 - **Why:** on a tablet (F-176), a page opened lying down lost its search or its main button when the device turned upright, until a reload: Pólizas, Valor del inventario, Cartera, Cajas, Compras en línea, Descuentos, Avisos. The kit's button is 24 to 40 px high, small for a finger. Por decidir, lying down, left its buttons below the edge, and a finger on the card did not scroll the page.

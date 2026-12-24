@@ -59,7 +59,11 @@ vi.mock('frappe-ui', async (importOriginal) =>
   ),
 )
 
-const state = vi.hoisted(() => ({ call: vi.fn(), usersStore: null }))
+const state = vi.hoisted(() => ({
+  call: vi.fn(),
+  usersStore: null,
+  loadFrame: vi.fn(),
+}))
 
 vi.mock('@/stores/session', () => ({
   sessionStore: () => ({ isLoggedIn: true, user: 'ana@example.test' }),
@@ -105,6 +109,11 @@ vi.mock('@/utils/hoyPrefetch', () => ({ prefetchHoy: () => {} }))
 vi.mock('@/pages/Hoy.vue', () => ({ default: { render: () => null } }))
 
 vi.mock('@/pages/Inbox.vue', () => ({ default: { render: () => null } }))
+
+vi.mock('@/components/Layouts/CrmRuntime.vue', () => ({
+  default: { render: () => null },
+  loadFrame: () => state.loadFrame(),
+}))
 
 vi.mock('@/pages/Forms.vue', () => ({ default: { render: () => null } }))
 
@@ -576,6 +585,7 @@ describe('routerBeforeUsers', async () => {
     delete window.muelle_shell_boot
     window.muelle_module = 'hoy'
     state.call.mockReset()
+    state.loadFrame.mockReset()
     const users = { fetched: false, data: [] }
     users.promise = new Promise((resolve) => (listArrives = resolve))
     const role = () => users.data.crmUsers?.[0]?.role
@@ -598,6 +608,28 @@ describe('routerBeforeUsers', async () => {
     await router.push('/ventas')
     expect(router.currentRoute.value.name).toBe('Inbox')
     expect(state.usersStore.users.fetched).toBe(false)
+  })
+
+  it('leaves Hoy only when the frame Ventas opens inside is in, never for a blank screen', async () => {
+    state.call.mockResolvedValue(boot(true, { manages_sales: false }))
+    let frameArrives
+    state.loadFrame.mockReturnValue(
+      new Promise((resolve) => (frameArrives = resolve)),
+    )
+    const going = router.push('/ventas')
+    await vi.waitFor(() => expect(state.loadFrame).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(router.currentRoute.value.name).toBe('Hoy')
+    frameArrives({})
+    await going
+    expect(router.currentRoute.value.name).toBe('Inbox')
+  })
+
+  it('a frame that cannot load holds nobody', async () => {
+    state.call.mockResolvedValue(boot(true, { manages_sales: false }))
+    state.loadFrame.mockRejectedValue(new TypeError('Failed to fetch'))
+    await router.push('/ventas')
+    expect(router.currentRoute.value.name).toBe('Inbox')
   })
 
   it('still refuses who has no Ventas', async () => {

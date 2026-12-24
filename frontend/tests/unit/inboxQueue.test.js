@@ -9,7 +9,8 @@ import {
 
 // frappe-ui mock: every createResource is registered by url so tests can drive
 // `data` + observe `submit` params. call/toast are inert.
-vi.mock('frappe-ui', () => {
+vi.mock('frappe-ui', async () => {
+  const { reactive } = await import('vue')
   const resources = {}
   // NOTE: `call` routes through a swappable plain behavior fn (NOT a vi.fn
   // returning rejections — vitest-4 false-unhandled trap, see outbox.test.js).
@@ -18,7 +19,7 @@ vi.mock('frappe-ui', () => {
     __resources: resources,
     __callState: callState,
     createResource: (opts = {}) => {
-      const r = {
+      const r = reactive({
         url: opts.url,
         data: null,
         loading: false,
@@ -31,7 +32,7 @@ vi.mock('frappe-ui', () => {
         fetch: vi.fn(),
         reload: vi.fn(),
         setData: vi.fn((data) => (r.data = data)),
-      }
+      })
       resources[opts.url] = r
       return r
     },
@@ -172,44 +173,151 @@ describe('queue pagination + merge', () => {
   })
 })
 
-describe('cold-start cache', () => {
-  it('seeds queueRows from a fresh per-user cache', async () => {
-    const key = 'doco-inbox-queue-v2:tester@x.com'
-    const { inbox } = await freshInbox({
-      cache: { key, value: { t: Date.now(), rows: [row('CACHED')] } },
-    })
-    expect(inbox.queueRows.value.map((r) => r.name)).toEqual(['CACHED'])
+describe('the device’s copy of the list', () => {
+  const HOY = 'tester@x.com'
+  // The same person (or another) opens the app again: a new page, the same storage.
+  async function newPage({ user = HOY, scope = 'roles-1' } = {}) {
+    vi.resetModules()
+    document.cookie = `user_id=${encodeURIComponent(user)}`
+    window.shell_scope = scope
+    const inbox = await import('@/composables/inbox')
+    const { __resources } = await import('frappe-ui')
+    return { inbox, queue: __resources[QUEUE_URL], resources: __resources }
+  }
+  async function readOnce(rows = [row('A')]) {
+    localStorage.clear()
+    const page = await newPage()
+    page.queue.data = rows
+    page.inbox.initInbox({ skipRestore: true })
+    await vi.waitFor(() => expect(page.inbox.opening.value).toBe(false))
+    return page
+  }
+  const never = () => new Promise(() => {})
+  const names = (inbox) => inbox.queueRows.value.map((r) => r.name)
+
+  afterEach(() => delete window.shell_scope)
+
+  it('paints the last conversations before the server answers, «Abiertos» being on', async () => {
+    await readOnce()
+    const { inbox, queue } = await newPage()
+    queue.submit.mockImplementation(never)
+    inbox.initInbox({ skipRestore: true })
+    expect(inbox.queueFilterCount.value).toBe(1) // the default view
+    expect(names(inbox)).toEqual(['A'])
     expect(inbox.queueFromCache.value).toBe(true)
   })
 
-  it('ignores an expired cache (24h TTL)', async () => {
-    const key = 'doco-inbox-queue-v2:tester@x.com'
-    const { inbox } = await freshInbox({
-      cache: {
-        key,
-        value: { t: Date.now() - 25 * 3600 * 1000, rows: [row('STALE')] },
-      },
-    })
-    expect(inbox.queueRows.value).toEqual([])
-    expect(inbox.queueFromCache.value).toBe(false)
-  })
-
-  it("never seeds another user's cache (per-user key)", async () => {
-    const key = 'doco-inbox-queue-v2:other@x.com'
-    const { inbox } = await freshInbox({
-      cache: { key, value: { t: Date.now(), rows: [row('LEAK')] } },
-    })
-    expect(inbox.queueRows.value).toEqual([])
-  })
-
-  it('persists only trimmed previews for the unfiltered first page', async () => {
-    const { inbox, queue } = await freshInbox()
-    queue.data = [row('A', { last_message: 'x'.repeat(500) })]
-    await inbox.reloadQueue()
-    const stored = JSON.parse(
-      localStorage.getItem('doco-inbox-queue-v2:tester@x.com'),
+  it('never paints a list under other filters', async () => {
+    const { inbox: first } = await readOnce()
+    first.setQueueFilters({ deal_state: 'closed', lead_state: 'closed' })
+    await vi.waitFor(() => expect(first.queueRows.value).toHaveLength(1))
+    localStorage.removeItem(
+      Object.keys(localStorage).find((k) => k.includes('closed')),
     )
-    expect(stored.rows[0].last_message.length).toBe(60)
+    const { inbox, queue } = await newPage()
+    queue.submit.mockImplementation(never)
+    inbox.initInbox({ skipRestore: true })
+    expect(inbox.queueDealState.value).toBe('closed')
+    expect(names(inbox)).toEqual([])
+  })
+
+  it('is nobody else’s, nor this person’s once their permissions change', async () => {
+    await readOnce()
+    for (const who of [{ user: 'otra@x.com' }, { scope: 'roles-2' }]) {
+      const { inbox, queue } = await newPage(who)
+      queue.submit.mockImplementation(never)
+      inbox.initInbox({ skipRestore: true })
+      expect(names(inbox)).toEqual([])
+    }
+  })
+
+  it('someone who signs in on the same tab sees nothing the other one read', async () => {
+    const { inbox, queue, resources } = await readOnce()
+    resources['doco_marketing.api.inbox.get_unassigned_conversations'].data = [
+      { phone: '5216691234567' },
+    ]
+    document.cookie = 'user_id=otra%40x.com'
+    for (const resource of Object.values(resources))
+      resource.submit.mockImplementation(never)
+    inbox.initInbox({ skipRestore: true })
+    expect(names(inbox)).toEqual([])
+    expect(inbox.unassigned.data).toBeNull()
+    expect(queue.submit).toHaveBeenCalledTimes(2)
+  })
+
+  it('signing out leaves nothing on the device, not even as the page closes', async () => {
+    const { inbox, queue } = await readOnce()
+    const kept = () =>
+      Object.keys(localStorage).filter((k) => k.includes('bandeja'))
+    expect(kept()).toHaveLength(2)
+    let answer
+    queue.submit.mockImplementation(
+      () => new Promise((done) => (answer = done)),
+    )
+    const reading = inbox.reloadQueue({ merge: true })
+    // stores/session.js: the sweep, with the server's Guest cookie already in
+    document.cookie = 'user_id=Guest'
+    for (const key of kept()) localStorage.removeItem(key)
+    inbox.keepWhatIsAbove() // what the queue does as it unmounts
+    answer(queue.data)
+    await reading
+    expect(kept()).toEqual([])
+  })
+
+  it('a refusal takes the conversations off the screen and off the device', async () => {
+    await readOnce()
+    const { inbox, queue } = await newPage()
+    const refusal = Object.assign(new Error('No'), {
+      exc_type: 'PermissionError',
+    })
+    queue.submit.mockImplementation(never)
+    inbox.initInbox({ skipRestore: true })
+    expect(names(inbox)).toEqual(['A'])
+    queue.submit.mockImplementation(async () => {
+      throw refusal
+    })
+    await expect(inbox.reloadQueue()).rejects.toBe(refusal)
+    expect(names(inbox)).toEqual([])
+
+    const again = await newPage()
+    again.queue.submit.mockImplementation(never)
+    again.inbox.initInbox({ skipRestore: true })
+    expect(names(again.inbox)).toEqual([])
+  })
+
+  it('a lost line keeps what was on screen', async () => {
+    const { inbox, queue } = await readOnce()
+    queue.submit.mockImplementation(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    await expect(inbox.reloadQueue()).rejects.toThrow('Failed to fetch')
+    expect(names(inbox)).toEqual(['A'])
+  })
+
+  it('keeps a preview of the messages and no clock', async () => {
+    await readOnce([
+      row('A', {
+        last_message: 'x'.repeat(500),
+        waiting_secs: 900,
+        due_in_secs: 60,
+        sla_overdue: true,
+      }),
+    ])
+    const { inbox, queue } = await newPage()
+    queue.submit.mockImplementation(never)
+    inbox.initInbox({ skipRestore: true })
+    expect(inbox.queueRows.value[0]).toMatchObject({
+      last_message: 'x'.repeat(60),
+      waiting_secs: null,
+      due_in_secs: null,
+      sla_overdue: false,
+    })
+  })
+
+  it('sweeps the copies of before', async () => {
+    localStorage.setItem(`doco-inbox-queue-v2:${HOY}`, '{"rows":[]}')
+    await newPage()
+    expect(localStorage.getItem(`doco-inbox-queue-v2:${HOY}`)).toBeNull()
   })
 })
 
@@ -561,6 +669,134 @@ describe('Bandeja queue: groups over the conversations', () => {
     app?.unmount()
     app = null
     document.body.innerHTML = ''
+  })
+
+  // An opening whose reads answer when the test says so.
+  const COMMENTS = 'doco_marketing.api.comments.get_comment_post_groups'
+  async function openInbox({ counts = () => new Promise(() => {}) } = {}) {
+    const { inbox, queue } = await freshInbox()
+    const { __resources, __callState } = await import('frappe-ui')
+    const answers = {}
+    for (const url of [QUEUE_URL, UNASSIGNED, COMMENTS])
+      __resources[url].submit.mockImplementation(
+        () =>
+          new Promise((done) => {
+            answers[url] = (data) => {
+              __resources[url].data = data
+              done(data)
+            }
+          }),
+      )
+    __callState.behavior = (url) =>
+      url.endsWith('get_queue_counts') ? counts() : Promise.resolve(0)
+    const Queue = (
+      await import('@/components/doco/inbox/LegacyConversationQueue.vue')
+    ).default
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    app = createApp(Queue)
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(el)
+    inbox.initInbox({ skipRestore: true })
+    await nextTick()
+    return { inbox, queue, el, answers }
+  }
+  const settled = async () => {
+    for (let i = 0; i < 10; i++) await nextTick()
+  }
+  const shape = (el) => el.querySelector('[data-cola-forma]')
+  // What the list shows, top to bottom: the headers, then the conversations.
+  const order = (el) =>
+    shape(el)
+      ? 'shape'
+      : [...el.querySelectorAll('[data-cola-grupo], .cv-row')].map(
+          (it) => it.dataset.colaGrupo || it.textContent.replace(/\s+/gu, ' '),
+        )
+  const deal = () => [row('D-1', { contact_name: 'Ana López' })]
+  const comment = { post_id: 'p1', count: 1, latest_ts: '2026-12-23 10:00:00' }
+
+  it('an opening shows the shape, then the conversations with everything over them at once', async () => {
+    const counted = {}
+    const { el, answers } = await openInbox({
+      counts: () => new Promise((done) => (counted.done = done)),
+    })
+    expect(order(el)).toBe('shape')
+    answers[QUEUE_URL](deal())
+    await settled()
+    expect(order(el)).toBe('shape')
+    answers[UNASSIGNED](orphans())
+    await settled()
+    answers[COMMENTS]([comment])
+    await settled()
+    // a desktop's chips sit over the list too
+    expect(order(el)).toBe('shape')
+    counted.done({
+      channel_counts: { all: 14, whatsapp: 14 },
+      reply_queue: { count: 3 },
+    })
+    await settled()
+    expect(order(el)).toEqual([
+      'sin-asignar',
+      'limpiados',
+      'archivados',
+      'comentarios',
+      expect.stringContaining('Ana López'),
+    ])
+    expect(el.textContent).toContain('Todos14')
+  })
+
+  it('a slow read holds nothing for long: its group keeps a place, and its count moves no conversation', async () => {
+    vi.useFakeTimers()
+    try {
+      const { el, answers } = await openInbox()
+      answers[QUEUE_URL](deal())
+      answers[UNASSIGNED](orphans())
+      await settled()
+      expect(order(el)).toBe('shape')
+      await vi.advanceTimersByTimeAsync(1500)
+      const drawn = order(el)
+      expect(drawn).toHaveLength(5)
+      expect(drawn[3]).toBe('comentarios')
+      const count = () =>
+        el.querySelector('[data-cola-grupo="comentarios"] [data-cola-cuenta]')
+          .textContent
+      expect(count()).toBe('')
+      answers[COMMENTS]([])
+      await settled()
+      expect(order(el)).toEqual(drawn)
+      expect(count()).toBe('0')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('coming back shows what was read, and new groups land with the new conversations', async () => {
+    const { inbox, el, answers } = await openInbox({ counts: async () => ({}) })
+    answers[QUEUE_URL](deal())
+    answers[UNASSIGNED]([])
+    answers[COMMENTS]([])
+    await vi.waitFor(() => expect(order(el)).toHaveLength(3))
+    const before = order(el)
+
+    inbox.initInbox({ skipRestore: true })
+    await settled()
+    expect(order(el)).toEqual(before)
+    answers[UNASSIGNED](orphans())
+    await settled()
+    expect(order(el)).toEqual(before)
+    answers[QUEUE_URL]([...deal(), row('D-2', { contact_name: 'Beto Ruiz' })])
+    answers[COMMENTS]([])
+    await vi.waitFor(() => expect(order(el)).toHaveLength(5))
+    expect(order(el)[0]).toBe('sin-asignar')
+  })
+
+  it('a view the person asks for during an opening waits for nothing', async () => {
+    const { inbox, el, answers } = await openInbox()
+    inbox.setInboxTab('whatsapp')
+    answers[QUEUE_URL](deal())
+    await settled()
+    expect(inbox.opening.value).toBe(false)
+    expect(order(el).at(-1)).toContain('Ana López')
   })
 
   it('folds Sin asignar to its header row while other groups sit above the deals', async () => {

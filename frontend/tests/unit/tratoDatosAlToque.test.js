@@ -158,7 +158,11 @@ vi.mock('@/components/doco/StageStepper.vue', async () => {
 })
 vi.mock('@/composables/muelleShell', async () => {
   const { ref } = await import('vue')
-  return { shellBoot: ref({}) }
+  return {
+    shellBoot: ref({}),
+    currentScope: () => 'site:ana',
+    refused: () => false,
+  }
 })
 vi.mock('@/vendor/muelle-shell/contracts', () => ({
   moduleEnabled: () => false,
