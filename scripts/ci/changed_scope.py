@@ -22,17 +22,31 @@ STATIC_CI_PATHS = (
 	"scripts/ci/check_po_duplicates.py",
 	"scripts/ci/check_server_translations.py",
 	"scripts/ci/check_slop.py",
+	"scripts/ci/check_test_runs.py",
 	"scripts/ci/check_whitelist_permissions.py",
 	"scripts/ci/commit.sh",
 	"scripts/ci/gate.py",
 	"scripts/ci/server_translations_baseline.json",
 	"scripts/ci/test_check_slop.py",
+	"scripts/ci/test_check_test_runs.py",
 	"scripts/ci/test_ci.py",
 	"scripts/ci/test_reach.py",
+	"scripts/ci/test_runs.toml",
+	"scripts/ci/test_skipped_tests.py",
 	"scripts/ci/whitelist_permissions.json",
 )
 
-# fnmatch's `*` also matches `/`, so "frontend/*" is the whole tree.
+# All the native jobs' container takes of the commit (inside-container.sh; test_ci.py holds this to it), and
+# the workflows that start it. fnmatch's `*` also matches `/`, so "frontend/*" is the whole tree.
+NATIVE_PATHS = (
+	"crm/*",
+	"pyproject.toml",
+	"frontend/src/vendor/muelle-shell/contracts/registry.ts",
+	"scripts/ci/*",
+	".github/workflows/server-tests.yml",
+	".github/workflows/migration-test.yml",
+	".github/actions/setup-native-environment/*",
+)
 FAST_PATH = ("frontend/*", "docs/*", "*.md", "crm/locale/*.pot", *STATIC_CI_PATHS)
 LOCALE = "crm/locale/*.po"
 
@@ -424,11 +438,9 @@ def classify(changes, marked=()):
 		return True, True, "no changed paths found: run everything"
 	full = []
 	for path, _added, deleted in changes:
-		if matches(path, FAST_PATH):
-			continue
-		if fnmatch.fnmatchcase(path, LOCALE) and deleted == 0:
-			continue
-		full.append(path)
+		if fnmatch.fnmatchcase(path, LOCALE) and deleted:
+			full.append(path)
+		full += needs_tests([path])
 	shell = [
 		path
 		for path, _a, _d in changes
@@ -438,7 +450,7 @@ def classify(changes, marked=()):
 	reason = (
 		f"{len(full)} path(s) need Server and Migration, e.g. {full[0]}"
 		if server
-		else "fast path: only frontend, docs and added translations changed"
+		else "fast path: nothing the server's tests take changed, added translations apart"
 	)
 	if shell:
 		reason += f"; Shell APIs job for {shell[0]}"
@@ -485,7 +497,7 @@ def edited_catalogs(changes):
 
 def needs_tests(paths):
 	"""Those of some paths whose change the native tests can notice, translations apart."""
-	return [path for path in paths if not matches(path, (*FAST_PATH, LOCALE))]
+	return [path for path in paths if matches(path, NATIVE_PATHS) and not matches(path, (*FAST_PATH, LOCALE))]
 
 
 def locale_tests(changes, base):

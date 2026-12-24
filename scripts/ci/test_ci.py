@@ -76,6 +76,38 @@ class ClassifyTests(unittest.TestCase):
 				server, _, _ = scope.classify([("frontend/src/App.vue", 1, 0), (path, 1, 0)])
 				self.assertTrue(server)
 
+	def test_what_the_container_does_not_take_needs_no_server(self):
+		for path in (
+			".jargon-allow",
+			".pre-commit-config.yaml",
+			"e2e/tests/convert.spec.ts",
+			"package.json",
+			".github/workflows/linters.yml",
+			"scripts/ci/check_test_runs.py",
+			"scripts/ci/test_runs.toml",
+		):
+			with self.subTest(path=path):
+				self.assertEqual(scope.classify([(path, 1, 1)])[:2], (False, False))
+				self.assertEqual(scope.needs_tests([path, "crm/api/deals.py"]), ["crm/api/deals.py"])
+
+	def test_the_container_takes_only_the_native_paths(self):
+		script = (ROOT / "scripts/ci/inside-container.sh").read_text(encoding="utf-8")
+		script = "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
+		# The commit is mounted at /candidate; .ci-base and .ci-tools are the run's own folders.
+		taken = set(re.findall(r"/candidate/([\w./$-]+)", script)) - {"$registry"}
+		taken |= set(re.findall(r"^registry=(\S+)", script, re.M))
+		copied = re.search(r"^copy_crm\(\) \{.*?^\}", script, re.M | re.S).group(0)
+		taken |= {
+			f"{name}/x" if name == "crm" else name
+			for name in re.findall(r'cp (?:-a )?"\$1/([\w.]+)"', copied)
+		}
+		self.assertIn("crm/x", taken)
+		self.assertIn("pyproject.toml", taken)
+		own = {path for path in taken if path.startswith((".ci-base", ".ci-tools"))}
+		self.assertEqual({path for path in taken - own if not scope.matches(path, scope.NATIVE_PATHS)}, set())
+		mounts = (ROOT / "scripts/ci/integration-compose.yml").read_text(encoding="utf-8")
+		self.assertEqual(re.findall(r"^\s+- \.\.\S*", mounts, re.M), ["      - ../..:/candidate:ro"])
+
 	def test_the_upgrade_suite_runs_only_when_migrate_has_something_to_apply(self):
 		reached = {"crm/install.py", "crm/pipeline/services/configuration.py"}
 		for path in (

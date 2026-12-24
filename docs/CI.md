@@ -65,7 +65,9 @@ It tests the committed `HEAD` in a clean clone (`.ci-local/`, gitignored) agains
   Unit Tests & Coverage and diff-aware Semgrep Rules. Every check runs and every
   red one is listed; a red fast tier skips the native tier. (Run beside the native
   tier on a busy workstation, the unit tests' 5 s timeouts ran out: it stays after.)
-- **Native tier**, when `changed_scope.py` says Server or Shell APIs is needed. Every
+- **Native tier**, when `changed_scope.py` says Server or Shell APIs is needed: the change holds
+  something their container takes (`NATIVE_PATHS`: `crm/`, `pyproject.toml`, the contracts registry, the CI
+  that runs them). A spec of `e2e/`, a dotfile of the root or a check of the fast tier cannot reach them. Every
   test runs once, each job on its own disposable Docker stack (MariaDB datadir and tmpdir
   in RAM) through `scripts/ci/run-integration.sh`. **Tests** runs the test modules the
   change can reach, or the whole suite («Test selection»), on the kept site of a fresh
@@ -227,7 +229,7 @@ for the native suite.
   commit it last passed on and runs those that entered a function whose body changed, stand on
   a constant, an import or a signature that was redefined, read a changed file or have no
   record, plus a small smoke set (`SMOKE`). Every changed module is imported first. It runs
-  everything for hooks, patches, fixtures, install code, DocType JSON, any other file that is
+  everything for hooks, patches, fixtures, install code, DocType JSON, any other file of the app that is
   not Python, a class that changed its bases, fields or methods, code that runs at import or
   before the tests, and the CI itself. The records are in the `reach/` folder beside the kept
   sites, for four days. On the 57 landings from 2026-12-11 to 12-23 that needed the server it
