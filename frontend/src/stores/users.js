@@ -4,6 +4,7 @@ import { sessionStore } from './session'
 import { computed, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { afterFirstRoute } from '@/utils/prefetch'
+import { shellBoot } from '@/composables/muelleShell'
 
 export const usersStore = defineStore('crm-users', () => {
   const session = sessionStore()
@@ -27,9 +28,11 @@ export const usersStore = defineStore('crm-users', () => {
       allUsers = normalizeUsers(allUsers)
       crmUsers = crmUsers ? normalizeUsers(crmUsers) : allUsers
       for (let user of allUsers) {
-        usersByName[user.name] = user
+        // The same object: a page that drew before the list holds it already.
+        const known = usersByName[user.name]
+        usersByName[user.name] = known ? Object.assign(known, user) : user
         if (user.name === 'Administrator') {
-          usersByName[user.email] = user
+          usersByName[user.email] = usersByName[user.name]
         }
       }
       return { allUsers, crmUsers }
@@ -96,10 +99,13 @@ export const usersStore = defineStore('crm-users', () => {
   }
 
   async function flush() {
+    // The list on its way brings most of them: ask only for who it left out.
+    if (!users.fetched) await Promise.resolve(users.promise).catch(() => {})
     flushScheduled = false
-    if (!pendingResolves.size) return
-    const batch = [...pendingResolves]
+    const listed = new Set(users.data?.allUsers?.map((user) => user.name))
+    const batch = [...pendingResolves].filter((email) => !listed.has(email))
     pendingResolves.clear()
+    if (!batch.length) return
     try {
       const r = createResource({
         url: 'crm.api.session.get_user_info',
@@ -112,6 +118,25 @@ export const usersStore = defineStore('crm-users', () => {
       }
     } catch (e) {
       // best-effort — the synthesized stub remains on failure
+    }
+  }
+
+  // Until the list arrives, the signed-in person is who the shell's boot says:
+  // a manager sees a manager's buttons from the first paint.
+  function fromBoot(email) {
+    const me = shellBoot.value?.user
+    if (!me || me.name !== email || typeof me.manages_sales !== 'boolean')
+      return null
+    return {
+      full_name: me.full_name?.trim() || email,
+      user_image: me.image || null,
+      role: me.is_admin
+        ? 'System Manager'
+        : me.manages_sales
+          ? 'Sales Manager'
+          : shellBoot.value.sales_access
+            ? 'Sales User'
+            : null,
     }
   }
 
@@ -128,6 +153,7 @@ export const usersStore = defineStore('crm-users', () => {
         last_name: '',
         user_image: null,
         role: null,
+        ...fromBoot(email),
       }
       // Try to upgrade the stub via a batched fetch unless the full list
       // has already arrived.

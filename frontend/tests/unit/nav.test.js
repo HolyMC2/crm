@@ -41,6 +41,10 @@ vi.mock('frappe-ui', async (importOriginal) =>
         ...(await importOriginal()),
         call: (...args) => state.call(...args),
       }),
+      routerBeforeUsers: async (importOriginal) => ({
+        ...(await importOriginal()),
+        call: (...args) => state.call(...args),
+      }),
       visited: () => ({ call: vi.fn(), toast: {} }),
       routerAutomations: async (importOriginal) => ({
         ...(await importOriginal()),
@@ -51,7 +55,7 @@ vi.mock('frappe-ui', async (importOriginal) =>
   ),
 )
 
-const state = vi.hoisted(() => ({ call: vi.fn() }))
+const state = vi.hoisted(() => ({ call: vi.fn(), usersStore: null }))
 
 vi.mock('@/stores/session', () => ({
   sessionStore: () => ({ isLoggedIn: true, user: 'ana@example.test' }),
@@ -65,6 +69,7 @@ vi.mock('@/stores/users', async (importOriginal) =>
           throw new Error('past the shell refusal branch')
         },
       }),
+      routerBeforeUsers: () => ({ usersStore: () => state.usersStore }),
       routerVentas: () => ({
         usersStore: () => ({
           users: {
@@ -96,6 +101,8 @@ vi.mock('@/utils/hoyPrefetch', () => ({ prefetchHoy: () => {} }))
 vi.mock('@/pages/Hoy.vue', () => ({ default: { render: () => null } }))
 
 vi.mock('@/pages/Inbox.vue', () => ({ default: { render: () => null } }))
+
+vi.mock('@/pages/Forms.vue', () => ({ default: { render: () => null } }))
 
 vi.mock('@/pages/AutomationWorkspace.vue', () => ({
   default: { render: () => null },
@@ -533,6 +540,91 @@ describe('routerSession', async () => {
       expect(router.currentRoute.value.query).toEqual({ x: '1' })
       expect(state.call).not.toHaveBeenCalled()
     })
+  })
+})
+
+// The first tap into Ventas moves with what the shell's boot says; the list of
+// users arrives behind the page. Only without a boot is the list waited for.
+describe('routerBeforeUsers', async () => {
+  beforeAll(() => useStubs('routerBeforeUsers'))
+
+  window.installed_apps = ['frappe', 'erpnext', 'crm', 'doco_marketing']
+
+  const { default: router } = await import('@/router')
+
+  const { resetShellForTests } = await import('@/composables/muelleShell')
+
+  const boot = (ventas, user) => ({
+    modules: { hoy: { enabled: true }, ventas: { enabled: ventas } },
+    user: { name: 'ana@example.test', ...user },
+  })
+
+  let listArrives
+  const listOf = (role) => {
+    state.usersStore.users.fetched = true
+    state.usersStore.users.data = { crmUsers: role ? [{ role }] : [] }
+    listArrives()
+  }
+
+  beforeEach(async () => {
+    localStorage.clear()
+    resetShellForTests()
+    delete window.muelle_shell_boot
+    window.muelle_module = 'hoy'
+    state.call.mockReset()
+    const users = { fetched: false, data: [] }
+    users.promise = new Promise((resolve) => (listArrives = resolve))
+    const role = () => users.data.crmUsers?.[0]?.role
+    state.usersStore = {
+      users,
+      isCrmUser: () => !!role(),
+      isManager: () => role() === 'Sales Manager',
+    }
+    await router.push('/hoy')
+  })
+
+  afterAll(() => {
+    delete window.muelle_module
+    resetShellForTests()
+    localStorage.clear()
+  })
+
+  it('opens the Inbox while the list of users is still on its way', async () => {
+    state.call.mockResolvedValue(boot(true, { manages_sales: false }))
+    await router.push('/ventas')
+    expect(router.currentRoute.value.name).toBe('Inbox')
+    expect(state.usersStore.users.fetched).toBe(false)
+  })
+
+  it('still refuses who has no Ventas', async () => {
+    state.call.mockResolvedValue(boot(false, { manages_sales: false }))
+    await router.push('/inbox')
+    expect(router.currentRoute.value.name).toBe('Not Permitted')
+  })
+
+  it('still refuses a manager’s page to a seller, and opens it to a manager', async () => {
+    state.call.mockResolvedValue(boot(true, { manages_sales: false }))
+    await router.push('/forms')
+    expect(router.currentRoute.value.name).toBe('Not Permitted')
+    resetShellForTests()
+    state.call.mockResolvedValue(boot(true, { manages_sales: true }))
+    await router.push('/forms')
+    expect(router.currentRoute.value.name).toBe('Forms')
+  })
+
+  it.each([
+    ['the boot did not load', () => Promise.reject(new Error('502'))],
+    ['the boot is from an older version', async () => boot(true, {})],
+  ])('waits for the list when %s, and it decides', async (_why, answer) => {
+    state.call.mockImplementation(answer)
+    let settled = false
+    const going = router.push('/forms').finally(() => (settled = true))
+    await vi.waitFor(() => expect(state.call).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(settled).toBe(false)
+    listOf('Sales User')
+    await going
+    expect(router.currentRoute.value.name).toBe('Not Permitted')
   })
 })
 

@@ -32,6 +32,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Herramientas del asistente:** the switches fit their place; the edge cut the knob.
 - **Mensajes por revisar:** a long link in a message breaks; it made the page twice as wide as the screen.
 - **Asistente para clientes:** the shop's own chat reads «Chat de la tienda» instead of its key, which ran under the switch.
+## 2026-12-23 — The first tap into Ventas moves at once (lane `primer-toque-sin-espera`)
+
+- **Why:** the first change to a page of Ventas waited for the whole list of users with a still screen (F-165). On a Galaxy Tab A9 with the server 400 ms away, Hoy stayed 911 ms after the tap, and 482 ms with the page's code already stored.
+- **Change:** the router decides with the shell's boot, which already says whether the person has Ventas and whether they manage sales. The list of users arrives behind the page; it is waited for only when there is no boot, or one from an older version. Who may open what does not change. A place opened from «Más» shows its name over a skeleton in the next frame, as a tap on the bottom bar does (`openLinkPlace`, `composables/shellBarTap.js`).
+- **Until the list arrives:** the signed-in person is who the boot says (name, picture, role), and other people are asked for by name only when the list left them out.
+- **After:** the name and the skeleton at 66 ms; the page itself at 473 ms the first time and 133 ms with its code stored.
 - **Rollback:** revert.
 
 ## 2026-12-23 — Equipo and Productos keep their title when the buttons don't fit (lane encabezado-que-cede, with muelle; not deployed)

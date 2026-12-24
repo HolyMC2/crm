@@ -5396,6 +5396,23 @@ describe('Mi cuenta and Mi perfil from the shell', () => {
     expect(more.textContent).not.toContain('Other apps')
   })
 
+  it('phone: a place tapped in Más is named over its skeleton at once, before its page is in', async () => {
+    state.mobile.value = true
+    serve(owner())
+    await mount('/contactos')
+    root.querySelector('nav[aria-label="Main navigation"] > button').click()
+    const tile = await until(() =>
+      document.querySelector('[data-shell-layer="more"] a[href="/perfil"]'),
+    )
+    tile.click()
+    await nextTick()
+    expect(router.currentRoute.value.path).toBe('/contactos')
+    expect(root.querySelector('[data-testid="shell-pending"]')).not.toBeNull()
+    await until(() => router.currentRoute.value.path === '/perfil')
+    await until(() => !root.querySelector('[data-testid="shell-pending"]'))
+    expect(document.querySelector('[data-shell-layer="more"]')).toBeNull()
+  })
+
   it('router redirects /configuracion to /negocio', () => {
     const routerSource = readFileSync(
       resolve(__dirname, '../../src/router.js'),

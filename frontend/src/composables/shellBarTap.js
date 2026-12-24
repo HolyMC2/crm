@@ -5,6 +5,7 @@
 // holds the tap's answer back. Whatever the navigation ends in (the page, a
 // redirect, a refusal, a failed chunk), the bar shows the route again.
 import { ref } from 'vue'
+import { hostedModules, moduleKeyFor } from '@/composables/muelleShell'
 
 /** The bar place a tap is opening ({ key, label, to }), null when none is. */
 export const barPending = ref(null)
@@ -36,6 +37,25 @@ export function openBarPlace(place, navigate) {
     }
     navigation.then(settle, settle)
   })
+}
+
+/** On the capture phase of a surface that holds links to places (the Más sheet): a plain tap on one opens it as a bar tap does. A link to another app, or to the page on screen, stays the browser's or the RouterLink's. */
+export function openLinkPlace(event, router) {
+  const link = event.target.closest?.('a[href]')
+  if (!link || link.target || ownClick(event)) return
+  const { base } = router.options.history
+  const href = link.getAttribute('href')
+  if (!href.startsWith(`${base}/`)) return
+  const place = router.resolve(href.slice(base.length))
+  if (!place.matched.length || place.path === router.currentRoute.value.path)
+    return
+  // Prevented here, so the RouterLink under the finger leaves it alone.
+  event.preventDefault()
+  const key = moduleKeyFor(place)
+  const label = hostedModules.find((module) => module.key === key)?.label
+  openBarPlace({ key, label, to: place.fullPath }, () =>
+    router.push(place.fullPath),
+  )
 }
 
 /** A click the browser should handle itself: a new tab or window, a download, another button. */

@@ -39,7 +39,11 @@
       </div>
     </template>
 
-    <div class="space-y-4 pb-2">
+    <!-- Every link to a place here answers as the bar's tabs do. -->
+    <div
+      class="space-y-4 pb-2"
+      @click.capture="(event) => openLinkPlace(event, router)"
+    >
       <!-- What the person reaches for on any day: their two pages, the
            assistant and the camera, which takes the whole row when it is odd. -->
       <div class="grid grid-cols-2 gap-2">
@@ -383,7 +387,7 @@ import {
   loadStatus,
   openAssistant,
 } from '@/components/assistant/useAssistant'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { sessionStore } from '@/stores/session'
 import {
   moduleKeyFor,
@@ -399,6 +403,7 @@ import {
   scanPickHref,
   siblingHref,
 } from '@/composables/shellRail'
+import { openLinkPlace } from '@/composables/shellBarTap'
 import { installApp, installAvailable } from '@/composables/shellInstall'
 import { installLinkPrefetch } from '@/utils/speculate'
 import { THEME_CHOICES, useShellTheme } from '@/composables/shellTheme'
@@ -500,6 +505,7 @@ const accountantTools = computed(() => shellLayout.value.accountantTools || [])
 const tileCount = (module) => moduleCount(module, railCounts.value)
 // Sibling SPAs open with the way back to the page the worker left.
 const route = useRoute()
+const router = useRouter()
 const moduleLabel = computed(
   () =>
     props.modules.find((module) => module.key === moduleKeyFor(route))?.label,

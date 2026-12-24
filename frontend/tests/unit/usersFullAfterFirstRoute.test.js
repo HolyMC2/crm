@@ -1,7 +1,7 @@
 // @vitest-environment node
 // A System Manager's full user list fetches after the first route has settled,
 // not inside the first screen's own read window; other roles never ask for it.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
 
@@ -26,6 +26,7 @@ vi.mock('@/utils/prefetch', () => ({
 }))
 
 import { usersStore } from '@/stores/users'
+import { shellBoot } from '@/composables/muelleShell'
 
 const resource = (match) => api.resources.find(match)
 
@@ -85,5 +86,55 @@ describe('the full user list', () => {
     const { full } = boot('Sales User')
     expect(api.afterFirstRoute).not.toHaveBeenCalled()
     expect(full.fetch).not.toHaveBeenCalled()
+  })
+})
+
+// The router no longer waits for the list, so a page may draw before it.
+describe('before the list arrives', () => {
+  const list = () =>
+    resource(
+      (r) => r.url === 'crm.api.session.get_users' && !r.params?.include_all,
+    )
+  const asked = () =>
+    api.resources.filter((r) => r.url === 'crm.api.session.get_user_info')
+  const ana = 'ana@example.test'
+
+  afterEach(() => (shellBoot.value = null))
+
+  it.each([
+    [{ is_admin: true, manages_sales: true }, true, true],
+    [{ is_admin: false, manages_sales: true }, true, false],
+    [{ is_admin: false, manages_sales: false }, false, false],
+  ])('I am who the boot says: %o', (user, manager, admin) => {
+    setActivePinia(createPinia())
+    shellBoot.value = {
+      sales_access: true,
+      user: { name: ana, full_name: 'Ana Test', ...user },
+    }
+    const store = usersStore()
+    expect(store.getUser().full_name).toBe('Ana Test')
+    expect(store.isManager()).toBe(manager)
+    expect(store.isAdmin()).toBe(admin)
+    // Someone else is nobody yet: a boot speaks for its own person only.
+    expect(store.isManager('luis@example.test')).toBe(false)
+  })
+
+  it('asks by name only for who the list left out, once it is in', async () => {
+    setActivePinia(createPinia())
+    const store = usersStore()
+    let arrives
+    list().promise = new Promise((resolve) => (arrives = resolve))
+    const early = store.getUser('luis@example.test')
+    store.getUser('extern@example.test')
+    await Promise.resolve()
+    expect(asked()).toEqual([])
+    list().data = list().transform([
+      [{ name: 'luis@example.test', full_name: 'Luis Test' }],
+    ])
+    arrives()
+    await vi.waitFor(() => expect(asked()).toHaveLength(1))
+    expect(asked()[0].params).toEqual({ users: ['extern@example.test'] })
+    // What a page took before the list is the same person after it.
+    expect(early.full_name).toBe('Luis Test')
   })
 })

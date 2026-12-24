@@ -2220,11 +2220,12 @@ router.beforeEach(async (to, from, next) => {
     // Shell modules are separate capabilities; no sales stores/boot here.
     return next()
   }
+  let boot = null
   if (isNeutralModule(window.muelle_module) || shellBoot.value) {
     try {
       // The saved boot answers at once; the shell refreshes it meanwhile and
       // every Ventas API rechecks the permission anyway.
-      const boot = shellBootStale.value ? shellBoot.value : await loadShell()
+      boot = shellBootStale.value ? shellBoot.value : await loadShell()
       if (!moduleEnabled(boot, 'ventas'))
         return next({ name: 'Not Permitted', query: { intended: to.fullPath } })
     } catch (error) {
@@ -2239,7 +2240,14 @@ router.beforeEach(async (to, from, next) => {
   const { usersStore } = await import('@/stores/users')
   const { users, isCrmUser, isManager } = usersStore()
 
-  if (isLoggedIn && !users.fetched) {
+  // The boot already says both things this guard asks: Ventas enabled means a
+  // CRM role (crm.api.check_app_permission), and `manages_sales` is isManager().
+  // The list of users then arrives behind the page. Without a boot (a deploy, a
+  // copy from an older version) the list is the answer, and the page waits.
+  const manages = boot?.user?.manages_sales
+  const bootAnswers = typeof manages === 'boolean'
+
+  if (isLoggedIn && !bootAnswers && !users.fetched) {
     try {
       await users.promise
     } catch (error) {
@@ -2250,11 +2258,11 @@ router.beforeEach(async (to, from, next) => {
   // Installed-app availability (not permissions): Home and the addon-backed
   // surfaces below need it before they can resolve. Cached after the first
   // answer, so later navigations do not wait.
-  if (isLoggedIn && isCrmUser()) await loadCapabilities()
+  if (isLoggedIn && (bootAnswers || isCrmUser())) await loadCapabilities()
 
   // The CRM user list did not load (a deploy or a restart): unknown is not
   // "no access", and the server still checks every call.
-  const usersKnown = Array.isArray(users.data?.crmUsers)
+  const usersKnown = !bootAnswers && Array.isArray(users.data?.crmUsers)
   if (isLoggedIn && to.name !== 'Not Permitted' && usersKnown && !isCrmUser()) {
     next({ name: 'Not Permitted' })
   } else if (['Home', 'Ventas'].includes(to.name) && isLoggedIn) {
@@ -2263,7 +2271,11 @@ router.beforeEach(async (to, from, next) => {
     next(gateRoute(to))
   } else if (!isLoggedIn) {
     window.location.href = '/login?redirect-to=/crm'
-  } else if (to.meta?.managerOnly && !isManager() && user !== 'Administrator') {
+  } else if (
+    to.meta?.managerOnly &&
+    !(bootAnswers ? manages : isManager()) &&
+    user !== 'Administrator'
+  ) {
     // same gate as the server (Sales Manager / System Manager)
     next({ name: 'Not Permitted' })
   } else if (gateRoute(to)) {
