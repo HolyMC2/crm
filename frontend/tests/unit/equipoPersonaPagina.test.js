@@ -237,6 +237,22 @@ describe('Equipo › persona', () => {
     expect(state.router.push).toHaveBeenLastCalledWith('/equipo')
   })
 
+  it('the owner sees who signs in with fingerprint and opens their devices', async () => {
+    await mount()
+    expect(byTestId('equipo-huella')).toBeNull()
+    app.unmount()
+    host.remove()
+    state.replies.get_person.huella = {
+      devices: [{ id: 'r1', device: 'Chrome en Android', added: '2026-12-01' }],
+    }
+    await mount()
+    expect(words(byTestId('equipo-huella'))).toContain('1 device')
+    byTestId('equipo-huella-ver').click()
+    await vi.waitFor(() =>
+      expect(words(byTestId('huella-lista'))).toContain('Chrome en Android'),
+    )
+  })
+
   it('changes the position in place, with what changes read first', async () => {
     state.replies.list_team = {
       authority: 'encargado',

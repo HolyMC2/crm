@@ -137,6 +137,16 @@
             data-testid="perfil-password-row"
             @click="passwordOpen = true"
           />
+          <!-- «Entrar con huella»: where doco offers it and the owner has it on. -->
+          <ListRow
+            v-if="seguridad?.passkeys"
+            class="-mx-4"
+            icon="lucide-fingerprint"
+            :title="__('Sign in with fingerprint', null, 'Perfil')"
+            :subtitle="devicesLine(seguridad.passkeys.count)"
+            data-testid="perfil-huella-row"
+            @click="huellaOpen = true"
+          />
           <!-- Only where doco offers it, or for someone who already has it on. -->
           <ListRow
             v-if="seguridad?.two_step"
@@ -302,6 +312,12 @@
       @close="passwordOpen = false"
       @saved="afterPassword"
     />
+    <HuellaSheet
+      v-if="huellaOpen || huellaMounted"
+      :open="huellaOpen"
+      @close="huellaOpen = false"
+      @changed="loadSecurity"
+    />
     <TwoStepSheet
       v-if="twoStepOpen || twoStepMounted"
       :open="twoStepOpen"
@@ -355,6 +371,7 @@ import {
   zoneLabel,
 } from '@/components/perfil/perfil'
 import { rowLine as emailRowLine } from '@/components/perfil/correo'
+import { devicesLine } from '@/components/perfil/huella'
 import { isMobile } from '@/composables/breakpoint'
 import { shellBoot } from '@/composables/muelleShell'
 import { THEME_CHOICES, useShellTheme } from '@/composables/shellTheme'
@@ -366,6 +383,9 @@ const NombreSheet = defineAsyncComponent(
 )
 const PasswordSheet = defineAsyncComponent(
   () => import('@/components/perfil/PasswordSheet.vue'),
+)
+const HuellaSheet = defineAsyncComponent(
+  () => import('@/components/perfil/HuellaSheet.vue'),
 )
 const TwoStepSheet = defineAsyncComponent(
   () => import('@/components/perfil/TwoStepSheet.vue'),
@@ -406,17 +426,20 @@ const nameOpen = ref(false)
 const nameMounted = ref(false)
 const passwordOpen = ref(false)
 const passwordMounted = ref(false)
+const huellaOpen = ref(false)
+const huellaMounted = ref(false)
 const twoStepOpen = ref(false)
 const twoStepMounted = ref(false)
 const sessionsOpen = ref(false)
 const sessionsMounted = ref(false)
 const emailOpen = ref(false)
 const emailMounted = ref(false)
-// Seguridad's rows: doco's sign-in email change («Correo»), two-step
-// verification and sessions. null while loading or where the site has none.
+// Seguridad's rows: doco's sign-in email change («Correo»), fingerprint sign-in,
+// two-step verification and sessions. null while loading or where the site has none.
 const seguridad = ref(null)
 watch(nameOpen, (open) => open && (nameMounted.value = true))
 watch(passwordOpen, (open) => open && (passwordMounted.value = true))
+watch(huellaOpen, (open) => open && (huellaMounted.value = true))
 watch(twoStepOpen, (open) => open && (twoStepMounted.value = true))
 watch(sessionsOpen, (open) => open && (sessionsMounted.value = true))
 watch(emailOpen, (open) => open && (emailMounted.value = true))

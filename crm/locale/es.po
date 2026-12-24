@@ -44187,6 +44187,141 @@ msgctxt "Perfil"
 msgid "Devices signed in"
 msgstr "Dispositivos con sesión abierta"
 
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Sign in with fingerprint"
+msgstr "Entrar con huella"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Off"
+msgstr "Sin activar"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "1 device"
+msgstr "1 dispositivo"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "{0} devices"
+msgstr "{0} dispositivos"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "This browser cannot sign in with a fingerprint. Open Muelle in Chrome, Safari or Edge."
+msgstr "Este navegador no puede entrar con huella. Abre Muelle en Chrome, Safari o Edge."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "This address does not allow it."
+msgstr "Esta dirección no lo permite."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Open Muelle at {0} to turn it on."
+msgstr "Abre Muelle en {0} para activarla."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Remove a device you no longer use to add this one."
+msgstr "Quita un dispositivo que ya no uses para agregar este."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Your fingerprint was not read. Try again."
+msgstr "No se leyó tu huella. Intenta de nuevo."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "This device could not be added. Try again."
+msgstr "No se pudo agregar este dispositivo. Intenta de nuevo."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Yes, remove {0}"
+msgstr "Sí, quitar {0}"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Remove {0}"
+msgstr "Quitar {0}"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Yes, remove"
+msgstr "Sí, quitar"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Made at your previous address: it no longer signs in here."
+msgstr "Es de tu dirección anterior: aquí ya no entra."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Used {0}"
+msgstr "Se usó {0}"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Added {0}"
+msgstr "Agregado el {0}"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "This device. {0}"
+msgstr "Este dispositivo. {0}"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "That device was not removed. Try again."
+msgstr "No se quitó ese dispositivo. Intenta de nuevo."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Next time, touch the sensor instead of typing your password. Your face or your screen lock work too."
+msgstr "La próxima vez toca el sensor en vez de escribir tu contraseña. También sirven tu cara o el bloqueo de pantalla."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Done"
+msgstr "Listo"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Turn on here"
+msgstr "Activar aquí"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "Done. Next time you sign in with a touch."
+msgstr "Listo. La próxima vez entras con un toque."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "This device already has it. Use it next time."
+msgstr "Este dispositivo ya la tiene. Úsala la próxima vez."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "{0} no longer signs you in."
+msgstr "{0} ya no abre tu cuenta."
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "See their devices"
+msgstr "Ver sus dispositivos"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "How {0} signs in with fingerprint"
+msgstr "Cómo entra {0} con huella"
+
+#: frontend/src/components/perfil/huella.js
+msgctxt "Perfil"
+msgid "No device signs them in. They use their password."
+msgstr "Ningún dispositivo abre su cuenta. Entra con su contraseña."
+
 #: frontend/src/components/perfil/TwoStepSheet.vue
 msgctxt "Perfil"
 msgid "Done: your other devices are signed out."

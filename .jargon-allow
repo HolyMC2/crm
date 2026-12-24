@@ -51,3 +51,9 @@ msg::Your n8n Webhook node's production URL. It must start with https://; for an
 msg::Use an https:// webhook URL. For an n8n on your own network, ask support to allow its address.
 msg::Every event is signed (Standard Webhooks). Check the webhook-signature header in n8n with this secret to accept only events from this CRM.
 msg::A connection sends signed events to an n8n Webhook node, and gives n8n an API key to answer customers, update records or ask the assistant.
+
+# «Entrar con huella»: the finger a person touches their phone with, never a hash.
+msg::Sign in with fingerprint
+msg::This browser cannot sign in with a fingerprint. Open Muelle in Chrome, Safari or Edge.
+msg::Your fingerprint was not read. Try again.
+msg::How {0} signs in with fingerprint

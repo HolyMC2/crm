@@ -183,6 +183,32 @@
       @update="(view) => emit('patch', { [item.key]: view })"
     />
 
+    <!-- «Entrar con huella»: the devices that sign them in; the owner removes any. -->
+    <div
+      v-if="person.huella"
+      class="flex min-h-14 items-center gap-3 px-4 py-2"
+      data-testid="equipo-huella"
+    >
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="text-sm text-[var(--muelle-on-surface-variant)]">{{
+          __('Sign in with fingerprint', null, 'Perfil')
+        }}</span>
+        <span class="text-base text-ink-gray-9">{{
+          devicesLine(person.huella.devices.length)
+        }}</span>
+      </span>
+      <button
+        type="button"
+        :class="PENCIL"
+        :aria-label="__('See their devices', null, 'Perfil')"
+        :title="__('See their devices', null, 'Perfil')"
+        data-testid="equipo-huella-ver"
+        @click="openSheet('huella')"
+      >
+        <span class="lucide-pencil size-5" aria-hidden="true" />
+      </button>
+    </div>
+
     <!-- «Límites»: how far this person goes on their own, from the apps that
          enforce them; owner only. -->
     <div v-if="limits.length" class="px-4 py-2" data-testid="equipo-limites">
@@ -212,6 +238,14 @@
       </p>
     </div>
 
+    <HuellaPersonaSheet
+      v-if="opened.huella"
+      v-model:open="open.huella"
+      :user="person.user"
+      :who="who"
+      :devices="person.huella?.devices || []"
+      @removed="(devices) => emit('patch', { huella: { devices } })"
+    />
     <TiendaSheet
       v-if="opened.tienda && person.tiendas"
       v-model:open="open.tienda"
@@ -243,6 +277,7 @@
 import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import { ChipGroup, ListGroup, StatusChip } from '@/components/ui'
 import AccesoSwitch from './AccesoSwitch.vue'
+import { devicesLine } from '@/components/perfil/huella'
 import { useTapWrites } from '@/composables/useTapWrites'
 import {
   AJUSTES_GET,
@@ -259,6 +294,9 @@ import {
 } from '@/composables/useEquipo'
 
 // Each sheet mounts on its first open.
+const HuellaPersonaSheet = defineAsyncComponent(
+  () => import('./HuellaPersonaSheet.vue'),
+)
 const TiendaSheet = defineAsyncComponent(() => import('./TiendaSheet.vue'))
 const SueldoSheet = defineAsyncComponent(() => import('./SueldoSheet.vue'))
 const PuestoSheet = defineAsyncComponent(() => import('./PuestoSheet.vue'))
@@ -275,12 +313,13 @@ const props = defineProps({
 // `patch`: part of the person as the server sent it back; `changed`: read it again
 const emit = defineEmits(['patch', 'changed'])
 
-const opened = reactive({ tienda: false, sueldo: false, puesto: false })
-const open = reactive({ tienda: false, sueldo: false, puesto: false })
+const SHEETS = { tienda: false, sueldo: false, puesto: false, huella: false }
+const opened = reactive({ ...SHEETS })
+const open = reactive({ ...SHEETS })
 // The last answer of each row, said under it.
 const said = reactive({ tienda: '', sueldo: '', limite: null })
 function openSheet(key) {
-  if (key !== 'puesto') said[key] = ''
+  if (key in said) said[key] = ''
   opened[key] = true
   open[key] = true
 }
