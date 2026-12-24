@@ -2,7 +2,7 @@
 // the former monolith (W6 B0) and grown with the B1 "calendar juice": pillar colors,
 // per-channel status dots, client-side filters, month/week/list views, season ribbons
 // and optimistic drag-reschedule. `useSocialCalendar()` is the reactive data layer
-// shared by the page shell + CalendarGrid + MetricsPanel; the named exports are pure
+// shared by the page shell + CalendarGrid; the named exports are pure
 // helpers the grid renders with.
 import { ref, computed, watch } from 'vue'
 import { createResource, call as frappeCall, toast } from 'frappe-ui'
@@ -457,34 +457,10 @@ export function useSocialCalendar() {
     seasonsRes.reload()
   })
 
-  // métricas view (S12) + per-shop leaderboard (D5)
+  // calendar or métricas (MetricsPanel reads its own board)
   const view = ref('calendar')
-  const dash = createResource({
-    url: 'doco_marketing.api.social.get_dashboard',
-    makeParams: () => ({ shop: shop.value || undefined }),
-    auto: false,
-  })
-  const lb = createResource({
-    url: 'doco_marketing.api.social.get_leaderboard',
-    makeParams: () => ({ shop: shop.value || undefined }),
-    auto: false,
-  })
-  const lbTotals = computed(() => {
-    const acc = {
-      posts: 0,
-      reach: 0,
-      impressions: 0,
-      engagement: 0,
-      link_clicks: 0,
-      leads: 0,
-    }
-    for (const r of lb.data || []) for (const k in acc) acc[k] += r[k] || 0
-    return acc
-  })
   function showMetrics() {
     view.value = 'metrics'
-    dash.reload()
-    lb.reload()
   }
 
   const filterKinds = ref([])
@@ -610,10 +586,6 @@ export function useSocialCalendar() {
   )
   function onShopChange() {
     cal.reload()
-    if (view.value === 'metrics') {
-      dash.reload()
-      lb.reload()
-    }
   }
 
   // pending-approval posts across the loaded window + unscheduled tray
@@ -741,11 +713,8 @@ export function useSocialCalendar() {
     rangeLabel,
     shift,
     todayKey,
-    // top-level view + metrics resources
+    // top-level view
     view,
-    dash,
-    lb,
-    lbTotals,
     showMetrics,
     // calendar data (filtered)
     cal,

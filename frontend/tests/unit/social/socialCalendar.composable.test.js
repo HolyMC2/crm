@@ -245,6 +245,21 @@ describe('agendaDays', () => {
   })
 })
 
+describe('Métricas', () => {
+  it('opening it and changing the branch ask for no board of the calendar', () => {
+    const { sc, cal } = setup()
+    sc.showMetrics()
+    sc.shop.value = 'S2'
+    sc.onShopChange()
+    expect(sc.view.value).toBe('metrics')
+    const asked = h.resources.filter((r) => r.reload.mock.calls.length)
+    expect(asked).toEqual([cal])
+    expect(h.resources.map((r) => r._opts.url).join()).not.toMatch(
+      /dashboard|leaderboard/,
+    )
+  })
+})
+
 describe('view persistence', () => {
   it('writes calView to localStorage and a fresh instance re-reads it', async () => {
     const { sc } = setup()

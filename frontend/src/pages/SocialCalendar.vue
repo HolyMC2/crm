@@ -305,7 +305,7 @@
       @plan="planPost"
       @reschedule="onReschedule"
     />
-    <MetricsPanel v-else :dash="dash" :lb="lb" :lb-totals="lbTotals" />
+    <MetricsPanel v-else :shop="shop" />
 
     <!-- AI composer (MA-31 W4): full brief-driven menu replacing the old
          signal dropdown. Generates a Pending-Approval draft and drops the
@@ -795,9 +795,6 @@ const {
   shift,
   todayKey,
   view,
-  dash,
-  lb,
-  lbTotals,
   showMetrics,
   cal,
   postsByDay,

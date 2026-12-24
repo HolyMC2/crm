@@ -1,232 +1,349 @@
 <!--
-  MetricsPanel — the Social "Métricas" view (W6 B0 extract from SocialCalendar.vue).
-  Per-shop leaderboard / cross-branch roll-up (D5) + per-post dashboard table (S12) +
-  client-side CSV export. Reads the get_dashboard / get_leaderboard resources passed
-  down from the page; owns no fetching of its own.
+  MetricsPanel — «Resultados» of Redes: the posts of a period with their numbers,
+  who wrote from each and how many bought, the branches, the followers and the
+  best hours. The server (doco_marketing.api.social_reports.get_results) counts
+  everything and decides who receives amounts: with no `money` in its answer the
+  screen has no word about money.
 -->
 <template>
-  <div class="p-4">
-    <!-- mejores horarios: weekday×hour engagement heatmap (W6 B2), scoped to the
-         same shop the dashboard resource is filtered by -->
-    <span
-      class="mb-2 block text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-4"
-      >{{ __('Mejores horarios') }}</span
-    >
-    <div
-      class="mb-5 rounded-[12px] border border-outline-gray-2 bg-surface-base p-3"
-    >
-      <SocialHeatmap :shop="heatmapShop" />
-    </div>
-
-    <!-- per-shop leaderboard / cross-branch roll-up -->
-    <div class="mb-2 flex items-center justify-between">
+  <div class="min-h-full shrink-0 grow bg-surface-base pb-6">
+    <div class="flex items-center gap-1 pr-2 pt-2">
+      <FilterChips
+        class="min-w-0 flex-1"
+        :model-value="state.period"
+        :chips="periodChips"
+        :deselectable="false"
+        :label="__('Periodo')"
+        data-testid="results-period"
+        @update:model-value="pickPeriod"
+      />
       <span
-        class="text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-4"
-        >{{ __('Por sucursal') }}</span
-      >
+        v-if="loading"
+        class="lucide-loader-circle size-5 flex-none animate-spin text-ink-gray-5"
+        role="status"
+        :aria-label="__('Cargando…')"
+      />
       <button
-        class="rounded-5 border border-outline-gray-2 px-2 py-1 text-[0.6875rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
-        @click="exportLeaderboard"
+        type="button"
+        class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 disabled:opacity-40"
+        :disabled="!board?.posts?.length"
+        :aria-label="__('Compartir resultados')"
+        :title="__('Compartir resultados')"
+        data-testid="results-share"
+        @click="sharing = true"
       >
-        {{ __('Exportar CSV') }}
+        <span class="lucide-share-2 size-5" aria-hidden="true" />
       </button>
     </div>
-    <div
-      class="mb-5 overflow-x-auto rounded-[12px] border border-outline-gray-2 bg-surface-base"
-    >
-      <table class="w-full min-w-[560px] text-[0.78125rem]">
-        <thead
-          class="bg-surface-gray-2 text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-5"
+
+    <ExpandTransition>
+      <div
+        v-if="state.period === 'fechas'"
+        class="flex flex-wrap gap-2 px-4 pb-2"
+      >
+        <label
+          v-for="end in ENDS"
+          :key="end.key"
+          class="flex min-w-36 flex-1 flex-col rounded-6 bg-surface-gray-4 px-4 py-1.5 focus-within:ring-2 focus-within:ring-[var(--muelle-accent)] sm:max-w-52"
         >
-          <tr>
-            <th class="px-3 py-2 text-left">{{ __('Sucursal') }}</th>
-            <th class="px-3 py-2 text-right">{{ __('Pubs') }}</th>
-            <th class="px-3 py-2 text-right">{{ __('Alcance') }}</th>
-            <th class="px-3 py-2 text-right">{{ __('Interacción') }}</th>
-            <th class="px-3 py-2 text-right">{{ __('Clics') }}</th>
-            <th class="px-3 py-2 text-right text-ink-green-7">
-              {{ __('Leads WA') }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="r in lb.data || []"
-            :key="r.shop"
-            class="border-t border-outline-gray-1"
+          <span
+            class="text-xs font-medium text-[var(--muelle-on-surface-variant)]"
+            >{{ end.label() }}</span
           >
-            <td class="px-3 py-2 font-medium text-ink-gray-8">
-              {{ r.shop_name || r.shop }}
-            </td>
-            <td class="px-3 py-2 text-right tabular-nums">{{ r.posts }}</td>
-            <td class="px-3 py-2 text-right tabular-nums">
-              {{ r.reach.toLocaleString() }}
-            </td>
-            <td class="px-3 py-2 text-right tabular-nums">
-              {{ r.engagement.toLocaleString() }}
-            </td>
-            <td class="px-3 py-2 text-right tabular-nums">
-              {{ r.link_clicks.toLocaleString() }}
-            </td>
-            <td
-              class="px-3 py-2 text-right font-bold tabular-nums text-ink-green-7"
-            >
-              {{ r.leads }}
-            </td>
-          </tr>
-          <tr
-            v-if="(lb.data || []).length > 1"
-            class="border-t-2 border-outline-gray-2 bg-surface-gray-1 font-bold"
+          <input
+            v-model.lazy="state[end.key]"
+            type="date"
+            class="w-full border-0 bg-transparent p-0 text-base text-ink-gray-9 focus:ring-0"
+            :data-testid="`results-${end.key}`"
+          />
+        </label>
+      </div>
+    </ExpandTransition>
+
+    <EmptyState
+      v-if="problem"
+      state="error"
+      :title="problem"
+      :action="__('Volver a intentar')"
+      @action="load"
+    />
+    <EmptyState v-else-if="!board" state="loading" />
+
+    <div
+      v-else
+      class="space-y-4 px-4 pt-1 transition-opacity"
+      :class="loading ? 'opacity-60' : ''"
+    >
+      <!-- Two per row on the narrowest phone too: one would push the list off it. -->
+      <div
+        v-if="posts.length"
+        class="grid grid-cols-2 gap-2 large-text:grid-cols-1 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none"
+      >
+        <KpiTile
+          v-for="tile in tiles"
+          :key="tile.key"
+          :label="tile.label"
+          :value="tile.value"
+          :pressed="order === tile.order"
+          :class="tile.key === 'sold' ? 'col-span-full sm:col-auto' : ''"
+          :data-testid="`results-kpi-${tile.key}`"
+          @click="sortBy(tile.order)"
+        />
+      </div>
+
+      <div
+        v-if="posts.length"
+        class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-7 bg-surface-gray-1 px-4 py-2"
+        data-testid="results-rule"
+      >
+        <p class="min-w-56 flex-1 text-sm text-ink-gray-7">
+          {{
+            __(
+              'Cuentan las facturas y tickets, sin lo devuelto, de quien escribió con el enlace de WhatsApp de la publicación y compró en los {0} días siguientes. Si escribió por varias, cuenta la última.',
+              [board.days],
+            )
+          }}
+          <span v-if="board.total.unseen" class="block text-ink-gray-9">{{
+            board.total.unseen === 1
+              ? __('Falta el importe de 1 venta que tu cuenta no puede abrir.')
+              : __(
+                  'Faltan los importes de {0} ventas que tu cuenta no puede abrir.',
+                  [board.total.unseen],
+                )
+          }}</span>
+        </p>
+        <div
+          role="group"
+          class="flex flex-none gap-2"
+          :aria-label="__('Días para que una compra cuente')"
+        >
+          <button
+            v-for="days in board.windows"
+            :key="days"
+            type="button"
+            :class="chipClass(state.days === days)"
+            :aria-pressed="String(state.days === days)"
+            :data-testid="`results-days-${days}`"
+            @click="state.days = days"
           >
-            <td class="px-3 py-2 text-ink-gray-7">{{ __('Total red') }}</td>
-            <td class="px-3 py-2 text-right tabular-nums">
-              {{ lbTotals.posts }}
-            </td>
-            <td class="px-3 py-2 text-right tabular-nums">
-              {{ lbTotals.reach.toLocaleString() }}
-            </td>
-            <td class="px-3 py-2 text-right tabular-nums">
-              {{ lbTotals.engagement.toLocaleString() }}
-            </td>
-            <td class="px-3 py-2 text-right tabular-nums">
-              {{ lbTotals.link_clicks.toLocaleString() }}
-            </td>
-            <td class="px-3 py-2 text-right tabular-nums text-ink-green-7">
-              {{ lbTotals.leads }}
-            </td>
-          </tr>
-          <tr v-if="!(lb.data || []).length">
-            <td colspan="6" class="px-3 py-6 text-center text-ink-gray-4">
-              {{
-                lb.loading
-                  ? __('Cargando…')
-                  : __('Sin datos por sucursal todavía.')
-              }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            {{ __('{0} días', [days]) }}
+          </button>
+        </div>
+      </div>
+
+      <Segmented
+        v-model="view"
+        class="sm:max-w-2xl"
+        fit="content"
+        :label="__('Resultados')"
+        :options="views"
+        data-testid="results-views"
+      />
+
+      <ResultsList
+        v-if="view === 'posts' && posts.length"
+        :rows="shown"
+        :money="board.money"
+        :metric="order"
+        @open="(row) => (open = row)"
+      />
+      <EmptyState
+        v-else-if="view === 'posts'"
+        :title="__('Sin publicaciones en este periodo')"
+        :action="state.period === '7' ? __('Ver 30 días') : ''"
+        @action="pickPeriod('30')"
+      />
+      <ResultsList
+        v-else-if="view === 'branches'"
+        branches
+        :rows="branches"
+        :money="board.money"
+        :metric="order"
+      />
+      <FollowersTrend
+        v-else-if="view === 'followers'"
+        :series="board.followers"
+      />
+      <SocialHeatmap v-else :shop="shop || null" />
+
+      <Button
+        v-if="view === 'posts' && posts.length > shown.length"
+        class="min-h-11 w-full sm:w-auto"
+        :label="__('Ver más publicaciones')"
+        data-testid="results-more"
+        @click="limit += PAGE"
+      />
+      <p
+        v-if="view === 'posts' && board.capped"
+        class="text-sm text-ink-gray-6"
+      >
+        {{
+          __(
+            'Son las {0} más recientes. Elige un periodo más corto para ver las demás.',
+            [countText(board.posts.length)],
+          )
+        }}
+      </p>
     </div>
 
-    <span
-      class="mb-2 block text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-4"
-      >{{ __('Por publicación') }}</span
-    >
-    <div
-      class="overflow-x-auto rounded-[12px] border border-outline-gray-2 bg-surface-base"
-    >
-      <table class="w-full min-w-[520px] text-[0.78125rem]">
-        <thead
-          class="bg-surface-gray-2 text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-5"
-        >
-          <tr>
-            <th class="px-3 py-2 text-left">{{ __('Publicación') }}</th>
-            <th class="px-3 py-2 text-right">{{ __('Alcance') }}</th>
-            <th class="px-3 py-2 text-right">{{ __('Interacción') }}</th>
-            <th class="px-3 py-2 text-right">{{ __('Clics') }}</th>
-            <th class="px-3 py-2 text-right text-ink-green-7">
-              {{ __('Leads WA') }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="row in dash.data || []"
-            :key="row.name"
-            class="border-t border-outline-gray-1"
-          >
-            <td class="px-3 py-2">
-              <div class="font-medium text-ink-gray-8">
-                {{ row.title || row.name }}
-              </div>
-              <div class="text-2xs text-ink-gray-4">
-                {{ row.status }} · {{ (row.scheduled_time || '').slice(0, 10) }}
-              </div>
-            </td>
-            <td class="px-3 py-2 text-right tabular-nums">
-              {{ row.reach.toLocaleString() }}
-            </td>
-            <td class="px-3 py-2 text-right tabular-nums">
-              {{ row.engagement.toLocaleString() }}
-            </td>
-            <td class="px-3 py-2 text-right tabular-nums">
-              {{ row.link_clicks.toLocaleString() }}
-            </td>
-            <td
-              class="px-3 py-2 text-right font-bold tabular-nums text-ink-green-7"
-            >
-              {{ row.leads }}
-            </td>
-          </tr>
-          <tr v-if="!(dash.data || []).length">
-            <td colspan="5" class="px-3 py-8 text-center text-ink-gray-4">
-              {{
-                dash.loading
-                  ? __('Cargando…')
-                  : __(
-                      'Sin datos todavía (las métricas se refrescan a diario).',
-                    )
-              }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <PostResultSheet
+      v-if="opened"
+      :open="!!open"
+      :post="open || last"
+      :money="!!board?.money"
+      @update:open="(on) => on || (open = null)"
+    />
+    <ShareResultsSheet
+      v-if="shared"
+      v-model:open="sharing"
+      :query="query"
+      :money="!!board?.money"
+      :branches="(board?.branches || []).length > 1"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { toast } from 'frappe-ui'
+import { computed, defineAsyncComponent, ref, toRef, watch } from 'vue'
+import {
+  Button,
+  EmptyState,
+  ExpandTransition,
+  FilterChips,
+  KpiTile,
+  Segmented,
+  chipClass,
+} from '@/components/ui'
+import FollowersTrend from '@/components/doco/social/FollowersTrend.vue'
+import ResultsList from '@/components/doco/social/ResultsList.vue'
 import SocialHeatmap from '@/components/doco/social/SocialHeatmap.vue'
+import {
+  PERIODS,
+  countText,
+  orderBy,
+  soldText,
+  useSocialResults,
+} from '@/composables/socialResults'
+import { formatCurrency } from '@/utils/tenantFormat'
+
+const PostResultSheet = defineAsyncComponent(
+  () => import('@/components/doco/social/PostResultSheet.vue'),
+)
+const ShareResultsSheet = defineAsyncComponent(
+  () => import('@/components/doco/social/ShareResultsSheet.vue'),
+)
 
 const props = defineProps({
-  dash: { type: Object, required: true },
-  lb: { type: Object, required: true },
-  lbTotals: { type: Object, required: true },
+  // The branch of the page's own picker; '' = every branch the person sees.
+  shop: { type: String, default: '' },
 })
 
-// Reuse the shop the dashboard is already filtered by (dash.makeParams sets
-// dash.params.shop synchronously on reload) — the heatmap follows the same branch
-// scope without the shell having to thread a new prop through.
-const heatmapShop = computed(() => props.dash?.params?.shop || null)
+const PAGE = 50
+const ENDS = [
+  { key: 'start', label: () => __('Desde') },
+  { key: 'end', label: () => __('Hasta') },
+]
 
-// CSV export of the per-shop leaderboard (D5) — built client-side, no backend file.
-function exportLeaderboard() {
-  const rows = props.lb.data || []
-  if (!rows.length) {
-    toast.error(__('Sin datos para exportar'))
-    return
-  }
-  const cols = [
-    'shop_name',
-    'posts',
-    'reach',
-    'impressions',
-    'engagement',
-    'link_clicks',
-    'leads',
-  ]
-  const head = [
-    'Sucursal',
-    'Publicaciones',
-    'Alcance',
-    'Impresiones',
-    'Interacción',
-    'Clics',
-    'Leads WA',
-  ]
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const csv = [head.map(esc).join(',')]
-    .concat(rows.map((r) => cols.map((c) => esc(r[c])).join(',')))
-    .join('\n')
-  const url = URL.createObjectURL(
-    new Blob([csv], { type: 'text/csv;charset=utf-8;' }),
-  )
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'social-sucursales.csv'
-  a.click()
-  URL.revokeObjectURL(url)
+const { state, board, loading, problem, query, load, pickPeriod } =
+  useSocialResults(toRef(props, 'shop'))
+
+const periodChips = computed(() =>
+  PERIODS.map((value) => ({
+    value,
+    label: {
+      7: __('7 días'),
+      30: __('30 días'),
+      mes: __('Este mes'),
+      mes_anterior: __('Mes pasado'),
+      fechas: __('Fechas'),
+    }[value],
+  })),
+)
+
+// A tile has no room for cents; the lists and the file keep them.
+const wholeMoney = (amount, currency) =>
+  formatCurrency(amount, currency, { decimals: 0 })
+const total = computed(() => board.value?.total || {})
+const tiles = computed(() => [
+  {
+    key: 'reach',
+    order: 'reach',
+    label: __('Alcance'),
+    value: countText(total.value.reach),
+  },
+  {
+    key: 'engagement',
+    order: 'engagement',
+    label: __('Interacciones'),
+    value: countText(total.value.engagement),
+  },
+  {
+    key: 'wrote',
+    order: 'wrote',
+    label: __('Escribieron'),
+    value: countText(total.value.wrote),
+  },
+  {
+    key: 'sales',
+    order: 'sales',
+    label: __('Ventas'),
+    value: countText(total.value.sales),
+  },
+  ...(board.value?.money
+    ? [
+        {
+          key: 'sold',
+          order: 'sold',
+          label: __('Vendido'),
+          value: soldText(total.value, wholeMoney),
+        },
+      ]
+    : []),
+])
+
+// A tile orders the lists by its number; pressed again, the newest come first.
+const order = ref('')
+const posts = computed(() => orderBy(board.value?.posts, order.value))
+const branches = computed(() => orderBy(board.value?.branches, order.value))
+const limit = ref(PAGE)
+const shown = computed(() => posts.value.slice(0, limit.value))
+watch(query, () => (limit.value = PAGE))
+function sortBy(key) {
+  order.value = order.value === key ? '' : key
+  limit.value = PAGE
 }
+
+const view = ref('posts')
+const views = computed(() => [
+  { value: 'posts', label: __('Publicaciones'), count: posts.value.length },
+  ...(branches.value.length > 1
+    ? [
+        {
+          value: 'branches',
+          label: __('Sucursales'),
+          count: branches.value.length,
+        },
+      ]
+    : []),
+  ...(board.value?.followers?.length
+    ? [{ value: 'followers', label: __('Seguidores') }]
+    : []),
+  { value: 'hours', label: __('Mejores horas') },
+])
+watch(views, (list) => {
+  if (!list.some((v) => v.value === view.value)) view.value = 'posts'
+})
+
+// The sheet keeps the last post while it slides away.
+const open = ref(null)
+const last = ref(null)
+const opened = ref(false)
+watch(open, (post) => {
+  if (!post) return
+  last.value = post
+  opened.value = true
+})
+const sharing = ref(false)
+const shared = ref(false)
+watch(sharing, (on) => (shared.value ||= on))
 </script>

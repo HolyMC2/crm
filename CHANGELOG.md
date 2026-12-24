@@ -42,6 +42,17 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **«Programar», «Publicar ahora» and «Aprobar» wait** for the video to be ready, with the reason beside them; the draft is always saved. «Música» is offered while the post has no video of the person.
 - **Also:** the ✕ of a picture shows on a phone (it needed a mouse).
 - **Tests:** `social/socialVideo.test.js`, `social/socialComposer.test.js`. Settings: none. Migration: in doco_marketing. Rollback: revert.
+## 2026-12-24 — «Métricas» of Redes has a period, says what each post sold and gives a file to share (lane redes-resultados, with doco_marketing; not deployed)
+
+- **Why:** Facebook's reach read as zero, the board had no period, and no screen said whether a post sold anything.
+- **Period:** 7 days, 30 days, this month, last month or two dates. It chooses the posts published then; a post's numbers are its whole life's.
+- **Tiles that order the list:** reach, interactions, who wrote, sales and, for whoever sees the shop's money, the amount. A number nobody measured reads «—», never 0.
+- **What counts as a sale** is written on the screen beside its days (7, 30 or 90 after writing). A post opens in a sheet with each network apart and how its sales were told; one that went out without the WhatsApp link says it cannot tell.
+- **Money:** the server decides it. Without the right to it the answer has no amount, and the screen has no tile, column or word about it.
+- **Followers:** one small chart per network. **Branches** and **best hours** are views of the same page. The hours no longer say «solo Facebook» once another network has been measured.
+- **To share:** a PDF or a spreadsheet, by post or by branch, through the phone's share sheet. Amounts stay out until switched on there. It replaces «Exportar CSV».
+- **Two reads less:** opening Métricas or changing the branch no longer asks for the two old boards (`dash`, `lb` in `socialCalendar.js`).
+- **Tests:** `social/socialResults.test.js`. Settings: none. Migration: none. Rollback: revert, both repos.
 ## 2026-12-24 — Muelle's text follows the size each person chose in their phone (lane letra-del-telefono, with taller, scanner_kit, mercado and muelle; not deployed)
 
 - **Why:** the owner set the phone's text to 130 % and Muelle did not change (F-210). The sizes were ready since the entry before.
