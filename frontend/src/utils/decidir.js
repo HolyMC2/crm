@@ -339,3 +339,63 @@ export function undoOf(result) {
     ? { method: 'deshacer', args: { accion: result.accion } }
     : null
 }
+
+// about what a field shows on one line of a 360 px phone
+const ONE_LINE = 36
+/** A text that needs room to be read while it is written: a whole message (doco_marketing's `texto`), or words past one line. */
+export function isLongText(field) {
+  const value = String(field.value ?? '')
+  return (
+    field.type === 'text' &&
+    (field.key === 'texto' || value.includes('\n') || value.length > ONE_LINE)
+  )
+}
+
+const placesOf = (text, words) => [
+  ...text.matchAll(
+    new RegExp(
+      `(?<![\\p{L}\\p{N}])${words
+        .split(/\s+/)
+        .map((word) => word.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&'))
+        .join('\\s+')}(?![\\p{L}\\p{N}])`,
+      'gu',
+    ),
+  ),
+]
+/**
+ * The message a card sends with the words being written in their place, in parts
+ * (`key`: the field a part comes from). Null when the card sends no message, when
+ * a field holds all of it, and when a changed word has no one place in it: what
+ * the customer gets is never guessed.
+ */
+export function messageWith(view, values) {
+  if (view?.primary?.effect !== 'send') return null
+  const text = (view.lines || []).map((line) => line.label).join('\n')
+  if (!text) return null
+  const slots = []
+  for (const field of view.editable || []) {
+    const before = String(field.value ?? '').trim()
+    const now = String(values[field.key] ?? '').trim()
+    const found = before ? placesOf(text, before) : []
+    if (found.length === 1) {
+      const [{ 0: words, index }] = found
+      slots.push({
+        key: field.key,
+        text: now,
+        from: index,
+        to: index + words.length,
+      })
+    } else if (now !== before) return null
+  }
+  slots.sort((a, b) => a.from - b.from)
+  const parts = []
+  let at = 0
+  for (const { key, text: words, from, to } of slots) {
+    if (from < at || to - from === text.length) return null
+    if (from > at) parts.push({ text: text.slice(at, from) })
+    parts.push({ key, text: words })
+    at = to
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) })
+  return parts
+}

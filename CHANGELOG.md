@@ -10,6 +10,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Also:** signing out from «Más» on the phone left a blank page instead of the sign-in page. The sheet now closes first.
 - **Look:** in the shell and the assistant `.press` paints the hover alone, and a chat message on its way shows a spinner instead of fading. `muelleUiLook.test.js` guards both.
 - **Tests:** `outbox.test.js`, `whatsappEnviar.test.js`, `shellStatus.test.js`, `muelleUiLook.test.js`, `test_conversations.py`, `test_outbox.py`. Settings: none. Migration: none; a queue saved by the version before is taken over. Rollback: revert; a message queued with this version waits on the device, unseen, until it returns.
+## 2026-12-24 — A text is written with the keyboard up and still seen (lane vivo-por-pulir, with muelle, scanner_kit, mercado and Contador; not deployed)
+
+- **Why:** on a 360 px phone the keyboard leaves 378 px, and every sheet took 60 % of that: «Por decidir» › Editar showed one line of the customer's message, a recurring sale's notice none (F-205).
+- **Change:** kit 0.7.2: on a short screen a sheet takes the room there is and its buttons share a row; a text grows with its words, also in frappe-ui's dialogs. Editing a WhatsApp template shows the message with the new words in their place; a whole message is a text area.
+- **Tiendas:** the sentence about the shared cost center has its own line. **Notas:** «Crear» is at the thumb on a phone; a sale the POS linked reads «Compra de $1,800.00 el 4 nov», whatever language it was kept in.
+- **Tests:** `escribirConTeclado.test.js`, `notas.test.js`. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-24 — Tests that proved nothing any more are gone (lane `pruebas-viejas-fuera`)
 

@@ -72089,3 +72089,10 @@ msgstr "Sin conexión: tu mensaje espera aquí y sale cuando vuelva."
 
 msgid "This conversation is gone, or you can no longer write in it."
 msgstr "Esta conversación ya no existe o ya no puedes escribir en ella."
+#: frontend/src/utils/saleNote.js
+msgid "Sale {0}"
+msgstr "Venta {0}"
+
+#: frontend/src/utils/saleNote.js
+msgid "Purchase of {0} on {1}"
+msgstr "Compra de {0} el {1}"

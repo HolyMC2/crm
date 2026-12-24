@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.7.1 (87ab7837c0c0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // A picture on the worker's device, before it travels: read it upright, fit it
 // to what a screen shows, and write it back as a file. A 6 MB phone photo goes
 // up as a few hundred KB, so a shelf of products gets its pictures over a

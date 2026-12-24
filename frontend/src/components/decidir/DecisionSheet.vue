@@ -14,6 +14,24 @@
     :dismissible="!busy"
     @update:open="(open) => !open && $emit('close')"
   >
+    <!-- the message these words go in, as the customer will read it -->
+    <template v-if="message" #header>
+      <p
+        ref="preview"
+        class="max-h-[28dvh] overflow-y-auto whitespace-pre-line rounded-6 bg-surface-gray-2 px-4 py-2 text-sm leading-5 text-ink-gray-7"
+        data-decidir-mensaje
+      >
+        <template v-for="(part, i) in message" :key="i"
+          ><b
+            v-if="part.key"
+            class="font-semibold text-ink-gray-9"
+            :data-dato="part.key"
+            >{{ part.text }}</b
+          ><template v-else>{{ part.text }}</template></template
+        >
+      </p>
+    </template>
+
     <div v-if="mode === 'later'" class="space-y-4" data-sheet="later">
       <ChipGroup
         v-model="when"
@@ -105,11 +123,13 @@
         :key="field.key"
         v-model="values[field.key]"
         :type="fieldType(field)"
+        :rows="4"
         :label="field.label"
         :options="field.options.map((o) => ({ value: o, label: o }))"
         :currency="field.type === 'money' ? view?.currency || '' : ''"
         :error="errors[field.key] || ''"
         :data-autofocus="i === 0 ? '' : undefined"
+        @focus="writing = field.key"
       />
       <button
         type="button"
@@ -156,7 +176,7 @@
   </BottomSheet>
 </template>
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import {
   BottomSheet,
@@ -166,7 +186,8 @@ import {
   Segmented,
 } from '@/components/ui'
 import { docApi, errorText } from '@/documentos/api'
-import { laterPresets } from '@/utils/decidir'
+import { isLongText, laterPresets, messageWith } from '@/utils/decidir'
+import { scrollWithin } from '@/utils/scrollWithin'
 
 const props = defineProps({
   /** '' | 'later' | 'pass' | 'edit' | 'reason' | 'note' | 'task' | 'reassign' */
@@ -263,9 +284,26 @@ function fieldType(field) {
       date: 'date',
       select: 'select',
       check: 'select',
-    }[field.type] || 'text'
+    }[field.type] || (isLongText(field) ? 'textarea' : 'text')
   )
 }
+const message = computed(() =>
+  props.mode === 'edit' ? messageWith(props.view, values) : null,
+)
+// The message follows the field being written: its words stay in sight.
+const preview = ref(null)
+const writing = ref('')
+watch(
+  [writing, message],
+  async () => {
+    await nextTick()
+    const words = preview.value?.querySelector(
+      `[data-dato="${CSS.escape(writing.value)}"]`,
+    )
+    if (words) scrollWithin(words, { block: 'center', behavior: 'auto' })
+  },
+  { flush: 'post' },
+)
 const askText = computed(() =>
   props.view ? __('About «{0}»: ', [props.view.title]) : '',
 )
@@ -359,6 +397,7 @@ watch(
       note.value = ''
       if (!people.value.length) loadPeople()
     } else if (mode === 'edit') {
+      writing.value = ''
       for (const key of Object.keys(values)) delete values[key]
       for (const field of fields.value)
         values[field.key] =

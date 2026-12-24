@@ -1,10 +1,11 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.1 (87ab7837c0c0). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one sheet for bounded tasks (Shell SPEC §2.2.3, Material bottom
        sheet): drag handle, title, scrim; back, swipe down, Esc or the scrim
        close it. It opens at about 60% of the screen and drags (or taps on the
-       handle) up to full height when its content is longer. Actions sit at
-       the bottom, in thumb reach. On wider screens it is a centred dialog.
+       handle) up to full height when its content is longer; with the keyboard
+       up it takes what is left. Actions sit at the bottom, in thumb reach. On
+       wider screens it is a centred dialog.
        Sheet and dialog are one step of tone (container-low) with 28 px
        corners; what a page fills inside sits a step higher (shell.css).
        With v-model:fullscreen it also fills the screen: on a phone the handle
@@ -142,7 +143,8 @@
             <slot />
           </div>
         </div>
-        <!-- Full width, stacked: the primary action last, nearest the thumb. -->
+        <!-- Full width, stacked (a row on a short screen): the primary action last,
+             nearest the thumb. -->
         <div
           v-if="$slots.actions"
           class="grid flex-none gap-2 px-5 pt-2"
@@ -613,6 +615,33 @@ defineExpose({ expanded, expandable })
 }
 [data-growing] > :is([data-ui-sheet-actions], [data-ui-sheet-footer]) {
   background-color: inherit;
+}
+/* A text being written grows with its words, from the rows it asked for. */
+@supports (min-height: calc(attr(rows type(<number>), 2) * 1lh)) {
+  [data-ui-sheet-body] textarea {
+    field-sizing: content;
+    min-height: calc(attr(rows type(<number>), 2) * 1lh);
+  }
+}
+/* A short screen: a phone whose keyboard is up leaves about 380 px, 310 with its
+   suggestions (the app's page shrinks with it: interactive-widget=resizes-content).
+   The sheet takes all of it and its buttons share a row, for what is written. */
+@media (max-height: 600px) {
+  .ui-sheet:not([data-fullscreen]) {
+    max-height: calc(100dvh - 0.5rem);
+  }
+  .ui-sheet > [data-ui-sheet-actions] {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .ui-sheet > [data-ui-sheet-actions] > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .ui-sheet > [data-ui-sheet-actions] > :is(button, a) {
+    flex-basis: 0;
+    min-width: fit-content;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-sheet,

@@ -5,6 +5,7 @@
     </template>
     <template #right-header>
       <Button
+        v-if="!isPhone"
         variant="solid"
         :label="__('Create')"
         :iconLeft="LucidePlus"
@@ -29,9 +30,9 @@
       class="grid grid-cols-1 gap-2 px-3 pb-2 sm:grid-cols-4 sm:gap-4 sm:px-5 sm:pb-3"
     >
       <div
-        v-for="note in notes.data.data"
+        v-for="note in shown"
         :key="note.name"
-        class="group flex h-56 cursor-pointer flex-col justify-between gap-2 rounded-6 border px-5 py-4 shadow-sm hover:bg-surface-sidebar"
+        class="group flex max-h-56 cursor-pointer flex-col justify-between gap-2 rounded-6 border px-5 py-4 shadow-sm hover:bg-surface-sidebar sm:h-56"
         @click="editNote(note.name)"
       >
         <div class="flex items-center justify-between">
@@ -89,6 +90,7 @@
     @loadMore="() => loadMore++"
   />
   <EmptyState v-else name="Notes" :icon="NoteIcon" />
+  <Fab v-if="isPhone" :label="__('New Note')" @click="createNote" />
 </template>
 
 <script setup>
@@ -99,13 +101,16 @@ import NoteIcon from '@/components/Icons/NoteIcon.vue'
 import ViewControls from '@/components/ViewControls.vue'
 import { useDoctypeModal } from '@/composables/doctypeModal'
 import EmptyState from '@/components/ListViews/EmptyState.vue'
+import { Fab } from '@/components/ui'
+import { isMobile as isPhone } from '@/composables/breakpoint'
 import { usersStore } from '@/stores/users'
 import { timeAgo, formatDate } from '@/utils'
+import { readableNote } from '@/utils/saleNote'
 import { useTelemetry } from '@framework/ui'
 import { call, Dropdown, Tooltip } from 'frappe-ui'
 import ListFooter from '@/components/ListViews/ListFooter.vue'
 import { TextEditor } from 'frappe-ui/experimental'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import LucideTrash2 from '~icons/lucide/trash-2'
 import LucidePlus from '~icons/lucide/plus'
 
@@ -118,6 +123,12 @@ const notes = ref({})
 const loadMore = ref(1)
 const updatedPageCount = ref(20)
 const viewControls = ref(null)
+const shown = computed(() =>
+  (notes.value?.data?.data || []).map((note) => ({
+    ...note,
+    ...readableNote(note),
+  })),
+)
 
 watch(
   () => notes.value?.data?.page_length_count,

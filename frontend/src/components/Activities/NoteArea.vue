@@ -4,7 +4,7 @@
   >
     <div class="flex items-center justify-between">
       <div class="truncate text-lg-medium text-ink-gray-8">
-        {{ note.title }}
+        {{ words.title }}
       </div>
       <span
         v-if="note.source === 'conversation'"
@@ -36,8 +36,8 @@
       </Dropdown>
     </div>
     <TextEditor
-      v-if="note.content"
-      :content="note.content"
+      v-if="words.content"
+      :content="words.content"
       :editable="false"
       editor-class="prose-sm text-p-sm max-w-none text-ink-gray-5 focus:outline-none"
       class="flex-1 overflow-hidden"
@@ -68,12 +68,15 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import { timeAgo, formatDateTime, formatTimestampFull } from '@/utils'
 import { Tooltip, Dropdown, call, toast } from 'frappe-ui'
 import { TextEditor } from '@/components/Controls/lazyTextEditor'
+import { readableNote } from '@/utils/saleNote'
 import { usersStore } from '@/stores/users'
+import { computed } from 'vue'
 import LucideTrash2 from '~icons/lucide/trash-2'
 
-defineProps({
+const props = defineProps({
   note: { type: Object, default: () => ({}) },
 })
+const words = computed(() => readableNote(props.note))
 
 const notes = defineModel({ type: Object })
 

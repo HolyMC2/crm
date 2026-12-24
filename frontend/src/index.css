@@ -94,6 +94,20 @@ body:has([data-ui-sheet-actions] > :nth-child(3))
   [data-sonner-toaster][data-y-position='bottom'] {
   bottom: calc(180px + env(safe-area-inset-bottom));
 }
+/* With the keyboard up those buttons share one row (ui/BottomSheet). */
+@media (max-height: 600px) {
+  body:has([data-ui-sheet-actions] > :nth-child(n))
+    [data-sonner-toaster][data-y-position='bottom'] {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+/* A text written in a frappe-ui dialog grows with its words, as in the kit's sheet. */
+@supports (min-height: calc(attr(rows type(<number>), 2) * 1lh)) {
+  .dialog-content textarea {
+    field-sizing: content;
+    min-height: calc(attr(rows type(<number>), 2) * 1lh + 1rem);
+  }
+}
 /* The route-change entrance (the kit's page-in keyframes, a touch slower here):
    MobileLayout applies it on a route-keyed wrapper, since pages are multi-root
    fragments a <transition> cannot animate. The incoming page fades and rises;

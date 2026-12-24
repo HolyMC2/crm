@@ -100,7 +100,7 @@
                 class="flex flex-wrap items-center gap-3 py-2"
                 data-tiendas-separar
               >
-                <p class="min-w-0 flex-1 text-sm text-ink-gray-7">
+                <p class="min-w-0 flex-1 basis-60 text-sm text-ink-gray-7">
                   {{
                     __(
                       'Some stores share one cost center, so their profit reads together.',
