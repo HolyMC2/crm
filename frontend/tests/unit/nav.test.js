@@ -372,6 +372,7 @@ describe('routeHomes', async () => {
         ['/negocio/terminales', 'negocio'],
         ['/cuenta', 'cuenta'],
         ['/perfil', 'perfil'],
+        ['/recibido', 'recibido'],
         ['/negocio', 'negocio'],
       ])
       for (const route of account) {

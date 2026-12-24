@@ -72359,3 +72359,257 @@ msgstr "Busca el uso de batería de {0} en los ajustes de tu teléfono y quítal
 msgctxt "Avisos del equipo"
 msgid "This computer has not shown it"
 msgstr "Esta computadora no la ha mostrado"
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Repair order"
+msgstr "Orden de reparación"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Customer payment"
+msgstr "Pago de un cliente"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Expense or purchase"
+msgstr "Gasto o compra"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Contact"
+msgstr "Contacto"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Chat"
+msgstr "Chat"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Archivos"
+msgstr "Archivos"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Muelle"
+msgstr "Muelle"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "No signal: it stays here. Try again when it is back."
+msgstr "Sin señal: aquí se queda. Vuelve a intentar cuando regrese."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "This file is too heavy for this site."
+msgstr "Este archivo pesa demasiado para este sitio."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "The file did not go up. Try again."
+msgstr "El archivo no subió. Vuelve a intentar."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "The chat did not take it. It is still in Received."
+msgstr "El chat no lo recibió. Sigue en Recibido."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Received"
+msgstr "Recibido"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Opening what came in…"
+msgstr "Abriendo lo que llegó…"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Continue with what is left"
+msgstr "Seguir con lo que falta"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Nothing is waiting for a place"
+msgstr "No hay nada por acomodar"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "What came in"
+msgstr "Lo que llegó"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Reading it…"
+msgstr "Leyendo…"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Where does it go?"
+msgstr "¿A dónde va?"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Searching…"
+msgstr "Buscando…"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Nothing by that name"
+msgstr "No hay nada con ese nombre"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Delete it from this phone"
+msgstr "Borrar de este teléfono"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Do not save it"
+msgstr "No guardarlo"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "That is no longer here. Share it to Muelle again."
+msgstr "Eso ya no está aquí. Compártelo otra vez a Muelle."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Another person shared that on this phone, so it was deleted. Share it again from your session."
+msgstr "Eso lo compartió otra persona en este teléfono, así que se borró. Compártelo otra vez desde tu sesión."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "The phone could not hand it over. Share it to Muelle again."
+msgstr "El teléfono no pudo entregarlo. Compártelo otra vez a Muelle."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "This phone has no room left to keep it. Free some space and share it again."
+msgstr "A este teléfono no le queda espacio para guardarlo. Libera un poco y compártelo otra vez."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "On an iPhone, other apps cannot share to Muelle: add photos and files from inside it"
+msgstr "En iPhone, otras apps no pueden compartir a Muelle: agrega fotos y archivos desde adentro"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "With Muelle installed on an Android phone, choose it when you share a photo, a PDF or a text."
+msgstr "Con Muelle instalado en un teléfono Android, elígelo al compartir una foto, un PDF o un texto."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "«{0}» is not a photo, a PDF or an XML, so it did not come in."
+msgstr "«{0}» no es una foto, un PDF ni un XML, así que no entró."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "«{0}» is too heavy, so it did not come in."
+msgstr "«{0}» pesa demasiado, así que no entró."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "«{0}» came empty."
+msgstr "«{0}» llegó vacío."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "«{0}» did not come in: ten files at a time."
+msgstr "«{0}» no entró: son diez archivos a la vez."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Search an order or a customer"
+msgstr "Buscar orden o cliente"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Search a chat"
+msgstr "Buscar un chat"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Search a contact"
+msgstr "Buscar un contacto"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Take it to the chat"
+msgstr "Llevar al chat"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Check the payment"
+msgstr "Revisar el pago"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Record it"
+msgstr "Registrar"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "{0} files"
+msgstr "{0} archivos"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Saved to the order of {0}"
+msgstr "Guardado en la orden de {0}"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Open the order"
+msgstr "Abrir la orden"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Saved to {0}"
+msgstr "Guardado con {0}"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Open the contact"
+msgstr "Abrir el contacto"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Saved to Archivos"
+msgstr "Guardado en Archivos"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Open Archivos"
+msgstr "Abrir Archivos"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Where should this go?"
+msgstr "¿A dónde va esto?"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "The payment is being checked"
+msgstr "El pago se está revisando"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Open Transferencias"
+msgstr "Abrir Transferencias"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Nothing to choose from yet"
+msgstr "Aún no hay nada que elegir"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Save"
+msgstr "Guardar"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Ask"
+msgstr "Preguntar"

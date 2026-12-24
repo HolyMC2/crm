@@ -1158,6 +1158,14 @@ const routes = [
     meta: { app: 'perfil', title: 'My profile' },
   },
   {
+    // «Recibido»: what «Compartir › Muelle» brought in from another app, and
+    // where it goes (public/recibido-sw.js). Everyone's own, on this device.
+    path: '/recibido',
+    name: 'Recibido',
+    component: () => import('@/pages/Recibido.vue'),
+    meta: { app: 'recibido', title: 'Received' },
+  },
+  {
     // «Cómo me avisan» (doco entrega): this phone (install, notifications, a
     // test) and where a notice goes when it waits unread. Everyone's own.
     path: '/perfil/avisos',

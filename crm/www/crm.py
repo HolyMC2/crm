@@ -79,6 +79,7 @@ def _gate(path):
 	from crm.manual_routes import is_manual_path
 	from crm.pendientes_routes import is_pendientes_path, is_shell_root
 	from crm.productos_routes import is_productos_path
+	from crm.recibido_routes import is_recibido_path, without_foreign_key
 	from crm.resultados_routes import is_resultados_path
 
 	recovery = is_contactos_recovery_path(path)
@@ -101,6 +102,7 @@ def _gate(path):
 	bancos = is_bancos_path(path)
 	cuenta = is_cuenta_path(path)
 	perfil = is_perfil_path(path)
+	recibido = is_recibido_path(path)
 	neutral = (
 		recovery
 		or hoy
@@ -122,8 +124,15 @@ def _gate(path):
 		or bancos
 		or cuenta
 		or perfil
+		or recibido
 		or is_contactos_path(path)
 	)
+	if recibido:
+		# Before the sign-in, so its redirect never carries a key another site planted.
+		own = without_foreign_key(path, frappe.get_request_header("Sec-Fetch-Site"))
+		if own:
+			frappe.local.flags.redirect_location = own
+			raise frappe.Redirect
 	if frappe.session.user == "Guest":
 		frappe.local.flags.redirect_location = "/login?redirect-to=" + quote(path, safe="")
 		raise frappe.Redirect
@@ -250,6 +259,9 @@ def _gate(path):
 		# Every staff account edits its own profile; the page reads only its own User. A
 		# storefront customer gets the recovery screen, not a shell that cannot boot.
 		allowed = check_perfil_permission()
+	elif recibido:
+		# What came in is on the person's own phone; each place it can go asks its own permission.
+		allowed = check_perfil_permission()
 	else:
 		allowed = check_contactos_permission() if neutral else check_app_permission()
 	if not recovery and not allowed:
@@ -289,6 +301,7 @@ def _gate(path):
 		("bancos", bancos),
 		("cuenta", cuenta),
 		("perfil", perfil),
+		("recibido", recibido),
 	):
 		if matched:
 			return neutral, key
@@ -326,6 +339,7 @@ def get_shell_context_for_dev(path: str = "/crm"):
 	from crm.manual_routes import is_manual_path
 	from crm.pendientes_routes import is_pendientes_path
 	from crm.productos_routes import is_productos_path
+	from crm.recibido_routes import is_recibido_path
 	from crm.resultados_routes import is_resultados_path
 
 	if is_hoy_path(path):
@@ -376,6 +390,8 @@ def get_shell_context_for_dev(path: str = "/crm"):
 		return get_boot(neutral=True, module="cuenta")
 	if is_perfil_path(path):
 		return get_boot(neutral=True, module="perfil")
+	if is_recibido_path(path):
+		return get_boot(neutral=True, module="recibido")
 	if is_avisos_path(path):
 		from crm.api.avisos import check_avisos_permission
 
@@ -467,6 +483,7 @@ _ROUTE_CHUNKS = {
 	"inventario": ("DocumentosHub",),
 	"cuenta": ("Cuenta",),
 	"perfil": ("Perfil",),
+	"recibido": ("Recibido",),
 	"ventas": ("CrmRuntime", "VentasFrame"),
 }
 

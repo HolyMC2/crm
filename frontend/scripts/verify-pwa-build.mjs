@@ -39,6 +39,21 @@ for (const [, file] of html.matchAll(
   )
 }
 assert(worker.includes('push-sw.js'), 'CRM push handler is missing')
+// «Compartir › Muelle»: the manifest's address is the one the worker answers,
+// inside the worker's own scope. Out of it, the POST would reach the server.
+const manifest = JSON.parse(
+  readFileSync(join(output, 'manifest.webmanifest'), 'utf8'),
+)
+const share = manifest.share_target?.action || ''
+assert(
+  share.startsWith('/assets/crm/frontend/'),
+  `The share target is outside the worker's scope: ${share}`,
+)
+assert(worker.includes('recibido-sw.js'), 'CRM share handler is missing')
+assert(
+  readFileSync(join(output, 'recibido-sw.js'), 'utf8').includes(`'${share}'`),
+  `The worker does not answer the share target ${share}`,
+)
 console.log(
   `CRM PWA verified: ${assets.length} JavaScript/CSS assets, nothing precached`,
 )

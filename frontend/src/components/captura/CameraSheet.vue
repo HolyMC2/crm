@@ -1112,6 +1112,27 @@ async function scanFile() {
   })
 }
 
+/** «¿Qué es?» about a paper that was read (scanApi.classifyScan's answer). */
+function askWhat(answer) {
+  scan.value = answer
+  company.value = answer.company || capturaBoot.value?.default_company || ''
+  kind.value = initialKind(answer.kind, offered.value, {
+    preset: Boolean(options.value.targets?.length || fixedInvoice.value),
+  })
+  invoice.value = fixedInvoice.value || answer.invoices?.[0]?.name || ''
+  note.value = ''
+  record.value = null
+  recordQuery.value = ''
+  recordRows.value = []
+  step.value = 'quees'
+}
+
+async function showScan({ scan: answer, picture }) {
+  await loadCapturaBoot()
+  if (picture) pages.value = [{ url: URL.createObjectURL(picture) }]
+  askWhat(answer)
+}
+
 async function send() {
   if (busy.value) return
   busy.value = true
@@ -1129,18 +1150,7 @@ async function send() {
       return finish(filed)
     }
     await loadCapturaBoot()
-    scan.value = await classifyScan(file, { company: options.value.company })
-    company.value =
-      scan.value.company || capturaBoot.value?.default_company || ''
-    kind.value = initialKind(scan.value.kind, offered.value, {
-      preset: Boolean(options.value.targets?.length || fixedInvoice.value),
-    })
-    invoice.value = fixedInvoice.value || scan.value.invoices?.[0]?.name || ''
-    note.value = ''
-    record.value = null
-    recordQuery.value = ''
-    recordRows.value = []
-    step.value = 'quees'
+    askWhat(await classifyScan(file, { company: options.value.company }))
   } catch (error) {
     problem.value = capturaMessage(error)
   } finally {
@@ -1246,7 +1256,8 @@ function reset() {
 }
 
 function finish(result) {
-  const staged = scan.value?.staged && scan.value?.file
+  // the screen that brought the paper keeps it when nothing was done with it
+  const staged = !options.value.scan && scan.value?.staged && scan.value?.file
   if (staged) discardScan(staged)
   reset()
   settleCamera(result)
@@ -1261,6 +1272,7 @@ function dismiss() {
 function back() {
   if (busy.value) return
   if (pickOpen.value) return (pickOpen.value = false)
+  if (step.value === 'quees' && options.value.scan) return dismiss()
   if (step.value === 'quees') {
     const staged = scan.value?.staged && scan.value?.file
     if (staged) discardScan(staged)
@@ -1292,9 +1304,11 @@ watch(
     const items = camera.options?.run?.items
     if (items?.length) run.value = createRun(items)
     loadCapturaBoot()
+    // A paper another screen already has («Recibido»): straight to «¿Qué es?».
+    if (camera.options?.scan) await showScan(camera.options)
     await nextTick()
     dialog.value?.focus?.()
-    startCamera()
+    if (step.value === 'camera') startCamera()
   },
   { immediate: true },
 )

@@ -445,7 +445,11 @@ import { askLabel, askMuelleButton } from '@/components/assistant/askMuelle'
 import { voice } from '@/components/assistant/voiceNote'
 import { moduleEnabled, moduleMeta } from '@/vendor/muelle-shell/contracts'
 import { warmListsAfterFirstRoute } from '@/utils/listWarmup'
-import { warmAfterFirstRoute, warmBarChunks } from '@/utils/prefetch'
+import {
+  afterFirstRoute,
+  warmAfterFirstRoute,
+  warmBarChunks,
+} from '@/utils/prefetch'
 import { afterWholeDictionary } from '@/utils/translationsReady'
 import { noteVisit } from '@/utils/visited'
 import {
@@ -743,6 +747,16 @@ watch(
     warmAssistantFiles(router)
   },
   { immediate: true },
+)
+// What another app shared and nobody placed is forgotten in a day («Recibido»).
+afterFirstRoute(
+  router,
+  async () => {
+    const kept = await window.indexedDB?.databases?.().catch(() => [])
+    if (kept?.some(({ name }) => name === 'muelle-recibido'))
+      (await import('@/utils/recibido')).sweep()
+  },
+  { delay: 8000 },
 )
 // The worker's main lists are read once in idle time after the first route,
 // so their first open this session paints at once (utils/listWarmup.js), and

@@ -414,6 +414,8 @@ const props = defineProps({
   company: { type: String, default: '' },
   /** Amount the caller expects (a sale's transfer), prefilled. */
   monto: { type: [Number, String], default: '' },
+  /** The receipt, when the caller already has it («Recibido»): read on opening. */
+  file: { type: Object, default: null },
 })
 const emit = defineEmits(['update:open', 'revisada'])
 
@@ -517,8 +519,10 @@ watch(
   () => props.open,
   (open) => {
     if (open) {
-      loadSetup()
+      const ready = loadSetup()
       if (!form.monto && props.monto) form.monto = String(props.monto)
+      // the banks and accounts first: the reading picks among them
+      if (props.file) ready.then(() => readReceipt(props.file))
     } else stop()
   },
   { immediate: true },
@@ -541,10 +545,13 @@ function readAsDataUrl(file) {
   })
 }
 
-async function onFile(event) {
+function onFile(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
-  if (!file) return
+  if (file) readReceipt(file)
+}
+
+async function readReceipt(file) {
   problem.value = ''
   avisos.value = []
   reading.value = true

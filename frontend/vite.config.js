@@ -60,8 +60,9 @@ export default defineConfig(async () => {
         includeManifestIcons: false,
         workbox: {
           // Web Push handlers — public/push-sw.js sits next to the generated
-          // sw.js, so a bare relative import resolves in production.
-          importScripts: ['push-sw.js'],
+          // sw.js, so a bare relative import resolves in production. And what
+          // another app shares with Muelle — public/recibido-sw.js.
+          importScripts: ['push-sw.js', 'recibido-sw.js'],
           globPatterns: [],
           navigateFallback: null,
         },
@@ -80,6 +81,32 @@ export default defineConfig(async () => {
           theme_color: '#0f6b78',
           background_color: '#ffffff',
           description: 'Contactos y trabajo diario en Muelle',
+          // «Compartir › Muelle» on Android. The address is inside the
+          // worker's scope, not the page's: public/recibido-sw.js answers it
+          // and the server never takes this POST. iOS has no share target.
+          share_target: {
+            action: '/assets/crm/frontend/recibir',
+            method: 'POST',
+            enctype: 'multipart/form-data',
+            params: {
+              title: 'title',
+              text: 'text',
+              url: 'url',
+              files: [
+                {
+                  name: 'files',
+                  accept: [
+                    'image/*',
+                    'application/pdf',
+                    '.pdf',
+                    'text/xml',
+                    'application/xml',
+                    '.xml',
+                  ],
+                },
+              ],
+            },
+          },
           shortcuts: [
             {
               name: 'Hoy',

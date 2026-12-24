@@ -22,6 +22,7 @@ from crm.hoy_routes import is_hoy_path
 from crm.manual_routes import is_manual_path
 from crm.pendientes_routes import is_pendientes_path
 from crm.productos_routes import is_productos_path
+from crm.recibido_routes import is_recibido_path, without_foreign_key
 
 try:
 	import frappe
@@ -192,6 +193,19 @@ ENTRY_PATHS = (
 			"//evil.invalid/crm/cuenta",
 			"https://evil.invalid/crm/perfil",
 			"/crm/cuenta\\evil",
+			None,
+		),
+	),
+	(
+		is_recibido_path,
+		("/crm/recibido", "/crm/recibido/", "/crm/recibido?c=8f0e", "/crm/recibido?falla=leer"),
+		(
+			"/crm",
+			"/crm/recibidos",
+			"/crm/recibido/otro",
+			"//evil.invalid/crm/recibido",
+			"https://evil.invalid/crm/recibido",
+			"/crm\\recibido",
 			None,
 		),
 	),
@@ -701,6 +715,73 @@ class TestAccountEntry(TestCase):
 		self.assertEqual(
 			self.gate("/crm/perfil", system_user=False),
 			(None, "/crm/not-permitted?intended=%2Fperfil"),
+		)
+
+
+class TestForeignKey(TestCase):
+	def test_a_share_of_the_persons_own_keeps_its_key(self):
+		# What Chrome sends for Android's share, now and before it attributed it to the app.
+		for site in ("same-origin", "none", "Same-Origin"):
+			self.assertIsNone(without_foreign_key("/crm/recibido?c=8f0e", site))
+
+	def test_a_key_another_site_planted_is_dropped(self):
+		for site in ("cross-site", "same-site", "", None, "otro"):
+			with self.subTest(site=site):
+				self.assertEqual(without_foreign_key("/crm/recibido?c=8f0e", site), "/crm/recibido")
+				self.assertEqual(
+					without_foreign_key("/crm/recibido?c=8f0e&falla=leer&c=2", site),
+					"/crm/recibido?falla=leer",
+				)
+
+	def test_a_link_without_a_key_opens_from_anywhere(self):
+		self.assertIsNone(without_foreign_key("/crm/recibido", "cross-site"))
+
+
+@skipIf(not HAS_FRAPPE, "Frappe integration dependency is not installed")
+class TestRecibidoEntry(TestCase):
+	def gate(self, path, site, user="clerk@example.invalid", system_user=True):
+		from crm.www import crm as entry
+
+		flags = frappe._dict()
+		with (
+			patch.object(frappe, "session", frappe._dict(user=user)),
+			patch.object(frappe.local, "flags", flags),
+			patch.object(frappe, "get_request_header", return_value=site),
+			patch.object(
+				frappe, "get_cached_value", return_value="System User" if system_user else "Website User"
+			),
+			patch("crm.api.shell.first_module", return_value=None),
+		):
+			try:
+				return entry._gate(path), None
+			except frappe.Redirect:
+				return None, flags.redirect_location
+
+	def test_any_staff_account_opens_what_it_shared(self):
+		self.assertEqual(self.gate("/crm/recibido?c=8f0e", "same-origin"), ((True, "recibido"), None))
+
+	def test_what_another_site_posted_never_opens(self):
+		self.assertEqual(self.gate("/crm/recibido?c=8f0e", "cross-site"), (None, "/crm/recibido"))
+
+	def test_signed_out_the_share_survives_the_sign_in(self):
+		self.assertEqual(
+			self.gate("/crm/recibido?c=8f0e", "same-origin", user="Guest"),
+			(None, "/login?redirect-to=%2Fcrm%2Frecibido%3Fc%3D8f0e"),
+		)
+
+	def test_signed_out_a_foreign_key_does_not_reach_the_sign_in(self):
+		self.assertEqual(
+			self.gate("/crm/recibido?c=8f0e", "cross-site", user="Guest"), (None, "/crm/recibido")
+		)
+		self.assertEqual(
+			self.gate("/crm/recibido", "cross-site", user="Guest"),
+			(None, "/login?redirect-to=%2Fcrm%2Frecibido"),
+		)
+
+	def test_a_storefront_customer_does_not_open_it(self):
+		self.assertEqual(
+			self.gate("/crm/recibido", "none", system_user=False),
+			(None, "/crm/not-permitted?intended=%2Frecibido"),
 		)
 
 

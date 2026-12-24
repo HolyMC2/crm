@@ -1,8 +1,14 @@
 import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
 // The shell's own pages outside every module: Mi cuenta (the plan) and Mi perfil
 // (the person). They boot neutral, light no rail item and guard themselves.
-// Mi cuenta, Mi perfil and the owner's «Ajustes del negocio»: outside every module.
-export const ACCOUNT_PAGES = Object.freeze(['cuenta', 'perfil', 'negocio'])
+// Mi cuenta, Mi perfil, the owner's «Ajustes del negocio» and «Recibido» (what
+// another app shared): outside every module.
+export const ACCOUNT_PAGES = Object.freeze([
+  'cuenta',
+  'perfil',
+  'negocio',
+  'recibido',
+])
 // The meta.app of a page that belongs to no module (the 404, the refusal):
 // it boots neutral, past the Ventas gate, and lights nothing on the rail.
 export const NO_MODULE = 'ninguno'

@@ -118,6 +118,19 @@
                   )
                 }}
               </li>
+              <li class="flex items-center gap-3" data-como-sin-compartir>
+                <span
+                  class="lucide-info size-5 flex-none text-ink-gray-7"
+                  aria-hidden="true"
+                />
+                {{
+                  __(
+                    'On an iPhone, other apps cannot share to Muelle: add photos and files from inside it',
+                    null,
+                    'Recibido',
+                  )
+                }}
+              </li>
             </ol>
             <div
               v-else

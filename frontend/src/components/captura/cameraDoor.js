@@ -9,6 +9,8 @@ import { reactive } from 'vue'
 //   openCamera({ targets, supplier, invoice })    a «Capturar documento» door
 //   openCamera({ record: { doctype, name } })     «Tomar foto»: filed on the record
 //   openCamera({ onFiles: async (files) => … })   the caller keeps its own upload
+//   openCamera({ scan, picture })                 a paper the caller had read (classifyScan):
+//                                                 opens on «¿Qué es?», no camera
 //
 // Resolves with the result (capture review, filed file, the caller's onFiles
 // value) or null when the worker closes the sheet.
