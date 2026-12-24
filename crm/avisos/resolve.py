@@ -99,7 +99,7 @@ def _tool_action(key):
 		"ventas_hygiene": _("Review deals with pending items"),
 		"ventas_drift": _("Review the affected deals"),
 		"agenda_shifts": _("See the shifts"),
-	}.get(key) or _("Open")
+	}.get(key) or _("Open", context="Open a record")
 
 
 class Access:
@@ -265,7 +265,7 @@ def _first_line(value):
 
 def _open_in(where):
 	"""The row opens the record; the label is only «Abrir», never a jargon «Abrir en Escritorio»."""
-	return _("Open")
+	return _("Open", context="Open a record")
 
 
 def _task_source(name):
@@ -401,7 +401,7 @@ def _link_target(link, group, access):
 		if target["route"]:
 			return target
 	if link.startswith("/crm/"):
-		return _target(route=link[4:], action=_("Open"))
+		return _target(route=link[4:], action=_("Open", context="Open a record"))
 	where = _("Desk") if link.startswith("/app/") else "Muelle"
 	return _target(desk=link, where=where, action=_open_in(where))
 

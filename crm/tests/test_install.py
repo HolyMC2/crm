@@ -854,6 +854,37 @@ class TestTranslationsScript(IntegrationTestCase):
 		self.assertEqual(self.page_version(messages, enqueue=lambda m, **kw: queued.append(kw)), "a" * 16)
 		self.assertEqual(len(queued), 1)
 
+	def test_a_set_older_than_the_compiled_words_is_served_and_built_again(self):
+		messages = {"Ventas": "Sales"}
+		a, b, c, d = self.patched(messages)
+		with a, b, c, d:
+			field = shell_dictionary._field()
+		built = time.time() - 60
+		shell_dictionary._store(field, "a" * 16, b"window.translated_messages = {};", built)
+		for words, builds in ((built - 5, 0), (built + 5, 1)):
+			frappe.cache.delete_keys(shell_dictionary.CACHE_KEY)
+			frappe.local.cache.pop(frappe.cache.make_key(shell_dictionary.CACHE_KEY), None)
+			queued = []
+			with self.subTest(builds=builds), patch("crm.shell_dictionary._words_at", return_value=words):
+				v = self.page_version(messages, enqueue=lambda m, **kw: queued.append(kw))
+				self.assertEqual((v, len(queued)), ("a" * 16, builds))
+
+	def test_crm_says_its_own_words_under_the_ones_people_saved(self):
+		shared = {"Open": "Abierto", "Import": "Importación", "Late": "Tarde", "Open:Order": "Abierta"}
+		own = {"Import": "Importar", "Late": "Atrasado"}
+		with (
+			patch("crm.shell_dictionary.get_all_translations", return_value=shared),
+			patch("crm.shell_dictionary.get_translations_from_apps", return_value=own) as apps,
+			patch(
+				"crm.shell_dictionary.get_user_translations",
+				side_effect=lambda code: {"Late": "Con retraso"} if code == "es" else {},
+			),
+		):
+			said = shell_dictionary._dictionary("es")
+		self.assertEqual(apps.call_args.args, ("es", ["crm"]))
+		self.assertEqual(said, {**shared, "Import": "Importar", "Late": "Con retraso"})
+		self.assertEqual(shared["Import"], "Importación", "Frappe's cached dictionary stays as it was")
+
 	def test_a_meta_change_during_the_build_keeps_the_set_but_builds_again(self):
 		messages = {"Ventas": "Sales"}
 		a, b, c, d = self.patched(messages)

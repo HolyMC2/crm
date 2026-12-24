@@ -2866,7 +2866,10 @@ function saveQuick(payload, confirm = 0) {
     if (current.context?.fromRecord && returnTo.value) return returnDone(result)
     swapPending(pending.id, result)
     toast.success(__('Event saved'), {
-      action: { label: __('Open'), onClick: () => select(result) },
+      action: {
+        label: __('Open', null, 'Open a record'),
+        onClick: () => select(result),
+      },
       duration: 6000,
     })
   })
@@ -3145,7 +3148,10 @@ function saveForm(payload, confirm = 0) {
         editing
           ? {}
           : {
-              action: { label: __('Open'), onClick: () => select(result) },
+              action: {
+                label: __('Open', null, 'Open a record'),
+                onClick: () => select(result),
+              },
               duration: 6000,
             },
       )

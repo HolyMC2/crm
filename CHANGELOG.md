@@ -2,6 +2,13 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — Ventas says its own words, whatever is installed beside it (lane palabras-de-cada-app, with muelle, mercado, taller and doco; not deployed)
+
+- **Why:** the apps of a site share one dictionary and the last installed wins (F-192). On crm's screens 90 texts came from another app: «Abierto» on the button that opens, «Duplicado» for Duplicar, «Importación», «Vista», «Pagos del depósito» for the lines of a document.
+- **Change:** the dictionary crm's pages load has crm's own words on top, under the ones a shop saved itself, as the till's already did. A set built before the last change of words is built again.
+- **Corrected first,** because other apps were hiding them: «Revenue» was «Ganancia» and is «Ingresos»; «Tú» for «Usted», «Moneda» for «Divisa», «Ocultar» for «Esconder», and about twenty more. «Open» alone is the state, «Abierto»; the buttons say «Abrir» by their context.
+- **Tests:** `test_install.py` (own words under the saved ones, a set older than the words). Settings: none. Migration: none. Rollback: revert.
+
 ## 2026-12-24 — A late warranty claim counts in days (lane nuevos-y-dias, with mercado; not deployed)
 
 - **Why:** a claim 56 days late read «Vencido hace 1350 h», seen on a tablet with a real claim open.

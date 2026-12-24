@@ -14,10 +14,12 @@ import time
 import tokenize
 
 import frappe
+from frappe.gettext.translate import get_locale_dir
 from frappe.translate import (
 	get_all_translations,
 	get_parent_language,
 	get_translated_doctypes,
+	get_translations_from_apps,
 	get_user_translations,
 )
 
@@ -250,7 +252,8 @@ def _cache(
 # The built sets also live in site files, one per field (language, keys file, translation
 # edits), at most KEEP_PER_LANGUAGE per language. A cache clear (bench clear-cache after a
 # deploy, a worker restart) empties the hash; the file puts the set back. A set is current when
-# it was built after the last meta change and within CACHE_SECONDS; an older one, or the
+# it was built after the last meta change and the last change of words, and within
+# CACHE_SECONDS; an older one, or the
 # language's last set when its field has none (a new build's keys, a Translation edit), is
 # served while the page load's queued build runs, so a page never waits for the whole
 # dictionary once its language was built.
@@ -358,7 +361,8 @@ def _restore(field: str) -> tuple[str, bytes, bool, tuple[str, bytes]] | None:
 	data = _read(_store_path(field))
 	if data and data.get("field") == field:
 		built = float(data.get("built") or 0)
-		current = built >= _changed_at() and time.time() - built < CACHE_SECONDS
+		since = max(_changed_at(), _words_at(field.partition("|")[0]))
+		current = built >= since and time.time() - built < CACHE_SECONDS
 		return data["version"], data["payload"].encode(), current, _stored_first(data)
 	lang = field.partition("|")[0]
 	tag = _lang_tag(lang)
@@ -538,12 +542,35 @@ def _file_literals(path: str) -> set[str]:
 
 def _dictionary(lang: str, strict: bool = False) -> dict[str, str]:
 	try:
-		return get_all_translations(lang)
+		return with_own_wording(get_all_translations(lang), lang)
 	except Exception:
 		if strict:
 			raise
 		frappe.log_error("crm shell dictionary")
 		return {}
+
+
+def with_own_wording(messages: dict[str, str], lang: str) -> dict[str, str]:
+	"""The merged dictionary with crm's own words on top, and the site's saved Translations on those. The apps of a site share one dictionary where the last installed wins, so without this a button here takes its word from whatever is installed beside it."""
+	merged = {**messages, **get_translations_from_apps(lang, [APP])}
+	for code in (get_parent_language(lang), lang):
+		if code:
+			merged.update(get_user_translations(code))
+	return merged
+
+
+def _words_at(lang: str) -> float:
+	"""When a compiled catalogue of the language last changed: a set built before it has older words."""
+	newest = 0.0
+	for code in (get_parent_language(lang), lang):
+		if not code:
+			continue
+		for path in (get_locale_dir() / code.replace("-", "_") / "LC_MESSAGES").glob("*.mo"):
+			try:
+				newest = max(newest, path.stat().st_mtime)
+			except OSError:
+				continue
+	return newest
 
 
 def _user_translations_fingerprint(lang: str) -> str:

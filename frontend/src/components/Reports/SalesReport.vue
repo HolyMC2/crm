@@ -443,7 +443,8 @@
                   )
                 "
               >
-                {{ __('Overdue') }}: {{ row.overdue_tasks }}
+                {{ __('Overdue', null, 'Pendientes section') }}:
+                {{ row.overdue_tasks }}
               </button>
               <button
                 class="report-button"

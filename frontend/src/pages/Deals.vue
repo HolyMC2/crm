@@ -539,7 +539,7 @@ function openDeal(name) {
 }
 function mobileMenu(name) {
   return [
-    { label: __('Open'), onClick: () => openDeal(name) },
+    { label: __('Open', null, 'Open a record'), onClick: () => openDeal(name) },
     ...actions(name),
   ]
 }

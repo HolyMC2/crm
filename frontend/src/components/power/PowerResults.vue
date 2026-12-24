@@ -30,7 +30,7 @@
           :label="
             entry.status === 'unknown'
               ? __('Check result')
-              : entry.actionLabel || __('Open')
+              : entry.actionLabel || __('Open', null, 'Open a record')
           "
           @click="$emit(entry.status === 'unknown' ? 'retry' : 'open', entry)"
         />

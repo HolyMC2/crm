@@ -1642,7 +1642,7 @@ function afterCreate(row) {
   if (createPrefill.value && composer.value) composer.value.restore('')
   toast.success(__('Pendiente saved'), {
     action: {
-      label: __('Open'),
+      label: __('Open', null, 'Open a record'),
       onClick: () =>
         router.push(
           split.value

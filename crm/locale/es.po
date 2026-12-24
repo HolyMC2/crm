@@ -437,7 +437,7 @@ msgstr "POS"
 
 #: frontend/src/components/ventas
 msgid "Due {0}"
-msgstr "Debe {0}"
+msgstr "Vence {0}"
 
 #: frontend/src/components/ventas
 msgid "Copied"
@@ -1926,7 +1926,7 @@ msgstr "Se requiere clave de acceso para el proveedor de servicios: {0}"
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:90
 #: frontend/src/components/Settings/LeadSyncing/leadSyncSourceConfig.js:29
 msgid "Access Token"
-msgstr "Llave de Acceso"
+msgstr "Token de acceso"
 
 #: crm/lead_syncing/doctype/lead_sync_source/facebook.py:145
 msgid "Access token is required"
@@ -2302,7 +2302,7 @@ msgstr "Cualquier sincronización fallida de prospectos se mostrará aquí"
 #. Label of the app_name (Data) field in DocType 'CRM Twilio Settings'
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json
 msgid "App Name"
-msgstr "Nombre de la Aplicación"
+msgstr "Nombre de la aplicación"
 
 #: frontend/src/components/Settings/PreferencesSettings.vue:16
 msgid "Appearance"
@@ -2727,7 +2727,7 @@ msgstr "Configuración de marca"
 #. Label of the branding_tab (Tab Break) field in DocType 'FCRM Settings'
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json
 msgid "Branding"
-msgstr "Personalización de marca"
+msgstr "Imagen de marca"
 
 #: frontend/src/components/Modals/EditValueModal.vue:2
 msgid "Bulk Edit"
@@ -3648,7 +3648,7 @@ msgstr "Crea tu primera tarea"
 #: crm/fcrm/doctype/fcrm_settings/fcrm_settings.json
 #: frontend/src/components/Settings/DefaultsSettings.vue:31
 msgid "Currency"
-msgstr "Divisa"
+msgstr "Moneda"
 
 #: frontend/src/components/Settings/DefaultsSettings.vue:52
 msgid "Currency Precision"
@@ -3876,7 +3876,7 @@ msgstr "Hola, {{ lead_name }}: \\n\\nTe recordamos el pago de {{ grand_total }}.
 
 #: frontend/src/utils/callLog.js:64
 msgid "Declined"
-msgstr "Rechazada"
+msgstr "Rechazado"
 
 #. Label of the default (Check) field in DocType 'CRM Service Level Agreement'
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.json
@@ -4186,7 +4186,7 @@ msgstr "No se encontró el documento"
 #. Label of the dt (Link) field in DocType 'CRM Fields Layout'
 #: crm/fcrm/doctype/crm_fields_layout/crm_fields_layout.json
 msgid "Document Type"
-msgstr "Tipo de Documento"
+msgstr "Tipo de documento"
 
 #: frontend/src/components/Settings/Telephony/TelephonySettings.vue:242
 msgid "Document created successfully"
@@ -5416,7 +5416,7 @@ msgstr "Oculto"
 
 #: frontend/src/components/Activities/Activities.vue:249
 msgid "Hide"
-msgstr "Esconder"
+msgstr "Ocultar"
 
 #: frontend/src/components/FieldLayoutEditor.vue:475
 msgid "Hide Border"
@@ -7193,7 +7193,7 @@ msgstr "Solo los usuarios de ventas pueden usar las funciones de WhatsApp."
 #: crm/fcrm/doctype/crm_deal_status/crm_deal_status.json
 #: crm/fcrm/doctype/crm_lead_status/crm_lead_status.json
 msgid "Open"
-msgstr "Abrir"
+msgstr "Abierto"
 
 #: frontend/src/components/ConditionsFilter/CFCondition.vue:88
 msgid "Open Nested Conditions"
@@ -7762,7 +7762,7 @@ msgstr "Leído"
 #: crm/api/dashboard.py:940
 #: frontend/src/components/Settings/LeadSyncing/FailureLogs.vue:30
 msgid "Reason"
-msgstr "Razón"
+msgstr "Motivo"
 
 #. Label of the record_calls (Check) field in DocType 'CRM Twilio Settings'
 #: crm/fcrm/doctype/crm_twilio_settings/crm_twilio_settings.json
@@ -7965,7 +7965,7 @@ msgstr "Campos obligatorios"
 #: frontend/src/components/Modals/QuickEntryModal.vue:30
 #: frontend/src/components/Modals/SidePanelModal.vue:30
 msgid "Reset"
-msgstr "Reiniciar"
+msgstr "Restablecer"
 
 #: frontend/src/components/ColumnSettings.vue:78
 msgid "Reset Changes"
@@ -8068,7 +8068,7 @@ msgstr "Reintentar sincronización"
 
 #: crm/api/dashboard.py:727
 msgid "Revenue"
-msgstr "Ganancia"
+msgstr "Ingresos"
 
 #: frontend/src/components/Settings/EmailTemplate/EditEmailTemplate.vue:81
 #: frontend/src/components/Settings/EmailTemplate/NewEmailTemplate.vue:81
@@ -8529,7 +8529,7 @@ msgstr "Separador"
 #. Label of the naming_series (Select) field in DocType 'CRM Lead'
 #: crm/fcrm/doctype/crm_lead/crm_lead.json
 msgid "Series"
-msgstr "Secuencia"
+msgstr "Serie"
 
 #: frontend/src/components/Layouts/AppSidebar.vue:611
 msgid "Service Level Agreement"
@@ -8810,13 +8810,13 @@ msgstr "Ordenar"
 #: frontend/src/components/Modals/EditValueModal.vue:9
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSources.vue:56
 msgid "Source"
-msgstr "Fuente"
+msgstr "Origen"
 
 #. Label of the source_name (Data) field in DocType 'CRM Lead Source'
 #: crm/fcrm/doctype/crm_lead_source/crm_lead_source.json
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:73
 msgid "Source Name"
-msgstr "Nombre de la Fuente"
+msgstr "Nombre del origen"
 
 #: frontend/src/components/Settings/LeadSyncing/LeadSyncSourceForm.vue:56
 msgid "Source Type"
@@ -9740,7 +9740,7 @@ msgstr "Se necesitan condiciones válidas"
 #. Service Level Agreement'
 #: crm/fcrm/doctype/crm_service_level_agreement/crm_service_level_agreement.json
 msgid "Validity"
-msgstr "Validez"
+msgstr "Vigencia"
 
 #: frontend/src/components/Modals/EditValueModal.vue:14
 msgid "Value"
@@ -9925,7 +9925,7 @@ msgstr "Ayer"
 #: frontend/src/components/Activities/WhatsAppArea.vue:41
 #: frontend/src/components/Activities/WhatsAppBox.vue:17
 msgid "You"
-msgstr "Usted"
+msgstr "Tú"
 
 #: crm/api/__init__.py:106
 msgid "You are not allowed to invite Sales Managers"
@@ -10517,7 +10517,7 @@ msgstr "{0} no es un correo válido"
 #: frontend/src/components/Modals/ContactModal.vue:106
 #: frontend/src/components/Modals/ConvertToDealModal.vue:169
 msgid "{0} is required"
-msgstr "{0} es requerido"
+msgstr "{0} es obligatorio"
 
 #: frontend/src/utils/index.js:151
 msgid "{0} m"
@@ -14485,7 +14485,7 @@ msgid "Add next pendiente"
 msgstr "Añadir siguiente pendiente"
 
 msgid "Overdue"
-msgstr "Vencidos"
+msgstr "Vencido"
 
 msgid "Unknown pendiente link"
 msgstr "Enlace de pendiente desconocido"
@@ -14813,7 +14813,7 @@ msgid "the customer on their offer page"
 msgstr "el cliente en su página de la oferta"
 
 msgid "Too many attempts. Wait a few minutes and try again."
-msgstr "Demasiados intentos. Espere unos minutos e intente de nuevo."
+msgstr "Demasiados intentos. Espera unos minutos e intenta de nuevo."
 
 msgid "Choose to accept or decline the offer."
 msgstr "Elija aceptar o rechazar la oferta."
@@ -15871,7 +15871,7 @@ msgstr "Todos los recordatorios de pago"
 
 #: frontend/src/pages/Cobranza.vue
 msgid "Ask your manager for permission to read sales invoices."
-msgstr "Pide al encargado permiso para consultar facturas de venta."
+msgstr "Pídele a tu encargado permiso para ver las facturas de venta."
 
 #: frontend/src/pages/Cobranza.vue
 msgid "Customers with invoices past their due date."
@@ -20106,7 +20106,7 @@ msgstr "Tus permisos no incluyen esta métrica. Las demás métricas permitidas 
 
 #: frontend/src/components/Reports/SalesReport.vue
 msgid "Start date must be before end date."
-msgstr "La fecha de inicio debe ser anterior a la final."
+msgstr "La fecha de inicio debe ser anterior a la fecha de fin."
 
 #: frontend/src/components/Reports/SalesReport.vue
 msgid "Excluded {0} deals with missing exchange rates."
@@ -33080,7 +33080,7 @@ msgid "Coupons given"
 msgstr "Cupones regalados"
 
 msgid "Used"
-msgstr "Usados"
+msgstr "Usado"
 
 msgid "Yes, end it"
 msgstr "Sí, terminarla"
@@ -36136,7 +36136,7 @@ msgid "Purchase date today"
 msgstr "Fecha de compra hoy"
 
 msgid "{0} off"
-msgstr "{0} menos"
+msgstr "{0} de descuento"
 
 msgid "{0} % off"
 msgstr "{0} % de descuento"
