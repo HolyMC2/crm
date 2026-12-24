@@ -6,7 +6,8 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 
 - **Why:** each company was a segment of one bar. On a tablet with 23 companies each was 21 px wide, the names lay over one another and none could be chosen.
 - **Change:** the title says whose debts these are and opens the list of companies, as Pronóstico does. With one company nothing changes.
-- **Tests:** `deudasLibros.test.js`. Settings: none. Migration: none. Rollback: revert.
+- **Also:** Automatizaciones › Aprobaciones said «Nueva → Nueva → Nueva → …», once for each role that edits a state. It says each state once.
+- **Tests:** `deudasLibros.test.js`, `test_d12.py`. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-24 — A dialect's words stay over the plain language's (lane dialecto-primero, with payment_terminals; not deployed)
 

@@ -307,6 +307,30 @@ class TestAutomatizaciones(IntegrationTestCase):
 		self.addCleanup(self._sin_flujo, flujo.name)
 		return flujo
 
+	def test_a_flow_says_each_state_once_whatever_the_roles_that_edit_it(self):
+		flujo = self._flujo_de_notas(
+			{
+				"doctype": "Note",
+				"nombre": "D12 estados por puesto",
+				"estados": [
+					{"nombre": "D12 Por revisar", "documento": "borrador", "edita": "System Manager"},
+					{"nombre": "D12 Revisada", "documento": "borrador", "edita": "System Manager"},
+				],
+				"transiciones": [
+					{
+						"de": "D12 Por revisar",
+						"accion": "D12 Revisar",
+						"a": "D12 Revisada",
+						"rol": "System Manager",
+					}
+				],
+			}
+		)
+		flujo.append("states", {"state": "D12 Por revisar", "doc_status": "0", "allow_edit": ROLE})
+		flujo.save()
+		row = next(f for f in auto.aprobaciones()["flujos"] if f["name"] == flujo.name)
+		self.assertEqual(row["estados"], ["D12 Por revisar", "D12 Revisada"])
+
 	def test_a_step_on_the_record_answers_its_bar_and_never_advances_twice(self):
 		# states of its own: a state outlives its test (the schema change commits) and the designer
 		# test counts «D12 Revisada» as new

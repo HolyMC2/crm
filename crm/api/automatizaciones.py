@@ -2213,7 +2213,8 @@ def aprobaciones() -> dict:
 				"documento": etiqueta(w.document_type),
 				"doctype": w.document_type,
 				"activo": bool(cint(w.is_active)),
-				"estados": [s.state for s in w.states],
+				# Frappe keeps one row per state and role: each state is said once
+				"estados": list(dict.fromkeys(s.state for s in w.states)),
 				"pasos": len(w.transitions),
 				"editable": datos_de_aprobacion(w) is not None and w.document_type not in PROPIOS,
 			}
