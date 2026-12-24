@@ -211,6 +211,21 @@ export async function refreshVideos(names) {
   for (const row of Object.values(rows || {})) merge(row)
 }
 
+/** Ask the server to write down what is said in the video; its state comes with the rest. */
+export async function hearVideo(name) {
+  merge(await call(API + 'hear_video', { name }))
+}
+
+/** A copy of the video with these phrases on it, on its way: the copy, by its own name. */
+export async function subtitleVideo(name, phrases) {
+  const made = await call(API + 'subtitle_video', {
+    name,
+    phrases: JSON.stringify(phrases),
+  })
+  merge(made)
+  return made
+}
+
 export const isSettled = (video) => ['Ready', 'Failed'].includes(video?.state)
 
 function merge(row) {
