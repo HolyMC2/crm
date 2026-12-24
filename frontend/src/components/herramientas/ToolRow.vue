@@ -43,7 +43,6 @@
       :model-value="Boolean(row.habilitada)"
       :label="`${row.habilitada ? 'Apagar' : 'Encender'}: ${row.titulo}`"
       :disabled="busy"
-      :wide="false"
       @update:model-value="(value) => $emit('toggle', value)"
     />
   </li>

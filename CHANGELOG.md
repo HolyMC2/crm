@@ -17,6 +17,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Panels that open in place** (searches, filters, a row's detail, the Agenda's month on a phone) slide what is under them without laying the page out on each frame. A docked search's filters hang over the list, whose figures stay in sight. Contactos' «Más acciones» slide too.
 - **The lists' «Elegir lista» and the forms of Cobranza, Gastos, Compras and Garantías** (`PowerAppBar`, `PowerSheet`) are the kit's sheet on a phone: their buttons stay at the foot, the phone's back closes them, and what a press answers at the end of a long form (a refused payment) is brought into sight. A navigation closes the kit's sheets, so Cobranza names the customer or the invoice in the address before it opens the form.
 - **How:** `components/ui` is `@muelle/ui` 0.7.0. **Tests:** `kitMotion.test.js`, `powerSheet.test.js`, `hoy.test.js`, `cobranza.test.js`. **Migration:** none. **Rollback:** revert.
+## 2026-12-23 — Three small faults of the tablet's pass (lane `detalles-del-pase`)
+
+- **Hoy:** «Ver todos» and its like answer under the finger. On a Galaxy Tab A9 the press showed nothing for 271 ms.
+- **Herramientas del asistente:** the switches fit their place; the edge cut the knob.
+- **Asistente para clientes:** the shop's own chat reads «Chat de la tienda» instead of its key, which ran under the switch.
+- **Rollback:** revert.
+
 ## 2026-12-23 — Equipo and Productos keep their title when the buttons don't fit (lane encabezado-que-cede, with muelle; not deployed)
 
 - **Why:** the header's buttons never gave way. On a computer Equipo's title read one letter per line and its last buttons were off the screen; Productos did the same on a tablet.

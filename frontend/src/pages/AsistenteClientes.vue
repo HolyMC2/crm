@@ -87,8 +87,10 @@
               class="min-w-0 flex-1"
               :model-value="account.on"
               :disabled="!data.can_edit || busy === key(account) || blocked"
-              :label="account.label"
-              :description="providerLabel(account.provider)"
+              :label="channelName(account) || providerLabel(account.provider)"
+              :description="
+                channelName(account) ? providerLabel(account.provider) : ''
+              "
               :data-testid="`channel-${account.provider}`"
               @update:model-value="(on) => toggle(account, on)"
             />
@@ -365,6 +367,7 @@
 </template>
 
 <script setup>
+import { channelName } from '@/utils/channelName'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { call, toast } from 'frappe-ui'
 import {

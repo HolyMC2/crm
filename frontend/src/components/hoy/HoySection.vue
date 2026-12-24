@@ -50,7 +50,7 @@
       <RouterLink
         v-if="more && more.to"
         :to="more.to"
-        class="-mr-2 flex min-h-11 shrink-0 items-center rounded-6 px-2 text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
+        class="press -mr-2 flex min-h-11 shrink-0 items-center rounded-6 px-2 text-sm font-medium text-ink-gray-7 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
         >{{ more.label }}
         <span class="lucide-chevron-right ml-0.5 size-4" aria-hidden="true"
       /></RouterLink>
