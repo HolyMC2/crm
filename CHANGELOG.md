@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — Deudas with many companies can be read (lane deudas-varios-libros; not deployed)
+
+- **Why:** each company was a segment of one bar. On a tablet with 23 companies each was 21 px wide, the names lay over one another and none could be chosen.
+- **Change:** the title says whose debts these are and opens the list of companies, as Pronóstico does. With one company nothing changes.
+- **Tests:** `deudasLibros.test.js`. Settings: none. Migration: none. Rollback: revert.
+
 ## 2026-12-24 — A dialect's words stay over the plain language's (lane dialecto-primero, with payment_terminals; not deployed)
 
 - **Why:** `palabras-de-cada-app`, landed an hour before, put crm's plain Spanish over the words doco ships for es-MX. For a person in es-MX 585 texts got worse: a task's priority said «Alto» for «Alta», «Añadir» came back for «Agregar».

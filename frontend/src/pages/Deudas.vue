@@ -9,20 +9,15 @@
   >
     <AppBar
       title="Deudas"
-      context="Plan de pago"
+      :context="book?.label || 'Plan de pago'"
       :back="{ name: 'Bancos' }"
       back-label="Volver a Bancos"
+      :scopes="books"
+      :scope="company"
+      :scope-title="__('Company', null, 'Planeación')"
       :loading="loading && !!board"
+      @update:scope="pickBook"
     />
-
-    <div v-if="books.length > 1" class="px-4 pt-2">
-      <Segmented
-        :model-value="company"
-        :options="books"
-        label="Libro"
-        @update:model-value="pickBook"
-      />
-    </div>
 
     <p
       v-if="error"
@@ -366,12 +361,14 @@ const company = computed(
   () => String(route.query.empresa || '') || board.value?.company || '',
 )
 const currency = computed(() => board.value?.currency || tenantCurrency())
-const books = computed(() =>
-  (board.value?.books || []).map((b) => ({
-    value: b.company,
-    label: bookLabel(b),
-  })),
-)
+// The debts of one book at a time: with several, the title is the way to another.
+const books = computed(() => {
+  const all = board.value?.books || []
+  return all.length > 1
+    ? all.map((b) => ({ value: b.company, label: bookLabel(b) }))
+    : []
+})
+const book = computed(() => books.value.find((b) => b.value === company.value))
 const rows = computed(() => orderedDebts(board.value))
 const missing = computed(() => missingRates(board.value))
 const free = computed(() => freeText(board.value))
