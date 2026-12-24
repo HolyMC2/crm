@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — A Reel or a story takes Meta's music, from the part the person chooses (lane musica-redes, with doco_marketing; not deployed)
+
+- **Why:** the owner asked for music on Reels and stories in the social calendar, with help to choose the part of the song.
+- **Change:** «Música» lists the songs Meta lets a business use, most used first, with a search. The picked one is drawn as bars, open on its strongest part; dragging moves the part, 8, 15 or 30 seconds, and play sounds exactly what will go out. The shop's own songs are cut the same way.
+- **What it is not:** Meta gives a business no chart hits through its API, and the panel says so when somebody searches. Those still go by hand in the app.
+- **Tests:** `musicPanel.test.js`. Settings: none. Migration: in doco_marketing. Rollback: revert.
 ## 2026-12-24 — Muelle's text follows the size each person chose in their phone (lane letra-del-telefono, with taller, scanner_kit, mercado and muelle; not deployed)
 
 - **Why:** the owner set the phone's text to 130 % and Muelle did not change (F-210). The sizes were ready since the entry before.

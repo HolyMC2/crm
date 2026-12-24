@@ -1,10 +1,11 @@
 <!--
-  MusicPanel — «Música» in the composer. Two honest ways to give a post music:
-  · a song of the shop's own (Social Music Track, with where its permission comes from):
-    «Hacer reel con música» renders a Reel on the server (ffmpeg) and aims it at the
-    post's Reel channels, the feed keeps its picture;
-  · the platform's music library, which Meta's API cannot attach: «La publico a mano
-    con música de la app» marks the post to be published by a person in the app.
+  MusicPanel — «Música» in the composer. The ways to give a post music:
+  · a song Meta clears for businesses (its Sound Collection: the most used, or a search);
+  · a song of the shop's own (Social Music Track, with where its permission comes from).
+    Either one opens in SongCutter, and the server renders the video with that part for
+    the post's Reel channels and its Instagram story; the feed keeps its picture;
+  · a chart hit, which Meta gives no business through its API: «La publico a mano con
+    música de la app» marks the post to be published by a person in the app.
   A new song is uploaded here with its rights line. Emits `changed` / `manual`.
 -->
 <template>
@@ -37,73 +38,143 @@
         {{ __('Cargando canciones…') }}
       </p>
       <template v-else>
-        <ul
-          v-if="tracks.length"
-          class="mb-2 divide-y divide-outline-gray-1 rounded-7 border border-outline-gray-2"
-          role="radiogroup"
-          :aria-label="__('Canciones de la tienda')"
+        <Segmented
+          v-model="view"
+          class="mb-2"
+          :options="[
+            { value: 'meta', label: __('De Meta') },
+            { value: 'shop', label: __('De la tienda') },
+          ]"
+          :label="__('De dónde es la canción')"
+        />
+        <template v-if="view === 'meta' && connected">
+          <input
+            v-model="query"
+            type="search"
+            class="mb-2 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
+            :placeholder="__('Buscar canción o ritmo')"
+            :aria-label="__('Buscar canción o ritmo')"
+            data-testid="song-search"
+          />
+          <p
+            v-if="query.trim()"
+            class="mb-2 text-[0.75rem] text-ink-gray-6"
+            data-testid="no-hits"
+          >
+            {{
+              __(
+                'Son las canciones que Meta deja usar a negocios; los éxitos de moda no están.',
+              )
+            }}
+          </p>
+        </template>
+        <p
+          v-if="notice"
+          class="mb-2 text-[0.75rem] text-ink-gray-6"
+          role="status"
         >
-          <li v-for="t in tracks" :key="t.name">
-            <label
-              class="flex min-h-11 cursor-pointer items-center gap-2.5 px-3 py-1.5"
+          {{ notice }}
+          <button
+            v-if="metaError"
+            type="button"
+            class="press min-h-9 rounded-6 px-2 font-semibold text-ink-gray-8"
+            @click="searchMeta"
+          >
+            {{ __('Reintentar') }}
+          </button>
+        </p>
+        <ul
+          v-if="rows.length"
+          class="mb-2 max-h-72 divide-y divide-outline-gray-1 overflow-y-auto rounded-7 border border-outline-gray-2"
+          :class="searching && 'opacity-60'"
+          :aria-label="
+            view === 'meta'
+              ? __('Canciones de Meta')
+              : __('Canciones de la tienda')
+          "
+        >
+          <li
+            v-for="s in rows"
+            :key="s.key"
+            class="flex items-center gap-1 pr-1.5"
+            :class="
+              picked === s.key &&
+              'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+            "
+          >
+            <button
+              type="button"
+              class="state-layer flex min-h-14 min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left"
+              :aria-pressed="String(picked === s.key)"
+              :disabled="Boolean(opening)"
+              @click="pick(s)"
             >
-              <input
-                v-model="chosen"
-                type="radio"
-                name="song"
-                :value="t.name"
-                class="size-4"
+              <img
+                v-if="s.cover"
+                :src="s.cover"
+                alt=""
+                loading="lazy"
+                class="size-10 flex-none rounded-4 bg-surface-gray-2 object-cover"
               />
-              <span class="min-w-0 flex-1">
-                <span class="block text-[0.8125rem] text-ink-gray-9">{{
-                  t.track_name
-                }}</span>
-                <span
-                  class="line-clamp-1 block text-[0.6875rem] text-ink-gray-5"
-                  >{{ t.rights }}</span
-                >
-              </span>
-              <span class="num text-[0.71875rem] text-ink-gray-6">{{
-                songLength(t.duration)
-              }}</span>
-              <button
-                type="button"
-                class="press flex size-9 items-center justify-center rounded-full hover:bg-surface-gray-2"
-                :aria-label="
-                  playing === t.name ? __('Detener') : __('Escuchar')
-                "
-                :title="playing === t.name ? __('Detener') : __('Escuchar')"
-                @click.prevent="listen(t)"
+              <span
+                v-else
+                class="flex size-10 flex-none items-center justify-center rounded-4 bg-surface-gray-2"
               >
-                <span
-                  :class="playing === t.name ? 'lucide-square' : 'lucide-play'"
-                  class="size-4 text-ink-gray-7"
-                  aria-hidden="true"
-                />
-              </button>
-            </label>
+                <span class="lucide-music size-4" aria-hidden="true" />
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[0.8125rem]">{{
+                  s.title
+                }}</span>
+                <span class="block truncate text-[0.75rem] text-ink-gray-7">{{
+                  opening === s.key ? __('Preparando la canción…') : s.sub
+                }}</span>
+              </span>
+              <span class="num text-[0.75rem]">{{
+                songLength(s.seconds)
+              }}</span>
+            </button>
+            <button
+              type="button"
+              class="press flex size-11 flex-none items-center justify-center rounded-full"
+              :aria-label="
+                playing === s.key
+                  ? __('Detener')
+                  : __('Escuchar {0}', [s.title])
+              "
+              :title="playing === s.key ? __('Detener') : __('Escuchar')"
+              @click="listen(s)"
+            >
+              <span
+                :class="playing === s.key ? 'lucide-square' : 'lucide-play'"
+                class="size-4"
+                aria-hidden="true"
+              />
+            </button>
           </li>
         </ul>
-        <p v-else class="mb-2 text-[0.75rem] text-ink-gray-6">
-          {{
-            __(
-              'La tienda aún no tiene canciones propias. Sube una con permiso para redes, o publícala a mano con música de la app.',
-            )
-          }}
-        </p>
+        <SongCutter
+          v-if="song"
+          ref="cutter"
+          v-model:start="start"
+          v-model:length="length"
+          class="mb-2"
+          :song="song"
+          @play="stop"
+        />
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
             class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
-            :disabled="busy || !canRender"
+            :disabled="busy || Boolean(opening) || !canRender"
             data-testid="make-reel"
             @click="makeReel"
           >
             {{
               busy
                 ? __('Armando el reel…')
-                : chosen
-                  ? __('Hacer reel con esta canción')
+                : song
+                  ? __('Hacer reel con este tramo')
                   : __('Hacer reel sin música')
             }}
           </button>
@@ -137,7 +208,7 @@
           <label class="block text-[0.75rem] text-ink-gray-7"
             >{{ __('Nombre de la canción') }}
             <input
-              v-model="song.name"
+              v-model="upload.name"
               type="text"
               class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
             />
@@ -145,7 +216,7 @@
           <label class="block text-[0.75rem] text-ink-gray-7"
             >{{ __('De dónde es y con qué permiso se usa') }}
             <input
-              v-model="song.rights"
+              v-model="upload.rights"
               type="text"
               class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
               :placeholder="
@@ -161,18 +232,20 @@
               class="press min-h-10 rounded-6 px-3 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
               @click="fileInput?.click()"
             >
-              {{ song.file ? song.file.name : __('Elegir archivo de audio') }}
+              {{
+                upload.file ? upload.file.name : __('Elegir archivo de audio')
+              }}
             </button>
             <button
               type="button"
               class="press ml-auto min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
               :disabled="
                 uploading ||
-                !song.file ||
-                !song.name.trim() ||
-                !song.rights.trim()
+                !upload.file ||
+                !upload.name.trim() ||
+                !upload.rights.trim()
               "
-              @click="upload"
+              @click="save"
             >
               {{ uploading ? __('Subiendo…') : __('Guardar canción') }}
             </button>
@@ -198,10 +271,13 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { call, toast, FileUploadHandler } from 'frappe-ui'
 import { errorText } from '@/utils/errorText'
+import { Segmented } from '@/components/ui'
+import SongCutter from '@/components/doco/social/composer/SongCutter.vue'
 import { songLength } from '@/composables/socialDaily'
+import { USUAL, strongStart } from '@/composables/songPart'
 
 const props = defineProps({
   postName: { type: String, required: true },
@@ -217,16 +293,116 @@ const tracks = ref([])
 const canRender = ref(true)
 const loading = ref(false)
 const busy = ref(false)
-const chosen = ref('')
+const view = ref('meta')
+const connected = ref(false)
+const metaSongs = ref([])
+const metaError = ref('')
+const query = ref('')
+const searching = ref(false)
+const picked = ref('') // the row's key
+const opening = ref('')
+const song = ref(null) // the picked one, ready to cut
+const start = ref(0)
+const length = ref(USUAL)
+const cutter = ref(null)
 const playing = ref('')
 const adding = ref(false)
 const uploading = ref(false)
 const fileInput = ref(null)
-const song = ref({ name: '', rights: '', file: null })
+const upload = ref({ name: '', rights: '', file: null })
 let audio = null
+
+const rows = computed(() =>
+  view.value === 'meta'
+    ? metaSongs.value.map((s) => ({
+        key: `meta:${s.id}`,
+        ask: { audio_id: s.id },
+        title: s.title,
+        sub: s.artist,
+        cover: s.cover,
+        seconds: s.seconds,
+        audio: s.preview,
+      }))
+    : tracks.value.map((t) => ({
+        key: t.name,
+        ask: { track: t.name },
+        title: t.track_name,
+        sub: t.artist || t.rights,
+        seconds: t.duration,
+        audio: t.audio,
+      })),
+)
+const notice = computed(() => {
+  if (view.value === 'shop')
+    return tracks.value.length
+      ? ''
+      : __('La tienda aún no tiene canciones propias. Sube una con permiso.')
+  if (metaError.value) return metaError.value
+  if (!connected.value)
+    return __(
+      'Conecta Instagram en los ajustes de Redes para usar la música de Meta.',
+    )
+  return searching.value || metaSongs.value.length
+    ? ''
+    : __('Ninguna canción con esas palabras. Prueba con un ritmo o un ánimo.')
+})
+
+let asked = 0
+async function searchMeta() {
+  const mine = ++asked
+  searching.value = true
+  metaError.value = ''
+  try {
+    const r = await call('doco_marketing.api.social_taller.meta_songs', {
+      shop: props.shop || undefined,
+      q: query.value.trim() || undefined,
+    })
+    if (mine !== asked) return
+    connected.value = Boolean(r?.connected)
+    metaSongs.value = r?.songs || []
+  } catch (e) {
+    if (mine !== asked) return
+    metaError.value = errorText(e, __('Meta no respondió.'))
+  } finally {
+    if (mine === asked) searching.value = false
+  }
+}
+let typing = null
+watch(query, () => {
+  clearTimeout(typing)
+  typing = setTimeout(searchMeta, 250)
+})
+
+async function pick(row) {
+  stop()
+  cutter.value?.stop()
+  if (picked.value === row.key) {
+    picked.value = ''
+    song.value = null
+    return
+  }
+  opening.value = row.key
+  try {
+    song.value = await call('doco_marketing.api.social_taller.open_song', {
+      shop: props.shop,
+      ...row.ask,
+    })
+    picked.value = row.key
+    start.value = strongStart(song.value, length.value)
+  } catch (e) {
+    toast.error(errorText(e, __('No se pudo abrir la canción.')))
+  } finally {
+    opening.value = ''
+  }
+}
 
 async function load() {
   loading.value = true
+  await Promise.all([loadShop(), searchMeta()])
+  if (!connected.value && !metaError.value) view.value = 'shop'
+  loading.value = false
+}
+async function loadShop() {
   try {
     const r = await call('doco_marketing.api.social_taller.music_tracks', {
       shop: props.shop || undefined,
@@ -235,8 +411,6 @@ async function load() {
     canRender.value = r?.can_render !== false
   } catch (e) {
     toast.error(errorText(e, __('No se pudieron cargar las canciones.')))
-  } finally {
-    loading.value = false
   }
 }
 onMounted(() => props.editable && load())
@@ -246,25 +420,36 @@ function stop() {
   audio = null
   playing.value = ''
 }
-onBeforeUnmount(stop)
-function listen(t) {
-  if (playing.value === t.name) return stop()
+onBeforeUnmount(() => {
+  clearTimeout(typing)
   stop()
-  audio = new Audio(t.audio)
+})
+function listen(row) {
+  if (playing.value === row.key) return stop()
+  stop()
+  cutter.value?.stop()
+  audio = new Audio(row.audio)
   audio.addEventListener('ended', stop)
   audio.play().catch(stop)
-  playing.value = t.name
+  playing.value = row.key
 }
 
 async function makeReel() {
   busy.value = true
   stop()
+  cutter.value?.stop()
   try {
-    await call('doco_marketing.api.social_taller.make_reel', {
+    const r = await call('doco_marketing.api.social_taller.make_reel', {
       post: props.postName,
-      track: chosen.value || undefined,
+      track: song.value?.name,
+      start: song.value ? start.value : undefined,
+      seconds: song.value ? length.value : undefined,
     })
-    toast.success(__('Reel listo'))
+    toast.success(
+      song.value && r?.channels?.includes('IG Story')
+        ? __('Listo: el reel y la historia llevan la canción')
+        : __('Reel listo'),
+    )
     emit('changed')
   } catch (e) {
     toast.error(errorText(e, __('No se pudo armar el reel.')))
@@ -296,28 +481,30 @@ function onFile(e) {
     toast.error(__('Elige un archivo de audio (mp3, m4a, wav).'))
     return
   }
-  song.value.file = file
-  if (!song.value.name.trim())
-    song.value.name = file.name.replace(/\.[^.]+$/, '')
+  upload.value.file = file
+  if (!upload.value.name.trim())
+    upload.value.name = file.name.replace(/\.[^.]+$/, '')
 }
 
-async function upload() {
+async function save() {
   uploading.value = true
   try {
-    const up = await new FileUploadHandler().upload(song.value.file, {
+    const up = await new FileUploadHandler().upload(upload.value.file, {
       private: false,
     })
     const r = await call('doco_marketing.api.social_taller.add_music_track', {
-      track_name: song.value.name.trim(),
+      track_name: upload.value.name.trim(),
       audio: up.file_url,
-      rights: song.value.rights.trim(),
+      rights: upload.value.rights.trim(),
       shop: props.shop || undefined,
     })
     toast.success(__('Canción guardada'))
-    song.value = { name: '', rights: '', file: null }
+    upload.value = { name: '', rights: '', file: null }
     adding.value = false
-    await load()
-    chosen.value = r?.name || ''
+    await loadShop()
+    view.value = 'shop'
+    const mine = rows.value.find((s) => s.key === r?.name)
+    if (mine) await pick(mine)
   } catch (e) {
     toast.error(errorText(e, __('No se pudo guardar la canción.')))
   } finally {
