@@ -6,6 +6,8 @@ import time
 
 import frappe
 
+from crm import whatsapp_peer
+
 
 def account_revision(account):
 	values = [account.name, account.app_id, account.business_id]
@@ -238,13 +240,18 @@ def whatsapp_recipient_reason(intent, account=None, require_window=True):
 	if "doco_marketing" in frappe.get_installed_apps():
 		if not frappe.db.exists("DocType", "Marketing Suppression"):
 			return "suppression_unavailable"
-		tail = intent.peer_id[-10:]
+		# They may have asked under their number or under their user id, whichever Meta showed then.
+		who = whatsapp_peer.person(intent.account_id, intent.peer_id)
 		if frappe.db.sql(
 			"""SELECT name FROM `tabMarketing Suppression`
             WHERE channel IN ('WhatsApp','All')
-              AND (party=%s OR (%s=1 AND REGEXP_REPLACE(party,'[^0-9]','') LIKE %s))
+              AND (party IN %s OR (%s=1 AND party NOT REGEXP '^[A-Z]{2}[.]' AND REGEXP_REPLACE(party,'[^0-9]','') LIKE %s))
             LIMIT 1 FOR UPDATE""",
-			(intent.peer_id, int(len(intent.peer_id) >= 10), "%" + tail),
+			(
+				tuple({intent.peer_id, who.phone, *who.user_ids} - {""}),
+				int(len(who.phone) >= 10),
+				"%" + who.phone[-10:],
+			),
 		):
 			return "recipient_suppressed"
 	if not require_window:

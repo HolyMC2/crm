@@ -31,6 +31,7 @@ import {
 import { formatLocaleDateTime } from '@/utils/tenantFormat'
 import { displayName, parseServerDate } from '@/utils/display'
 import { formatPhone } from '@/composables/crmFormat'
+import { isUserId, orphanId, peerKey } from '@/utils/whatsappPeer'
 import { filtersHideUnstatused } from '@/utils/inboxOrphans'
 import { appRouter } from '@/utils/appRouter'
 import { answerCache } from '@/utils/answerCache'
@@ -2555,18 +2556,17 @@ export const captureOptions = createResource({
 // that came stays on; the latest tap on a chat wins). A refusal puts the screen back and
 // says why. (Their queue, orphanWrites, sits with the header's above.)
 
-/** An orphan chat's key: its PSID, or the number's last ten digits. */
+/** An orphan chat's key: its PSID, the number's last ten digits, or the user id of who hides it. */
 export function orphanKeyOf(channel, id) {
   return channel === 'messenger'
     ? `messenger:${id || ''}`
-    : `whatsapp:${String(id || '')
-        .replace(/\D/g, '')
-        .slice(-10)}`
+    : `whatsapp:${peerKey(id)}`
 }
 function orphanRowKey(row) {
-  return row?.last_channel === 'messenger'
-    ? orphanKeyOf('messenger', row.psid)
-    : orphanKeyOf('whatsapp', row?.phone)
+  return orphanKeyOf(
+    row?.last_channel === 'messenger' ? 'messenger' : 'whatsapp',
+    orphanId(row),
+  )
 }
 const sameOrphan = (key) => (row) => orphanRowKey(row) === key
 const openOrphanKey = () =>
@@ -2860,13 +2860,16 @@ function showContact(key, contact) {
   })
 }
 /** The chat's row as a conversation of the queue, until the answer's row replaces it. */
+/** The number an unassigned chat is known by, when it has one. */
+const phoneOf = (channel, id) =>
+  channel === 'messenger' || isUserId(id) ? null : id
 function queueRowFor(row, { name, doctype, title, id, channel }) {
   return {
     deal: name,
     name,
     ref_doctype: doctype,
     contact_name: title,
-    mobile_no: channel === 'messenger' ? null : id,
+    mobile_no: phoneOf(channel, id),
     status: null,
     last_message: row?.last_message || '',
     last_message_ts: row?.last_message_ts || null,
@@ -2946,7 +2949,7 @@ function moveOrphan({
       showContact(key, {
         contact: '',
         name: title,
-        phone: channel === 'messenger' ? null : id,
+        phone: phoneOf(channel, id),
         email: request.email || null,
       }),
     )
@@ -2984,7 +2987,7 @@ function moveOrphan({
         showContact(key, {
           contact: out.contact,
           name: title,
-          phone: channel === 'messenger' ? null : id,
+          phone: phoneOf(channel, id),
           email: request.email || null,
         })
       }

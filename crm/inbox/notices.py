@@ -74,6 +74,6 @@ def render(text, conversation_doc, display_name=None):
 		name = threads._display_names(conversation_doc.provider, [conversation_doc.peer_id]).get(
 			conversation_doc.peer_id, ""
 		)
-		if name == conversation_doc.peer_id:
+		if name in (conversation_doc.peer_id, _("WhatsApp customer")):
 			name = ""
 	return re.sub(r"\{\{\s*(?:nombre|contact\.name|name)\s*\}\}", name, text or "").strip()

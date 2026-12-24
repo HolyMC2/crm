@@ -8,6 +8,8 @@ import frappe
 from frappe import _
 from frappe.utils import cint, get_url
 
+from crm import whatsapp_peer
+
 CARD_FIELDS = frozenset({"type", "title", "detail", "link", "image", "button", "catalog_item"})
 TITLE_MAX = 80
 DETAIL_MAX = 80
@@ -196,7 +198,11 @@ def _whatsapp(card, conversation):
 		frozen = bot_product(conversation, card["catalog_item"], text)
 		if frozen:
 			return frozen
-	payload = {"messaging_product": "whatsapp", "recipient_type": "individual", "to": conversation.peer_id}
+	payload = {
+		"messaging_product": "whatsapp",
+		"recipient_type": "individual",
+		**whatsapp_peer.address(conversation.peer_id),
+	}
 	if card.get("image"):
 		payload.update({"type": "image", "image": {"link": card["image"], "caption": text}})
 	else:

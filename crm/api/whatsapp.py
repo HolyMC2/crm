@@ -6,6 +6,7 @@ import frappe
 from frappe import _
 from frappe.permissions import add_permission, update_permission_property
 
+from crm import whatsapp_peer
 from crm.api.doc import _assigned_users_for_document as get_assigned_users
 from crm.api.outbox_bridge import assert_send_account, person_reply
 from crm.fcrm.doctype.crm_notification.crm_notification import notify_user
@@ -44,6 +45,7 @@ def validate_access(reference_doctype=None, reference_name=None, permtype="read"
 
 def validate(doc, method):
 	from crm.api.whatsapp_routing import (
+		reference_of_user_id,
 		resolve_inbound_reference,
 		resolve_reference_for_number,
 		verified_receipt_reference,
@@ -62,17 +64,24 @@ def validate(doc, method):
 			doc.reference_doctype, doc.reference_name = verified_type, verified_name
 			return
 		# Catalog carts/orders bind only to their authenticated receipt's conversation.
-		if doc.get("content_type") == "order" or not doc.get("from"):
+		if doc.get("content_type") == "order" or not (doc.get("from") or doc.get("wa_user_id")):
 			return
 		if _private_peer(doc.get("from")):
 			return
 		# Everything else auto-attaches to the customer's current work (product decision).
 		try:
-			name, doctype = resolve_inbound_reference(doc.get("from"))
+			name, doctype = resolve_inbound_reference(doc.get("from")) if doc.get("from") else (None, None)
+			if not name:
+				name, doctype = reference_of_user_id(doc.get("wa_user_id"), doc.get("whatsapp_account"))
 			if doctype and name:
 				doc.reference_doctype, doc.reference_name = doctype, name
 		except Exception:
 			frappe.log_error(frappe.get_traceback(), "CRM WhatsApp: failed to resolve contact from number")
+		return
+	if not doc.get("to") and doc.get("wa_user_id"):
+		name, doctype = reference_of_user_id(doc.get("wa_user_id"), doc.get("whatsapp_account"), worker=True)
+		if doctype and name:
+			doc.reference_doctype, doc.reference_name = doctype, name
 		return
 	phone_number = doc.get("to")
 	if phone_number and not _private_peer(phone_number):
@@ -176,8 +185,8 @@ def get_whatsapp_messages(reference_doctype: str, reference_name: str):
 	if not frappe.db.exists("DocType", "WhatsApp Message"):
 		return []
 	from crm.permissions.whatsapp_read import (
-		MESSAGE_FIELDS,
 		ReadScope,
+		message_fields,
 		readable_field,
 		require_reference,
 		rows,
@@ -196,7 +205,7 @@ def get_whatsapp_messages(reference_doctype: str, reference_name: str):
 		for row in rows(
 			"WhatsApp Message",
 			[["reference_doctype", "=", doctype], ["reference_name", "=", name]],
-			MESSAGE_FIELDS,
+			message_fields(),
 		):
 			if scope.message(row):
 				allowed.append(row.name)
@@ -216,7 +225,7 @@ def enrich_whatsapp_messages(messages: list[dict]) -> list[dict]:
 	"""Resolve Template bodies, attach reactions, thread replies, and stamp `from_name` on a list of raw WhatsApp Message rows (fields per `_wa_message_fields`)."""
 	from frappe.model import get_permitted_fields
 
-	from crm.permissions.whatsapp_read import BATCH_SIZE, MESSAGE_FIELDS, ReadScope, readable_field
+	from crm.permissions.whatsapp_read import BATCH_SIZE, ReadScope, message_fields, readable_field
 
 	read_scope = ReadScope()
 	for offset in range(0, len(messages), BATCH_SIZE):
@@ -224,7 +233,7 @@ def enrich_whatsapp_messages(messages: list[dict]) -> list[dict]:
 		if not ids:
 			continue
 		for row in frappe.db.get_values(
-			"WhatsApp Message", {"name": ["in", ids]}, MESSAGE_FIELDS, as_dict=True
+			"WhatsApp Message", {"name": ["in", ids]}, message_fields(), as_dict=True
 		):
 			read_scope.messages[row.name] = row
 	messages = [row for row in messages if read_scope.message(read_scope.load_message(row["name"]))]
@@ -763,7 +772,11 @@ def react_on_whatsapp_message(emoji: str, reply_to_name: str):
 
 	validate_access(reply_to_doc.reference_doctype, reply_to_doc.reference_name)
 
-	to = (reply_to_doc.type == "Incoming" and reply_to_doc.get("from")) or reply_to_doc.to
+	to = (
+		(reply_to_doc.type == "Incoming" and reply_to_doc.get("from"))
+		or reply_to_doc.to
+		or reply_to_doc.get("wa_user_id")
+	)
 	doc = frappe.new_doc("WhatsApp Message")
 	doc.update(
 		{
@@ -889,6 +902,8 @@ def _wa_message_fields():
 		"template_parameters",
 		"template_header_parameters",
 	]
+	if whatsapp_peer.has_user_ids():
+		fields += ["wa_user_id"]
 	if frappe.db.has_column("WhatsApp Message", "doco_sent_by_type"):
 		fields += ["doco_sent_by_type", "doco_actor_user", "doco_automation_source", "doco_bot"]
 	# Meta's async failure explanation (webhook errors[] — e.g. "131047 ·
@@ -929,6 +944,10 @@ def get_from_name(message, *, read_scope=None):
 	if not read_scope.message(metadata):
 		return ""
 	fallback = (metadata.get("from") or "") if readable_field("WhatsApp Message", "from") else ""
+	if not metadata.get("from") and metadata.get("wa_user_id"):
+		from crm.api.conversation_threads import hidden_name
+
+		fallback = hidden_name(metadata.wa_user_id)
 	ref_dt, ref_dn = metadata.reference_doctype, metadata.reference_name
 	if not readable_reference_fields() or not ref_dt or not ref_dn:
 		return fallback

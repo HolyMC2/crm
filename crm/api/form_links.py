@@ -5,18 +5,20 @@ import json
 import frappe
 from frappe.utils import now_datetime
 
+from crm import whatsapp_peer
 from crm.api import automation_departments as departments
 from crm.api import conversations as control
 
 
 def whatsapp_conversations(phone):
 	"""Open WhatsApp conversations whose peer matches `phone` on its last 10 digits."""
-	tail = "".join(ch for ch in str(phone or "") if ch.isdigit())[-10:]
+	tail = whatsapp_peer.digits(phone)[-10:]
 	if len(tail) < 7:
 		return []
 	return frappe.get_all(
 		control.DOCTYPE,
-		filters={"provider": "WhatsApp", "peer_id": ["like", f"%{tail}"], "control_state": ["!=", "Closed"]},
+		filters={"provider": "WhatsApp", "control_state": ["!=", "Closed"]},
+		or_filters=whatsapp_peer.peer_filters(tail),
 		pluck="name",
 		order_by="modified desc",
 		limit=5,

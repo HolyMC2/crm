@@ -3,6 +3,7 @@
 import frappe
 from frappe import _
 
+from crm import whatsapp_peer
 from crm.utils.doctypes import doctype_exists
 
 
@@ -13,6 +14,11 @@ def assert_customer_peer(provider, peer_id):
 		return
 	if not isinstance(peer_id, str) or not peer_id:
 		frappe.throw(_("Invalid customer conversation identity."), frappe.PermissionError)
+	if whatsapp_peer.is_user_id(peer_id):
+		# Staff are registered by number: one who hides it is known once Meta has tied the two.
+		number = (whatsapp_peer.known([peer_id]).get(peer_id) or {}).get("phone")
+		if number:
+			assert_customer_peer(provider, number)
 	if doctype_exists("Asistente Canal"):
 		channel = frappe.qb.DocType("Asistente Canal")
 		query = (

@@ -7,6 +7,7 @@ from frappe import _
 from frappe.model import get_permitted_fields
 from frappe.permissions import has_permission as has_document_permission
 
+from crm import whatsapp_peer
 from crm.utils.query import subquery_sql
 
 BATCH_SIZE = 200
@@ -20,6 +21,13 @@ MESSAGE_FIELDS = [
 	"reference_name",
 	"owner",
 ]
+
+
+def message_fields():
+	"""What decides who may read a message; the user id names a customer who hides their number."""
+	return [*MESSAGE_FIELDS, "wa_user_id"] if whatsapp_peer.has_user_ids() else MESSAGE_FIELDS
+
+
 NOTIFICATION_FIELDS = [
 	"name",
 	"type",
@@ -133,12 +141,12 @@ class ReadScope:
 		user = user or frappe.session.user
 		if not row or not available():
 			return False
-		peer = row.get("from") if row.get("type") == "Incoming" else row.get("to")
+		peer = (row.get("from") if row.get("type") == "Incoming" else row.get("to")) or row.get("wa_user_id")
 		account_name = row.get("whatsapp_account")
 		if (
 			row.get("type") not in {"Incoming", "Outgoing"}
 			or not isinstance(peer, str)
-			or not IDENTITY.fullmatch(peer)
+			or not (IDENTITY.fullmatch(peer) or whatsapp_peer.is_user_id(peer))
 		):
 			return False
 		if not account_name:
@@ -175,7 +183,7 @@ class ReadScope:
 	def load_message(self, name):
 		if name not in self.messages:
 			self.messages[name] = (
-				frappe.db.get_value("WhatsApp Message", name, MESSAGE_FIELDS, as_dict=True)
+				frappe.db.get_value("WhatsApp Message", name, message_fields(), as_dict=True)
 				if available() and name
 				else None
 			)
@@ -218,6 +226,7 @@ def publish_message(name):
 		"reference_doctype": message.reference_doctype,
 		"reference_name": message.reference_name,
 		"phone": message.get("from") if message.type == "Incoming" else message.get("to"),
+		**({"user_id": message.wa_user_id} if message.get("wa_user_id") else {}),
 	}
 	for user in rows("User", [["enabled", "=", 1], ["name", "!=", "Guest"]], ["name"]):
 		peer_field = "from" if message.type == "Incoming" else "to"
@@ -272,11 +281,19 @@ def message_query(user=None):
 	if not allowed:
 		return query.where(message.name.isnull())
 	peer = Case().when(message.type == "Incoming", message["from"]).else_(message.to)
+	number = peer.regexp("^[0-9]{1,40}$") & Function("RIGHT", peer, 1).regexp("^[0-9]$")
+	if whatsapp_peer.has_user_ids():
+		user_id = message.wa_user_id
+		hidden = (
+			(Coalesce(peer, "") == "")
+			& user_id.regexp("^[A-Z]{2}[.](ENT[.])?[A-Za-z0-9]{1,128}$")
+			& Function("RIGHT", user_id, 1).regexp("^[A-Za-z0-9]$")
+		)
+		number, peer = number | hidden, Case().when(Coalesce(peer, "") == "", user_id).else_(peer)
 	conditions = [
 		message.whatsapp_account.isin(allowed),
 		message.type.isin(["Incoming", "Outgoing"]),
-		peer.regexp("^[0-9]{1,40}$"),
-		Function("RIGHT", peer, 1).regexp("^[0-9]$"),
+		number,
 	]
 	private = customer_peer_condition(peer)
 	if private:

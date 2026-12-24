@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import frappe
 from frappe.utils import convert_utc_to_system_timezone, get_datetime, now_datetime
 
+from crm import whatsapp_peer
 from crm.api import conversations as control
 from crm.api import outbox
 from crm.api.outbox_policy import account_revision
@@ -122,9 +123,7 @@ def _receipt(receipt_name, expected_entry):
 			and not entry["id"].startswith("wamid.demo-")
 		)
 		_require(entry["status"] in {"sent", "delivered", "read", "failed"})
-		_require(
-			isinstance(entry["recipient_id"], str) and re.fullmatch(r"[0-9]{1,40}", entry["recipient_id"])
-		)
+		_require(bool(_recipients(entry)))
 		_require(isinstance(business, str) and bool(business))
 		_require(control._digest([entry["id"], entry["status"], entry.get("timestamp")]) == row.event_id)
 		observed_at = _timestamp(entry.get("timestamp"))
@@ -133,10 +132,37 @@ def _receipt(receipt_name, expected_entry):
 	return row, business, entry, observed_at
 
 
+def _recipients(entry):
+	"""Every name Meta gives the recipient: their number, and their user id (alone when they hide it)."""
+	phone, user_id = entry.get("recipient_id"), entry.get("recipient_user_id")
+	if phone is not None and not (isinstance(phone, str) and re.fullmatch(r"[0-9]{1,40}", phone)):
+		return []
+	return [*([phone] if phone else []), *([user_id] if whatsapp_peer.is_user_id(user_id) else [])]
+
+
+def _sent_to(account_id, entry):
+	"""Which of those names the message was sent to; without a trace of it, the first."""
+	recipients = _recipients(entry)
+	if len(recipients) > 1 and frappe.db.exists("DocType", outbox.DOCTYPE):
+		sent = frappe.db.get_value(
+			outbox.DOCTYPE,
+			{
+				"provider": "WhatsApp",
+				"account_id": account_id,
+				"peer_id": ["in", recipients],
+				"provider_message_id": entry["id"],
+			},
+			"peer_id",
+		)
+		return sent or recipients[0]
+	return recipients[0]
+
+
 def apply_delivery_receipt(receipt_name, *, expected_entry=None, account_records=None):
 	"""No authorization renewal: delivery remains evidence after an owner changes."""
 	row, business, entry, observed_at = _receipt(receipt_name, expected_entry)
-	name = control.conversation_key("WhatsApp", row.account_id, entry["recipient_id"])
+	peer_id = _sent_to(row.account_id, entry)
+	name = control.conversation_key("WhatsApp", row.account_id, peer_id)
 	with control.conversation_fence(name):
 		_require(_live_claim(row), "native_delivery_claim_required")
 		accounts = frappe.db.get_values(
@@ -167,7 +193,7 @@ def apply_delivery_receipt(receipt_name, *, expected_entry=None, account_records
 			{
 				"provider": "WhatsApp",
 				"account_id": row.account_id,
-				"peer_id": entry["recipient_id"],
+				"peer_id": peer_id,
 				"provider_message_id": entry["id"],
 			},
 			["name"],
@@ -183,7 +209,7 @@ def apply_delivery_receipt(receipt_name, *, expected_entry=None, account_records
 
 		_require(
 			(doc.provider, doc.account_id, doc.peer_id, doc.provider_message_id, doc.conversation)
-			== ("WhatsApp", row.account_id, entry["recipient_id"], entry["id"], name),
+			== ("WhatsApp", row.account_id, peer_id, entry["id"], name),
 			"native_delivery_scope_changed",
 		)
 		_require(
@@ -200,7 +226,7 @@ def apply_delivery_receipt(receipt_name, *, expected_entry=None, account_records
 			"native_delivery_account_changed",
 		)
 		try:
-			assert_customer_peer("WhatsApp", entry["recipient_id"])
+			assert_customer_peer("WhatsApp", peer_id)
 		except frappe.PermissionError:
 			raise DeliveryError("native_delivery_scope_unavailable") from None
 		_require(

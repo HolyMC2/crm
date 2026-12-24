@@ -1,4 +1,5 @@
 import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
+import { isUserId } from '@/utils/whatsappPeer'
 
 // Shared presentational helpers for the FCRM redesign — avatar/grade/channel/time
 // formatting used across Inbox, Leads, Campaigns, Calls, Reports. Extracted from
@@ -92,6 +93,7 @@ export function hhmm(ts) {
 // as +52 669 153 0561 — strip the country code + the MX mobile "1", group the rest.
 // Shared so the queue, the review cards and the Tratos list all render one shape.
 export function formatPhone(raw) {
+  if (isUserId(raw)) return __('Hidden number')
   const d = String(raw || '').replace(/\D/g, '')
   let n = d
   if (n.startsWith('521')) n = n.slice(3)

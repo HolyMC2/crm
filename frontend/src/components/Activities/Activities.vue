@@ -94,9 +94,13 @@
               class="mr-1 inline-block size-1.5 rounded-full bg-green-500 align-middle"
             />
             {{ c.name }}
-            <span class="ml-1 font-mono text-[0.625rem] opacity-60">{{
-              c.phone_display
-            }}</span>
+            <span
+              class="ml-1 text-[0.625rem] opacity-60"
+              :class="{ 'font-mono': !c.number_hidden }"
+              >{{
+                c.number_hidden ? __('Hidden number') : c.phone_display
+              }}</span
+            >
           </button>
         </div>
         <!-- WhatsApp presence (whatsapp_state from get_deal_whatsapp_contacts):
@@ -631,6 +635,18 @@
       :whatsapp-account="activeWhatsappContact?.whatsapp_account || ''"
       @changed="whatsappMessages.reload()"
     />
+    <AskNumber
+      v-if="
+        whatsappEnabled &&
+        title == 'WhatsApp' &&
+        activeChannelTab === 'whatsapp' &&
+        activeWhatsappContact?.number_hidden &&
+        activeWhatsappContact.session_open
+      "
+      class="mx-3 mt-1 self-start sm:mx-10"
+      :customer="activeWhatsappContact.phone"
+      @asked="whatsappMessages.reload()"
+    />
     <WhatsAppBox
       v-if="
         whatsappEnabled &&
@@ -765,6 +781,8 @@ import { scrollWithin } from '@/utils/scrollWithin'
 import { answerNumber } from '@/utils/answerNumber'
 import { noSignal } from '@/utils/signal'
 import { afterThread, threadLoaded } from '@/utils/threadGate'
+import { isUserId } from '@/utils/whatsappPeer'
+import AskNumber from '@/components/WhatsApp/AskNumber.vue'
 import {
   ref,
   computed,
@@ -879,9 +897,11 @@ const filteredWhatsappMessages = computed(() => {
   const all = whatsappMessages.data || []
   const c = activeWhatsappContact.value
   if (!c || (whatsappContacts.data || []).length <= 1) return all
+  if (c.number_hidden) return all.filter((m) => m.wa_user_id === c.phone)
   const target = String(c.phone || '').replace(/\D/g, '')
   if (!target) return all
   return all.filter((m) => {
+    if (m.wa_user_id && !m.from && !m.to) return false
     const from = String(m.from || '').replace(/\D/g, '')
     const to = String(m.to || '').replace(/\D/g, '')
     return (
@@ -1247,13 +1267,12 @@ const pendingWa = computed(() => {
   ].sort((a, b) => a._ts - b._ts)
   if (!list.length) return list
   const multi = (whatsappContacts.data || []).length > 1
-  const target = String(activeWhatsappContact.value?.phone || '').replace(
-    /\D/g,
-    '',
-  )
+  const phone = String(activeWhatsappContact.value?.phone || '')
+  const target = phone.replace(/\D/g, '')
   return list.filter((o) => {
     if (o._hidden) return false
     if (!multi || !target) return true
+    if (isUserId(phone) || isUserId(o.to)) return o.to === phone
     const t = String(o.to || '').replace(/\D/g, '')
     return !t || t.endsWith(target) || target.endsWith(t)
   })

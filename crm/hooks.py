@@ -231,6 +231,8 @@ crm_telephony_providers = [
 # frappe_whatsapp hands over what Meta reports about a call and a customer's «you may call me».
 whatsapp_call_event = ["crm.integrations.whatsapp_calls.events.on_event"]
 whatsapp_call_permission = ["crm.integrations.whatsapp_calls.events.on_permission"]
+# A customer known only by their WhatsApp user id gave their number.
+whatsapp_number_known = ["crm.whatsapp_peer.on_number_known"]
 
 # CRM's own API inbox channel (a CRM Integration bridging another channel through n8n).
 crm_channel_adapters = {"API": "crm.integrations.channel"}

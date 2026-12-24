@@ -295,12 +295,7 @@
             "
             :channel="chName(u.last_channel || 'whatsapp')"
             :selected="orphanSelected(u)"
-            @click="
-              selectUnassigned(
-                u.last_channel === 'messenger' ? u.psid : u.phone,
-                u.last_channel,
-              )
-            "
+            @click="selectUnassigned(orphanId(u), u.last_channel)"
           >
             <template v-if="orphanChip(u) || u.registered" #chip>
               <!-- the customer still waits inside the free 24 h window -->
@@ -438,13 +433,7 @@
             "
             :channel="chName(u.last_channel || 'whatsapp')"
             :selected="orphanSelected(u)"
-            @click="
-              selectUnassigned(
-                u.last_channel === 'messenger' ? u.psid : u.phone,
-                u.last_channel,
-                true,
-              )
-            "
+            @click="selectUnassigned(orphanId(u), u.last_channel, true)"
           />
         </QueueGroup>
 
@@ -1074,6 +1063,7 @@ import {
   CHANNEL_META,
 } from '@/composables/inbox'
 import { tenantLocale } from '@/utils/tenantFormat'
+import { orphanId } from '@/utils/whatsappPeer'
 
 const { getDealStatus } = statusesStore()
 const { getUser } = usersStore()
@@ -1506,10 +1496,7 @@ const unassignedWarm = computed(() =>
   shownUnassigned.value.some((u) => orphanChip(u)),
 )
 function orphanSelected(u) {
-  return (
-    activeUnassigned.value ===
-    (u.last_channel === 'messenger' ? u.psid : u.phone)
-  )
+  return activeUnassigned.value === orphanId(u)
 }
 
 // Per-row identity, shared by the v-for, the roving tab stop, and selection detection.
@@ -1535,7 +1522,7 @@ function clearedBy(row) {
     : ''
 }
 function orphanKey(u) {
-  return u.last_channel === 'messenger' ? 'm:' + u.psid : 'w:' + u.phone
+  return (u.last_channel === 'messenger' ? 'm:' : 'w:') + orphanId(u)
 }
 function commentKey(g) {
   return 'c:' + (g.post_id || g.latest_name)

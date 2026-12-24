@@ -650,6 +650,7 @@ import LucidePen from '~icons/lucide/pen'
 import LucideTrash2 from '~icons/lucide/trash-2'
 import LucidePlus from '~icons/lucide/plus'
 import { afterThread } from '@/utils/threadGate'
+import { wroteIt } from '@/utils/whatsappPeer'
 import { sendCustomerSignal } from '@/composables/customerSignals'
 import {
   attachKind,
@@ -778,20 +779,15 @@ const placeholder = computed(() => {
 })
 
 // The last message this number sent, and whether WhatsApp still lets us write freely.
-const digits = (v) => String(v || '').replace(/\D/g, '')
 const now = useNow({ interval: 60000 })
 const replyWindowNotice = computed(() => {
   // an unknown number's chat says it itself, with its own way on
   if (props.replyOnly || !onRecord.value) return null
   const rows = whatsapp.value?.data
   if (!Array.isArray(rows)) return null
-  const peer = digits(props.toOverride).slice(-10)
   const win = replyWindow(
     rows
-      .filter(
-        (m) =>
-          m?.type === 'Incoming' && (!peer || digits(m.from).endsWith(peer)),
-      )
+      .filter((m) => m?.type === 'Incoming' && wroteIt(m, props.toOverride))
       .map((m) => ({ direction: 'in', timestamp: m.creation })),
     now.value.getTime(),
     'whatsapp',

@@ -206,6 +206,12 @@
               >{{ waNotice.text }}</span
             >
           </div>
+          <AskNumber
+            v-if="numberHidden && !moving && waWindow?.state === 'open'"
+            class="mx-3 mt-2"
+            :customer="activeUnassigned"
+            @asked="unassignedThread.reload()"
+          />
           <WhatsAppBox
             v-if="!isMessenger"
             v-model="unassignedDoc"
@@ -363,7 +369,7 @@
             <input v-model="form.last_name" :class="inputCls"
           /></label>
         </div>
-        <label v-if="!isMessenger" class="mt-2 block"
+        <label v-if="!isMessenger && !numberHidden" class="mt-2 block"
           ><span class="text-[0.625rem] font-medium text-ink-gray-5">{{
             __('Teléfono')
           }}</span>
@@ -695,6 +701,8 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { replyWindow, windowNotice } from '@/utils/messengerOrigin'
 import { toast, call, FileUploader, Dropdown } from 'frappe-ui'
 import { errorText } from '@/utils/errorText'
+import { isUserId } from '@/utils/whatsappPeer'
+import AskNumber from '@/components/WhatsApp/AskNumber.vue'
 import { mediaKind } from '@/components/ui/imageFiles'
 import LucideMessageCircleQuestion from '~icons/lucide/message-circle-question'
 import LucideChevronLeft from '~icons/lucide/chevron-left'
@@ -743,6 +751,10 @@ import LucideLoader from '~icons/lucide/loader'
 
 const isMessenger = computed(
   () => activeUnassignedChannel.value === 'messenger',
+)
+// A WhatsApp customer who hides their number: the chat goes by their user id.
+const numberHidden = computed(
+  () => !isMessenger.value && isUserId(activeUnassigned.value),
 )
 
 // 📦/"/cat" from the orphan composer: the box only EMITS — without this handler
@@ -974,16 +986,21 @@ onBeforeUnmount(() => clearInterval(waTicker))
 const threadEl = ref(null)
 useStickToEnd(threadEl, activeUnassigned)
 
+const waWindow = computed(() =>
+  isMessenger.value
+    ? null
+    : replyWindow(
+        messages.value.map((m) => ({
+          direction: m.type === 'Incoming' ? 'in' : 'out',
+          timestamp: m.creation,
+        })),
+        waNow.value,
+        'whatsapp',
+      ),
+)
 const waNotice = computed(() => {
-  if (isMessenger.value) return null
-  const win = replyWindow(
-    messages.value.map((m) => ({
-      direction: m.type === 'Incoming' ? 'in' : 'out',
-      timestamp: m.creation,
-    })),
-    waNow.value,
-    'whatsapp',
-  )
+  const win = waWindow.value
+  if (!win) return null
   if (win.state === 'template')
     return {
       tone: 'amber',
@@ -1098,6 +1115,7 @@ watch(
 )
 
 function formatPhone(raw) {
+  if (isUserId(raw)) return __('Hidden number')
   const d = String(raw || '').replace(/\D/g, '')
   let n = d
   if (n.startsWith('521')) n = n.slice(3)

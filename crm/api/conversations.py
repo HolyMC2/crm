@@ -13,6 +13,7 @@ from frappe.model import get_permitted_fields
 from frappe.permissions import has_permission as has_document_permission
 from frappe.utils import now_datetime
 
+from crm import whatsapp_peer
 from crm.api import automation_departments as departments
 
 DOCTYPE = "CRM Conversation"
@@ -22,6 +23,7 @@ PROVIDERS = {"WhatsApp", "Messenger", "Instagram", "Webchat", "API"}
 _PATTERNS = {
 	"Webchat": (r"[0-9a-f]{64}", r"[0-9a-f]{64}"),
 	"API": (r"[0-9a-f]{64}", r"[A-Za-z0-9][A-Za-z0-9._:@+=-]{0,127}"),
+	"WhatsApp": (r"[0-9]{1,40}", whatsapp_peer.PATTERN),
 }
 _NUMERIC = (r"[0-9]{1,40}", r"[0-9]{1,40}")
 REFERENCES = {"CRM Inquiry", "CRM Lead", "CRM Deal"}
@@ -99,6 +101,11 @@ def conversation_key(provider, account_id, peer_id):
 		if not isinstance(value, str) or not re.fullmatch(pattern, value):
 			frappe.throw(_("An exact provider account and peer are required."))
 	return _digest([1, provider, account_id, peer_id])
+
+
+def conversation_name(provider, account_id, peer_id):
+	"""The conversation this customer has, or would get, whichever of their names the provider used (crm.whatsapp_peer)."""
+	return conversation_key(provider, account_id, whatsapp_peer.canonical(provider, account_id, peer_id))
 
 
 def _lock_key(name):
@@ -317,6 +324,7 @@ def _load(name):
 
 def get_or_create(provider, account_id, peer_id, *, reference_doctype=None, reference_name=None):
 	"""Internal trusted-ingest entry point; no automatic bot or user authority."""
+	peer_id = whatsapp_peer.canonical(provider, account_id, peer_id)
 	name = conversation_key(provider, account_id, peer_id)
 	from crm.conversation_scope import assert_customer_peer
 
@@ -690,6 +698,7 @@ def internal_customer_message(
 ):
 	"""Claimed Meta receipt for an authenticated customer message."""
 	_claimed_receipt(receipt_name, provider, account_id)
+	peer_id = whatsapp_peer.canonical(provider, account_id, peer_id)
 	name = conversation_key(provider, account_id, peer_id)
 	text = text if isinstance(text, str) else ""
 	evidence = {
@@ -1465,6 +1474,7 @@ def internal_apply_provider_event(
 		or receipt.event_type in {"history", "smb_app_state_sync"}
 		or receipt.event_type.startswith("history:")
 	)
+	peer_id = whatsapp_peer.canonical(provider, account_id, peer_id)
 	name = conversation_key(provider, account_id, peer_id)
 	key = _event_key(name, "Provider", receipt_name, action)
 	fingerprint = _digest([provider, account_id, peer_id, action])
