@@ -1722,7 +1722,7 @@ def resolve_documents(records: str | list):
 DESK_REACH_TTL = 300
 DESK_REACH_LIMIT = {"reports": 20, "workspaces": 40}
 # Every set the reach caches per user (forget_desk_reach drops them all).
-DESK_REACH_KINDS = ("reports", "workspaces", "desk_types", "pages", "dashboards", "tags")
+DESK_REACH_KINDS = ("reports", "workspaces", "desk_types", "pages", "dashboards")
 # Desk pages no row can open: they need a route argument, or setup already ran.
 DESK_PAGES_SKIPPED = frozenset({"print", "dashboard-view", "setup-wizard"})
 
@@ -1955,13 +1955,16 @@ def palette_reach():
 		"desk_types": _desk_cached("desk_types", _allowed_desk_types),
 		"pages": _desk_cached("pages", _allowed_pages),
 		"dashboards": _desk_cached("dashboards", _allowed_dashboards),
-		"tags": _desk_cached("tags", _known_tags),
+		# never kept here: a record that changes hands takes its tags along
+		"tags": _known_tags(),
 	}
 
 
 def _known_tags():
-	"""The tags the awesomebar offers after «#» (frappe's get_tags_list_for_awesomebar)."""
-	return sorted(frappe.get_list("Tag", pluck="name", order_by=None, limit_page_length=TAGS_LIMIT))
+	"""The tags «#» offers: the ones on a record this worker may read."""
+	from crm.permissions.tags import readable_tags
+
+	return sorted(readable_tags()[:TAGS_LIMIT])
 
 
 # The palette draws five records per provider; a few more are read so unreadable ones can drop out.
@@ -2024,17 +2027,12 @@ def tagged(tag: str | None = None):
 	"""Palette «#etiqueta»: the documents that carry a tag and that this worker may read, as the awesomebar's tag search lists them."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Sign in to open Muelle."), frappe.AuthenticationError)
+	from crm.permissions.tags import tagged_records
+
 	tag = frappe.utils.cstr(tag).strip().lstrip("#").strip()[:140]
 	if not tag:
 		return []
-	links = frappe.get_all(
-		"Tag Link",
-		filters={"tag": tag},
-		fields=["document_type", "document_name"],
-		order_by="modified desc",
-		limit_page_length=PALETTE_RECORDS * 4,
-	)
-	return _palette_rows((link.document_type, link.document_name) for link in links)
+	return _palette_rows(tagged_records(tag, PALETTE_RECORDS * 4))
 
 
 def _fulltext_term(text):

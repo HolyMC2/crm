@@ -5,7 +5,6 @@
 
 import json
 import secrets
-from collections import Counter
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
@@ -14,6 +13,7 @@ from frappe import _
 from frappe.utils import cint, cstr, flt, getdate, strip_html
 
 from crm.api import documentos as docs
+from crm.permissions.tags import readable_tags
 
 MAX_DOCS = 100
 MAX_USERS = 5
@@ -115,14 +115,6 @@ def campos_editables(meta):
 	return out
 
 
-def _etiquetas_usadas(doctype, limit=20):
-	"""The tags this doctype already uses, most used first (suggestions for «Etiquetar»)."""
-	if not frappe.db.exists("DocType", "Tag Link"):
-		return []
-	tags = frappe.get_all("Tag Link", filters={"document_type": doctype}, pluck="tag", limit=500)
-	return [tag for tag, _n in Counter(t for t in tags if t).most_common(limit)]
-
-
 @frappe.whitelist()
 def opciones(doctype: str):
 	"""What the worker may do to many `doctype` documents at once, by their own role."""
@@ -137,7 +129,7 @@ def opciones(doctype: str):
 		acciones.append({"clave": "asignar", "etiqueta": _("Asignar")})
 	if can_write:
 		acciones.append(
-			{"clave": "etiquetar", "etiqueta": _("Etiquetar"), "sugeridas": _etiquetas_usadas(doctype)}
+			{"clave": "etiquetar", "etiqueta": _("Etiquetar"), "sugeridas": readable_tags(doctype)[:20]}
 		)
 	if frappe.has_permission(doctype, "print"):
 		acciones.append(

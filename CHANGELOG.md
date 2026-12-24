@@ -20,6 +20,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Conteos del día (F-169):** a shop with nothing in stock was told to choose a store that the page did not offer, and «Encender» could not work. It says there is nothing to count yet and leads to the first entry.
 - **Herramientas del asistente:** «Agregar rol…» had no roles for anybody: doco answers that read to a GET, and the page posted it.
 - **Tests:** `agendaPage`, `autonomiaEnlace`, `contactos`, `conteos`, `tienda`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — «Pospuestas» reaches its last conversation, and an etiqueta is named only to who may read it (lane bandeja-pospuestas, with doco_marketing; not deployed)
+
+- **«Pospuestas» (F-198):** the chip said 120 and the list stopped at 50, since only Todos and the channels asked for the next page. It asks for it now, like them.
+- **Etiquetas:** «#» in the palette, «Etiquetar» on a record and on many read Frappe's `Tag` list, which has no owner: a worker of one branch was sent the etiquetas of another's customers. All three now ask one reader (`crm/permissions/tags.py`) for the ones on records the worker may read, of any type. A tag no record carries is no longer suggested.
+- **Also in «#»:** a tag used by many records of others no longer hides the worker's own; the read limited itself before it asked who may see them.
+- **The row:** its etiqueta came last in a line that is cut at the end, so on a desktop 7 of 8 were cut. It now sits at the end of the message's line, the one the list is filtered by first, with «+1» for the rest. A long one is shortened. The row keeps its height.
+- **Tests:** `inboxQueue.test.js`, `test_shell_boot.py`. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-24 — Deudas with many companies can be read (lane deudas-varios-libros; not deployed)
 

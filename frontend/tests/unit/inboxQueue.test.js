@@ -788,8 +788,9 @@ describe('Bandeja queue: groups over the conversations', () => {
     Array.from({ length: 50 }, (_, i) =>
       row(`R${from + i}`, { sort_ts: `ts-${from + i}`, sort_rank: 1 }),
     )
-  async function mountPaged(reach) {
+  async function mountPaged(reach, tab = 'all') {
     const { inbox, queue } = await freshInbox()
+    inbox.inboxTab.value = tab
     watchTheEnd((px) => reach(px, inbox.queueRows.value.length))
     let page = 0
     queue.submit.mockImplementation(async (params) => {
@@ -817,6 +818,57 @@ describe('Bandeja queue: groups over the conversations', () => {
     expect(inbox.queueHasMore.value).toBe(false)
     expect(el.querySelector('[data-testid="queue-end"]')).toBeNull()
     vi.unstubAllGlobals()
+  })
+
+  it('«Pospuestas» goes on to its last conversation, and asks for the ones put off alone', async () => {
+    const { inbox, queue, el } = await mountPaged(() => true, 'snoozed')
+    expect(inbox.queueRows.value).toHaveLength(200)
+    expect(queue.submit.mock.calls.map(([asked]) => asked.snoozed)).toEqual([
+      1, 1, 1, 1, 1,
+    ])
+    expect(el.querySelector('[data-testid="queue-end"]')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('a row says its etiqueta beside the message, not at the end of a line that is cut', async () => {
+    const { inbox } = await mountQueue()
+    const queue = (await import('frappe-ui')).__resources[QUEUE_URL]
+    const tagged = (name, tags) =>
+      row(name, {
+        tags,
+        status: 'Nuevo',
+        last_message: 'Hola',
+        sla_overdue: 1,
+        waiting_secs: 5400,
+        due_in_secs: -3600,
+      })
+    queue.data = [
+      tagged('D-1', ['Mayoreo']),
+      tagged('D-2', ['Mayoreo', 'Cliente frecuente', 'Urge']),
+      tagged('D-3', []),
+    ]
+    await inbox.reloadQueue()
+    await nextTick()
+    const says = () =>
+      [...document.querySelectorAll('.cv-row')].map((r) => {
+        const tag = r.querySelector('[data-testid="row-tag"]')
+        return tag && [tag.textContent, tag.title]
+      })
+    expect(says()).toEqual([
+      ['#Mayoreo', 'Mayoreo'],
+      ['#Mayoreo +2', 'Mayoreo, Cliente frecuente, Urge'],
+      null,
+    ])
+    // said once, and never on the due chip's line
+    const [first] = document.querySelectorAll('.cv-row')
+    expect(first.textContent.split('#Mayoreo')).toHaveLength(2)
+    expect(
+      first.querySelector('[data-testid="due-chip"]').parentElement.textContent,
+    ).not.toContain('#')
+    // the one the list is filtered by is the one it says
+    inbox.queueTag.value = 'Urge'
+    await nextTick()
+    expect(says()[1][0]).toBe('#Urge +2')
   })
 
   it('one page comes ahead of the person, and no second one', async () => {

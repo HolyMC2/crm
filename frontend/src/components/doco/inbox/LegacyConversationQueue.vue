@@ -791,6 +791,15 @@
                         : subtitle(r)
                     }}
                   </span>
+                  <!-- the etiqueta, always here and whole: the message gives way to it,
+                       and the state's line has no room beside a due chip -->
+                  <span
+                    v-if="r.tags?.length"
+                    class="max-w-[45%] flex-none truncate text-[12px] text-ink-gray-6"
+                    :title="r.tags.join(', ')"
+                    data-testid="row-tag"
+                    >{{ rowTag(r.tags) }}</span
+                  >
                   <!-- unread mark: an inbound message newer than your last open.
                        A READ marker: it clears when you open the conversation,
                        independent of the due chip (which clears on reply). -->
@@ -1561,10 +1570,10 @@ function onListKeydown(e) {
 const AHEAD_PX = 2400
 const END_PX = 300
 const sentinelEl = ref(null)
-// 'all' + the channel tabs page. Vencidos/Comentarios/Por-aprobar are separate
+// The tabs over the recency queue page. Vencidos/Comentarios/Por-aprobar are separate
 // surfaces.
 const paginatable = computed(() =>
-  ['all', 'whatsapp', 'messenger'].includes(inboxTab.value),
+  ['all', 'whatsapp', 'messenger', 'snoozed'].includes(inboxTab.value),
 )
 let _near = []
 function nearEnd(px, may) {
@@ -1645,10 +1654,15 @@ function rowMeta(r) {
     r.status ? recordStageLabel(r.status, r.ref_doctype) : '',
     repair,
     r.saldo ? __('Saldo {0}', [formatMoney(r.saldo)]) : '',
-    ...(r.tags || []).slice(0, 2).map((tag) => `#${tag}`),
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+// The row's etiqueta (the one the list is filtered by, else its first) and how many more it has.
+function rowTag(tags) {
+  const shown = tags.includes(queueTag.value) ? queueTag.value : tags[0]
+  return `#${shown}` + (tags.length > 1 ? ` +${tags.length - 1}` : '')
 }
 
 // Omnichannel tabs (Meta-style). Counts are REAL per-channel totals across all

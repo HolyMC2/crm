@@ -2928,20 +2928,15 @@ def tag(
 
 @frappe.whitelist()
 def tag_suggestions(doctype: str, search: str | None = None, limit: int | str = 12):
-	"""Tags for «Etiquetar»: the ones this doctype already uses, most used first, then any other tag whose name matches the search."""
-	from collections import Counter
+	"""Tags for «Etiquetar», from the records this worker may read: the ones of this doctype, most used first, then any other whose name matches the search."""
+	from crm.permissions.tags import readable_tags
 
 	_require(doctype)
 	term = cstr(search).strip().lower()[:MAX_SEARCH]
 	limit = max(1, min(cint(limit) or 12, 30))
-	used = frappe.get_all("Tag Link", filters={"document_type": doctype}, pluck="tag", limit=500)
-	out = [t for t, _n in Counter(t for t in used if t).most_common() if buscar.matches(term, t)]
+	out = [t for t in readable_tags(doctype) if buscar.matches(term, t)]
 	if term and len(out) < limit:
-		for value in frappe.get_all(
-			"Tag", filters=buscar.filters("Tag", ["name"], term), pluck="name", limit=limit
-		):
-			if value not in out:
-				out.append(value)
+		out += [t for t in readable_tags() if t not in out and buscar.matches(term, t)]
 	return out[:limit]
 
 

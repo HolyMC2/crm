@@ -1822,6 +1822,62 @@ class TestDeskReach(TestCase):
 		with self.assertRaises(frappe.AuthenticationError):
 			shell.tagged("e7-urgente")
 
+	def test_a_tag_is_named_only_to_who_reads_a_record_that_carries_it(self):
+		from frappe.desk.doctype.tag.tag import add_tag, remove_tag
+
+		from crm.api import masivo
+
+		def told():
+			reach = shell.palette_reach()["tags"]
+			sheet = documentos.tag_suggestions("ToDo", "e7-", limit=30)
+			other_sheet = documentos.tag_suggestions("Customer", "e7-", limit=30)
+			many = next(a for a in masivo.opciones("ToDo")["acciones"] if a["clave"] == "etiquetar")
+			return [
+				{t for t in tags if t.startswith("e7-")}
+				for tags in (reach, sheet, other_sheet, many["sugeridas"])
+			]
+
+		theirs = self._todo("E7 de otra persona")
+		add_tag("e7-shared", "ToDo", theirs.name)
+		add_tag("e7-secret", "ToDo", theirs.name)
+		frappe.set_user(self.seller)
+		frappe.local.user_perms = None
+		mine = self._todo("E7 mía")
+		self.assertFalse(frappe.get_list("ToDo", filters={"name": theirs.name}))
+		add_tag("e7-shared", "ToDo", mine.name)
+		add_tag("e7-mine", "ToDo", mine.name)
+		for tags in told():
+			self.assertEqual(tags, {"e7-shared", "e7-mine"})
+		# Taken off its last readable record, a tag is told no more, at once.
+		remove_tag("e7-mine", "ToDo", mine.name)
+		for tags in told():
+			self.assertEqual(tags, {"e7-shared"})
+		frappe.set_user("Administrator")
+		frappe.local.user_perms = None
+		self.assertIn("e7-secret", shell.palette_reach()["tags"])
+		self.assertIn("e7-secret", documentos.tag_suggestions("ToDo", "e7-sec"))
+
+	def test_the_most_used_tag_is_suggested_first(self):
+		from frappe.desk.doctype.tag.tag import add_tag
+
+		for description, tag in (("uno", "e7-a"), ("dos", "e7-b"), ("tres", "e7-b")):
+			add_tag(tag, "ToDo", self._todo(description).name)
+		self.assertEqual(documentos.tag_suggestions("ToDo", "e7-"), ["e7-b", "e7-a"])
+
+	def test_the_records_of_others_do_not_crowd_out_a_tagged_one(self):
+		from frappe.desk.doctype.tag.tag import add_tag
+
+		frappe.set_user(self.seller)
+		frappe.local.user_perms = None
+		mine = self._todo("E7 la mía")
+		add_tag("e7-crowd", "ToDo", mine.name)
+		frappe.set_user("Administrator")
+		for number in range(shell.PALETTE_RECORDS * 4 + 1):
+			add_tag("e7-crowd", "ToDo", self._todo(f"E7 ajena {number}").name)
+		frappe.set_user(self.seller)
+		frappe.local.user_perms = None
+		self.assertEqual([row["name"] for row in shell.tagged("e7-crowd")], [mine.name])
+
 	def test_the_search_term_is_every_word_as_a_required_prefix(self):
 		# Frappe's Match wraps the text as «+text*»: this reads «+pantalla* +samsung*».
 		self.assertEqual(shell._fulltext_term("pantalla samsung"), "pantalla* +samsung")
