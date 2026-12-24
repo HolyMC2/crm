@@ -40,6 +40,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - Adds the «Envío» card (`Envio.vue`) on Sales Order, Delivery Note, Sales Invoice, POS Invoice, and the three purchase profiles, opening `EnvioSheet.vue` (direction-aware ends, quotes, `choose_branch`, one-press buy with `request_id`/`max_price`, `price_changed` accept, `unknown` resolution without re-buy, manual tracking, and per-size QZ PDF / opt-in ZPL / phone PDF sharing).
   - Adds `/crm/negocio/envios` (`EnviosAjustes.vue`) and `crm.api.envios.page` for origins and boxes (carrier account connection intentionally left as a placeholder pending owner billing decision), plus server neutral gate `crm/negocio_routes.py` for `/crm/negocio*`.
 - **Tests:** `envios.test.js`, `nav.test.js`, `nativePlacesPalette.test.js`, `wave2CuentaNegocio.test.js`, `guards.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`; `crm/tests/test_boot_gates.py` and `crm/tests/test_settings.py` updated for `/crm/negocio*` and `crm.api.envios.page`. Settings: `/crm/negocio/envios`. Migration: none. Rollback: revert.
+## 2026-12-24 — A photo is cropped for each network, a Reel takes a photo as its cover, and a video its subtitles (lane redes-recorte, with doco_marketing, doco and muelle; not deployed)
+
+- **Why:** Instagram refuses a photo that is too tall. Muelle said «Recórtala y vuelve a intentar» and had no way to do it, so any fix meant another app.
+- **Crop:** the composer says which photo a chosen network will not publish, before it goes out, and «Recortar» opens it on the shape that network takes. One crop serves all the networks and any of them can have its own. It also turns and straightens. The original stays: a crop is changed or undone at any time, and «Así se verá» shows it.
+- **A network that already refused the photo** has «Recortar» beside its message; «Reintentar» then sends the cropped photo, also when the rest of the post is out.
+- **Cover:** besides the second of the video, a photo of the post or a new one, framed upright, for the Reels.
+- **Subtitles:** «Agregar subtítulos» writes down what is said; the person corrects it phrase by phrase, hearing each one, and the video comes back with them on. «Corregir» and «Quitar» work from the video without them, which is kept. The button shows only where the server can hear.
+- **Kit:** `@muelle/ui` 0.9.0.
+- **Tests:** `pictureFrame.test.js`, `videoSubtitles.test.js`, `media.test.js`. Settings: none. Rollback: revert before doco_marketing's.
 
 ## 2026-12-24 — «Compartir › Muelle» reaches a post in Redes, and takes a video (lane compartir-publicacion, with doco_marketing; not deployed)
 
