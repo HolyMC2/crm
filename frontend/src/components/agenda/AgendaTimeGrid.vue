@@ -879,7 +879,7 @@ defineExpose({ scrollToStart, rectOf })
   align-items: flex-end;
   justify-content: flex-end;
   padding: 0 8px 4px 0;
-  font-size: 10px;
+  font-size: 0.625rem;
   color: var(--ink-gray-6);
 }
 .ag-tg__dayhead {
@@ -892,7 +892,7 @@ defineExpose({ scrollToStart, rectOf })
   padding: 6px 0 4px;
 }
 .ag-tg__weekday {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--ink-gray-6);
 }
@@ -905,7 +905,7 @@ defineExpose({ scrollToStart, rectOf })
   min-height: 44px;
   padding: 0;
   border-radius: 999px;
-  font-size: 24px;
+  font-size: 1.5rem;
   line-height: 1;
   color: var(--ink-gray-8);
 }
@@ -958,7 +958,7 @@ defineExpose({ scrollToStart, rectOf })
   position: absolute;
   bottom: 2px;
   left: 4px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   color: var(--ink-gray-7);
 }
@@ -971,7 +971,7 @@ defineExpose({ scrollToStart, rectOf })
   height: 20px;
   padding: 0 6px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   text-align: left;
   overflow: hidden;
@@ -1028,7 +1028,7 @@ defineExpose({ scrollToStart, rectOf })
   position: absolute;
   right: 8px;
   transform: translateY(-50%);
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--ink-gray-6);
   white-space: nowrap;
 }
@@ -1064,7 +1064,7 @@ defineExpose({ scrollToStart, rectOf })
   overflow: hidden;
   padding: 2px 6px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.25;
   text-align: left;
   box-shadow: 0 0 0 1px var(--surface-base);
@@ -1245,7 +1245,7 @@ defineExpose({ scrollToStart, rectOf })
   .ag-tg__daynum {
     width: 34px;
     height: 34px;
-    font-size: 18px;
+    font-size: 1.125rem;
   }
 }
 </style>

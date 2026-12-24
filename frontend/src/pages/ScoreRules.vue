@@ -9,22 +9,22 @@
   >
     <!-- header -->
     <div
-      class="flex h-[52px] flex-none items-center justify-between border-b border-outline-gray-1 px-5"
+      class="flex h-13 flex-none items-center justify-between border-b border-outline-gray-1 px-5"
     >
       <div class="flex items-center gap-2">
         <button
-          class="text-[13px] text-ink-gray-5 hover:text-ink-gray-9"
+          class="text-[0.8125rem] text-ink-gray-5 hover:text-ink-gray-9"
           @click="$router.push('/prospectos')"
         >
           ← {{ __('Leads') }}
         </button>
         <span class="text-ink-gray-4">/</span>
-        <span class="text-[15px] font-bold text-ink-gray-9">{{
+        <span class="text-[0.9375rem] font-bold text-ink-gray-9">{{
           __('Reglas de puntaje')
         }}</span>
       </div>
       <button
-        class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7"
+        class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7"
         @click="runPreview"
       >
         {{ __('Vista previa') }}
@@ -38,16 +38,16 @@
       <span
         v-for="g in legend"
         :key="g.grade"
-        class="flex items-center gap-1.5 text-[11.5px] font-medium text-ink-gray-6"
+        class="flex items-center gap-1.5 text-[0.71875rem] font-medium text-ink-gray-6"
       >
         <span
-          class="rounded-4 px-1.5 py-px text-[10px] font-bold"
+          class="rounded-4 px-1.5 py-px text-[0.625rem] font-bold"
           :style="gradeFill(g.grade)"
           >{{ g.grade }}</span
         >
         {{ g.range }}
       </span>
-      <span class="ml-auto text-[11px] text-ink-gray-4"
+      <span class="ml-auto text-[0.6875rem] text-ink-gray-4"
         >{{ dist.A + dist.B + dist.C + dist.D + dist.Ungraded }}
         {{ __('leads') }}</span
       >
@@ -57,11 +57,11 @@
       <!-- rules -->
       <div class="scb min-h-0 flex-1 overflow-y-auto p-5">
         <div class="mb-3 flex items-center justify-between">
-          <div class="text-[13px] font-bold text-ink-gray-9">
+          <div class="text-[0.8125rem] font-bold text-ink-gray-9">
             {{ __('Reglas') }}
           </div>
           <button
-            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+            class="rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
             @click="showAdd = !showAdd"
           >
             + {{ __('Nueva regla') }}
@@ -76,16 +76,16 @@
           <input
             v-model="form.rule_name"
             :placeholder="__('Nombre')"
-            class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12px] focus:outline-none"
+            class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.75rem] focus:outline-none"
           />
           <input
             v-model="form.field"
             :placeholder="__('Campo (p.ej. source)')"
-            class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12px] focus:outline-none"
+            class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.75rem] focus:outline-none"
           />
           <select
             v-model="form.operator"
-            class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12px]"
+            class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.75rem]"
           >
             <option v-for="o in operators" :key="o" :value="o">
               {{ operatorWord(o) }}
@@ -94,16 +94,16 @@
           <input
             v-model="form.value"
             :placeholder="__('Valor')"
-            class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12px] focus:outline-none"
+            class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.75rem] focus:outline-none"
           />
           <input
             v-model.number="form.points"
             type="number"
             :placeholder="__('Pts')"
-            class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12px] focus:outline-none"
+            class="fld rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.75rem] focus:outline-none"
           />
           <button
-            class="rounded-5 px-2.5 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+            class="rounded-5 px-2.5 py-1.5 text-[0.75rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="!form.rule_name.trim() || !form.field.trim()"
             @click="addRule"
           >
@@ -135,15 +135,17 @@
             <span class="h-4 w-4 rounded-full bg-white" />
           </button>
           <div class="min-w-0 flex-1">
-            <div class="truncate text-[13px] font-semibold text-ink-gray-9">
+            <div
+              class="truncate text-[0.8125rem] font-semibold text-ink-gray-9"
+            >
               {{ r.rule_name }}
             </div>
-            <div class="truncate text-[11.5px] text-ink-gray-5">
+            <div class="truncate text-[0.71875rem] text-ink-gray-5">
               {{ ruleText(r, leadMeta?.fields) }}
             </div>
           </div>
           <span
-            class="flex-none rounded-5 px-2 py-[3px] text-[12px] font-bold"
+            class="flex-none rounded-5 px-2 py-[3px] text-[0.75rem] font-bold"
             :class="
               r.points >= 0
                 ? 'text-ink-green-8 bg-surface-green-2'
@@ -153,7 +155,7 @@
             {{ r.points >= 0 ? '+' : '' }}{{ r.points }}
           </span>
           <button
-            class="flex-none text-[13px] text-ink-gray-4 hover:text-ink-red-7"
+            class="flex-none text-[0.8125rem] text-ink-gray-4 hover:text-ink-red-7"
             @click="deleteRule(r)"
           >
             ✕
@@ -166,7 +168,7 @@
         class="scb min-h-0 w-[360px] flex-none overflow-y-auto border-l border-outline-gray-1 p-5"
       >
         <div
-          class="mb-2.5 text-[11px] font-bold uppercase tracking-[.07em] text-ink-gray-4"
+          class="mb-2.5 text-[0.6875rem] font-bold uppercase tracking-[.07em] text-ink-gray-4"
         >
           {{ __('Distribución') }}
         </div>
@@ -176,7 +178,7 @@
           class="mb-2 flex items-center gap-3"
         >
           <span
-            class="w-4 text-[12.5px] font-bold"
+            class="w-4 text-[0.78125rem] font-bold"
             :style="`color:${g.color}`"
             >{{ g.grade }}</span
           >
@@ -186,7 +188,7 @@
               :style="`width:${distPct(g.grade)}%;background:${g.color}`"
             />
           </div>
-          <span class="w-8 text-right text-[12px] text-ink-gray-6">{{
+          <span class="w-8 text-right text-[0.75rem] text-ink-gray-6">{{
             dist[g.grade] || 0
           }}</span>
         </div>
@@ -196,14 +198,14 @@
 
         <div v-if="preview.length" class="mt-5">
           <div
-            class="mb-2.5 text-[11px] font-bold uppercase tracking-[.07em] text-ink-gray-4"
+            class="mb-2.5 text-[0.6875rem] font-bold uppercase tracking-[.07em] text-ink-gray-4"
           >
             {{ __('Vista previa') }} ({{ preview.length }})
           </div>
           <div
             v-for="p in preview"
             :key="p.lead"
-            class="mb-1.5 flex items-center gap-2 rounded-5 border border-outline-gray-1 px-2.5 py-1.5 text-[12px]"
+            class="mb-1.5 flex items-center gap-2 rounded-5 border border-outline-gray-1 px-2.5 py-1.5 text-[0.75rem]"
           >
             <span class="min-w-0 flex-1 truncate text-ink-gray-8">{{
               p.lead_name || p.lead
@@ -216,7 +218,7 @@
               >{{ p.new_score }}</span
             >
             <span
-              class="rounded-4 px-1 text-[9.5px] font-bold"
+              class="rounded-4 px-1 text-[0.59375rem] font-bold"
               :style="gradeFill(p.new_grade)"
               >{{ p.new_grade }}</span
             >

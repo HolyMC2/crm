@@ -267,7 +267,7 @@
             </div>
             <div
               v-if="entry.available"
-              class="flex flex-none items-center gap-2"
+              class="flex flex-none items-center gap-2 large-text:flex-initial large-text:flex-wrap"
             >
               <a
                 :href="entry.csv_url"

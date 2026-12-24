@@ -34,14 +34,14 @@
           <!-- document kind -->
           <div class="flex flex-wrap items-center gap-1.5">
             <span
-              class="mr-1 text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+              class="mr-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
               >{{ __('Documento') }}</span
             >
             <button
               v-for="c in docCommands"
               :key="c.key"
               type="button"
-              class="rounded-full px-2.5 py-1 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+              class="rounded-full px-2.5 py-1 text-[0.75rem] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
               :class="
                 dt === c.doctype
                   ? 'bg-surface-gray-10 text-ink-base'
@@ -119,14 +119,14 @@
           <!-- channel -->
           <div class="flex flex-wrap items-center gap-1.5">
             <span
-              class="mr-1 text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+              class="mr-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
               >{{ __('Canal') }}</span
             >
             <button
               v-for="c in channels"
               :key="c.value"
               type="button"
-              class="rounded-full px-2.5 py-1 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+              class="rounded-full px-2.5 py-1 text-[0.75rem] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
               :class="
                 ch === c.value
                   ? 'bg-surface-green-2 text-ink-green-8'
@@ -141,7 +141,7 @@
           </div>
           <p
             v-if="unavailableChannelReasons.length"
-            class="-mt-2 text-[11px] text-ink-gray-5"
+            class="-mt-2 text-[0.6875rem] text-ink-gray-5"
           >
             {{ unavailableChannelReasons.join(' · ') }}
           </p>
@@ -149,7 +149,7 @@
           <!-- recipient / subject -->
           <div v-if="needsRecipient" class="space-y-1">
             <label
-              class="text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+              class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
               >{{ __('Para') }}</label
             >
             <MemoryInput
@@ -167,7 +167,7 @@
           </div>
           <div v-if="ch === 'email'" class="space-y-1">
             <label
-              class="text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+              class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
               >{{ __('Asunto') }}</label
             >
             <MemoryInput
@@ -184,14 +184,14 @@
             <div class="flex items-center">
               <label
                 :for="captionId"
-                class="text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+                class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
                 >{{
                   ch === 'email' ? __('Mensaje') : __('Texto del mensaje')
                 }}</label
               >
               <button
                 type="button"
-                class="ml-auto text-[11px] font-medium text-ink-blue-link disabled:opacity-50"
+                class="ml-auto text-[0.6875rem] font-medium text-ink-blue-link disabled:opacity-50"
                 :disabled="previewLoading || !docname"
                 @click="loadPreview({ fresh: true, overwrite: true })"
               >
@@ -228,7 +228,7 @@
           <!-- warnings -->
           <div
             v-if="windowClosed"
-            class="rounded-5 border border-outline-amber-4 bg-surface-amber-1 p-2.5 text-[12px] leading-snug text-ink-amber-9"
+            class="rounded-5 border border-outline-amber-4 bg-surface-amber-1 p-2.5 text-[0.75rem] leading-snug text-ink-amber-9"
           >
             ⚠
             <span class="font-semibold">{{
@@ -243,7 +243,7 @@
           <p
             v-for="(w, i) in otherWarnings"
             :key="i"
-            class="text-[12px] text-ink-amber-9"
+            class="text-[0.75rem] text-ink-amber-9"
           >
             ⚠ {{ w }}
           </p>

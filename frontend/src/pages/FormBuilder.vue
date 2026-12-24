@@ -6,18 +6,18 @@
   <div class="flex min-h-0 w-full flex-1 flex-col bg-surface-base">
     <!-- toolbar -->
     <div
-      class="flex min-h-[52px] flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 px-3 py-2 sm:px-5"
+      class="flex min-h-13 flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 px-3 py-2 sm:px-5"
     >
       <div class="flex min-w-0 items-center gap-2">
         <RouterLink
           :to="{ name: 'Forms' }"
-          class="flex items-center gap-1 rounded-4 px-1 text-[13px] text-ink-gray-6 hover:text-ink-gray-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
+          class="flex items-center gap-1 rounded-4 px-1 text-[0.8125rem] text-ink-gray-6 hover:text-ink-gray-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
         >
           <LucideChevronLeft class="size-4" />
           {{ __('Forms') }}
         </RouterLink>
         <span class="text-ink-gray-4">/</span>
-        <h1 class="truncate text-[15px] font-bold text-ink-gray-9">
+        <h1 class="truncate text-[0.9375rem] font-bold text-ink-gray-9">
           {{ b.form.title || __('Untitled form') }}
         </h1>
         <span
@@ -67,7 +67,7 @@
         >
           <template #trigger="{ open, setOpen }">
             <button
-              class="flex items-center gap-1.5 rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
+              class="flex items-center gap-1.5 rounded-6 px-3.5 py-[7px] text-[0.78125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
               :aria-label="__('Publish')"
               @click="
                 b.publishable.value && !b.incompatible.value.length
@@ -82,7 +82,7 @@
               {{ __('Publish') }}
               <span
                 v-if="!b.publishable.value"
-                class="rounded-full bg-white/25 px-1.5 text-[11px]"
+                class="rounded-full bg-white/25 px-1.5 text-[0.6875rem]"
                 >{{ blockingLeft }}</span
               >
             </button>
@@ -112,7 +112,7 @@
           :key="t.key"
           role="tab"
           :data-tab="t.key"
-          class="relative flex shrink-0 items-center gap-1.5 px-2.5 py-2.5 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
+          class="relative flex shrink-0 items-center gap-1.5 px-2.5 py-2.5 text-[0.8125rem] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
           :class="
             tab === t.key
               ? 'text-ink-gray-9'
@@ -125,7 +125,7 @@
           {{ t.label }}
           <span
             v-if="t.count"
-            class="rounded-full bg-surface-gray-2 px-1.5 text-[11px] text-ink-gray-7"
+            class="rounded-full bg-surface-gray-2 px-1.5 text-[0.6875rem] text-ink-gray-7"
             >{{ t.count }}</span
           >
           <span

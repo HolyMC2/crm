@@ -34,7 +34,7 @@
                   class="flex flex-col justify-center items-center shadow bg-surface-base size-8 rounded-[8px]"
                 >
                   <div
-                    class="uppercase text-[8px] font-semibold text-ink-red-8"
+                    class="uppercase text-[0.5rem] font-semibold text-ink-red-8"
                   >
                     {{ eventDate(e).month }}
                   </div>
@@ -46,7 +46,7 @@
                   <div class="flex items-center gap-1">
                     <div class="flex justify-center items-center size-4">
                       <div
-                        class="size-[6px] rounded-4 shrink-0"
+                        class="size-1.5 rounded-4 shrink-0"
                         :style="{ backgroundColor: e.color || '#30A66D' }"
                       />
                     </div>

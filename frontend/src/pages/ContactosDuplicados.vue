@@ -458,13 +458,13 @@ load(0)
   align-items: flex-start;
 }
 .c-dup-head h1 {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 .c-dup-head p,
 .c-dup-count {
   color: var(--ink-gray-6, #555);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .c-dup-list {
   display: flex;
@@ -484,7 +484,7 @@ load(0)
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .c-dup-members {
   display: grid;
@@ -521,7 +521,7 @@ load(0)
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 4px 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .c-dup-side dt {
   color: var(--ink-gray-6, #555);
@@ -529,7 +529,7 @@ load(0)
 .c-dup-keep {
   display: flex;
   gap: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 .c-dup-choices {
@@ -537,7 +537,7 @@ load(0)
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .c-dup-choice {
   display: flex;
@@ -550,7 +550,7 @@ load(0)
 }
 .c-dup-shared,
 .c-dup-warning {
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin: 8px 0;
 }
 .c-dup-warning {

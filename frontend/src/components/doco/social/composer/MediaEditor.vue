@@ -8,7 +8,7 @@
 -->
 <template>
   <template v-if="media.length || canCancel">
-    <label class="mb-1 block text-[11px] font-semibold text-ink-gray-6">{{
+    <label class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6">{{
       __('Fotos')
     }}</label>
     <div class="mb-1 flex flex-wrap gap-2">
@@ -39,13 +39,13 @@
         <img v-else :src="m.media_file" class="size-full object-cover" alt="" />
         <span
           v-if="media.length > 1"
-          class="absolute bottom-0 left-0 rounded-tr-4 bg-black/50 px-1 text-[9px] font-bold text-white"
+          class="absolute bottom-0 left-0 rounded-tr-4 bg-black/50 px-1 text-[0.5625rem] font-bold text-white"
           >{{ i + 1 }}</span
         >
         <button
           v-if="canCancel"
           type="button"
-          class="absolute right-0.5 top-0.5 hidden size-4 items-center justify-center rounded-full bg-black/60 text-[10px] leading-none text-white group-hover:flex"
+          class="absolute right-0.5 top-0.5 hidden size-4 items-center justify-center rounded-full bg-black/60 text-[0.625rem] leading-none text-white group-hover:flex"
           :title="__('Quitar foto')"
           @click="removeMedia(i)"
         >
@@ -60,16 +60,16 @@
         :title="__('Agregar fotos')"
         @click="pickMedia"
       >
-        <span v-if="uploadBusy" class="px-1 text-[9.5px] font-semibold">{{
+        <span v-if="uploadBusy" class="px-1 text-[0.59375rem] font-semibold">{{
           __('subiendo…')
         }}</span>
         <template v-else>
           <span class="text-lg leading-none">+</span>
-          <span class="text-[9.5px] font-semibold">{{ __('Foto') }}</span>
+          <span class="text-[0.59375rem] font-semibold">{{ __('Foto') }}</span>
         </template>
       </button>
     </div>
-    <p class="mb-2 text-[10.5px] text-ink-gray-4">
+    <p class="mb-2 text-[0.65625rem] text-ink-gray-4">
       {{
         __(
           'Hasta 10 fotos (JPG/PNG). Varias fotos se publican como carrusel en FB.',
@@ -87,10 +87,11 @@
 
     <!-- per-photo alt text (accesibilidad) — round-trips through save_post -->
     <template v-if="media.length">
-      <label class="mb-0.5 block text-[11px] font-semibold text-ink-gray-6">{{
-        __('Texto alternativo')
-      }}</label>
-      <p class="mb-1.5 text-[10.5px] text-ink-gray-4">
+      <label
+        class="mb-0.5 block text-[0.6875rem] font-semibold text-ink-gray-6"
+        >{{ __('Texto alternativo') }}</label
+      >
+      <p class="mb-1.5 text-[0.65625rem] text-ink-gray-4">
         {{ __('Accesibilidad — describe la imagen.') }}
       </p>
       <div
@@ -117,7 +118,7 @@
           type="text"
           :disabled="!canCancel"
           :data-testid="`alt-text-input-${i}`"
-          class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1 text-[12px] disabled:opacity-60"
+          class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1 text-[0.75rem] disabled:opacity-60"
           :placeholder="
             __('Foto') + ' ' + (i + 1) + ' — ' + __('describe la imagen…')
           "

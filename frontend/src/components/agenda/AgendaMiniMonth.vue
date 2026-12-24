@@ -117,7 +117,7 @@ const inRange = (day) =>
 }
 .ag-mini__title {
   flex: 1 1 auto;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ink-gray-8);
 }
@@ -141,7 +141,7 @@ const inRange = (day) =>
   display: grid;
   place-items: center;
   height: 24px;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 500;
   color: var(--ink-gray-6);
 }
@@ -150,7 +150,7 @@ const inRange = (day) =>
   display: grid;
   place-items: center;
   height: 28px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
   color: var(--ink-gray-8);
   border-radius: 999px;

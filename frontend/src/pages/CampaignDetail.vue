@@ -9,11 +9,11 @@
   >
     <!-- header -->
     <div
-      class="flex h-[52px] flex-none items-center justify-between border-b border-outline-gray-1 px-5"
+      class="flex h-13 flex-none items-center justify-between border-b border-outline-gray-1 px-5"
     >
       <div class="flex min-w-0 items-center gap-2">
         <button
-          class="text-[13px] text-ink-gray-5 hover:text-ink-gray-9"
+          class="text-[0.8125rem] text-ink-gray-5 hover:text-ink-gray-9"
           @click="$router.push('/campaigns')"
         >
           ← {{ __('Campañas') }}
@@ -21,24 +21,24 @@
         <span class="text-ink-gray-4">/</span>
         <input
           v-model="form.title"
-          class="min-w-0 border-0 bg-transparent text-[15px] font-bold text-ink-gray-9 focus:outline-none focus:ring-0"
+          class="min-w-0 border-0 bg-transparent text-[0.9375rem] font-bold text-ink-gray-9 focus:outline-none focus:ring-0"
           :placeholder="__('Nombre de la campaña')"
         />
         <span
-          class="rounded-5 px-2 py-[3px] text-[11px] font-semibold"
+          class="rounded-5 px-2 py-[3px] text-[0.6875rem] font-semibold"
           :class="statusChip(form.status)"
           >{{ campaignState(form.status) }}</span
         >
         <span
           v-if="isCadence"
-          class="flex-none rounded-5 bg-surface-violet-2 px-2 py-[3px] text-[11px] font-semibold text-ink-violet-8"
+          class="flex-none rounded-5 bg-surface-violet-2 px-2 py-[3px] text-[0.6875rem] font-semibold text-ink-violet-8"
           >{{ __('Cadencia 1:1') }}</span
         >
       </div>
       <div class="flex items-center gap-2">
         <button
           v-if="dirty || saving"
-          class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+          class="rounded-6 px-3 py-1.5 text-[0.78125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
           :disabled="saving"
           @click="save"
         >
@@ -46,21 +46,21 @@
         </button>
         <button
           v-if="form.status === 'Active'"
-          class="rounded-6 border border-outline-amber-4 bg-surface-amber-1 px-3 py-1.5 text-[12.5px] font-semibold text-ink-amber-9"
+          class="rounded-6 border border-outline-amber-4 bg-surface-amber-1 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-amber-9"
           @click="changeStatus('Paused')"
         >
           ⏸ {{ __('Pausar') }}
         </button>
         <button
           v-else-if="form.status === 'Paused'"
-          class="rounded-6 border border-outline-green-4 bg-surface-green-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-green-8"
+          class="rounded-6 border border-outline-green-4 bg-surface-green-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-green-8"
           @click="changeStatus('Active')"
         >
           ▶ {{ __('Reanudar') }}
         </button>
         <button
           v-else-if="form.status === 'Draft'"
-          class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+          class="rounded-6 px-3 py-1.5 text-[0.78125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
           @click="activate"
         >
           ▶ {{ __('Activar') }}
@@ -84,7 +84,7 @@
            (client guard only; the server does NOT enforce it — see S19 report). -->
       <Field :label="__('Flujo')">
         <label
-          class="flex h-[29px] cursor-pointer items-center gap-1.5 text-[12px] font-medium"
+          class="flex h-[29px] cursor-pointer items-center gap-1.5 text-[0.75rem] font-medium"
           :class="
             cadenceLocked
               ? 'cursor-not-allowed text-ink-gray-4'
@@ -154,7 +154,7 @@
           </select>
         </Field>
         <button
-          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-medium text-ink-gray-7 disabled:opacity-50"
+          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.75rem] font-medium text-ink-gray-7 disabled:opacity-50"
           :disabled="!form.audience || enrolling"
           @click="doEnroll"
         >
@@ -167,7 +167,7 @@
       <!-- cadences enroll 1:1 from the deal header, never from an audience here -->
       <div
         v-else
-        class="flex h-[29px] items-center text-[11.5px] text-ink-gray-5"
+        class="flex h-[29px] items-center text-[0.71875rem] text-ink-gray-5"
       >
         {{ __('Las cadencias se inician 1:1 desde el encabezado del trato.') }}
       </div>
@@ -209,10 +209,12 @@
       <!-- enrolled -->
       <div class="scb min-h-0 w-[380px] flex-none overflow-y-auto p-5">
         <div class="mb-3 flex items-center justify-between">
-          <div class="text-[13px] font-bold text-ink-gray-9">
+          <div class="text-[0.8125rem] font-bold text-ink-gray-9">
             {{ __('Inscritos') }}
           </div>
-          <span class="text-[12px] text-ink-gray-5">{{ enrolled.length }}</span>
+          <span class="text-[0.75rem] text-ink-gray-5">{{
+            enrolled.length
+          }}</span>
         </div>
         <div
           v-if="!enrolled.length"
@@ -226,21 +228,23 @@
           class="mb-1.5 flex items-center gap-2.5 rounded-[10px] border border-outline-gray-2 px-3 py-2.5"
         >
           <span
-            class="flex h-7 w-7 flex-none items-center justify-center rounded-full text-[10px] font-semibold"
+            class="flex h-7 w-7 flex-none items-center justify-center rounded-full text-[0.625rem] font-semibold"
             :style="`background:${avatarColor(who(e))[0]};color:${avatarColor(who(e))[1]}`"
             >{{ initials(who(e)) }}</span
           >
           <div class="min-w-0 flex-1">
-            <div class="truncate text-[12.5px] font-semibold text-ink-gray-9">
+            <div
+              class="truncate text-[0.78125rem] font-semibold text-ink-gray-9"
+            >
               {{ who(e) }}
             </div>
-            <div class="text-[11px] text-ink-gray-4">
+            <div class="text-[0.6875rem] text-ink-gray-4">
               {{ __('Paso') }} {{ (e.current_step ?? 0) + 1 }} ·
               {{ e.last_sent_at ? timeAgo(e.last_sent_at) : '—' }}
             </div>
           </div>
           <span
-            class="flex-none rounded-4 px-2 py-[2px] text-[10.5px] font-semibold"
+            class="flex-none rounded-4 px-2 py-[2px] text-[0.65625rem] font-semibold"
             :class="enrStatusChip(e.status)"
             >{{ enrollmentState(e.status) }}</span
           >
@@ -445,7 +449,7 @@ const Field = (props, { slots }) =>
       'span',
       {
         class:
-          'text-[10px] font-semibold uppercase tracking-[.07em] text-ink-gray-4',
+          'text-[0.625rem] font-semibold uppercase tracking-[.07em] text-ink-gray-4',
       },
       props.label,
     ),
@@ -458,7 +462,7 @@ const Metric = (props) =>
       'div',
       {
         class:
-          'text-[10px] font-semibold uppercase tracking-[.07em] text-ink-gray-4',
+          'text-[0.625rem] font-semibold uppercase tracking-[.07em] text-ink-gray-4',
       },
       props.label,
     ),
@@ -466,7 +470,7 @@ const Metric = (props) =>
       'div',
       {
         class:
-          'text-[18px] font-bold ' + (props.color ? '' : 'text-ink-gray-9'),
+          'text-[1.125rem] font-bold ' + (props.color ? '' : 'text-ink-gray-9'),
         style: props.color ? `color:${props.color}` : undefined,
       },
       String(props.value),
@@ -480,7 +484,7 @@ Metric.props = ['label', 'value', 'color']
   border: 1px solid var(--outline-gray-2, #e4e7ec);
   border-radius: 8px;
   padding: 5px 9px;
-  font-size: 12px;
+  font-size: 0.75rem;
   background: var(--surface-gray-2);
   color: var(--ink-gray-8);
 }

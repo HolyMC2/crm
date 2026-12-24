@@ -121,7 +121,7 @@
       <!-- unified-thread: which other deal/RO this bubble belongs to -->
       <div
         v-if="message._ref_label && !message._is_active_ref"
-        class="mb-1 inline-flex items-center gap-1 rounded-4 bg-surface-gray-3 px-1.5 py-px text-[9.5px] font-semibold text-ink-gray-6"
+        class="mb-1 inline-flex items-center gap-1 rounded-4 bg-surface-gray-3 px-1.5 py-px text-[0.59375rem] font-semibold text-ink-gray-6"
         :title="__('De otro trato del mismo cliente')"
       >
         🔗 {{ message._ref_label }}

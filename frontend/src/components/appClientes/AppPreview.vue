@@ -40,7 +40,7 @@
           <span
             v-for="tab in view.tabs"
             :key="tab.key"
-            class="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-[10px] text-ink-gray-6"
+            class="flex min-w-0 flex-1 flex-col items-center gap-0.5 text-[0.625rem] text-ink-gray-6"
             :class="tall ? 'py-1' : 'py-1.5'"
             :data-vista-tab="tab.key"
           >

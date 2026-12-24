@@ -27,14 +27,14 @@
     <span
       v-for="(p, i) in shown"
       :key="p.user"
-      class="flex size-7 items-center justify-center rounded-full bg-surface-gray-3 text-[11px] font-semibold text-ink-gray-8 ring-2 ring-surface-base"
+      class="flex size-7 items-center justify-center rounded-full bg-surface-gray-3 text-[0.6875rem] font-semibold text-ink-gray-8 ring-2 ring-surface-base"
       :class="bot || i ? '-ml-1.5' : ''"
       aria-hidden="true"
       >{{ p.initials }}</span
     >
     <span
       v-if="people.length > shown.length"
-      class="-ml-1.5 flex size-7 items-center justify-center rounded-full bg-surface-gray-2 text-[11px] text-ink-gray-7 ring-2 ring-surface-base"
+      class="-ml-1.5 flex size-7 items-center justify-center rounded-full bg-surface-gray-2 text-[0.6875rem] text-ink-gray-7 ring-2 ring-surface-base"
       aria-hidden="true"
       >+{{ people.length - shown.length }}</span
     >

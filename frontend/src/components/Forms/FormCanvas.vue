@@ -96,7 +96,7 @@
                   group="wf-fields"
                   item-key="fieldname"
                   handle=".drag-handle"
-                  class="flex min-h-[34px] min-w-0 flex-1 flex-col gap-1.5"
+                  class="flex min-h-8.5 min-w-0 flex-1 flex-col gap-1.5"
                   ghost-class="opacity-40"
                   :force-fallback="true"
                   :fallback-on-body="false"

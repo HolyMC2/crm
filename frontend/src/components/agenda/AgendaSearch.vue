@@ -195,7 +195,7 @@ defineExpose({ start })
   padding: 0;
   border: 0;
   background: transparent;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-gray-9);
   box-shadow: none;
   outline: none;
@@ -217,7 +217,7 @@ defineExpose({ start })
 }
 .ag-search__hint {
   padding: 10px 16px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--ink-gray-6);
 }
 .ag-search__row {
@@ -227,7 +227,7 @@ defineExpose({ start })
   width: 100%;
   min-height: 40px;
   padding: 0 14px;
-  font-size: 14px;
+  font-size: 0.875rem;
   text-align: left;
   color: var(--ink-gray-8);
 }

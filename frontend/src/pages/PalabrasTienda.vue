@@ -150,7 +150,7 @@
                   v-model="draft"
                   type="text"
                   enterkeyhint="done"
-                  class="ui-focus my-1.5 h-8 w-40 rounded-[var(--muelle-shape-chip)] border-0 bg-surface-gray-4 px-3 text-[14px] text-ink-gray-9"
+                  class="ui-focus my-1.5 h-8 w-40 rounded-[var(--muelle-shape-chip)] border-0 bg-surface-gray-4 px-3 text-[0.875rem] text-ink-gray-9"
                   :aria-label="__('New word', null, 'Palabras')"
                   :placeholder="__('Word', null, 'Palabras')"
                   data-palabras-nueva

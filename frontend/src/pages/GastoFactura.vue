@@ -501,7 +501,7 @@
                 <span
                   v-if="fiscalProblem"
                   role="alert"
-                  class="flex basis-full flex-col items-start pl-[3.25rem] text-sm text-ink-red-7"
+                  class="flex basis-full flex-col items-start pl-13 text-sm text-ink-red-7"
                   data-fiscal-problem
                 >
                   <span class="break-words">{{ fiscalProblem.detail }}</span>

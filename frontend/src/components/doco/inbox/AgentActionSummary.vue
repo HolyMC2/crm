@@ -14,14 +14,14 @@
         class="lucide-shopping-bag size-3.5 flex-none self-center text-ink-gray-6"
         aria-hidden="true"
       />
-      <span class="min-w-0 flex-1 truncate text-[12.5px] font-semibold">
+      <span class="min-w-0 flex-1 truncate text-[0.78125rem] font-semibold">
         {{ hold.what }}
       </span>
-      <span v-if="hold.price" class="num flex-none text-[12px]">
+      <span v-if="hold.price" class="num flex-none text-[0.75rem]">
         {{ hold.price }}
       </span>
     </div>
-    <p class="mt-0.5 pl-5 text-[11.5px] text-ink-gray-7">{{ hold.who }}</p>
+    <p class="mt-0.5 pl-5 text-[0.71875rem] text-ink-gray-7">{{ hold.who }}</p>
   </div>
   <p
     v-else-if="link"

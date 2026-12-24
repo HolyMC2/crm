@@ -401,7 +401,7 @@
     <button
       v-if="sessions.archivedCount || sessions.showArchived"
       type="button"
-      class="flex min-h-11 flex-none items-center gap-2 border-t border-outline-gray-1 px-[1.125rem] text-sm text-ink-gray-7 hover:bg-surface-gray-3"
+      class="flex min-h-11 flex-none items-center gap-2 border-t border-outline-gray-1 px-4.5 text-sm text-ink-gray-7 hover:bg-surface-gray-3"
       data-testid="assistant-sidebar-archived"
       @click="toggleArchived"
     >

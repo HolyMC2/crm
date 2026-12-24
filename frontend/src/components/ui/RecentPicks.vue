@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- «Recientes» as bubbles, four to a row (WhatsApp's recent searches): one
      tap back into a record. Neutral initials, two-line names. -->
 <template>
@@ -31,7 +31,7 @@
           >{{ initialsOf(pick.label) }}</span
         >
         <span
-          class="line-clamp-2 w-full break-words text-center text-[11px] leading-tight text-ink-gray-8"
+          class="line-clamp-2 w-full break-words text-center text-[0.6875rem] leading-tight text-ink-gray-8"
           >{{ pick.label }}</span
         >
       </button>

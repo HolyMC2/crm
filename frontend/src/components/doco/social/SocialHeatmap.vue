@@ -20,13 +20,13 @@
   <div ref="rootEl" class="heatmap-root" data-testid="social-heatmap">
     <!-- header: FB-only badge -->
     <div class="mb-2 flex items-center justify-between gap-2">
-      <span class="text-[11px] text-ink-gray-5">{{
+      <span class="text-[0.6875rem] text-ink-gray-5">{{
         __('Interacción por día y hora')
       }}</span>
       <span
         v-if="fbOnly"
         data-testid="fb-only-badge"
-        class="inline-flex flex-none items-center gap-1 rounded-full bg-surface-blue-2 px-2 py-0.5 text-[10.5px] font-semibold text-ink-blue-9"
+        class="inline-flex flex-none items-center gap-1 rounded-full bg-surface-blue-2 px-2 py-0.5 text-[0.65625rem] font-semibold text-ink-blue-9"
         :title="__('Instagram se suma cuando Meta apruebe la app')"
         >🟦 {{ __('Solo datos de Facebook') }}</span
       >
@@ -35,23 +35,26 @@
     <!-- loading / empty / grid -->
     <div
       v-if="loading && !hasData"
-      class="py-8 text-center text-[12px] text-ink-gray-4"
+      class="py-8 text-center text-[0.75rem] text-ink-gray-4"
     >
       {{ __('Cargando…') }}
     </div>
-    <div v-else-if="error" class="py-8 text-center text-[12px] text-ink-red-7">
+    <div
+      v-else-if="error"
+      class="py-8 text-center text-[0.75rem] text-ink-red-7"
+    >
       {{ __('No se pudo cargar el mapa de calor') }}
     </div>
     <div
       v-else-if="!hasData"
-      class="rounded-[12px] border border-dashed border-outline-gray-2 py-10 text-center text-[12px] text-ink-gray-4"
+      class="rounded-[12px] border border-dashed border-outline-gray-2 py-10 text-center text-[0.75rem] text-ink-gray-4"
     >
       {{ __('Aún no hay suficientes datos de publicaciones') }}
     </div>
 
     <template v-else>
       <!-- caption when we have posts but no confident bucket yet -->
-      <p v-if="!hasTrusted" class="mb-2 text-[11px] text-ink-gray-4">
+      <p v-if="!hasTrusted" class="mb-2 text-[0.6875rem] text-ink-gray-4">
         {{ __('Aún no hay suficientes datos de publicaciones') }}
       </p>
 
@@ -100,7 +103,7 @@
 
       <!-- legend: sequential scale + low-confidence key (identity never color-alone) -->
       <div
-        class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10.5px] text-ink-gray-5"
+        class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.65625rem] text-ink-gray-5"
       >
         <div class="flex items-center gap-1.5">
           <span>{{ __('Menos') }}</span>
@@ -307,14 +310,14 @@ const rollAt = (wd) =>
 }
 .heatmap-root .hm-tick {
   text-align: center;
-  font-size: 9px;
+  font-size: 0.5625rem;
   line-height: 1;
   color: var(--ink-gray-4, #898781);
   font-variant-numeric: tabular-nums;
 }
 .heatmap-root .hm-roll-head {
   text-align: left;
-  font-size: 9px;
+  font-size: 0.5625rem;
   color: var(--ink-gray-4, #898781);
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -322,7 +325,7 @@ const rollAt = (wd) =>
 .heatmap-root .hm-daylabel {
   text-align: right;
   padding-right: 4px;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   color: var(--ink-gray-5, #898781);
 }

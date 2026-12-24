@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The kit's field (Material 3 filled): container-highest, 16 px corners,
        the label inside above the value, 56 px on a phone and 52 on a desk, a
@@ -10,7 +10,7 @@
       :for="inputId"
       class="ui-field relative flex w-full cursor-text flex-col justify-center rounded-6 bg-[var(--muelle-surface-container-highest)] px-4 focus-within:ring-2 focus-within:ring-[var(--muelle-accent)]"
       :class="[
-        type === 'textarea' ? 'min-h-24 py-2' : 'h-14 sm:h-[52px]',
+        type === 'textarea' ? 'min-h-24 py-2' : 'h-14 sm:h-13',
         error ? 'ring-2 ring-outline-red-3' : '',
         disabled ? 'cursor-default opacity-60' : '',
       ]"

@@ -1305,6 +1305,19 @@ defineExpose({ load })
     'avatar nombre importe accion'
     'avatar meta meta accion';
 }
+/* A narrow phone, or one whose text is larger: the amount goes under the name. */
+@media (max-width: 21rem) {
+  .pc-cabeza:not(.pc-cabeza-ancha) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'avatar nombre opciones'
+      'avatar meta meta'
+      'avatar importe accion';
+  }
+  .pc-cabeza:not(.pc-cabeza-ancha) .pc-importe {
+    justify-self: start;
+  }
+}
 .pc-opciones {
   grid-area: opciones;
   justify-self: end;

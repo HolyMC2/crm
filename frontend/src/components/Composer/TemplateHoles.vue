@@ -11,7 +11,7 @@
     role="group"
     :aria-label="__('Datos por completar')"
   >
-    <span class="text-[11px] text-ink-gray-5">{{ __('Completa:') }}</span>
+    <span class="text-[0.6875rem] text-ink-gray-5">{{ __('Completa:') }}</span>
     <MemoryInput
       v-for="h in holes"
       :key="h.key"

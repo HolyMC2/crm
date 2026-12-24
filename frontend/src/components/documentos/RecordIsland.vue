@@ -2,7 +2,10 @@
   <!-- A record's bar, WhatsApp-style: the ways to reach its person share one
        island (llamar, WhatsApp, correo), then the bolt with what to do next
        and «⋯» with every tool. On the phone correo waits in «⋯». -->
-  <div class="flex flex-none items-center gap-1" data-record-island>
+  <div
+    class="flex flex-none items-center gap-1 large-text:min-w-0 large-text:flex-initial large-text:flex-wrap large-text:justify-end"
+    data-record-island
+  >
     <div
       v-if="callTo || whatsapp || showMail || sala"
       class="flex items-center rounded-full bg-surface-gray-1 p-0.5"

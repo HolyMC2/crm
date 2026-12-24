@@ -7,7 +7,7 @@
 <template>
   <div class="mt-2 rounded-5 border border-outline-gray-2 bg-surface-base p-2">
     <div class="flex items-center justify-between">
-      <span class="text-[11.5px] font-semibold text-ink-gray-8">{{
+      <span class="text-[0.71875rem] font-semibold text-ink-gray-8">{{
         __('Página para firmar')
       }}</span>
       <button
@@ -20,10 +20,10 @@
       </button>
     </div>
 
-    <p v-if="loading && !sheet" class="py-1.5 text-[11px] text-ink-gray-5">
+    <p v-if="loading && !sheet" class="py-1.5 text-[0.6875rem] text-ink-gray-5">
       {{ __('Cargando…') }}
     </p>
-    <p v-else-if="error" class="py-1.5 text-[11px] text-ink-red-7">
+    <p v-else-if="error" class="py-1.5 text-[0.6875rem] text-ink-red-7">
       {{ error }}
       <button class="ml-1 font-semibold underline" @click="load">
         {{ __('Reintentar') }}
@@ -32,11 +32,11 @@
 
     <template v-else-if="sheet">
       <!-- switched off: say why and offer the fix -->
-      <div v-if="sheet.off" class="mt-1 text-[11px] text-ink-gray-6">
+      <div v-if="sheet.off" class="mt-1 text-[0.6875rem] text-ink-gray-6">
         <p>{{ sheet.off.message }}</p>
         <button
           v-if="sheet.off.actions?.includes('enable')"
-          class="press mt-1.5 inline-grid place-items-center rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+          class="press mt-1.5 inline-grid place-items-center rounded-6 px-2.5 py-1.5 text-[0.71875rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
           :disabled="!!acting && acting !== 'enable'"
           :aria-disabled="acting === 'enable' ? 'true' : undefined"
           :aria-busy="acting === 'enable' ? 'true' : undefined"
@@ -57,18 +57,18 @@
 
       <p
         v-else-if="sheet.problems?.length && !request"
-        class="mt-1 text-[11px] text-ink-gray-6"
+        class="mt-1 text-[0.6875rem] text-ink-gray-6"
       >
         {{ sheet.problems[0].message }}
       </p>
 
       <template v-else>
-        <p v-if="request" class="mt-1 text-[11px] text-ink-gray-7">
+        <p v-if="request" class="mt-1 text-[0.6875rem] text-ink-gray-7">
           {{ firmaLine(request) }}
         </p>
         <p
           v-if="paymentText"
-          class="mt-0.5 text-[11px] font-semibold"
+          class="mt-0.5 text-[0.6875rem] font-semibold"
           :class="
             sheet.payment?.state === 'paid'
               ? 'text-ink-green-7'
@@ -77,7 +77,7 @@
         >
           {{ paymentText }}
         </p>
-        <p v-if="!request" class="mt-1 text-[11px] text-ink-gray-6">
+        <p v-if="!request" class="mt-1 text-[0.6875rem] text-ink-gray-6">
           {{
             sheet.payment_enabled
               ? __(
@@ -90,7 +90,7 @@
         </p>
         <p
           v-if="sheet.problems?.length && request"
-          class="mt-1 text-[11px] text-ink-gray-5"
+          class="mt-1 text-[0.6875rem] text-ink-gray-5"
         >
           {{ sheet.problems[0].message }}
         </p>
@@ -100,7 +100,7 @@
         <div class="mt-1.5 flex flex-wrap gap-1.5">
           <button
             v-if="canSend"
-            class="press inline-grid place-items-center rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+            class="press inline-grid place-items-center rounded-6 px-2.5 py-1.5 text-[0.71875rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="acting === 'cancel'"
             :aria-disabled="acting === 'send' ? 'true' : undefined"
             :aria-busy="acting === 'send' ? 'true' : undefined"
@@ -127,7 +127,7 @@
           </button>
           <button
             v-if="canSend"
-            class="press inline-grid place-items-center rounded-6 border border-outline-gray-2 px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
+            class="press inline-grid place-items-center rounded-6 border border-outline-gray-2 px-2.5 py-1.5 text-[0.71875rem] font-semibold text-ink-gray-8 disabled:opacity-50"
             :disabled="acting === 'cancel'"
             :aria-disabled="acting === 'copy' ? 'true' : undefined"
             :aria-busy="acting === 'copy' ? 'true' : undefined"
@@ -147,7 +147,7 @@
           </button>
           <a
             v-if="sheet.share?.url"
-            class="press rounded-6 border border-outline-gray-2 px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8"
+            class="press rounded-6 border border-outline-gray-2 px-2.5 py-1.5 text-[0.71875rem] font-semibold text-ink-gray-8"
             :href="sheet.share.url"
             target="_blank"
             rel="noopener noreferrer"
@@ -155,7 +155,7 @@
           >
           <button
             v-if="open"
-            class="press rounded-6 px-2.5 py-1.5 text-[11.5px] text-ink-red-7 disabled:opacity-50"
+            class="press rounded-6 px-2.5 py-1.5 text-[0.71875rem] text-ink-red-7 disabled:opacity-50"
             :disabled="!!acting"
             data-firma-cancel
             @click="cancel"
@@ -167,7 +167,7 @@
       <p
         v-if="refusal"
         role="alert"
-        class="mt-1.5 text-[11px] text-ink-red-7"
+        class="mt-1.5 text-[0.6875rem] text-ink-red-7"
         data-firma-reason
       >
         {{ refusal }}

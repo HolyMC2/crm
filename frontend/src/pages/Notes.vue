@@ -82,7 +82,7 @@
   <ListFooter
     v-if="notes.data?.data?.length"
     v-model="notes.data.page_length_count"
-    class="border-t px-3 py-2 sm:px-5"
+    class="border-t px-3 py-2 large-text:flex-wrap sm:px-5"
     :options="{
       rowCount: notes.data.row_count,
       totalCount: notes.data.total_count,

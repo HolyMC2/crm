@@ -85,7 +85,7 @@
         >
           <div class="min-w-[900px]">
             <div
-              class="grid grid-cols-[1.2fr_1fr_1fr_1.1fr_0.9fr_1fr] gap-x-3 bg-surface-gray-1 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-ink-gray-6"
+              class="grid grid-cols-[1.2fr_1fr_1fr_1.1fr_0.9fr_1fr] gap-x-3 bg-surface-gray-1 px-3 py-2 text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-6"
             >
               <span>{{ __('Pedido') }}</span
               ><span>{{ __('Entrega') }}</span

@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // The kit's one chip (FilterChips, ChipGroup, ChipDrill, DateField and any page
 // that draws a chip of its own): 32 px tall in a 44 px target (6 px of margin
 // above and below, which `after:` makes part of the tap), 8 px corners
@@ -7,7 +7,7 @@
 // a check (shell.css, .ui-chip-on). Selection is not success: never green.
 export function chipClass(active) {
   return [
-    "press relative my-1.5 inline-flex min-h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-[var(--muelle-shape-chip)] border px-3 text-[14px] font-medium leading-5 after:absolute after:-inset-x-px after:-inset-y-[7px] after:content-['']",
+    "press relative my-1.5 inline-flex min-h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-[var(--muelle-shape-chip)] border px-3 text-[0.875rem] font-medium leading-5 large-text:max-w-full large-text:whitespace-normal after:absolute after:-inset-x-px after:-inset-y-[7px] after:content-['']",
     active
       ? 'ui-chip-on border-transparent bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
       : 'border-outline-gray-2 text-[var(--muelle-on-surface-variant)]',

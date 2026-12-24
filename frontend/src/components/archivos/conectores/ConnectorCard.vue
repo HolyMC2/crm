@@ -28,7 +28,7 @@
           </p>
         </div>
         <Badge
-          class="max-w-full pl-[3.25rem] sm:pl-0"
+          class="max-w-full pl-13 sm:pl-0"
           size="lg"
           :theme="healthTheme(health.status)"
           :label="healthLabel(health.status)"

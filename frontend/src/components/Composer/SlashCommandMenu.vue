@@ -79,7 +79,7 @@
               }}</span>
               <span
                 v-if="item.shortcut"
-                class="flex-none rounded-4 bg-surface-gray-2 px-1 font-mono text-[11px] text-ink-gray-6"
+                class="flex-none rounded-4 bg-surface-gray-2 px-1 font-mono text-[0.6875rem] text-ink-gray-6"
                 >/{{ item.shortcut }}</span
               >
             </span>
@@ -92,7 +92,7 @@
         </li>
       </ul>
       <div
-        class="flex items-center gap-2 border-t border-outline-gray-1 px-2.5 py-1 text-[11px] text-ink-gray-4"
+        class="flex items-center gap-2 border-t border-outline-gray-1 px-2.5 py-1 text-[0.6875rem] text-ink-gray-4"
         :class="manageLabel ? '' : 'max-sm:hidden'"
       >
         <span class="min-w-0 flex-1 truncate max-sm:hidden">{{
@@ -117,7 +117,7 @@
       aria-live="polite"
     >
       <div
-        class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+        class="mb-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
       >
         {{ previewTitle }}
       </div>

@@ -549,7 +549,7 @@ onMounted(async () => {
   border: 0;
   border-bottom: 1px solid var(--outline-gray-2);
   background: transparent;
-  font-size: 22px;
+  font-size: 1.375rem;
   color: var(--ink-gray-9);
   outline: none;
   box-shadow: none;
@@ -566,7 +566,7 @@ onMounted(async () => {
   height: 32px;
   padding: 0 14px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ink-gray-7);
 }
@@ -583,7 +583,7 @@ onMounted(async () => {
   gap: 16px;
   min-height: 36px;
   color: var(--ink-gray-8);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .ag-qc__row > [class^='lucide-'] {
   flex: none;
@@ -603,7 +603,7 @@ onMounted(async () => {
   border: 0;
   border-radius: 6px;
   background: var(--surface-gray-2);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-gray-9);
 }
 .ag-qc__plain {
@@ -614,7 +614,7 @@ onMounted(async () => {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .ag-qc__plain:hover,
 .ag-qc__plain:focus {
@@ -658,7 +658,7 @@ onMounted(async () => {
   padding: 0 8px;
   border-radius: 6px;
   color: var(--ink-gray-8);
-  font-size: 14px;
+  font-size: 0.875rem;
   text-align: left;
 }
 .ag-qc__option:hover {
@@ -679,7 +679,7 @@ onMounted(async () => {
   border-radius: 999px;
   background: var(--surface-gray-2);
   color: var(--ink-gray-7);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 .ag-qc__chip:hover {
@@ -728,7 +728,7 @@ onMounted(async () => {
 .ag-qc.is-phone .ag-qc__chip,
 .ag-qc.is-phone .ag-qc__person {
   min-height: 44px;
-  font-size: 16px;
+  font-size: 1rem;
 }
 /* 305 px: the two times share the row instead of running off it. */
 .ag-qc.is-phone .ag-qc__input[type='time'] {

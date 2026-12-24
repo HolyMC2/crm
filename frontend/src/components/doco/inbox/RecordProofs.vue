@@ -7,7 +7,7 @@
     class="flex flex-none flex-col gap-2 border-b border-outline-gray-1 p-3.5"
     data-record-proofs
   >
-    <span class="text-[14px] font-medium text-ink-gray-8">
+    <span class="text-[0.875rem] font-medium text-ink-gray-8">
       Comprobantes de pago
     </span>
     <ProofCheckCard

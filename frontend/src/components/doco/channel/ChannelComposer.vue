@@ -25,7 +25,7 @@
           <button
             v-for="option in channelChoices"
             :key="option.value"
-            class="press rounded-full px-2.5 py-1 text-[12px] font-semibold"
+            class="press rounded-full px-2.5 py-1 text-[0.75rem] font-semibold"
             :class="
               channel === option.value
                 ? 'bg-surface-green-2 text-ink-green-8'
@@ -35,7 +35,7 @@
           >
             {{ option.label }}
           </button>
-          <span class="ml-auto text-[11px] text-ink-gray-5">
+          <span class="ml-auto text-[0.6875rem] text-ink-gray-5">
             {{ __('Para') }}:
             <span class="font-medium text-ink-gray-8">{{
               props.contactName || props.phone || '—'
@@ -45,7 +45,7 @@
 
         <p
           v-if="config?.sender_hint"
-          class="rounded-5 bg-surface-blue-1 px-2.5 py-2 text-[12px] text-ink-blue-8"
+          class="rounded-5 bg-surface-blue-1 px-2.5 py-2 text-[0.75rem] text-ink-blue-8"
         >
           {{
             __(
@@ -56,7 +56,7 @@
         </p>
         <p
           v-else-if="config && !config.can_auto_send"
-          class="rounded-5 bg-surface-gray-2 px-2.5 py-2 text-[12px] text-ink-gray-6"
+          class="rounded-5 bg-surface-gray-2 px-2.5 py-2 text-[0.75rem] text-ink-gray-6"
         >
           {{
             __(
@@ -66,7 +66,7 @@
         </p>
         <p
           v-else-if="config?.can_auto_send"
-          class="rounded-5 bg-surface-gray-2 px-2.5 py-2 text-[12px] text-ink-gray-6"
+          class="rounded-5 bg-surface-gray-2 px-2.5 py-2 text-[0.75rem] text-ink-gray-6"
         >
           {{
             __(
@@ -77,13 +77,13 @@
 
         <div v-if="prefillSupported">
           <label
-            class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+            class="mb-1 block text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
           >
             {{ __('Plantilla') }}
           </label>
           <select
             v-model="template"
-            class="w-full rounded-5 border border-outline-gray-2 bg-surface-base px-2 py-1.5 text-[13px] text-ink-gray-8"
+            class="w-full rounded-5 border border-outline-gray-2 bg-surface-base px-2 py-1.5 text-[0.8125rem] text-ink-gray-8"
             @change="loadTemplate"
           >
             <option value="">{{ __('Mensaje libre (sin plantilla)') }}</option>
@@ -100,7 +100,7 @@
             class="mt-2 space-y-1.5 rounded-7 border border-outline-amber-2 bg-surface-amber-1 p-2.5"
           >
             <div
-              class="text-[11px] font-semibold uppercase tracking-wide text-ink-amber-9"
+              class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-amber-9"
             >
               {{ __('Completa los huecos de la plantilla') }}
             </div>
@@ -110,18 +110,18 @@
               class="flex items-center gap-2"
             >
               <span
-                class="w-14 shrink-0 font-mono text-[12px] text-ink-amber-9"
+                class="w-14 shrink-0 font-mono text-[0.75rem] text-ink-amber-9"
                 >{{ holeToken(hole.index) }}</span
               >
               <input
                 v-model="manual[String(hole.index)]"
                 type="text"
-                class="w-full rounded-5 border border-outline-gray-2 bg-surface-base px-2 py-1 text-[13px] text-ink-gray-8"
+                class="w-full rounded-5 border border-outline-gray-2 bg-surface-base px-2 py-1 text-[0.8125rem] text-ink-gray-8"
                 :placeholder="hole.sample || __('Escribe el valor')"
                 @change="loadTemplate"
               />
             </div>
-            <p class="text-[11px] text-ink-amber-9">
+            <p class="text-[0.6875rem] text-ink-amber-9">
               {{
                 __(
                   'Un hueco sin llenar se queda visible en el mensaje — no se borra solo.',
@@ -133,11 +133,11 @@
           <textarea
             v-model="text"
             rows="6"
-            class="mt-2 w-full rounded-5 border border-outline-gray-2 bg-surface-base px-2.5 py-2 text-[13px] leading-relaxed text-ink-gray-8"
+            class="mt-2 w-full rounded-5 border border-outline-gray-2 bg-surface-base px-2.5 py-2 text-[0.8125rem] leading-relaxed text-ink-gray-8"
             :placeholder="__('Escribe el mensaje…')"
           />
           <div
-            class="mt-1 flex items-center justify-between text-[11px] text-ink-gray-4"
+            class="mt-1 flex items-center justify-between text-[0.6875rem] text-ink-gray-4"
           >
             <span>{{ text.length }} / {{ MAX_PREFILL }}</span>
             <span
@@ -149,7 +149,7 @@
         </div>
         <p
           v-else
-          class="rounded-5 bg-surface-gray-2 px-2.5 py-2 text-[12px] text-ink-gray-6"
+          class="rounded-5 bg-surface-gray-2 px-2.5 py-2 text-[0.75rem] text-ink-gray-6"
         >
           {{
             __(
@@ -158,10 +158,10 @@
           }}
         </p>
 
-        <p v-if="error" class="text-[12px] font-medium text-ink-red-7">
+        <p v-if="error" class="text-[0.75rem] font-medium text-ink-red-7">
           {{ error }}
         </p>
-        <p v-if="blockedUrl" class="text-[12px] text-ink-gray-6">
+        <p v-if="blockedUrl" class="text-[0.75rem] text-ink-gray-6">
           {{ __('El navegador bloqueó la ventana.') }}
           <a
             :href="blockedUrl"
@@ -179,7 +179,7 @@
           class="rounded-7 border border-outline-gray-2 p-3"
         >
           <div
-            class="text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+            class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
           >
             {{ __('¿Qué pasó?') }}
           </div>
@@ -189,10 +189,10 @@
             class="mt-2 border-t border-outline-gray-1 pt-2 first:mt-1 first:border-0 first:pt-0"
           >
             <div class="flex items-baseline justify-between gap-2">
-              <span class="truncate text-[12px] text-ink-gray-7">{{
+              <span class="truncate text-[0.75rem] text-ink-gray-7">{{
                 row.preview || __('(sin texto)')
               }}</span>
-              <span class="shrink-0 text-[11px] text-ink-gray-4">{{
+              <span class="shrink-0 text-[0.6875rem] text-ink-gray-4">{{
                 shortDate(row.communication_date)
               }}</span>
             </div>
@@ -200,7 +200,7 @@
               <button
                 v-for="option in OUTCOMES"
                 :key="option.value"
-                class="press rounded-full px-2.5 py-1 text-[12px] font-semibold"
+                class="press rounded-full px-2.5 py-1 text-[0.75rem] font-semibold"
                 :class="
                   row.outcome === option.value
                     ? 'bg-surface-green-2 text-ink-green-8'

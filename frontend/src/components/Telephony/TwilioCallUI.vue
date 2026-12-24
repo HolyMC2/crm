@@ -16,7 +16,7 @@
           v-if="contact?.image"
           :image="contact.image"
           :label="contact.full_name"
-          class="relative flex !h-24 !w-24 items-center justify-center [&>div]:text-[30px]"
+          class="relative flex !h-24 !w-24 items-center justify-center [&>div]:text-[1.875rem]"
           :class="onCall || calling ? '' : 'pulse'"
         />
         <div class="flex flex-col items-center justify-center gap-1">
@@ -126,7 +126,7 @@
       </div>
     </div>
     <div v-if="onCall" class="flex items-center gap-2">
-      <div class="my-1 min-w-[40px] text-center">
+      <div class="my-1 min-w-10 text-center">
         {{ counterUp?.updatedTime }}
       </div>
       <Button

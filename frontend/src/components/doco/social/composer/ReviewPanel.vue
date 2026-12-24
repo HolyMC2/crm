@@ -15,11 +15,11 @@
         <li
           v-for="r in review"
           :key="r.todo"
-          class="flex items-center gap-1.5 rounded-full bg-surface-gray-2 py-0.5 pl-0.5 pr-2.5 text-[12px] text-ink-gray-8"
+          class="flex items-center gap-1.5 rounded-full bg-surface-gray-2 py-0.5 pl-0.5 pr-2.5 text-[0.75rem] text-ink-gray-8"
           :title="r.status === 'Open' ? __('Pendiente') : __('Hecho')"
         >
           <span
-            class="flex size-6 items-center justify-center rounded-full bg-surface-gray-4 text-[10px] font-semibold text-ink-gray-8"
+            class="flex size-6 items-center justify-center rounded-full bg-surface-gray-4 text-[0.625rem] font-semibold text-ink-gray-8"
             aria-hidden="true"
             >{{ initials(r.full_name) }}</span
           >
@@ -31,13 +31,13 @@
           />
         </li>
       </ul>
-      <span v-else class="text-[12px] text-ink-gray-6">{{
+      <span v-else class="text-[0.75rem] text-ink-gray-6">{{
         __('Nadie la tiene en sus pendientes.')
       }}</span>
       <button
         v-if="editable"
         type="button"
-        class="press ml-auto min-h-9 rounded-6 px-2.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+        class="press ml-auto min-h-9 rounded-6 px-2.5 text-[0.75rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
         data-testid="ask-review"
         @click="openPicker"
       >
@@ -51,11 +51,11 @@
       <input
         v-model="query"
         type="search"
-        class="mb-2 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[13px]"
+        class="mb-2 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
         :placeholder="__('Buscar persona')"
         :aria-label="__('Buscar persona')"
       />
-      <p v-if="loading" class="text-[12px] text-ink-gray-5">
+      <p v-if="loading" class="text-[0.75rem] text-ink-gray-5">
         {{ __('Cargando…') }}
       </p>
       <ul v-else class="max-h-56 overflow-y-auto">
@@ -71,10 +71,10 @@
               :disabled="!p.access"
               class="size-4"
             />
-            <span class="min-w-0 flex-1 text-[13px] text-ink-gray-9">{{
+            <span class="min-w-0 flex-1 text-[0.8125rem] text-ink-gray-9">{{
               p.full_name
             }}</span>
-            <span v-if="!p.access" class="text-[11px] text-ink-gray-5">{{
+            <span v-if="!p.access" class="text-[0.6875rem] text-ink-gray-5">{{
               __('sin acceso a Redes')
             }}</span>
           </label>
@@ -82,7 +82,7 @@
       </ul>
       <p
         v-if="people.some((p) => !p.access)"
-        class="mt-1 text-[11px] text-ink-gray-5"
+        class="mt-1 text-[0.6875rem] text-ink-gray-5"
       >
         {{
           __(
@@ -93,14 +93,14 @@
       <div class="mt-2 flex justify-end gap-2">
         <button
           type="button"
-          class="press min-h-10 rounded-6 px-3 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+          class="press min-h-10 rounded-6 px-3 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
           @click="picking = false"
         >
           {{ __('Cancelar') }}
         </button>
         <button
           type="button"
-          class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[12.5px] font-semibold text-ink-base disabled:opacity-50"
+          class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
           :disabled="!chosen.length || busy"
           @click="ask"
         >

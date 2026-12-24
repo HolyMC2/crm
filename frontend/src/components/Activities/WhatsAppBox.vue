@@ -354,25 +354,25 @@
         style="background: #e5484d"
       />
       <span
-        class="w-12 flex-none font-mono text-[13px] font-semibold text-ink-gray-8"
+        class="w-12 flex-none font-mono text-[0.8125rem] font-semibold text-ink-gray-8"
       >
         {{ Math.floor(recSecs / 60) }}:{{
           String(recSecs % 60).padStart(2, '0')
         }}
       </span>
-      <span class="min-w-0 flex-1 truncate text-[12px] text-ink-gray-6">{{
+      <span class="min-w-0 flex-1 truncate text-[0.75rem] text-ink-gray-6">{{
         __('Grabando nota de voz…')
       }}</span>
       <button
         type="button"
-        class="press flex-none rounded-5 px-2.5 py-1 text-[12px] font-medium text-ink-gray-7 hover:bg-surface-gray-2"
+        class="press flex-none rounded-5 px-2.5 py-1 text-[0.75rem] font-medium text-ink-gray-7 hover:bg-surface-gray-2"
         @click="cancelRecording"
       >
         {{ __('Cancelar') }}
       </button>
       <button
         type="button"
-        class="press flex-none rounded-5 px-3 py-1 text-[12px] font-bold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+        class="press flex-none rounded-5 px-3 py-1 text-[0.75rem] font-bold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
         :disabled="recUploading"
         @click="sendRecording"
       >

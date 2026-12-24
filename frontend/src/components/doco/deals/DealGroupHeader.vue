@@ -15,20 +15,20 @@
     <!-- the row grid side-scrolls; the group's identity stays at the left edge -->
     <span class="sticky left-0 flex min-w-0 items-center gap-2 px-5">
       <span
-        class="w-3 flex-none text-[10px] text-ink-gray-5"
+        class="w-3 flex-none text-[0.625rem] text-ink-gray-5"
         aria-hidden="true"
         >{{ collapsed ? '▸' : '▾' }}</span
       >
       <!-- a stage's colour is an ink class, a repair state's a hex -->
       <span v-if="color" v-bind="dotBinding(color)" />
-      <span class="truncate text-[12px] font-semibold text-ink-gray-8">{{
+      <span class="truncate text-[0.75rem] font-semibold text-ink-gray-8">{{
         label || emptyLabel
       }}</span>
       <span
-        class="flex-none rounded-full bg-surface-gray-3 px-2 py-px text-[11px] font-semibold text-ink-gray-6"
+        class="flex-none rounded-full bg-surface-gray-3 px-2 py-px text-[0.6875rem] font-semibold text-ink-gray-6"
         >{{ count }}</span
       >
-      <span v-if="!exact" class="flex-none text-[11px] text-ink-gray-4">{{
+      <span v-if="!exact" class="flex-none text-[0.6875rem] text-ink-gray-4">{{
         __('cargados')
       }}</span>
     </span>

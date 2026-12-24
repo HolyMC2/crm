@@ -250,7 +250,7 @@
              thumb bar with the focused invoice. -->
         <div
           v-if="phone"
-          class="mb-4 grid auto-cols-fr grid-flow-col gap-2"
+          class="mb-4 grid auto-cols-fr grid-flow-col gap-2 large-text:grid-flow-row large-text:grid-cols-2"
           data-record-actions
         >
           <a
@@ -604,7 +604,7 @@
         {{ invoiceTitle(focused) }} ·
         {{ money(focused.outstanding, owedIn(focused)) }}
       </p>
-      <div class="grid grid-cols-4 gap-2">
+      <div class="grid grid-cols-4 gap-2 large-text:grid-cols-2">
         <button
           v-for="action in phoneActions"
           :key="action.key"

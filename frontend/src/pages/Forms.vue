@@ -10,20 +10,20 @@
     <!-- a phone has the title in the shell bar and «Nuevo formulario» as the FAB -->
     <div
       v-if="!isMobile"
-      class="flex min-h-[52px] flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 px-5 py-2"
+      class="flex min-h-13 flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 px-5 py-2"
     >
       <div class="flex items-center gap-2">
-        <h1 class="text-[15px] font-bold text-ink-gray-9">
+        <h1 class="text-[0.9375rem] font-bold text-ink-gray-9">
           {{ __('Forms') }}
         </h1>
         <span
           v-if="rows.length"
-          class="rounded-full bg-surface-gray-2 px-[9px] py-0.5 text-[11.5px] font-semibold text-ink-gray-6"
+          class="rounded-full bg-surface-gray-2 px-[9px] py-0.5 text-[0.71875rem] font-semibold text-ink-gray-6"
           >{{ rows.length }}</span
         >
       </div>
       <button
-        class="flex items-center gap-1.5 rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
+        class="flex items-center gap-1.5 rounded-6 px-3.5 py-[7px] text-[0.78125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
         @click="openNew(null)"
       >
         <LucidePlus class="size-3.5" />

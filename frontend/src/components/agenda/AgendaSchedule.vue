@@ -369,7 +369,7 @@ onBeforeUnmount(() => observer?.disconnect())
   min-height: 44px;
   margin: 4px 12px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-gray-7);
 }
 .ag-sch__edge:active {
@@ -377,13 +377,13 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 .ag-sch__month {
   padding: 18px 16px 4px 72px;
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 500;
   color: var(--ink-gray-9);
 }
 .ag-sch__week {
   padding: 10px 16px 4px 72px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--ink-gray-6);
 }
 .ag-sch__free {
@@ -392,7 +392,7 @@ onBeforeUnmount(() => observer?.disconnect())
   gap: 12px;
   min-height: 44px;
   padding: 0 16px 0 72px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-gray-6);
 }
 .ag-sch__day {
@@ -409,24 +409,24 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 .ag-sch__date {
   display: flex;
-  flex: 0 0 64px;
+  flex: 0 0 calc(32px + 2rem);
   flex-direction: column;
   align-items: center;
   gap: 2px;
   padding-top: 4px;
 }
 .ag-sch__weekday {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--ink-gray-6);
 }
 .ag-sch__num {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: calc(20px + 1.25rem);
+  height: calc(20px + 1.25rem);
   border-radius: 999px;
-  font-size: 22px;
+  font-size: 1.375rem;
   color: var(--ink-gray-9);
 }
 .ag-sch__day.is-today .ag-sch__weekday {
@@ -498,21 +498,21 @@ onBeforeUnmount(() => observer?.disconnect())
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.25rem;
 }
 .ag-sch__meta {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   opacity: 0.88;
 }
 .ag-sch__meta .num {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .ag-sch__place {
   display: inline-flex;
@@ -542,7 +542,7 @@ onBeforeUnmount(() => observer?.disconnect())
   min-height: 44px;
   padding: 0 14px;
   border-radius: 12px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-gray-6);
   text-align: left;
 }

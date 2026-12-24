@@ -68,7 +68,7 @@
       <header class="space-y-1 px-3 pt-3">
         <button
           type="button"
-          class="state-layer -mx-1 flex w-[calc(100%+0.5rem)] items-start gap-2 rounded-5 px-1 text-left"
+          class="state-layer -mx-1 flex w-[calc(100%+8px)] items-start gap-2 rounded-5 px-1 text-left"
           :aria-expanded="String(open)"
           data-testid="decision-body"
           @click="open = !open"

@@ -20,6 +20,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Calls** go with high urgency.
 - **Tests:** `pushSw.test.js`, `pruebaAviso.test.js`, `avisoTelefono.test.js`. Settings: none. Rollback: revert; a phone keeps the newer worker until it opens Muelle again, and its receipts go nowhere.
 
+## 2026-12-24 — crm's text is ready to follow the phone's (lane letra-del-telefono, with muelle; not deployed)
+
+- **Why:** at 130 % in the phone's settings Muelle stayed the same (F-210): 1,189 text sizes were in px, and the tag that asks the browser for it was missing.
+- **Change:** every size is in rem, the same number of pixels at the usual size. Kit 0.8.0: a box grows by half, a gap stays, and a line that was cut wraps where the text is larger. Record bars, «Más», Por comprar, Compras, Cobranza's customer, Pre-nómina, Agenda and Archivos move what no longer fits.
+- **Caps, on purpose:** the bottom bar's words (3.6 % of the phone's width) and the counts on its icons (4 %) share one line; Resultados' big figure (15 %) and the Agenda's month (7 %) keep to theirs.
+- **Guard:** the commit check `text-size` refuses a new text size in px.
+- **Not yet:** the tag goes on together with Taller and Escáner, which the shell frames: a frame obeys its own. Until then nobody sees a change.
+- **Tests:** `textScale.test.js`; 53 daily pages at 360, 412 and 1280, light and dark: the 318 pictures have every box where it was, and what differs in 15 of the desktop ones is how the engine draws two icons, as it does between two runs of the build before. Settings: none. Migration: none. Rollback: revert.
 ## 2026-12-24 — A reply typed with no signal is not lost, and goes out once (lane shell-estado; not deployed)
 
 - **Why:** one tap on «Descartar» threw a customer's message away. It was also lost, with no word, after five failed tries and on signing out. Two open tabs could each send it, a lost answer sent it again, and a queued reply left from the shop's default number instead of the one the customer wrote to.

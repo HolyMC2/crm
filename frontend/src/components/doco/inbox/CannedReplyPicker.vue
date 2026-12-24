@@ -21,13 +21,13 @@
     >
       <div
         v-if="res.loading"
-        class="px-2 py-3 text-center text-[11px] text-ink-gray-4"
+        class="px-2 py-3 text-center text-[0.6875rem] text-ink-gray-4"
       >
         {{ __('Cargando…') }}
       </div>
       <div
         v-else-if="!replies.length"
-        class="px-2 py-3 text-center text-[11px] text-ink-gray-4"
+        class="px-2 py-3 text-center text-[0.6875rem] text-ink-gray-4"
       >
         {{ __('Sin respuestas rápidas') }}
       </div>
@@ -38,10 +38,12 @@
         class="block w-full rounded-6 px-2.5 py-1.5 text-left hover:bg-surface-gray-2"
         @click="pick(r)"
       >
-        <div class="truncate text-[12.5px] font-semibold text-ink-gray-8">
+        <div class="truncate text-[0.78125rem] font-semibold text-ink-gray-8">
           {{ r.title }}
         </div>
-        <div class="truncate text-[11px] text-ink-gray-5">{{ r.body }}</div>
+        <div class="truncate text-[0.6875rem] text-ink-gray-5">
+          {{ r.body }}
+        </div>
       </button>
     </div>
   </div>

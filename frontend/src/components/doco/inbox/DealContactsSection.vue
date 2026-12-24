@@ -9,7 +9,7 @@
   <div class="flex-none border-b border-outline-gray-1 p-3.5">
     <div class="mb-2.5 flex items-center justify-between">
       <div
-        class="text-[11px] font-bold uppercase tracking-[.08em] text-ink-gray-4"
+        class="text-[0.6875rem] font-bold uppercase tracking-[.08em] text-ink-gray-4"
       >
         {{ hidePrimary ? __('Otros contactos') : __('Contactos') }}
       </div>
@@ -47,9 +47,10 @@
       <div class="flex items-center gap-2">
         <Avatar :label="c.full_name" :image="c.image" size="md" />
         <div class="flex min-w-0 flex-1 items-center gap-1.5">
-          <span class="truncate text-[13px] font-semibold text-ink-gray-9">{{
-            c.full_name
-          }}</span>
+          <span
+            class="truncate text-[0.8125rem] font-semibold text-ink-gray-9"
+            >{{ c.full_name }}</span
+          >
           <Badge
             v-if="c.is_primary"
             variant="outline"
@@ -70,7 +71,9 @@
           <Button variant="ghost" :icon="LucideEllipsis" class="!h-6 !w-6" />
         </Dropdown>
       </div>
-      <div class="mt-1.5 flex flex-col gap-1 pl-1 text-[12px] text-ink-gray-7">
+      <div
+        class="mt-1.5 flex flex-col gap-1 pl-1 text-[0.75rem] text-ink-gray-7"
+      >
         <div v-if="c.email" class="flex items-center gap-2">
           <Email2Icon class="h-3.5 w-3.5 text-ink-gray-4" />{{ c.email }}
         </div>
@@ -79,7 +82,7 @@
         </div>
         <div
           v-if="!c.email && !c.mobile_no"
-          class="text-[11px] text-ink-gray-4"
+          class="text-[0.6875rem] text-ink-gray-4"
         >
           {{ __('Sin datos de contacto') }}
         </div>

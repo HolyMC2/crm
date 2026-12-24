@@ -41,7 +41,7 @@
       class="px-2 py-8 text-center text-xs text-ink-gray-4"
     >
       ✅ {{ __('Nada por aprobar') }}
-      <div class="mt-1 text-[10.5px] text-ink-gray-4">
+      <div class="mt-1 text-[0.65625rem] text-ink-gray-4">
         {{
           __(
             'Los acuses automáticos pendientes aparecen aquí antes de enviarse.',
@@ -58,7 +58,7 @@
     >
       <div class="mb-1 flex items-center gap-2">
         <span
-          class="inline-flex flex-none items-center rounded-4 px-1.5 py-0.5 text-[10px] font-semibold text-white"
+          class="inline-flex flex-none items-center rounded-4 px-1.5 py-0.5 text-[0.625rem] font-semibold text-white"
           :style="`background:${chColor(r.channel)}`"
         >
           {{ chLabel(r.channel) }}
@@ -73,21 +73,21 @@
           <!-- name first, number second: the backend resolves identity through the
                contact chain, so a bare phone here means we genuinely don't know them. -->
           <div
-            class="truncate text-[12.5px] font-semibold text-ink-gray-9 group-hover:text-ink-blue-9"
+            class="truncate text-[0.78125rem] font-semibold text-ink-gray-9 group-hover:text-ink-blue-9"
           >
             {{ displayName(r) }}
             <span
-              class="text-[10px] font-normal text-ink-blue-9 opacity-0 group-hover:opacity-100"
+              class="text-[0.625rem] font-normal text-ink-blue-9 opacity-0 group-hover:opacity-100"
               >↗ {{ __('abrir') }}</span
             >
           </div>
           <div
-            class="flex items-center gap-1.5 truncate text-[10.5px] text-ink-gray-5"
+            class="flex items-center gap-1.5 truncate text-[0.65625rem] text-ink-gray-5"
           >
             <span class="truncate">{{ addressOf(r) }}</span>
             <span
               v-if="r.status"
-              class="flex-none rounded-4 px-1 py-px text-[9.5px] font-semibold"
+              class="flex-none rounded-4 px-1 py-px text-[0.59375rem] font-semibold"
               :style="statusChip(r)"
             >
               {{ recordStageLabel(r.status, r.reference_doctype) }}
@@ -95,7 +95,7 @@
           </div>
         </button>
         <span
-          class="flex-none text-[10px] font-semibold text-ink-amber-9"
+          class="flex-none text-[0.625rem] font-semibold text-ink-amber-9"
           :title="__('Esperando desde el entrante')"
         >
           {{ timeAgo(r.last_inbound_at || r.creation) }}
@@ -136,7 +136,7 @@
       <textarea
         v-model="drafts[r.name]"
         :rows="isHold(r) ? 3 : 2"
-        class="scb mb-1.5 w-full resize-none rounded-5 border border-outline-gray-2 bg-surface-gray-1 px-2 py-1.5 text-[12px] text-ink-gray-8 focus:outline-none focus:ring-1 focus:ring-outline-gray-3 dark:bg-surface-gray-2"
+        class="scb mb-1.5 w-full resize-none rounded-5 border border-outline-gray-2 bg-surface-gray-1 px-2 py-1.5 text-[0.75rem] text-ink-gray-8 focus:outline-none focus:ring-1 focus:ring-outline-gray-3 dark:bg-surface-gray-2"
         :placeholder="__('Mensaje del acuse…')"
       />
       <!-- The agent's product cards go out after the text, as shown (S49c). -->
@@ -159,7 +159,7 @@
       <!-- Manager-eyes policy: only managers act (server enforces _APPROVER_ROLES) -->
       <div v-if="canAct" class="flex items-center justify-end gap-1.5">
         <button
-          class="rounded-5 px-2 py-1 text-[11px] font-semibold text-ink-gray-6 hover:bg-surface-gray-2"
+          class="rounded-5 px-2 py-1 text-[0.6875rem] font-semibold text-ink-gray-6 hover:bg-surface-gray-2"
           :data-testid="isHold(r) ? 'hold-decline' : undefined"
           @click="discardAutoAck(r)"
         >
@@ -167,7 +167,7 @@
         </button>
         <button
           v-if="ackApproveLabel(r)"
-          class="rounded-5 px-2.5 py-1 text-[11px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+          class="rounded-5 px-2.5 py-1 text-[0.6875rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
           :disabled="!((drafts[r.name] || '').trim() || r.cards?.length)"
           :data-testid="isHold(r) ? 'hold-confirm' : undefined"
           @click="approveAutoAck(r, drafts[r.name])"

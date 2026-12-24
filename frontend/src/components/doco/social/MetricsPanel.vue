@@ -9,7 +9,7 @@
     <!-- mejores horarios: weekday×hour engagement heatmap (W6 B2), scoped to the
          same shop the dashboard resource is filtered by -->
     <span
-      class="mb-2 block text-[10px] font-bold uppercase tracking-wide text-ink-gray-4"
+      class="mb-2 block text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-4"
       >{{ __('Mejores horarios') }}</span
     >
     <div
@@ -21,11 +21,11 @@
     <!-- per-shop leaderboard / cross-branch roll-up -->
     <div class="mb-2 flex items-center justify-between">
       <span
-        class="text-[10px] font-bold uppercase tracking-wide text-ink-gray-4"
+        class="text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-4"
         >{{ __('Por sucursal') }}</span
       >
       <button
-        class="rounded-5 border border-outline-gray-2 px-2 py-1 text-[11px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+        class="rounded-5 border border-outline-gray-2 px-2 py-1 text-[0.6875rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
         @click="exportLeaderboard"
       >
         {{ __('Exportar CSV') }}
@@ -34,9 +34,9 @@
     <div
       class="mb-5 overflow-x-auto rounded-[12px] border border-outline-gray-2 bg-surface-base"
     >
-      <table class="w-full min-w-[560px] text-[12.5px]">
+      <table class="w-full min-w-[560px] text-[0.78125rem]">
         <thead
-          class="bg-surface-gray-2 text-[10px] font-bold uppercase tracking-wide text-ink-gray-5"
+          class="bg-surface-gray-2 text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-5"
         >
           <tr>
             <th class="px-3 py-2 text-left">{{ __('Sucursal') }}</th>
@@ -109,15 +109,15 @@
     </div>
 
     <span
-      class="mb-2 block text-[10px] font-bold uppercase tracking-wide text-ink-gray-4"
+      class="mb-2 block text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-4"
       >{{ __('Por publicación') }}</span
     >
     <div
       class="overflow-x-auto rounded-[12px] border border-outline-gray-2 bg-surface-base"
     >
-      <table class="w-full min-w-[520px] text-[12.5px]">
+      <table class="w-full min-w-[520px] text-[0.78125rem]">
         <thead
-          class="bg-surface-gray-2 text-[10px] font-bold uppercase tracking-wide text-ink-gray-5"
+          class="bg-surface-gray-2 text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-5"
         >
           <tr>
             <th class="px-3 py-2 text-left">{{ __('Publicación') }}</th>

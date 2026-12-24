@@ -37,7 +37,7 @@
           v-if="!inline || step === 'review'"
           class="mb-2.5 flex items-center justify-between"
         >
-          <div class="text-[14px] font-bold text-ink-gray-9">
+          <div class="text-[0.875rem] font-bold text-ink-gray-9">
             {{
               step === 'review'
                 ? __('Revisar envío · {0}', [channelLabel])
@@ -63,7 +63,7 @@
               :value="catalogQuery"
               :aria-label="__('Buscar artículo')"
               :placeholder="__('Buscar artículo… (p.ej. fundas iphone 11)')"
-              class="w-full border-0 bg-transparent text-[13px] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
+              class="w-full border-0 bg-transparent text-[0.8125rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
               @input="onCatalogQuery($event.target.value)"
             />
           </div>
@@ -134,14 +134,14 @@
           </div>
           <div
             v-if="priceOpen"
-            class="mt-2 flex items-center gap-2 text-[12px] text-ink-gray-6"
+            class="mt-2 flex items-center gap-2 text-[0.75rem] text-ink-gray-6"
           >
             <input
               :value="catalogFilters.priceMin"
               inputmode="decimal"
               :aria-label="__('Precio mínimo')"
               :placeholder="__('$ mín.')"
-              class="w-24 rounded-6 border border-outline-gray-2 px-2 py-1 text-[12px]"
+              class="w-24 rounded-6 border border-outline-gray-2 px-2 py-1 text-[0.75rem]"
               @change="setPrice('priceMin', $event.target.value)"
             />
             –
@@ -150,7 +150,7 @@
               inputmode="decimal"
               :aria-label="__('Precio máximo')"
               :placeholder="__('$ máx.')"
-              class="w-24 rounded-6 border border-outline-gray-2 px-2 py-1 text-[12px]"
+              class="w-24 rounded-6 border border-outline-gray-2 px-2 py-1 text-[0.75rem]"
               @change="setPrice('priceMax', $event.target.value)"
             />
             <button
@@ -169,13 +169,13 @@
       <div v-if="step === 'pick'" class="scb flex-1 overflow-y-auto px-3 py-3">
         <div
           v-if="catalogResults.loading && !rows.length"
-          class="py-10 text-center text-[12px] text-ink-gray-4"
+          class="py-10 text-center text-[0.75rem] text-ink-gray-4"
         >
           {{ __('Buscando…') }}
         </div>
         <div
           v-else-if="catalogResults.error"
-          class="py-10 text-center text-[12px] text-ink-red-7"
+          class="py-10 text-center text-[0.75rem] text-ink-red-7"
         >
           {{ __('No se pudo buscar.') }}
           <button
@@ -187,7 +187,7 @@
         </div>
         <div
           v-else-if="!rows.length"
-          class="py-10 text-center text-[12px] text-ink-gray-4"
+          class="py-10 text-center text-[0.75rem] text-ink-gray-4"
         >
           {{
             catalogQuery || filtered
@@ -237,17 +237,17 @@
               </div>
               <span
                 v-if="r.discount_pct"
-                class="absolute left-1.5 top-1.5 rounded-4 bg-surface-red-7 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                class="absolute left-1.5 top-1.5 rounded-4 bg-surface-red-7 px-1.5 py-0.5 text-[0.625rem] font-bold text-white"
                 data-testid="sale-badge"
                 >-{{ r.discount_pct }}%</span
               >
               <span
                 v-if="selected.has(r.item_code)"
-                class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+                class="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[0.6875rem] font-bold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
                 >✓</span
               >
               <span
-                class="absolute bottom-1.5 left-1.5 rounded-4 px-1.5 py-0.5 text-[9.5px] font-semibold"
+                class="absolute bottom-1.5 left-1.5 rounded-4 px-1.5 py-0.5 text-[0.59375rem] font-semibold"
                 :class="
                   r.stock > 0
                     ? 'text-ink-green-8 bg-surface-green-2'
@@ -258,7 +258,7 @@
             </div>
             <div class="flex min-h-0 flex-col gap-0.5 p-2">
               <div
-                class="line-clamp-2 text-[11.5px] font-medium leading-tight text-ink-gray-8"
+                class="line-clamp-2 text-[0.71875rem] font-medium leading-tight text-ink-gray-8"
               >
                 {{ r.item_name }}
               </div>
@@ -266,14 +266,14 @@
                 v-if="r.sale_price != null"
                 class="flex flex-wrap items-baseline gap-x-1.5"
               >
-                <span class="text-[12.5px] font-bold text-ink-red-8">{{
+                <span class="text-[0.78125rem] font-bold text-ink-red-8">{{
                   formatMoney(r.sale_price, r.currency)
                 }}</span>
-                <span class="text-[10.5px] text-ink-gray-5 line-through">{{
+                <span class="text-[0.65625rem] text-ink-gray-5 line-through">{{
                   formatMoney(r.price, r.currency)
                 }}</span>
               </div>
-              <div v-else class="text-[12.5px] font-bold text-ink-gray-9">
+              <div v-else class="text-[0.78125rem] font-bold text-ink-gray-9">
                 {{
                   r.price != null
                     ? formatMoney(r.price, r.currency)
@@ -297,7 +297,7 @@
             <select
               :value="templateId"
               :aria-label="__('Plantilla')"
-              class="w-full rounded-6 border border-outline-gray-2 bg-surface-base px-2 py-1.5 text-[13px]"
+              class="w-full rounded-6 border border-outline-gray-2 bg-surface-base px-2 py-1.5 text-[0.8125rem]"
               @change="onTemplate($event.target.value)"
             >
               <option v-for="t in templates" :key="t.id" :value="t.id">
@@ -310,12 +310,12 @@
               v-model="saveTitle"
               :aria-label="__('Nombre de la plantilla')"
               :placeholder="__('Nombre de la plantilla')"
-              class="min-w-[150px] flex-1 rounded-6 border border-outline-gray-2 px-2 py-1.5 text-[13px]"
+              class="min-w-[150px] flex-1 rounded-6 border border-outline-gray-2 px-2 py-1.5 text-[0.8125rem]"
               @keydown.enter.prevent="saveTemplate"
             />
             <button
               type="button"
-              class="rounded-6 bg-surface-gray-2 px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50"
+              class="rounded-6 bg-surface-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold disabled:opacity-50"
               :disabled="saving || !saveTitle.trim()"
               @click="saveTemplate"
             >
@@ -325,7 +325,7 @@
           <button
             v-else
             type="button"
-            class="rounded-6 px-2 py-1.5 text-[12.5px] font-semibold text-ink-gray-7 underline"
+            class="rounded-6 px-2 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7 underline"
             @click="saveOpen = true"
           >
             {{ __('Guardar como plantilla') }}
@@ -337,7 +337,7 @@
             <span :class="label">{{
               __('Mensaje antes de los artículos')
             }}</span>
-            <span class="text-[11px] text-ink-gray-4">{{
+            <span class="text-[0.6875rem] text-ink-gray-4">{{
               __('opcional')
             }}</span>
           </div>
@@ -372,7 +372,7 @@
           />
           <div
             v-if="introText && introText !== texts.intro.trim()"
-            class="mt-1 whitespace-pre-wrap rounded-6 bg-surface-gray-1 px-2.5 py-1.5 text-[12px] text-ink-gray-7"
+            class="mt-1 whitespace-pre-wrap rounded-6 bg-surface-gray-1 px-2.5 py-1.5 text-[0.75rem] text-ink-gray-7"
             data-testid="intro-preview"
           >
             {{ forChannel(introText, channel) }}
@@ -418,7 +418,7 @@
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
                 <div
-                  class="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink-gray-8"
+                  class="min-w-0 flex-1 truncate text-[0.75rem] font-semibold text-ink-gray-8"
                 >
                   {{ item.item_name }}
                 </div>
@@ -430,7 +430,7 @@
                   "
                   :placeholder="shownPrice(item)"
                   :title="__('Solo cambia el precio de este mensaje')"
-                  class="w-24 rounded-6 border border-outline-gray-2 px-2 py-1 text-right text-[12px]"
+                  class="w-24 rounded-6 border border-outline-gray-2 px-2 py-1 text-right text-[0.75rem]"
                   @input="setItemPrice(item, $event.target.value)"
                 />
               </div>
@@ -444,14 +444,17 @@
               <button
                 v-if="edits[item.item_code]?.caption != null"
                 type="button"
-                class="text-[11px] text-ink-gray-5 underline"
+                class="text-[0.6875rem] text-ink-gray-5 underline"
                 @click="editOf(item.item_code).caption = null"
               >
                 {{ __('Volver al formato') }}
               </button>
             </div>
           </div>
-          <p v-if="channel !== 'whatsapp'" class="text-[11px] text-ink-gray-5">
+          <p
+            v-if="channel !== 'whatsapp'"
+            class="text-[0.6875rem] text-ink-gray-5"
+          >
             {{
               __(
                 'En {0} los * y ~ no dan formato: se envía el texto sin ellos.',
@@ -462,7 +465,9 @@
         </section>
 
         <section v-if="storeAvailable">
-          <label class="flex items-center gap-2 text-[13px] text-ink-gray-8">
+          <label
+            class="flex items-center gap-2 text-[0.8125rem] text-ink-gray-8"
+          >
             <input
               v-model="store.on"
               type="checkbox"
@@ -472,7 +477,7 @@
           </label>
           <div
             v-if="store.on"
-            class="mt-1 truncate pl-6 text-[12px] text-ink-gray-6"
+            class="mt-1 truncate pl-6 text-[0.75rem] text-ink-gray-6"
             data-testid="store-link"
           >
             {{ store.loading ? __('Creando enlace…') : store.url }}
@@ -484,7 +489,7 @@
             <span :class="label">{{
               __('Mensaje después de los artículos')
             }}</span>
-            <span class="text-[11px] text-ink-gray-4">{{
+            <span class="text-[0.6875rem] text-ink-gray-4">{{
               __('opcional')
             }}</span>
           </div>
@@ -502,7 +507,7 @@
           />
           <div
             v-if="closingText"
-            class="mt-1 whitespace-pre-wrap rounded-6 bg-surface-gray-1 px-2.5 py-1.5 text-[12px] text-ink-gray-7"
+            class="mt-1 whitespace-pre-wrap rounded-6 bg-surface-gray-1 px-2.5 py-1.5 text-[0.75rem] text-ink-gray-7"
             data-testid="closing-preview"
           >
             {{ forChannel(closingText, channel) }}
@@ -516,14 +521,14 @@
       >
         <div
           v-if="step === 'pick'"
-          class="flex min-w-0 items-center gap-2 text-[12px] text-ink-gray-6"
+          class="flex min-w-0 items-center gap-2 text-[0.75rem] text-ink-gray-6"
         >
           <span>{{ selected.size }} {{ __('seleccionados') }}</span>
           <select
             v-if="templates.length > 1"
             :value="templateId"
             :aria-label="__('Plantilla')"
-            class="max-w-[140px] truncate rounded-6 border border-outline-gray-2 bg-surface-base px-1.5 py-1 text-[12px]"
+            class="max-w-[140px] truncate rounded-6 border border-outline-gray-2 bg-surface-base px-1.5 py-1 text-[0.75rem]"
             data-testid="footer-template"
             @change="onTemplate($event.target.value)"
           >
@@ -535,7 +540,7 @@
         <button
           v-else
           type="button"
-          class="rounded-6 px-2 py-2 text-[13px] font-semibold text-ink-gray-7"
+          class="rounded-6 px-2 py-2 text-[0.8125rem] font-semibold text-ink-gray-7"
           @click="step = 'pick'"
         >
           ← {{ __('Volver') }}
@@ -572,7 +577,7 @@
             </button>
           </template>
           <button
-            class="rounded-6 px-4 py-2 text-[13px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+            class="rounded-6 px-4 py-2 text-[0.8125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="busy || !selected.size"
             data-testid="catalog-send"
             @click="send"
@@ -655,7 +660,7 @@ const VariableChips = defineComponent({
             {
               type: 'button',
               class:
-                'rounded-4 bg-surface-gray-2 px-1.5 py-0.5 text-[10.5px] text-ink-gray-7 hover:bg-surface-gray-3',
+                'rounded-4 bg-surface-gray-2 px-1.5 py-0.5 text-[0.65625rem] text-ink-gray-7 hover:bg-surface-gray-3',
               title: `{{${v.key}}}`,
               onClick: () => chipEmit('pick', v.key),
             },
@@ -704,11 +709,11 @@ const closingRef = ref(null)
 const step = ref('pick')
 const priceOpen = ref(false)
 
-const label = 'mb-1 block text-[11.5px] font-semibold text-ink-gray-6'
+const label = 'mb-1 block text-[0.71875rem] font-semibold text-ink-gray-6'
 const area =
-  'w-full resize-y rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[13px] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-1 focus:ring-outline-gray-3'
+  'w-full resize-y rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[0.8125rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-1 focus:ring-outline-gray-3'
 const secondary =
-  'rounded-6 border border-outline-gray-2 bg-surface-gray-2 px-3 py-2 text-[13px] font-semibold text-ink-gray-8 disabled:opacity-50'
+  'rounded-6 border border-outline-gray-2 bg-surface-gray-2 px-3 py-2 text-[0.8125rem] font-semibold text-ink-gray-8 disabled:opacity-50'
 
 onMounted(() => nextTick(() => searchRef.value?.focus()))
 

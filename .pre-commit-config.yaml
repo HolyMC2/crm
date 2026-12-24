@@ -45,6 +45,11 @@ repos:
 
     - repo: local
       hooks:
+          - id: text-size
+            name: text follows the size the person chose in their phone (rem, never px)
+            entry: node frontend/src/components/ui/textSizeGuard.js
+            language: system
+            files: ^frontend/src/.*\.(vue|js|ts|css|scss)$
           - id: po-duplicates
             name: no duplicate translations
             entry: python3 scripts/ci/check_po_duplicates.py

@@ -49,7 +49,7 @@
         <span class="min-w-0 flex-1 truncate">{{ s.value }}</span>
         <span
           v-if="s.static"
-          class="flex-none text-[10px] uppercase tracking-wide text-ink-gray-4"
+          class="flex-none text-[0.625rem] uppercase tracking-wide text-ink-gray-4"
           >{{ staticLabel }}</span
         >
       </li>

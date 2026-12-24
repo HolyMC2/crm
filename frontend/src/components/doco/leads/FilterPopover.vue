@@ -3,7 +3,7 @@
   <div class="relative inline-block">
     <button
       type="button"
-      class="press inline-flex h-8 items-center gap-1 rounded-full px-3 text-sm"
+      class="press inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-sm"
       :class="
         selected.length
           ? 'bg-surface-green-2 text-ink-green-8'
@@ -34,7 +34,7 @@
           <label
             v-for="o in options"
             :key="o.value"
-            class="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-[13px] text-ink-gray-8 hover:bg-surface-gray-2"
+            class="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-[0.8125rem] text-ink-gray-8 hover:bg-surface-gray-2"
           >
             <input
               type="checkbox"
@@ -50,12 +50,12 @@
         <div
           class="flex justify-between border-t border-outline-gray-1 px-3 py-2"
         >
-          <button class="text-[12px] text-ink-gray-5" @click="clear">
+          <button class="text-[0.75rem] text-ink-gray-5" @click="clear">
             {{ __('Limpiar') }}
           </button>
           <!-- each tick filters at once: this only closes the list -->
           <button
-            class="text-[12px] font-semibold text-ink-gray-9"
+            class="text-[0.75rem] font-semibold text-ink-gray-9"
             @click="open = false"
           >
             {{ __('Listo') }}

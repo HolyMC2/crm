@@ -10,13 +10,13 @@
 <template>
   <section class="mb-4" data-testid="taller-photos">
     <div class="mb-1.5 flex items-center justify-between gap-2">
-      <h3 class="text-[12px] font-semibold text-ink-gray-7">
+      <h3 class="text-[0.75rem] font-semibold text-ink-gray-7">
         {{ __('Foto del taller') }}
       </h3>
       <button
         v-if="!open"
         type="button"
-        class="press min-h-9 rounded-6 px-2.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+        class="press min-h-9 rounded-6 px-2.5 text-[0.75rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
         @click="show"
       >
         {{ hasPhotos ? __('Cambiar foto') : __('Elegir foto') }}
@@ -26,28 +26,28 @@
       <input
         v-model="query"
         type="search"
-        class="mb-2 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[13px] text-ink-gray-9 placeholder:text-ink-gray-5"
+        class="mb-2 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem] text-ink-gray-9 placeholder:text-ink-gray-5"
         :placeholder="__('Buscar equipo, reparación u orden')"
         :aria-label="__('Buscar equipo, reparación u orden')"
       />
-      <p class="mb-2 text-[11.5px] text-ink-gray-6">
+      <p class="mb-2 text-[0.71875rem] text-ink-gray-6">
         {{
           __(
             'La foto de después, la del equipo ya reparado. Que no se vea una cara, un nombre ni un precio.',
           )
         }}
       </p>
-      <p v-if="loading" class="py-3 text-[12px] text-ink-gray-5">
+      <p v-if="loading" class="py-3 text-[0.75rem] text-ink-gray-5">
         {{ __('Cargando fotos…') }}
       </p>
       <p
         v-else-if="problem"
         role="alert"
-        class="py-2 text-[12px] text-ink-red-7"
+        class="py-2 text-[0.75rem] text-ink-red-7"
       >
         {{ problem }}
       </p>
-      <p v-else-if="!groups.length" class="py-3 text-[12px] text-ink-gray-6">
+      <p v-else-if="!groups.length" class="py-3 text-[0.75rem] text-ink-gray-6">
         {{
           __(
             'No hay fotos de después en los últimos 60 días. Se toman en Taller al entregar el equipo.',
@@ -56,7 +56,7 @@
       </p>
       <ul v-else class="max-h-[46vh] space-y-3 overflow-y-auto pr-1">
         <li v-for="g in groups" :key="g.repair_order">
-          <p class="mb-1 text-[12px] text-ink-gray-8">
+          <p class="mb-1 text-[0.75rem] text-ink-gray-8">
             <span class="font-semibold">{{
               g.repair || __('Reparación')
             }}</span>
@@ -70,7 +70,7 @@
               v-for="p in g.photos"
               :key="p.name"
               type="button"
-              class="press relative size-[72px] overflow-hidden rounded-6 border-2"
+              class="press relative size-18 overflow-hidden rounded-6 border-2"
               :class="
                 isPicked(p)
                   ? 'border-[var(--muelle-accent)]'
@@ -91,19 +91,19 @@
               />
               <span
                 v-if="p.used"
-                class="absolute bottom-0.5 left-0.5 rounded-4 bg-black/60 px-1 text-[9.5px] text-white"
+                class="absolute bottom-0.5 left-0.5 rounded-4 bg-black/60 px-1 text-[0.59375rem] text-white"
                 >{{ __('ya usada') }}</span
               >
               <span
                 v-else-if="!p.approved"
-                class="absolute bottom-0.5 left-0.5 rounded-4 bg-black/60 px-1 text-[9.5px] text-white"
+                class="absolute bottom-0.5 left-0.5 rounded-4 bg-black/60 px-1 text-[0.59375rem] text-white"
                 >{{ __('sin aprobar') }}</span
               >
             </button>
           </div>
           <p
             v-if="!g.can_approve && g.photos.some((p) => !p.approved)"
-            class="mt-1 text-[11px] text-ink-gray-5"
+            class="mt-1 text-[0.6875rem] text-ink-gray-5"
           >
             {{
               __(
@@ -116,19 +116,19 @@
       <div
         class="mt-2.5 flex flex-wrap items-center justify-end gap-2 border-t border-outline-gray-1 pt-2.5"
       >
-        <span class="mr-auto text-[11.5px] text-ink-gray-6">{{
+        <span class="mr-auto text-[0.71875rem] text-ink-gray-6">{{
           pickedLine
         }}</span>
         <button
           type="button"
-          class="press min-h-10 rounded-6 px-3 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+          class="press min-h-10 rounded-6 px-3 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
           @click="open = false"
         >
           {{ __('Cancelar') }}
         </button>
         <button
           type="button"
-          class="press min-h-10 rounded-6 bg-surface-gray-10 px-3.5 text-[12.5px] font-semibold text-ink-base disabled:opacity-50"
+          class="press min-h-10 rounded-6 bg-surface-gray-10 px-3.5 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
           :disabled="!picked || busy"
           data-testid="use-taller-photos"
           @click="use"

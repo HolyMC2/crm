@@ -74,7 +74,7 @@
                       ]"
                     >
                       <div
-                        class="grid min-h-[28px] flex-1 items-center overflow-hidden text-base"
+                        class="grid min-h-7 flex-1 items-center overflow-hidden text-base"
                       >
                         <div
                           v-if="
@@ -356,7 +356,7 @@
                           variant="ghost"
                           :fixed-menu="false"
                           :bubble-menu="true"
-                          editorClass="w-full !min-h-[38px] !h-[38px] ml-1"
+                          editorClass="w-full !min-h-9.5 !h-9.5 ml-1"
                           :value="doc[field.fieldname]"
                           :placeholder="field.placeholder"
                           :disabled="Boolean(field.read_only)"

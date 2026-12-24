@@ -80,7 +80,7 @@
               replyQueue.data.mine
             }}</span>
           </button>
-          <span class="text-[12px] text-ink-gray-5">{{
+          <span class="text-[0.75rem] text-ink-gray-5">{{
             __('Most overdue first')
           }}</span>
         </div>
@@ -163,7 +163,7 @@
           <LucideBellOff v-else class="h-4 w-4" />
         </button>
         <span
-          class="ml-1 flex-none rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums"
+          class="ml-1 flex-none rounded-full px-2 py-0.5 text-[0.75rem] font-semibold tabular-nums"
           :class="
             unattendedTotal
               ? 'text-ink-amber-9 bg-surface-amber-2'
@@ -207,7 +207,7 @@
             :value="queueSearch"
             :aria-label="__('Buscar en la bandeja')"
             :placeholder="__('Buscar equipo, cliente…') + '  ( / )'"
-            class="w-full border-0 bg-transparent text-[12.5px] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
+            class="w-full border-0 bg-transparent text-[0.78125rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
             @input="onSearchInput($event.target.value)"
             @keydown.esc="clearQueueSearch"
           />
@@ -249,7 +249,7 @@
             replyQueue.data.mine
           }}</span>
         </button>
-        <span class="text-[12px] text-ink-gray-5">{{
+        <span class="text-[0.75rem] text-ink-gray-5">{{
           __('Most overdue first')
         }}</span>
       </div>
@@ -261,7 +261,7 @@
         <button
           v-for="tg in above.tags"
           :key="tg"
-          class="press flex-none whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold"
+          class="press flex-none whitespace-nowrap rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold"
           :class="
             queueTag === tg
               ? 'bg-surface-violet-2 text-ink-violet-8'
@@ -385,14 +385,14 @@
       >
         <div
           v-if="cleared.loading && !clearedWasRead()"
-          class="px-2 py-3 text-center text-[12px] text-ink-gray-5"
+          class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
         >
           {{ __('Cargando…') }}
         </div>
         <p
           v-else-if="clearedFailed && !clearedWasRead()"
           role="alert"
-          class="flex items-center justify-center gap-2 px-2 text-[12px] text-ink-red-7"
+          class="flex items-center justify-center gap-2 px-2 text-[0.75rem] text-ink-red-7"
           data-limpiados-error
         >
           {{ __('This could not be loaded') }}
@@ -405,7 +405,7 @@
         </p>
         <div
           v-else-if="!(cleared.data || []).length"
-          class="px-2 py-3 text-center text-[12px] text-ink-gray-5"
+          class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
         >
           {{ __('Nada limpiado todavía') }}
         </div>
@@ -436,7 +436,7 @@
         <p
           v-if="clearedFailed && clearedWasRead()"
           role="status"
-          class="flex items-center justify-center gap-2 px-2 text-[12px] text-ink-gray-6"
+          class="flex items-center justify-center gap-2 px-2 text-[0.75rem] text-ink-gray-6"
           data-limpiados-error
         >
           {{ __('Could not refresh') }}
@@ -464,13 +464,13 @@
       >
         <div
           v-if="archived.loading && !visibleArchived.length"
-          class="px-2 py-3 text-center text-[12px] text-ink-gray-5"
+          class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
         >
           {{ __('Cargando…') }}
         </div>
         <div
           v-else-if="!visibleArchived.length"
-          class="px-2 py-3 text-center text-[12px] text-ink-gray-5"
+          class="px-2 py-3 text-center text-[0.75rem] text-ink-gray-5"
         >
           {{ __('Nada archivado') }}
         </div>
@@ -515,7 +515,7 @@
           <button
             v-for="s in commentStatusChips"
             :key="s.id"
-            class="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+            class="rounded-full px-2 py-0.5 text-[0.625rem] font-semibold"
             :class="
               commentStatus === s.id
                 ? 'bg-surface-blue-2 text-ink-blue-9'
@@ -542,7 +542,7 @@
             @input="setCommentSearch($event.target.value)"
             @keydown.esc="clearCommentSearch"
             :placeholder="__('Buscar comentario o usuario…')"
-            class="w-full border-0 bg-transparent text-[12px] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
+            class="w-full border-0 bg-transparent text-[0.75rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
           />
           <button
             v-if="commentSearch"
@@ -595,7 +595,7 @@
         >
           <div class="mb-1 flex items-center gap-2">
             <span
-              class="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-full text-white"
+              class="flex h-7.5 w-7.5 flex-none items-center justify-center rounded-full text-white"
               :style="
                 g.channel === 'IG'
                   ? 'background: linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)'
@@ -611,25 +611,29 @@
               />
             </span>
             <div class="min-w-0 flex-1">
-              <div class="truncate text-[13px] font-semibold text-ink-gray-9">
+              <div
+                class="truncate text-[0.8125rem] font-semibold text-ink-gray-9"
+              >
                 {{
                   g.channel === 'IG'
                     ? __('Publicación de Instagram')
                     : __('Publicación')
                 }}
               </div>
-              <div class="truncate text-[11px] text-ink-gray-5">
+              <div class="truncate text-[0.6875rem] text-ink-gray-5">
                 {{ g.count }}
                 {{ g.count === 1 ? __('comentario') : __('comentarios') }}
               </div>
             </div>
             <div
-              class="flex-none text-right text-[10px] font-semibold text-ink-gray-4"
+              class="flex-none text-right text-[0.625rem] font-semibold text-ink-gray-4"
             >
               {{ timeAgo(g.latest_ts) }}
             </div>
           </div>
-          <div class="flex items-center gap-1.5 text-[11.5px] text-ink-gray-6">
+          <div
+            class="flex items-center gap-1.5 text-[0.71875rem] text-ink-gray-6"
+          >
             <span
               class="inline-flex flex-none items-center font-semibold text-ink-gray-8"
               >{{ g.from_name || g.channel || 'FB' }}:</span
@@ -637,7 +641,7 @@
             <span class="truncate">{{ g.message || '—' }}</span>
             <span
               v-if="g.lead"
-              class="flex-none rounded-4 px-1 text-[9px] font-semibold text-ink-violet-8 bg-surface-violet-2"
+              class="flex-none rounded-4 px-1 text-[0.5625rem] font-semibold text-ink-violet-8 bg-surface-violet-2"
               >{{ __('Lead') }}</span
             >
           </div>
@@ -692,7 +696,7 @@
           <!-- swipe-left action underlay (mobile, rows owed an answer): «Resolver sin preguntar» -->
           <div
             v-if="swipeKey === convKey(r)"
-            class="absolute inset-y-0 right-0 mb-1 flex w-[132px] items-center justify-end rounded-r-[11px] bg-surface-green-2 pr-4 text-[11px] font-bold text-ink-green-8"
+            class="absolute inset-y-0 right-0 mb-1 flex w-[132px] items-center justify-end rounded-r-[11px] bg-surface-green-2 pr-4 text-[0.6875rem] font-bold text-ink-green-8"
             aria-hidden="true"
           >
             ✓ {{ __('Resolved') }}
@@ -739,7 +743,7 @@
                  stands (due, stage, repair, balance). -->
             <div class="flex items-start gap-3">
               <span
-                class="mt-0.5 flex size-12 flex-none items-center justify-center rounded-full text-[15px] font-semibold"
+                class="mt-0.5 flex size-12 flex-none items-center justify-center rounded-full text-[0.9375rem] font-semibold"
                 :style="`background:${avatarColor(r.contact_name)[0]};color:${avatarColor(r.contact_name)[1]}`"
               >
                 {{ initials(r.contact_name) }}
@@ -747,12 +751,12 @@
               <div class="min-w-0 flex-1">
                 <div class="flex items-baseline gap-2">
                   <span
-                    class="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink-gray-9"
+                    class="min-w-0 flex-1 truncate text-[1rem] font-semibold text-ink-gray-9"
                   >
                     {{ r.contact_name || r.mobile_no || __('Sin nombre') }}
                   </span>
                   <span
-                    class="flex-none text-[12px]"
+                    class="flex-none text-[0.75rem]"
                     :class="
                       r.sla_overdue
                         ? 'font-semibold text-ink-red-7'
@@ -780,7 +784,7 @@
                   <!-- the Tratos-list identity line (equipo · reparación · teléfono)
                        stands in when there is no message yet -->
                   <span
-                    class="min-w-0 flex-1 truncate text-[14px]"
+                    class="min-w-0 flex-1 truncate text-[0.875rem]"
                     :class="
                       r.unread_dot ? 'text-ink-gray-8' : 'text-ink-gray-6'
                     "
@@ -795,7 +799,7 @@
                        and the state's line has no room beside a due chip -->
                   <span
                     v-if="r.tags?.length"
-                    class="max-w-[45%] flex-none truncate text-[12px] text-ink-gray-6"
+                    class="max-w-[45%] flex-none truncate text-[0.75rem] text-ink-gray-6"
                     :title="r.tags.join(', ')"
                     data-testid="row-tag"
                     >{{ rowTag(r.tags) }}</span
@@ -819,7 +823,7 @@
                   v-if="
                     dueChip(r) || r.snoozed_until || r.reactivated || rowMeta(r)
                   "
-                  class="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-ink-gray-5"
+                  class="mt-1 flex min-w-0 items-center gap-1.5 text-[0.75rem] text-ink-gray-5"
                 >
                   <!-- The one due chip («Venció hace 25 min» red · «Vence en 12 min»
                        amber · «Esperando 3 h» with no limit set): the customer is
@@ -827,7 +831,7 @@
                        not on open. The × resolves it without asking. -->
                   <span
                     v-if="dueChip(r)"
-                    class="inline-flex flex-none items-center gap-0.5 rounded-4 py-px pl-1.5 pr-0.5 text-[11px] font-semibold"
+                    class="inline-flex flex-none items-center gap-0.5 rounded-4 py-px pl-1.5 pr-0.5 text-[0.6875rem] font-semibold"
                     :class="CHIP_CLASS[dueChip(r).tone]"
                     :title="
                       __(
@@ -850,7 +854,7 @@
                   </span>
                   <span
                     v-if="r.snoozed_until"
-                    class="flex-none rounded-4 bg-surface-violet-2 px-1.5 py-px text-[11px] font-semibold text-ink-violet-8"
+                    class="flex-none rounded-4 bg-surface-violet-2 px-1.5 py-px text-[0.6875rem] font-semibold text-ink-violet-8"
                     :title="__('Pospuesta — reaparece sola')"
                   >
                     💤 {{ fmtSnooze(r.snoozed_until) }}
@@ -859,7 +863,7 @@
                        your last open, nobody replied since). Clears when you open it. -->
                   <span
                     v-else-if="r.reactivated"
-                    class="flex-none rounded-4 bg-surface-violet-2 px-1.5 py-px text-[11px] font-semibold text-ink-violet-8"
+                    class="flex-none rounded-4 bg-surface-violet-2 px-1.5 py-px text-[0.6875rem] font-semibold text-ink-violet-8"
                     :title="
                       __(
                         'Pospuesta vencida: volvió a la bandeja y nadie la ha abierto — desaparece al abrirla',
@@ -883,7 +887,7 @@
         <!-- «Por responder» lists the most urgent first; say so when there are more -->
         <p
           v-if="replying && (replyQueue.data?.count || 0) > rows.length"
-          class="px-2 py-3 text-center text-[11px] text-ink-gray-5"
+          class="px-2 py-3 text-center text-[0.6875rem] text-ink-gray-5"
         >
           {{ __('Showing the {0} most urgent.', [rows.length]) }}
         </p>
@@ -900,7 +904,7 @@
         />
         <div
           v-if="paginatable && queueLoadingMore"
-          class="px-2 py-3 text-center text-[11px] text-ink-gray-4"
+          class="px-2 py-3 text-center text-[0.6875rem] text-ink-gray-4"
           style="overflow-anchor: none"
         >
           {{ __('Cargando más…') }}

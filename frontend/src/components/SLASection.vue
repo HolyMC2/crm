@@ -8,7 +8,7 @@
       <div class="sm:w-[106px] w-36 text-sm text-ink-gray-5">
         {{ s.label }}
       </div>
-      <div class="grid min-h-[28px] items-center">
+      <div class="grid min-h-7 items-center">
         <Tooltip v-if="s.tooltipText" :text="s.tooltipText">
           <div class="ml-2 cursor-pointer">
             <Badge

@@ -13,11 +13,11 @@
     data-quote-editor
   >
     <div class="mb-1.5 flex items-center justify-between">
-      <span class="text-[11px] font-bold text-ink-gray-8">
+      <span class="text-[0.6875rem] font-bold text-ink-gray-8">
         {{ quotation }}
         <span
           v-if="detail && detail.docstatus === 0"
-          class="ml-1 rounded-4 bg-surface-gray-3 px-1 py-px text-[9.5px] font-semibold text-ink-gray-6"
+          class="ml-1 rounded-4 bg-surface-gray-3 px-1 py-px text-[0.59375rem] font-semibold text-ink-gray-6"
           >{{ __('Borrador') }}</span
         >
       </span>
@@ -30,10 +30,10 @@
       </button>
     </div>
 
-    <div v-if="loading" class="py-2 text-[11.5px] text-ink-gray-5">
+    <div v-if="loading" class="py-2 text-[0.71875rem] text-ink-gray-5">
       {{ __('Cargando…') }}
     </div>
-    <div v-else-if="error" class="py-2 text-[11.5px] text-ink-red-7">
+    <div v-else-if="error" class="py-2 text-[0.71875rem] text-ink-red-7">
       {{ error }}
     </div>
 
@@ -42,7 +42,7 @@
         <div
           v-for="l in detail.lines"
           :key="l.name"
-          class="rounded-5 bg-surface-base px-2 py-1.5 text-[11.5px] shadow-sm"
+          class="rounded-5 bg-surface-base px-2 py-1.5 text-[0.71875rem] shadow-sm"
           :data-quote-line="l.name"
         >
           <div class="flex items-center justify-between gap-2">
@@ -60,39 +60,43 @@
             >
           </div>
           <div v-if="editable" class="mt-1 flex items-center gap-2">
-            <label class="flex items-center gap-1 text-[10px] text-ink-gray-5">
+            <label
+              class="flex items-center gap-1 text-[0.625rem] text-ink-gray-5"
+            >
               {{ __('Cant.') }}
               <input
                 type="number"
                 min="1"
                 max="999"
                 step="1"
-                class="w-14 rounded-4 border border-outline-gray-2 bg-surface-base px-1 py-0.5 text-[11px]"
+                class="w-14 rounded-4 border border-outline-gray-2 bg-surface-base px-1 py-0.5 text-[0.6875rem]"
                 :value="l.qty"
                 :disabled="locked"
                 data-quote-qty
                 @change="patchLine(l, 'qty', $event.target)"
               />
             </label>
-            <label class="flex items-center gap-1 text-[10px] text-ink-gray-5">
+            <label
+              class="flex items-center gap-1 text-[0.625rem] text-ink-gray-5"
+            >
               {{ __('Desc.') }}
               <input
                 type="number"
                 min="0"
                 max="100"
                 step="1"
-                class="w-14 rounded-4 border border-outline-gray-2 bg-surface-base px-1 py-0.5 text-[11px]"
+                class="w-14 rounded-4 border border-outline-gray-2 bg-surface-base px-1 py-0.5 text-[0.6875rem]"
                 :value="l.discount_percentage"
                 :disabled="locked"
                 data-quote-discount
                 @change="patchLine(l, 'discount_percentage', $event.target)"
               />%
             </label>
-            <span class="text-[10px] text-ink-gray-4"
+            <span class="text-[0.625rem] text-ink-gray-4"
               >× {{ money(l.rate) }}</span
             >
             <button
-              class="ml-auto text-[11px] text-ink-red-7 hover:text-ink-red-7"
+              class="ml-auto text-[0.6875rem] text-ink-red-7 hover:text-ink-red-7"
               :disabled="locked"
               :title="__('Quitar línea')"
               data-quote-remove
@@ -101,7 +105,7 @@
               ✕
             </button>
           </div>
-          <div v-else class="mt-0.5 text-[10px] text-ink-gray-5">
+          <div v-else class="mt-0.5 text-[0.625rem] text-ink-gray-5">
             {{ l.qty }} × {{ money(l.rate)
             }}<template v-if="l.discount_percentage">
               · −{{ l.discount_percentage }}%</template
@@ -110,7 +114,7 @@
           <p
             v-if="refusals[l.name]"
             role="alert"
-            class="mt-1 text-[11px] text-ink-red-7"
+            class="mt-1 text-[0.6875rem] text-ink-red-7"
             data-quote-line-reason
           >
             {{ refusals[l.name] }}
@@ -118,9 +122,9 @@
         </div>
       </div>
 
-      <div class="mt-1.5 flex items-center justify-between text-[12px]">
+      <div class="mt-1.5 flex items-center justify-between text-[0.75rem]">
         <span
-          class="font-bold uppercase tracking-wide text-ink-gray-5 text-[10px]"
+          class="font-bold uppercase tracking-wide text-ink-gray-5 text-[0.625rem]"
           >{{ __('Total') }}</span
         >
         <span
@@ -136,7 +140,7 @@
         <!-- A step's button keeps its width while it works (its label stays in the
              cell, hidden) and its full ink; the other steps wait greyed. -->
         <button
-          class="inline-grid place-items-center rounded-6 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+          class="inline-grid place-items-center rounded-6 px-2.5 py-1.5 text-[0.71875rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
           :disabled="(!!acting && acting !== 'send') || !detail.lines.length"
           :aria-disabled="acting === 'send' ? 'true' : undefined"
           :aria-busy="acting === 'send' ? 'true' : undefined"
@@ -161,7 +165,7 @@
           >
         </button>
         <button
-          class="inline-grid place-items-center rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
+          class="inline-grid place-items-center rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[0.71875rem] font-semibold text-ink-gray-8 disabled:opacity-50"
           :disabled="(!!acting && acting !== 'accept') || !detail.lines.length"
           :aria-disabled="acting === 'accept' ? 'true' : undefined"
           :aria-busy="acting === 'accept' ? 'true' : undefined"
@@ -181,7 +185,7 @@
           />
         </button>
         <button
-          class="press rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-gray-8 disabled:opacity-50"
+          class="press rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[0.71875rem] font-semibold text-ink-gray-8 disabled:opacity-50"
           :disabled="!detail.lines.length"
           :aria-expanded="firmaOpen ? 'true' : 'false'"
           :title="
@@ -193,7 +197,7 @@
         </button>
         <button
           v-if="editable"
-          class="inline-grid place-items-center rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[11.5px] text-ink-gray-7 disabled:opacity-50"
+          class="inline-grid place-items-center rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[0.71875rem] text-ink-gray-7 disabled:opacity-50"
           :disabled="(!!acting && acting !== 'submit') || !detail.lines.length"
           :aria-disabled="acting === 'submit' ? 'true' : undefined"
           :aria-busy="acting === 'submit' ? 'true' : undefined"
@@ -216,7 +220,7 @@
       <p
         v-if="actionError"
         role="alert"
-        class="mt-1.5 text-[11px] text-ink-red-7"
+        class="mt-1.5 text-[0.6875rem] text-ink-red-7"
         data-quote-action-reason
       >
         {{ actionError }}

@@ -22,7 +22,7 @@
           <component
             :is="recordLink ? RouterLink : 'span'"
             :to="recordLink || undefined"
-            class="truncate text-[13.5px] font-bold text-ink-gray-9"
+            class="truncate text-[0.84375rem] font-bold text-ink-gray-9"
             :class="recordLink ? 'hover:underline' : ''"
             >{{ customerName || __('Sin nombre') }}</component
           >
@@ -30,7 +30,10 @@
             phone
           }}</span>
         </div>
-        <div v-if="about" class="mt-0.5 truncate text-[12px] text-ink-gray-7">
+        <div
+          v-if="about"
+          class="mt-0.5 truncate text-[0.75rem] text-ink-gray-7"
+        >
           {{ about }}
         </div>
         <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -122,7 +125,7 @@
       </div>
       <div
         v-if="row.preview"
-        class="whitespace-pre-line break-words px-2.5 py-2 text-[12.5px] leading-snug text-ink-gray-8"
+        class="whitespace-pre-line break-words px-2.5 py-2 text-[0.78125rem] leading-snug text-ink-gray-8"
         v-html="whatsappHtml(row.preview)"
       />
       <div
@@ -135,7 +138,7 @@
           }}</span>
           <select
             v-model="v.field"
-            class="w-1/3 shrink-0 rounded-4 border border-outline-gray-2 bg-surface-base px-1 py-0.5 text-[11px] text-ink-gray-7 focus:outline-none dark:bg-surface-gray-1"
+            class="w-1/3 shrink-0 rounded-4 border border-outline-gray-2 bg-surface-base px-1 py-0.5 text-[0.6875rem] text-ink-gray-7 focus:outline-none dark:bg-surface-gray-1"
             @change="onFieldChange(v)"
           >
             <option value="">{{ __('(libre)') }}</option>
@@ -146,7 +149,7 @@
           <input
             v-model="v.value"
             type="text"
-            class="min-w-0 flex-1 rounded-4 border border-outline-gray-2 bg-surface-base px-1.5 py-0.5 text-[11.5px] text-ink-gray-8 focus:outline-none dark:bg-surface-gray-1"
+            class="min-w-0 flex-1 rounded-4 border border-outline-gray-2 bg-surface-base px-1.5 py-0.5 text-[0.71875rem] text-ink-gray-8 focus:outline-none dark:bg-surface-gray-1"
             @input="keepEdits"
           />
         </div>
@@ -183,7 +186,7 @@
         <div v-if="canAct" class="flex items-center gap-2">
           <button
             v-if="row.status === 'Pendiente' && onWay !== 'Cancelado' && !final"
-            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:cursor-default"
+            class="rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:cursor-default"
             :disabled="!!onWay"
             data-review-enviar
             @click="decide('approve')"
@@ -198,7 +201,7 @@
           </button>
           <button
             v-if="row.status === 'Fallido' && onWay !== 'Cancelado' && !final"
-            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-8 disabled:cursor-default"
+            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-gray-8 disabled:cursor-default"
             :disabled="!!onWay"
             data-review-reintentar
             @click="decide('retry')"
@@ -209,7 +212,7 @@
              «Sí, no enviar», the second (within a few seconds) declines -->
           <button
             v-if="onWay !== 'Enviado'"
-            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold text-ink-red-8"
+            class="rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-red-8"
             :class="
               armed || onWay ? 'bg-surface-red-1' : 'hover:bg-surface-red-1'
             "

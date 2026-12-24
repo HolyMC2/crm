@@ -30,7 +30,7 @@
       </span>
       <span
         v-if="counts.count"
-        class="num inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--muelle-accent)] px-1.5 text-xs font-semibold text-[var(--muelle-accent-ink)]"
+        class="num inline-flex min-h-6 min-w-6 items-center justify-center rounded-full bg-[var(--muelle-accent)] px-1.5 text-xs font-semibold text-[var(--muelle-accent-ink)]"
         data-solicitudes-puerta-cuenta
         >{{ counts.count > 99 ? '99+' : counts.count }}</span
       >

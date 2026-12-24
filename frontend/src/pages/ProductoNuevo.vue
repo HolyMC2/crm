@@ -133,7 +133,7 @@
           <div class="border-t border-outline-gray-1 pt-2">
             <button
               type="button"
-              class="press -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-6 px-2 text-left text-base font-medium text-ink-gray-8 hover:bg-surface-gray-2 sm:min-h-9"
+              class="press -mx-2 flex min-h-11 w-[calc(100%+16px)] items-center gap-2 rounded-6 px-2 text-left text-base font-medium text-ink-gray-8 hover:bg-surface-gray-2 sm:min-h-9"
               :aria-expanded="showMore ? 'true' : 'false'"
               aria-controls="nuevo-mas-detalles"
               data-nuevo-mas

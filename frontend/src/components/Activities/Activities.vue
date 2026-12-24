@@ -56,7 +56,7 @@
             :style="`background:${activeChannelTab === ch.id ? '#fff' : ch.color}`"
           />
           {{ ch.label }}
-          <span class="text-[10px] opacity-70">{{ ch.count }}</span>
+          <span class="text-[0.625rem] opacity-70">{{ ch.count }}</span>
         </button>
       </div>
 
@@ -90,7 +90,7 @@
               class="mr-1 inline-block size-1.5 rounded-full bg-green-500 align-middle"
             />
             {{ c.name }}
-            <span class="ml-1 font-mono text-[10px] opacity-60">{{
+            <span class="ml-1 font-mono text-[0.625rem] opacity-60">{{
               c.phone_display
             }}</span>
           </button>
@@ -152,7 +152,7 @@
           class="mx-3 mb-1.5 sm:mx-10"
         >
           <button
-            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold"
             :class="
               unifiedThread
                 ? 'bg-surface-green-2 text-ink-green-8'
@@ -178,7 +178,7 @@
           class="mx-3 mb-1.5 sm:mx-10"
         >
           <button
-            class="inline-flex items-center gap-1.5 rounded-full bg-surface-amber-1 px-2.5 py-1 text-[11px] font-semibold text-ink-amber-9 hover:bg-surface-amber-2"
+            class="inline-flex items-center gap-1.5 rounded-full bg-surface-amber-1 px-2.5 py-1 text-[0.6875rem] font-semibold text-ink-amber-9 hover:bg-surface-amber-2"
             @click="onWaCatalog(catalogSuggest.data.query)"
           >
             💡

@@ -13,7 +13,7 @@
       v-for="view in queues"
       :key="view.name"
       type="button"
-      class="press flex-none whitespace-nowrap rounded-full px-3 py-1 text-[12px]"
+      class="press flex-none whitespace-nowrap rounded-full px-3 py-1 text-[0.75rem]"
       :class="
         route.query.view === view.name
           ? 'bg-surface-gray-3 font-semibold text-ink-gray-9'

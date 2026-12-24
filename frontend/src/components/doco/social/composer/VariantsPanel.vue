@@ -12,11 +12,13 @@
     <button
       type="button"
       data-testid="variants-open"
-      class="flex w-full items-center justify-between text-[11px] font-semibold text-ink-gray-7"
+      class="flex w-full items-center justify-between text-[0.6875rem] font-semibold text-ink-gray-7"
       @click="open = !open"
     >
       <span>{{ __('✨ Variantes IA') }}</span>
-      <span class="text-[13px] text-ink-gray-5">{{ open ? '▾' : '▸' }}</span>
+      <span class="text-[0.8125rem] text-ink-gray-5">{{
+        open ? '▾' : '▸'
+      }}</span>
     </button>
 
     <div v-if="open" class="mt-2">
@@ -24,7 +26,7 @@
       <div class="mb-2 grid grid-cols-2 gap-2">
         <div>
           <div
-            class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-gray-5"
+            class="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-ink-gray-5"
           >
             {{ __('Tono') }}
           </div>
@@ -33,7 +35,7 @@
               v-for="t in TONES"
               :key="t.v"
               type="button"
-              class="rounded-5 border px-2 py-0.5 text-[11px] font-medium"
+              class="rounded-5 border px-2 py-0.5 text-[0.6875rem] font-medium"
               :class="
                 tone === t.v
                   ? 'border-green-500 dark:border-green-400 bg-surface-green-2 text-ink-green-8'
@@ -47,7 +49,7 @@
         </div>
         <div>
           <div
-            class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-gray-5"
+            class="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-ink-gray-5"
           >
             {{ __('Longitud') }}
           </div>
@@ -56,7 +58,7 @@
               v-for="l in LENGTHS"
               :key="l.v"
               type="button"
-              class="rounded-5 border px-2 py-0.5 text-[11px] font-medium"
+              class="rounded-5 border px-2 py-0.5 text-[0.6875rem] font-medium"
               :class="
                 length === l.v
                   ? 'border-green-500 dark:border-green-400 bg-surface-green-2 text-ink-green-8'
@@ -72,7 +74,7 @@
 
       <button
         type="button"
-        class="w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 disabled:opacity-50"
+        class="w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-1.5 text-[0.75rem] font-semibold text-ink-gray-7 disabled:opacity-50"
         :disabled="!postName || loading"
         @click="generate"
       >
@@ -85,7 +87,7 @@
         }}
       </button>
 
-      <p v-if="!postName" class="mt-1 text-[10.5px] text-ink-gray-4">
+      <p v-if="!postName" class="mt-1 text-[0.65625rem] text-ink-gray-4">
         {{ __('Guarda el borrador primero para generar variantes.') }}
       </p>
 
@@ -97,23 +99,23 @@
         class="mt-2 rounded-5 border border-outline-gray-2 bg-surface-base p-2"
       >
         <div
-          class="max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-[12px] text-ink-gray-8"
+          class="max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-[0.75rem] text-ink-gray-8"
         >
           {{ v.caption }}
         </div>
         <div class="mt-1.5 flex items-center gap-1.5">
           <span
-            class="rounded-full bg-surface-gray-2 px-1.5 py-0.5 text-[9.5px] font-semibold text-ink-gray-6"
+            class="rounded-full bg-surface-gray-2 px-1.5 py-0.5 text-[0.59375rem] font-semibold text-ink-gray-6"
             >{{ toneLabel(v.tone) }}</span
           >
           <span
-            class="rounded-full bg-surface-gray-2 px-1.5 py-0.5 text-[9.5px] font-semibold text-ink-gray-6"
+            class="rounded-full bg-surface-gray-2 px-1.5 py-0.5 text-[0.59375rem] font-semibold text-ink-gray-6"
             >{{ lengthLabel(v.length) }}</span
           >
           <button
             type="button"
             :data-testid="`variant-pick-${i}`"
-            class="ml-auto rounded-5 bg-surface-green-2 px-2.5 py-1 text-[11px] font-semibold text-ink-green-8 hover:brightness-95 disabled:opacity-50"
+            class="ml-auto rounded-5 bg-surface-green-2 px-2.5 py-1 text-[0.6875rem] font-semibold text-ink-green-8 hover:brightness-95 disabled:opacity-50"
             :disabled="picking >= 0"
             @click="pick(v, i)"
           >

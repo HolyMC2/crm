@@ -48,7 +48,7 @@
         >
           <span class="lucide-users size-6" aria-hidden="true" />
           <span
-            class="num absolute bottom-1.5 right-1 min-w-4 rounded-full bg-surface-gray-4 px-1 text-center text-[10px] font-semibold leading-4 text-ink-gray-8"
+            class="num absolute bottom-1.5 right-1 min-w-4 rounded-full bg-surface-gray-4 px-1 text-center text-[0.625rem] font-semibold leading-4 text-ink-gray-8"
             aria-hidden="true"
             >{{ people }}</span
           >

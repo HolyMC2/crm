@@ -4,7 +4,7 @@
     data-testid="inquiries-page"
   >
     <header
-      class="flex min-h-[52px] flex-none flex-wrap items-center justify-between gap-3 border-b border-outline-gray-1 bg-surface-base px-5 py-3"
+      class="flex min-h-13 flex-none flex-wrap items-center justify-between gap-3 border-b border-outline-gray-1 bg-surface-base px-5 py-3"
     >
       <div>
         <h1 class="text-lg font-semibold text-ink-gray-9">

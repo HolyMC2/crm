@@ -8,14 +8,14 @@
   >
     <!-- toolbar -->
     <div
-      class="flex h-[52px] flex-none items-center justify-between border-b border-outline-gray-1 bg-surface-base px-5"
+      class="flex h-13 flex-none items-center justify-between border-b border-outline-gray-1 bg-surface-base px-5"
     >
       <div class="flex items-center gap-2">
-        <span class="text-[15px] font-bold text-ink-gray-9">{{
+        <span class="text-[0.9375rem] font-bold text-ink-gray-9">{{
           __('Webshop')
         }}</span>
         <span
-          class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+          class="rounded-full px-2.5 py-0.5 text-[0.6875rem] font-semibold"
           :class="
             kpis.connected
               ? 'text-ink-green-8 bg-surface-green-2'
@@ -26,7 +26,7 @@
         </span>
       </div>
       <button
-        class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7"
+        class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7"
         :disabled="syncing"
         @click="sync"
       >
@@ -56,7 +56,7 @@
       <div
         class="mt-4 rounded-[12px] border border-outline-gray-2 bg-surface-base p-4"
       >
-        <div class="mb-3 text-[13px] font-bold text-ink-gray-9">
+        <div class="mb-3 text-[0.8125rem] font-bold text-ink-gray-9">
           {{ __('Actividad de la tienda en línea') }}
         </div>
         <div
@@ -72,7 +72,7 @@
         <div
           v-for="(l, i) in logs"
           :key="i"
-          class="border-b border-outline-gray-1 py-2 text-[12px] text-ink-gray-7"
+          class="border-b border-outline-gray-1 py-2 text-[0.75rem] text-ink-gray-7"
         >
           {{ l.event || l }}
         </div>
@@ -126,7 +126,7 @@ const Kpi = (props) =>
         'div',
         {
           class:
-            'text-[10px] font-semibold uppercase tracking-[.07em] text-ink-gray-4',
+            'text-[0.625rem] font-semibold uppercase tracking-[.07em] text-ink-gray-4',
         },
         props.label,
       ),
@@ -134,7 +134,7 @@ const Kpi = (props) =>
         'div',
         {
           class:
-            'mt-1.5 text-[22px] font-extrabold ' +
+            'mt-1.5 text-[1.375rem] font-extrabold ' +
             (props.color ? '' : 'text-ink-gray-9'),
           style: props.color ? `color:${props.color}` : undefined,
         },

@@ -9,11 +9,11 @@
     class="mb-4 rounded-7 border border-outline-gray-2 p-3"
     data-testid="manual-publish"
   >
-    <h3 class="mb-1 text-[13px] font-semibold text-ink-gray-9">
+    <h3 class="mb-1 text-[0.8125rem] font-semibold text-ink-gray-9">
       {{ __('Publicar a mano') }}
     </h3>
     <ol
-      class="mb-2.5 list-decimal space-y-0.5 pl-5 text-[12.5px] text-ink-gray-7"
+      class="mb-2.5 list-decimal space-y-0.5 pl-5 text-[0.78125rem] text-ink-gray-7"
     >
       <li>{{ __('Descarga la imagen o el reel y copia el texto.') }}</li>
       <li>
@@ -31,14 +31,14 @@
         :key="m.media_file"
         :href="m.media_file"
         :download="fileName(m)"
-        class="press flex min-h-10 items-center gap-1.5 rounded-6 bg-surface-gray-2 px-3 text-[12.5px] font-semibold text-ink-gray-8"
+        class="press flex min-h-10 items-center gap-1.5 rounded-6 bg-surface-gray-2 px-3 text-[0.78125rem] font-semibold text-ink-gray-8"
       >
         <span class="lucide-download size-4" aria-hidden="true" />
         {{ m.media_type === 'Video' ? __('Reel') : __('Imagen') }}
       </a>
       <button
         type="button"
-        class="press flex min-h-10 items-center gap-1.5 rounded-6 bg-surface-gray-2 px-3 text-[12.5px] font-semibold text-ink-gray-8"
+        class="press flex min-h-10 items-center gap-1.5 rounded-6 bg-surface-gray-2 px-3 text-[0.78125rem] font-semibold text-ink-gray-8"
         :disabled="!caption"
         @click="copy"
       >
@@ -46,41 +46,41 @@
         {{ copied ? __('Texto copiado') : __('Copiar texto') }}
       </button>
     </div>
-    <label class="mb-2 block text-[12px] text-ink-gray-7"
+    <label class="mb-2 block text-[0.75rem] text-ink-gray-7"
       >{{ __('Enlace en Facebook') }}
       <input
         v-model="fb"
         type="url"
         inputmode="url"
-        class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[13px]"
+        class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
         placeholder="https://www.facebook.com/…"
       />
     </label>
-    <label class="mb-2 block text-[12px] text-ink-gray-7"
+    <label class="mb-2 block text-[0.75rem] text-ink-gray-7"
       >{{ __('Enlace en Instagram') }}
       <input
         v-model="ig"
         type="url"
         inputmode="url"
-        class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[13px]"
+        class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
         placeholder="https://www.instagram.com/p/…"
       />
     </label>
-    <p v-if="wrong" role="alert" class="mb-2 text-[12px] text-ink-red-7">
+    <p v-if="wrong" role="alert" class="mb-2 text-[0.75rem] text-ink-red-7">
       {{ wrong }}
     </p>
     <div class="flex flex-wrap items-center gap-2">
       <button
         v-if="canUndo"
         type="button"
-        class="press min-h-10 rounded-6 px-3 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+        class="press min-h-10 rounded-6 px-3 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
         @click="$emit('manual', false)"
       >
         {{ __('Mejor que salga sola') }}
       </button>
       <button
         type="button"
-        class="press ml-auto min-h-10 rounded-6 bg-surface-gray-10 px-3.5 text-[12.5px] font-semibold text-ink-base disabled:opacity-50"
+        class="press ml-auto min-h-10 rounded-6 bg-surface-gray-10 px-3.5 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
         :disabled="busy || (!fb.trim() && !ig.trim()) || Boolean(wrong)"
         data-testid="mark-published"
         @click="done"

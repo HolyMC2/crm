@@ -12,7 +12,7 @@
       <!-- 👥 collision strip (spec 2.4): who else is in this conversation NOW -->
       <div
         v-if="activePresence.length"
-        class="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-outline-gray-1 bg-surface-blue-1 px-4 py-1.5 text-[11.5px] font-medium text-ink-blue-9"
+        class="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-b border-outline-gray-1 bg-surface-blue-1 px-4 py-1.5 text-[0.71875rem] font-medium text-ink-blue-9"
         role="status"
       >
         <span
@@ -37,7 +37,7 @@
       <div
         ref="tabListEl"
         role="tablist"
-        class="relative flex h-11 flex-none items-center border-b border-outline-gray-1 text-[13px] max-sm:px-1 sm:gap-0.5 sm:overflow-x-auto sm:px-3"
+        class="relative flex h-11 flex-none items-center border-b border-outline-gray-1 text-[0.8125rem] max-sm:px-1 sm:gap-0.5 sm:overflow-x-auto sm:px-3 large-text:overflow-x-auto"
       >
         <button
           v-for="t in visibleTabs"
@@ -46,7 +46,7 @@
           role="tab"
           :aria-selected="activeTab === t.key"
           :aria-label="t.label"
-          class="press flex h-11 items-center justify-center whitespace-nowrap px-[11px] transition-colors duration-150 max-sm:min-w-0 max-sm:flex-1 max-sm:px-1 max-sm:text-[12.5px] sm:flex-none"
+          class="press flex h-11 items-center justify-center whitespace-nowrap px-[11px] transition-colors duration-150 max-sm:min-w-0 max-sm:flex-1 max-sm:px-1 max-sm:text-[0.78125rem] sm:flex-none large-text:!min-w-fit large-text:!flex-none large-text:!px-3"
           :class="
             activeTab === t.key
               ? 'font-semibold text-ink-gray-9'
@@ -54,7 +54,9 @@
           "
           @click="activeTab = t.key"
         >
-          <span class="truncate sm:hidden">{{ t.short || t.label }}</span>
+          <span class="truncate whitespace-nowrap sm:hidden">{{
+            t.short || t.label
+          }}</span>
           <span class="max-sm:hidden">{{ t.label }}</span>
         </button>
         <span
@@ -181,7 +183,7 @@
           v-model="activityTabIndex"
           as="div"
           :tabs="dealTabs"
-          class="flex flex-1 flex-col overflow-hidden [&_[role='tablist']]:min-h-[42px] [&_[role='tablist']]:gap-6 [&_[role='tablist']]:px-4 [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
+          class="flex flex-1 flex-col overflow-hidden [&_[role='tablist']]:min-h-10.5 [&_[role='tablist']]:gap-6 [&_[role='tablist']]:px-4 [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
         >
           <template #tab-panel>
             <Activities

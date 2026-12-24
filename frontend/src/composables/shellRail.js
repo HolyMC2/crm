@@ -157,7 +157,7 @@ export function moduleCount(module, counts = railCounts.value) {
 /** The classes of a count beside its icon, one look everywhere: the shop's accent, red only when something in it is overdue. `ring` cuts it out of the icon it touches. */
 export function countBadge(found, { ring = false } = {}) {
   return [
-    'num pointer-events-none h-[18px] min-w-[18px] flex-none rounded-full px-1 text-center text-[11px] font-semibold leading-[18px]',
+    'num pointer-events-none h-4.5 min-w-4.5 flex-none rounded-full px-1 text-center text-[min(0.6875rem,4vw)] font-semibold leading-[calc(9px+0.5625rem)]',
     ring ? 'ring-2 ring-[var(--surface-base)]' : '',
     found?.urgent
       ? 'bg-surface-red-7 text-white'

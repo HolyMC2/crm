@@ -9,7 +9,7 @@
   height: 100%;
   color: var(--c-ink);
   background: var(--c-surface);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 /* Contactos aliases onto frappe-ui semantic tokens: both themes come from
    frappe-ui's :root / [data-theme='dark'] values, so no dark block is needed.
@@ -34,12 +34,12 @@
   overflow: auto;
 }
 .c-sidebar-heading {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 650;
   padding: 0 12px 15px;
 }
 .c-saved-heading {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
   padding-top: 28px;
 }
@@ -89,7 +89,7 @@
 }
 .c-page-heading h1,
 .c-record-title h1 {
-  font-size: 25px;
+  font-size: 1.5625rem;
   font-weight: 650;
   line-height: 1.25;
   letter-spacing: -0.4px;
@@ -98,7 +98,7 @@
 .c-record-title p {
   color: var(--c-muted);
   margin-top: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .c-toolbar {
   display: flex;
@@ -140,7 +140,7 @@
   padding: 4px 8px;
   border: 1px solid var(--c-line);
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .c-list-scroll {
   overflow: auto;
@@ -163,7 +163,7 @@
   background: var(--c-soft);
   border-top: 1px solid var(--c-line);
   border-bottom: 1px solid var(--c-line);
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
   position: sticky;
   top: 0;
@@ -211,7 +211,7 @@
   display: block;
   color: var(--c-muted);
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -226,7 +226,7 @@
   /* neutral initials, as every shell avatar (LOOK.md «Colour means state») */
   background: var(--surface-gray-2);
   color: var(--ink-gray-7);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   flex: none;
 }
@@ -239,7 +239,7 @@
 }
 .c-type {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   padding: 3px 6px;
   border: 1px solid var(--c-line);
   border-radius: 4px;
@@ -250,7 +250,7 @@
 .c-row-channel,
 .c-row-company,
 .c-row-next {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--c-ink);
   white-space: nowrap;
 }
@@ -262,7 +262,7 @@
 }
 .c-row-next > small {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
 }
 .c-row-next > small.overdue {
@@ -276,7 +276,7 @@
   flex-wrap: wrap;
 }
 .c-tags > span {
-  font-size: 10px;
+  font-size: 0.625rem;
   padding: 1px 4px;
   background: var(--c-active);
   color: var(--c-accent);
@@ -289,7 +289,7 @@
   padding: 14px 28px;
   border-top: 1px solid var(--c-line);
   color: var(--c-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   gap: 12px;
 }
 .c-actions {
@@ -309,7 +309,7 @@
   color: var(--c-muted);
 }
 .c-empty h2 {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 600;
   color: var(--c-ink);
 }
@@ -336,7 +336,7 @@
   background: var(--c-soft);
   padding: 14px 16px;
   margin: 12px 28px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .c-recovery strong {
   display: block;
@@ -357,7 +357,7 @@
   flex-direction: column;
   gap: 18px;
   color: var(--c-ink);
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.45;
 }
 .c-editor .c-recovery {
@@ -365,15 +365,15 @@
 }
 .c-editor h3 {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .c-muted {
   color: var(--c-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 .c-hint {
-  font-size: 12px;
+  font-size: 0.75rem;
   padding: 10px;
   background: var(--c-soft);
   border-radius: 6px;
@@ -391,7 +391,7 @@
   margin-bottom: 14px;
 }
 .c-section-heading h2 {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
 }
 .c-channel-row {
@@ -435,7 +435,7 @@
 .c-candidate small {
   display: block;
   color: var(--c-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   margin-top: 3px;
 }
 .c-order-row {
@@ -447,7 +447,7 @@
   flex: 1;
 }
 .c-origin {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
   overflow-wrap: anywhere;
 }
@@ -492,7 +492,7 @@
   padding: 7px 10px;
   border: 1px solid var(--c-line);
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 /* Wider screens: Llamar, Mensaje, Correo and Agendar as one icon island
    beside the name (Contacto teleports the links here), then the pencil. */
@@ -552,14 +552,14 @@
   background: var(--c-soft);
 }
 .c-source-chooser p {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
   margin-top: 6px;
 }
 .c-chooser-single {
   padding: 10px 28px;
   border-top: 1px solid var(--c-line);
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--c-muted);
 }
 .c-chooser-single strong {
@@ -585,7 +585,7 @@
   display: grid;
   grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1.2fr);
   gap: 12px 16px;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 .c-values dt {
@@ -605,10 +605,10 @@
   flex-direction: column;
   gap: 10px;
   margin-top: 20px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .c-detail-channels h3 {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
 }
 .c-detail-channels a {
@@ -625,7 +625,7 @@
 .c-relation {
   padding: 14px 0;
   border-top: 1px solid var(--c-line);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -639,7 +639,7 @@
 .c-address p {
   color: var(--c-muted);
   margin: 5px 0 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .c-notes-section > button {
   margin: 12px 0;
@@ -649,7 +649,7 @@
 }
 .c-due {
   color: var(--c-accent);
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
 }
 .c-due.overdue {
@@ -668,7 +668,7 @@
   margin: 5px 0;
 }
 .c-task-row p {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
 }
 .c-task-fold {
@@ -678,7 +678,7 @@
   width: 100%;
   min-height: 48px;
   padding: 0 28px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--c-muted);
 }
@@ -704,7 +704,7 @@
   font-weight: 500;
 }
 .c-relation-endpoints .c-link small {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 400;
   color: var(--c-muted);
 }
@@ -748,7 +748,7 @@
 .c-provider-tabs button {
   flex: none;
   padding: 7px 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
   white-space: nowrap;
   border-radius: 5px;
 }
@@ -762,7 +762,7 @@
   padding: 14px;
   background: var(--c-soft);
   color: var(--c-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
 }
 .c-workspace button:focus-visible,
@@ -795,10 +795,10 @@
     padding: 18px 16px 12px;
   }
   .c-page-heading h1 {
-    font-size: 22px;
+    font-size: 1.375rem;
   }
   .c-page-heading p {
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .c-toolbar {
     padding: 0 16px 12px;
@@ -809,7 +809,7 @@
   }
   /* 16px keeps iOS from zooming the page when the field gets focus */
   .c-search input {
-    font-size: 16px;
+    font-size: 1rem;
   }
   .c-mobile-segment {
     display: flex;
@@ -874,24 +874,24 @@
   .c-row-channel {
     grid-column: 1/-1;
     margin-left: 46px;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
   .c-row-company,
   .c-row-next {
     display: none;
   }
   .c-row-identity strong {
-    font-size: 14px;
+    font-size: 0.875rem;
     white-space: normal;
   }
   .c-row-identity small {
-    font-size: 11px;
+    font-size: 0.6875rem;
     max-width: 180px;
   }
   .c-pagination {
     padding: 12px 16px;
     flex-wrap: wrap;
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
   .c-pagination .c-actions {
     margin-left: auto;
@@ -937,7 +937,7 @@
     height: 44px;
   }
   .c-record-title h1 {
-    font-size: 20px;
+    font-size: 1.25rem;
     letter-spacing: -0.2px;
   }
   .c-record-title p {
@@ -968,7 +968,7 @@
     gap: 6px;
     padding: 0;
     border: 0;
-    font-size: 12px;
+    font-size: 0.75rem;
     line-height: 1.2;
     text-align: center;
     text-wrap: balance;
@@ -1065,7 +1065,7 @@
 }
 .c-link-results small,
 .c-link-results p {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
   padding: 4px 0;
 }
@@ -1113,7 +1113,7 @@
 .c-conflict-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .c-conflict-table th,
 .c-conflict-table td {
@@ -1152,11 +1152,11 @@
   align-items: center;
   padding: 8px 0;
   border-top: 1px solid var(--c-line);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .c-extra-label {
   color: var(--c-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
 .c-extra-value {
@@ -1180,12 +1180,12 @@
 }
 .c-extra-ask {
   margin-top: 12px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .c-extra-notice,
 .c-extra-done {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
 }
 .c-extra-account-link {
@@ -1197,7 +1197,7 @@
   gap: 6px;
 }
 .c-extra-kinds-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
 }
 .c-extra-kind-row {
@@ -1209,7 +1209,7 @@
   padding: 7px 12px;
   border: 1px solid var(--c-line);
   border-radius: 7px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   background: var(--c-surface);
   color: var(--c-ink);
 }
@@ -1260,7 +1260,7 @@
 .c-extra-setting-main small {
   display: block;
   margin-top: 3px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
   overflow-wrap: anywhere;
 }
@@ -1322,7 +1322,7 @@
 /* Principal phone or email: one radio chip per row, the chosen one on the accent. */
 .c-channel-hint {
   margin: -8px 0 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
 }
 .c-channel-hint.is-warn {
@@ -1335,7 +1335,7 @@
   padding: 0 12px;
   border: 1px solid var(--c-line);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--c-muted);
   background: transparent;
 }
@@ -1367,7 +1367,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .c-derived dt {
   color: var(--c-muted);
@@ -1380,7 +1380,7 @@
   justify-self: start;
 }
 .c-derived p {
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 @media (max-width: 640px) {
   .c-primary-chip {

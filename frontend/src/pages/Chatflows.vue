@@ -8,27 +8,27 @@
   <div class="flex min-h-0 w-full flex-1 flex-col bg-surface-base">
     <!-- toolbar -->
     <div
-      class="flex min-h-[52px] flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 px-3"
+      class="flex min-h-13 flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 px-3"
     >
       <div class="flex items-center gap-2">
         <button
-          class="text-[13px] text-ink-gray-5 hover:text-ink-gray-9"
+          class="text-[0.8125rem] text-ink-gray-5 hover:text-ink-gray-9"
           @click="$router.push('/automations')"
         >
           ← {{ __('Automations') }}
         </button>
         <span class="text-ink-gray-4">/</span>
-        <span class="text-[15px] font-bold text-ink-gray-9">{{
+        <span class="text-[0.9375rem] font-bold text-ink-gray-9">{{
           __('Flujos de bot')
         }}</span>
         <span
-          class="rounded-full bg-surface-gray-2 px-[9px] py-0.5 text-[11.5px] font-semibold text-ink-gray-6"
+          class="rounded-full bg-surface-gray-2 px-[9px] py-0.5 text-[0.71875rem] font-semibold text-ink-gray-6"
         >
           {{ rows.length }}
         </span>
       </div>
       <button
-        class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+        class="rounded-6 px-3.5 py-[7px] text-[0.78125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
         :disabled="saving || flowLoading || forbidden"
         @click="newFlow"
       >
@@ -59,7 +59,10 @@
       >
     </p>
 
-    <div v-if="forbidden" class="p-8 text-center text-[13px] text-ink-gray-5">
+    <div
+      v-if="forbidden"
+      class="p-8 text-center text-[0.8125rem] text-ink-gray-5"
+    >
       {{ __('Solo los gestores pueden editar flujos de bot.') }}
     </div>
 
@@ -118,16 +121,18 @@
               :style="`background:${f.enabled ? 'var(--muelle-accent)' : 'var(--outline-gray-2)'}`"
             />
             <span
-              class="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink-gray-9"
+              class="min-w-0 flex-1 truncate text-[0.78125rem] font-semibold text-ink-gray-9"
               >{{ f.flow_name }}</span
             >
             <span
               v-if="f.auto_send"
-              class="flex-none rounded-4 bg-surface-amber-1 px-1.5 py-[1px] text-[10px] font-semibold text-ink-amber-9"
+              class="flex-none rounded-4 bg-surface-amber-1 px-1.5 py-[1px] text-[0.625rem] font-semibold text-ink-amber-9"
               >AUTO</span
             >
           </div>
-          <div class="mt-1 flex items-center gap-2 text-[11px] text-ink-gray-5">
+          <div
+            class="mt-1 flex items-center gap-2 text-[0.6875rem] text-ink-gray-5"
+          >
             <span>{{
               f.trigger_type === 'Inbound Keyword'
                 ? `🔑 «${f.trigger_keyword || '—'}»`
@@ -165,14 +170,14 @@
             <input
               v-if="isNew"
               v-model="form.flow_name"
-              class="dm-input min-w-0 flex-1 text-[14px] font-bold"
+              class="dm-input min-w-0 flex-1 text-[0.875rem] font-bold"
               :placeholder="__('Nombre del flujo (fijo después de crear)')"
             />
-            <span v-else class="text-[15px] font-bold text-ink-gray-9">{{
+            <span v-else class="text-[0.9375rem] font-bold text-ink-gray-9">{{
               form.flow_name
             }}</span>
             <span
-              class="rounded-5 px-2 py-[3px] text-[11px] font-semibold"
+              class="rounded-5 px-2 py-[3px] text-[0.6875rem] font-semibold"
               :class="
                 form.enabled
                   ? 'bg-surface-green-2 text-ink-green-8'
@@ -184,7 +189,7 @@
             <div class="flex-1" />
             <button
               v-if="dirty || saving"
-              class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+              class="rounded-6 px-3 py-1.5 text-[0.78125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
               :disabled="saving"
               @click="save"
             >
@@ -192,7 +197,7 @@
             </button>
             <button
               v-if="!isNew"
-              class="rounded-6 border px-3 py-1.5 text-[12.5px] font-semibold"
+              class="rounded-6 border px-3 py-1.5 text-[0.78125rem] font-semibold"
               :class="
                 form.enabled
                   ? 'border-outline-amber-4 bg-surface-amber-1 text-ink-amber-9'
@@ -209,7 +214,7 @@
           <!-- live-runs banner -->
           <div
             v-if="activeRuns > 0"
-            class="mb-4 flex max-w-[640px] items-center gap-3 rounded-[10px] border border-outline-blue-3 bg-surface-blue-1 px-3 py-2 text-[12px] text-ink-blue-9"
+            class="mb-4 flex max-w-[640px] items-center gap-3 rounded-[10px] border border-outline-blue-3 bg-surface-blue-1 px-3 py-2 text-[0.75rem] text-ink-blue-9"
           >
             <span class="flex-1">
               {{
@@ -220,7 +225,7 @@
               }}
             </span>
             <button
-              class="flex-none rounded-5 border border-outline-gray-2 bg-surface-base px-2.5 py-1 text-[11.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+              class="flex-none rounded-5 border border-outline-gray-2 bg-surface-base px-2.5 py-1 text-[0.71875rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
               @click="cancelRuns"
             >
               {{ __('Cancelar conversaciones') }}
@@ -249,7 +254,7 @@
             </Field>
             <label
               v-if="form.trigger_type === 'Inbound Keyword'"
-              class="flex items-center gap-1.5 text-[12px] text-ink-gray-7"
+              class="flex items-center gap-1.5 text-[0.75rem] text-ink-gray-7"
             >
               <input
                 v-model="form.handle_new_numbers"
@@ -264,7 +269,7 @@
                 form.trigger_type === 'Inbound Keyword' &&
                 !form.handle_new_numbers
               "
-              class="flex items-center gap-1.5 text-[12px] text-ink-gray-7"
+              class="flex items-center gap-1.5 text-[0.75rem] text-ink-gray-7"
             >
               <input
                 v-model="form.reply_unassigned"
@@ -276,7 +281,7 @@
             </label>
             <label
               v-if="form.enabled"
-              class="flex items-center gap-1.5 text-[12px] text-ink-gray-7"
+              class="flex items-center gap-1.5 text-[0.75rem] text-ink-gray-7"
               :title="
                 __(
                   'Los pasos de plantilla se envían solos (con log + supresión + ventana 24h). El texto libre siempre pasa por revisión.',
@@ -555,7 +560,7 @@ const Field = (props, { slots }) =>
       'span',
       {
         class:
-          'text-[10px] font-semibold uppercase tracking-[.07em] text-ink-gray-4',
+          'text-[0.625rem] font-semibold uppercase tracking-[.07em] text-ink-gray-4',
       },
       props.label,
     ),
@@ -577,7 +582,7 @@ button:focus-visible {
   border: 1px solid var(--outline-gray-2, #e4e7ec);
   border-radius: 8px;
   padding: 5px 9px;
-  font-size: 12px;
+  font-size: 0.75rem;
   background: var(--surface-gray-2);
   color: var(--text-ink-gray-8);
 }

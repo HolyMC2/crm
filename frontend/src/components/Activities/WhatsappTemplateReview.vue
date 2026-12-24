@@ -62,13 +62,13 @@
       <div v-if="vars.length" class="mt-2.5 flex flex-col gap-2">
         <div class="flex items-center justify-between">
           <div
-            class="text-[10px] font-bold uppercase tracking-wide text-ink-gray-4"
+            class="text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-4"
           >
             {{ __('Variables de la plantilla') }}
           </div>
           <button
             type="button"
-            class="text-[10px] font-semibold text-ink-blue-link hover:underline disabled:opacity-50"
+            class="text-[0.625rem] font-semibold text-ink-blue-link hover:underline disabled:opacity-50"
             :disabled="savingMap"
             @click="saveMap"
           >
@@ -78,13 +78,13 @@
           </button>
         </div>
         <label v-for="v in vars" :key="v.index" class="block">
-          <span class="text-[10px] font-medium text-ink-gray-5">
+          <span class="text-[0.625rem] font-medium text-ink-gray-5">
             <span class="font-mono text-ink-gray-7">{{ v.placeholder }}</span>
           </span>
           <div class="flex gap-1.5">
             <select
               v-model="v.field"
-              class="w-2/5 shrink-0 rounded-5 border border-outline-gray-2 bg-surface-base px-1.5 py-1 text-[11.5px] text-ink-gray-7 focus:border-green-500 focus:outline-none dark:bg-surface-gray-1"
+              class="w-2/5 shrink-0 rounded-5 border border-outline-gray-2 bg-surface-base px-1.5 py-1 text-[0.71875rem] text-ink-gray-7 focus:border-green-500 focus:outline-none dark:bg-surface-gray-1"
               @change="onFieldChange(v)"
             >
               <option value="">{{ __('(libre)') }}</option>
@@ -95,23 +95,23 @@
             <input
               v-model="v.value"
               type="text"
-              class="flex-1 rounded-5 border border-outline-gray-2 bg-surface-base px-2 py-1 text-[12.5px] text-ink-gray-8 focus:border-green-500 focus:outline-none focus:ring-0 dark:bg-surface-gray-1"
+              class="flex-1 rounded-5 border border-outline-gray-2 bg-surface-base px-2 py-1 text-[0.78125rem] text-ink-gray-8 focus:border-green-500 focus:outline-none focus:ring-0 dark:bg-surface-gray-1"
               :placeholder="v.label"
             />
           </div>
         </label>
       </div>
-      <div v-else class="mt-2 text-[11px] text-ink-gray-5">
+      <div v-else class="mt-2 text-[0.6875rem] text-ink-gray-5">
         {{ __('Esta plantilla no tiene variables — se envía tal cual.') }}
       </div>
 
-      <div v-if="headerNote" class="mt-2 text-[11px] text-ink-amber-9">
+      <div v-if="headerNote" class="mt-2 text-[0.6875rem] text-ink-amber-9">
         {{ headerNote }}
       </div>
 
       <div
         v-if="missingVars.length"
-        class="mt-2 text-[11px] text-ink-amber-9"
+        class="mt-2 text-[0.6875rem] text-ink-amber-9"
         data-template-missing
       >
         {{ __('Completa antes de enviar: {0}', [missingVars.join(', ')]) }}

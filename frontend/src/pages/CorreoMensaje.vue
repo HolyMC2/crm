@@ -409,7 +409,7 @@ const srcdoc = computed(
   () => `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; font-src data: https:">
 <base target="_blank">
-<style>html,body{margin:0;background:#fff;color:#1f1f1f}body{padding:14px;font:16px/1.5 ${MAIL_FONT};overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}a{color:#0b57d0}</style>
+<style>html,body{margin:0;background:#fff;color:#1f1f1f}body{padding:14px;font:1rem/1.5 ${MAIL_FONT};overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}a{color:#0b57d0}</style>
 </head><body>${m.value?.html || ''}</body></html>`,
 )
 

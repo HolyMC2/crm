@@ -378,7 +378,7 @@
                           variant="ghost"
                           :fixed-menu="false"
                           :bubble-menu="true"
-                          editorClass="w-full !min-h-[38px] !h-[38px]"
+                          editorClass="w-full !min-h-9.5 !h-9.5"
                           :value="row[field.fieldname]"
                           :placeholder="field.placeholder"
                           :disabled="Boolean(field.read_only)"

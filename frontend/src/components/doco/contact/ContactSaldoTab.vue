@@ -104,7 +104,7 @@
         >
           <div class="min-w-[860px]">
             <div
-              class="grid grid-cols-[1.1fr_1fr_1.1fr_1fr_0.9fr_0.9fr] gap-x-3 bg-surface-gray-1 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-ink-gray-6"
+              class="grid grid-cols-[1.1fr_1fr_1.1fr_1fr_0.9fr_0.9fr] gap-x-3 bg-surface-gray-1 px-3 py-2 text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-6"
             >
               <span>{{ __('Número') }}</span
               ><span>{{ __('Compañía') }}</span
@@ -144,7 +144,7 @@
                 />
                 <span
                   v-if="row.error_message"
-                  class="mt-0.5 block truncate text-[11px] text-ink-red-7"
+                  class="mt-0.5 block truncate text-[0.6875rem] text-ink-red-7"
                   :title="row.error_message"
                   >{{ row.error_message }}</span
                 >

@@ -14,7 +14,7 @@
          chip; it keeps only the way back when it was opened from elsewhere) -->
     <div
       v-if="!isMobile || back"
-      class="flex min-h-[52px] flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 bg-surface-base px-5 py-1.5"
+      class="flex min-h-13 flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 bg-surface-base px-5 py-1.5"
     >
       <div class="flex min-w-0 items-center gap-2">
         <button
@@ -27,18 +27,18 @@
         </button>
         <span
           v-if="!isMobile"
-          class="truncate text-[15px] font-bold text-ink-gray-9"
+          class="truncate text-[0.9375rem] font-bold text-ink-gray-9"
           >{{ __('Messages to review') }}</span
         >
         <span
           v-if="pendingCount && !isMobile"
-          class="rounded-full bg-surface-amber-1 px-2 py-0.5 text-[11px] font-semibold text-ink-amber-9"
+          class="rounded-full bg-surface-amber-1 px-2 py-0.5 text-[0.6875rem] font-semibold text-ink-amber-9"
           >{{ pendingCount }} {{ __('pendientes') }}</span
         >
       </div>
       <button
         v-if="!isMobile"
-        class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7"
+        class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7"
         :disabled="queue.loading"
         @click="read()"
       >
@@ -82,7 +82,7 @@
         <button
           v-for="f in filters"
           :key="f.value"
-          class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold transition-colors"
+          class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[0.78125rem] font-semibold transition-colors"
           :class="
             status === f.value
               ? 'bg-surface-gray-10 text-ink-base'
@@ -93,7 +93,7 @@
           {{ __(f.label) }}
           <span
             v-if="badgeCount(f.value)"
-            class="rounded-full px-1.5 text-[10.5px] leading-4"
+            class="rounded-full px-1.5 text-[0.65625rem] leading-4"
             :class="
               status === f.value
                 ? 'bg-surface-base/20'

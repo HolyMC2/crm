@@ -27,12 +27,12 @@
       <div
         class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
       >
-        <span class="text-[14px] font-bold text-ink-gray-9">{{
+        <span class="text-[0.875rem] font-bold text-ink-gray-9">{{
           form.name ? __('Editar publicación') : __('Nueva publicación')
         }}</span>
         <span
           v-if="form.status"
-          class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+          class="rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold"
           :class="chip(form.status)"
           >{{ STATUS_LABEL[form.status] || form.status }}</span
         >
@@ -66,7 +66,7 @@
           :href="c.permalink"
           target="_blank"
           rel="noopener"
-          class="flex items-center gap-2 rounded-5 bg-surface-green-2 px-2.5 py-1.5 text-[12px] font-semibold text-ink-green-8 hover:brightness-95"
+          class="flex items-center gap-2 rounded-5 bg-surface-green-2 px-2.5 py-1.5 text-[0.75rem] font-semibold text-ink-green-8 hover:brightness-95"
         >
           <span>{{ channelEmoji(c.channel) }}</span>
           <span>{{ __('Publicado') }} · {{ c.channel }}</span>
@@ -75,18 +75,18 @@
         <div
           v-for="c in scheduledMeta"
           :key="'sch-' + c.channel"
-          class="flex items-center gap-2 rounded-5 bg-surface-blue-2 px-2.5 py-1.5 text-[12px] font-semibold text-ink-blue-9"
+          class="flex items-center gap-2 rounded-5 bg-surface-blue-2 px-2.5 py-1.5 text-[0.75rem] font-semibold text-ink-blue-9"
         >
           <span>{{ channelEmoji(c.channel) }}</span>
           <span>{{ __('Programado en Meta') }} · {{ c.channel }}</span>
-          <span class="ml-auto text-[11px] font-normal text-ink-gray-6">{{
+          <span class="ml-auto text-[0.6875rem] font-normal text-ink-gray-6">{{
             __('el enlace aparece al publicarse')
           }}</span>
         </div>
         <div
           v-for="c in failedChannels"
           :key="'fail-' + c.channel"
-          class="rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-[11.5px] text-ink-red-8"
+          class="rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-[0.71875rem] text-ink-red-8"
         >
           <span class="font-semibold"
             >{{ c.channel }} · {{ __('Falló') }}:</span
@@ -103,7 +103,7 @@
         <!-- the one next step of a saved post (post diario: fotos → texto → aprobar / a mano) -->
         <p
           v-if="step && step.key !== 'hecho'"
-          class="mb-3 flex items-start gap-2 rounded-6 px-3 py-2 text-[12.5px]"
+          class="mb-3 flex items-start gap-2 rounded-6 px-3 py-2 text-[0.78125rem]"
           :class="
             step.key === 'texto'
               ? 'bg-surface-red-1 text-ink-red-7'
@@ -117,7 +117,7 @@
         </p>
         <p
           v-if="isPending && !form.manual_publish"
-          class="-mt-2 mb-3 text-[11px] text-ink-gray-5"
+          class="-mt-2 mb-3 text-[0.6875rem] text-ink-gray-5"
         >
           {{
             __(
@@ -157,25 +157,27 @@
           </template>
         </div>
 
-        <label class="mb-1 block text-[11px] font-semibold text-ink-gray-6">{{
-          __('Título')
-        }}</label>
+        <label
+          class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6"
+          >{{ __('Título') }}</label
+        >
         <input
           v-model="form.title"
           type="text"
           :disabled="!canCancel"
-          class="fld mb-3 w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[13px] disabled:opacity-60"
+          class="fld mb-3 w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.8125rem] disabled:opacity-60"
           :placeholder="__('Interno')"
         />
 
-        <label class="mb-1 block text-[11px] font-semibold text-ink-gray-6">{{
-          __('Sucursal')
-        }}</label>
+        <label
+          class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6"
+          >{{ __('Sucursal') }}</label
+        >
         <select
           v-if="isManager"
           v-model="form.shop"
           :disabled="!!form.name"
-          class="fld mb-3 w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[13px] disabled:opacity-60"
+          class="fld mb-3 w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.8125rem] disabled:opacity-60"
         >
           <option v-for="s in shopOptions" :key="s.name" :value="s.name">
             {{ s.shop_name }}
@@ -183,21 +185,22 @@
         </select>
         <div
           v-else
-          class="mb-3 rounded-5 bg-surface-gray-1 px-2 py-1.5 text-[12.5px] text-ink-gray-7"
+          class="mb-3 rounded-5 bg-surface-gray-1 px-2 py-1.5 text-[0.78125rem] text-ink-gray-7"
         >
           {{ shopLabel(form.shop) || '—' }}
         </div>
 
-        <label class="mb-1 block text-[11px] font-semibold text-ink-gray-6">{{
-          __('Canales')
-        }}</label>
+        <label
+          class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6"
+          >{{ __('Canales') }}</label
+        >
         <div class="mb-1.5 flex flex-wrap gap-1.5">
           <button
             v-for="c in channels"
             :key="c"
             type="button"
             :disabled="!canCancel"
-            class="rounded-5 border px-2.5 py-1 text-[12px] font-medium disabled:opacity-60"
+            class="rounded-5 border px-2.5 py-1 text-[0.75rem] font-medium disabled:opacity-60"
             :class="
               form.channels.includes(c)
                 ? 'border-green-500 dark:border-green-400 bg-surface-green-2 text-ink-green-8'
@@ -211,7 +214,7 @@
         <!-- IG publishing rides Meta's App Review; those channels Skip harmlessly until it clears -->
         <p
           v-if="hasIg"
-          class="mb-3 flex items-start gap-1.5 rounded-5 bg-surface-amber-1 px-2 py-1.5 text-[10.5px] text-ink-amber-9 dark:bg-amber-300/10 dark:text-amber-200"
+          class="mb-3 flex items-start gap-1.5 rounded-5 bg-surface-amber-1 px-2 py-1.5 text-[0.65625rem] text-ink-amber-9 dark:bg-amber-300/10 dark:text-amber-200"
         >
           <span class="flex-none">ℹ️</span>
           <span>{{
@@ -228,32 +231,36 @@
           @changed="refreshPost"
         />
 
-        <label class="mb-1 block text-[11px] font-semibold text-ink-gray-6">{{
-          __('Texto por canal')
-        }}</label>
+        <label
+          class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6"
+          >{{ __('Texto por canal') }}</label
+        >
         <div
           v-if="!form.channels.length"
-          class="mb-3 text-[11px] text-ink-gray-4"
+          class="mb-3 text-[0.6875rem] text-ink-gray-4"
         >
           {{ __('Selecciona un canal arriba.') }}
         </div>
         <div v-for="c in form.channels" :key="c" class="mb-2">
-          <span class="text-[10px] font-mono text-ink-gray-5">{{ c }}</span>
+          <span class="text-[0.625rem] font-mono text-ink-gray-5">{{ c }}</span>
           <textarea
             v-model="form.captions[c]"
             :rows="form.name ? 5 : 3"
             :disabled="!canCancel"
-            class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[13px] disabled:opacity-60"
+            class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.8125rem] disabled:opacity-60"
             :placeholder="__('Caption…')"
           />
-          <p v-if="c === 'IG Story'" class="mt-0.5 text-[10px] text-ink-gray-4">
+          <p
+            v-if="c === 'IG Story'"
+            class="mt-0.5 text-[0.625rem] text-ink-gray-4"
+          >
             {{
               __('IG Story: sin caption ni enlace (el enlace va en la bio).')
             }}
           </p>
           <p
             v-else-if="c === 'IG Reel'"
-            class="mt-0.5 text-[10px] text-ink-gray-4"
+            class="mt-0.5 text-[0.625rem] text-ink-gray-4"
           >
             {{ __('IG Reel: requiere video.') }}
           </p>
@@ -269,7 +276,7 @@
 
         <div
           v-if="form.selected_products?.length"
-          class="mb-3 rounded-5 bg-surface-gray-1 p-2 text-[11px] text-ink-gray-7"
+          class="mb-3 rounded-5 bg-surface-gray-1 p-2 text-[0.6875rem] text-ink-gray-7"
         >
           <div class="mb-1 font-semibold">
             {{ __('Productos seleccionados') }}
@@ -301,7 +308,7 @@
         />
         <p
           v-if="form.source === 'AI Auto' && !form.media.length"
-          class="mb-3 rounded-5 bg-surface-amber-1 px-2 py-1.5 text-[11px] text-ink-amber-9"
+          class="mb-3 rounded-5 bg-surface-amber-1 px-2 py-1.5 text-[0.6875rem] text-ink-amber-9"
         >
           {{
             __(
@@ -317,14 +324,15 @@
           "
           class="mb-3 rounded-5 border border-outline-gray-2 bg-surface-gray-1 p-2"
         >
-          <label class="mb-1 block text-[11px] font-semibold text-ink-gray-6">{{
-            __('Feedback para la IA')
-          }}</label>
+          <label
+            class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6"
+            >{{ __('Feedback para la IA') }}</label
+          >
           <div class="flex items-start gap-2">
             <textarea
               v-model="aiFeedback"
               rows="2"
-              class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12.5px]"
+              class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.78125rem]"
               :placeholder="
                 __(
                   'Ej: más corto, enfocado en baterías para iPhone, sin emojis…',
@@ -332,14 +340,14 @@
               "
             />
             <button
-              class="shrink-0 rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 disabled:opacity-50"
+              class="shrink-0 rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-gray-7 disabled:opacity-50"
               :disabled="busy || !aiFeedback.trim()"
               @click="regeneratePost"
             >
               {{ busy ? __('…') : __('↻ Regenerar') }}
             </button>
           </div>
-          <p class="mt-1 text-[10.5px] text-ink-gray-4">
+          <p class="mt-1 text-[0.65625rem] text-ink-gray-4">
             {{
               __(
                 'Reescribe el texto con tus indicaciones y re-adjunta fotos de los artículos si ya tienen.',
@@ -351,7 +359,7 @@
         <div class="mb-3 grid grid-cols-2 gap-3">
           <div>
             <div class="mb-1 flex items-center justify-between gap-2">
-              <label class="text-[11px] font-semibold text-ink-gray-6">{{
+              <label class="text-[0.6875rem] font-semibold text-ink-gray-6">{{
                 __('Programar')
               }}</label>
               <SuggestTimeButton :shop="form.shop" @pick="pickSuggestedTime" />
@@ -360,18 +368,18 @@
               v-model="form.scheduled_time"
               type="datetime-local"
               :disabled="!canCancel"
-              class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12.5px] disabled:opacity-60"
+              class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.78125rem] disabled:opacity-60"
             />
           </div>
           <div>
             <label
-              class="mb-1 block text-[11px] font-semibold text-ink-gray-6"
+              class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6"
               >{{ __('CTA') }}</label
             >
             <select
               v-model="form.cta_type"
               :disabled="!canCancel"
-              class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12.5px] disabled:opacity-60"
+              class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.78125rem] disabled:opacity-60"
             >
               <option value="WhatsApp">WhatsApp</option>
               <option value="Webshop">Webshop</option>
@@ -384,10 +392,10 @@
           v-model="form.cta_link"
           type="text"
           :disabled="!canCancel"
-          class="fld mb-2 w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12.5px] disabled:opacity-60"
+          class="fld mb-2 w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.78125rem] disabled:opacity-60"
           :placeholder="__('Enlace CTA (wa.me / storefront)')"
         />
-        <p class="mb-3 text-[11px] text-ink-gray-4">
+        <p class="mb-3 text-[0.6875rem] text-ink-gray-4">
           {{
             __(
               'FB con fotos: el enlace se publica como primer comentario (no hay botón en posts con foto). FB sin foto: tarjeta de enlace. IG = aviso; enlace por bio.',
@@ -396,22 +404,23 @@
         </p>
 
         <!-- primer comentario: hashtags/enlaces sin ensuciar el texto principal; se publica tras publicar -->
-        <label class="mb-1 block text-[11px] font-semibold text-ink-gray-6">{{
-          __('Primer comentario')
-        }}</label>
+        <label
+          class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6"
+          >{{ __('Primer comentario') }}</label
+        >
         <textarea
           v-model="form.first_comment"
           rows="2"
           data-testid="first-comment-input"
           :disabled="!canCancel"
-          class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[12.5px] disabled:opacity-60"
+          class="fld w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.78125rem] disabled:opacity-60"
           :placeholder="
             __(
               'Hashtags y enlaces van aquí — se publica como primer comentario, sin ensuciar el texto principal.',
             )
           "
         />
-        <p class="text-[10.5px] text-ink-gray-4">
+        <p class="text-[0.65625rem] text-ink-gray-4">
           {{ __('Se publica automáticamente después de publicar (FB e IG).') }}
         </p>
 
@@ -421,7 +430,7 @@
           class="mt-4 border-t border-outline-gray-1 pt-3"
           data-testid="fb-preview"
         >
-          <div class="mb-2 text-[11px] font-semibold text-ink-gray-6">
+          <div class="mb-2 text-[0.6875rem] font-semibold text-ink-gray-6">
             {{ __('Vista previa (Facebook)') }}
           </div>
           <FbPostCard
@@ -435,7 +444,7 @@
           />
           <p
             v-if="!previewPost.message && !previewPost.images.length"
-            class="mt-1.5 text-[11px] text-ink-gray-4"
+            class="mt-1.5 text-[0.6875rem] text-ink-gray-4"
           >
             {{ __('Escribe el texto del canal FB para ver la vista previa.') }}
           </p>
@@ -443,7 +452,7 @@
       </div>
       <div
         v-if="form.name && !canCancel"
-        class="border-t border-outline-gray-1 px-4 pt-2 text-[11px] text-ink-gray-5"
+        class="border-t border-outline-gray-1 px-4 pt-2 text-[0.6875rem] text-ink-gray-5"
       >
         {{
           fromTikTok
@@ -458,12 +467,12 @@
         v-if="showEvergreen"
         class="flex flex-wrap items-center gap-2 border-t border-outline-gray-1 px-4 py-2.5"
       >
-        <span class="text-[11px] font-semibold text-ink-gray-6"
+        <span class="text-[0.6875rem] font-semibold text-ink-gray-6"
           >♻ {{ __('Evergreen') }}</span
         >
         <button
           type="button"
-          class="rounded-5 border px-2.5 py-1 text-[11.5px] font-medium disabled:opacity-50"
+          class="rounded-5 border px-2.5 py-1 text-[0.71875rem] font-medium disabled:opacity-50"
           :class="
             form.evergreen
               ? 'border-green-500 dark:border-green-400 bg-surface-green-2 text-ink-green-8'
@@ -482,13 +491,13 @@
           v-if="isLive"
           type="button"
           data-testid="reuse-now"
-          class="rounded-5 border border-outline-gray-2 px-2.5 py-1 text-[11.5px] font-semibold text-ink-gray-7 disabled:opacity-50"
+          class="rounded-5 border border-outline-gray-2 px-2.5 py-1 text-[0.71875rem] font-semibold text-ink-gray-7 disabled:opacity-50"
           :disabled="busy"
           @click="reuseNow"
         >
           {{ busy ? __('…') : '↺ ' + __('Reutilizar como borrador') }}
         </button>
-        <span class="basis-full text-[10.5px] text-ink-gray-4">{{
+        <span class="basis-full text-[0.65625rem] text-ink-gray-4">{{
           __(
             'Reutilizar crea un borrador nuevo (texto regenerado, fotos reutilizadas) que apruebas y reprogramas — nunca repite el post tal cual.',
           )
@@ -499,7 +508,7 @@
       >
         <button
           v-if="form.name && canCancel"
-          class="mr-auto rounded-6 px-3 py-1.5 text-[12px] font-semibold text-ink-red-8 hover:bg-surface-red-1"
+          class="mr-auto rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-red-8 hover:bg-surface-red-1"
           :disabled="busy"
           @click="cancelPost"
         >
@@ -507,7 +516,7 @@
         </button>
         <button
           v-if="isPending && canApprove && !form.manual_publish"
-          class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[12.5px] font-semibold text-ink-base"
+          class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[0.78125rem] font-semibold text-ink-base"
           :disabled="busy"
           data-composer-aprobar
           @click="approvePost"
@@ -516,7 +525,7 @@
         </button>
         <button
           v-if="isPending && canApprove"
-          class="press min-h-10 rounded-6 border border-outline-gray-2 px-3 text-[12.5px] font-semibold text-ink-red-7"
+          class="press min-h-10 rounded-6 border border-outline-gray-2 px-3 text-[0.78125rem] font-semibold text-ink-red-7"
           :disabled="busy"
           data-composer-rechazar
           @click="rejectPost"
@@ -526,7 +535,7 @@
         <!-- a locked post gets no dead disabled trio — just a way out -->
         <button
           v-if="!canCancel"
-          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7"
+          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-gray-7"
           @click="showComposer = false"
         >
           {{ __('Cerrar') }}
@@ -534,7 +543,7 @@
         <template v-else-if="reviewerOnly">
           <!-- a reviewer of a post that needs a manager: save and leave it for approval -->
           <button
-            class="press min-h-10 rounded-6 border border-outline-gray-2 px-3 text-[12.5px] font-semibold text-ink-gray-7 disabled:opacity-50"
+            class="press min-h-10 rounded-6 border border-outline-gray-2 px-3 text-[0.78125rem] font-semibold text-ink-gray-7 disabled:opacity-50"
             :disabled="busy"
             @click="save(keepStatus)"
           >
@@ -542,7 +551,7 @@
           </button>
           <button
             v-if="!form.manual_publish"
-            class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[12.5px] font-semibold text-ink-base disabled:opacity-50"
+            class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
             :disabled="busy || !hasPicture"
             data-testid="send-for-approval"
             @click="save('Pending Approval')"
@@ -552,7 +561,7 @@
         </template>
         <template v-else>
           <button
-            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 disabled:opacity-50"
+            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-gray-7 disabled:opacity-50"
             :disabled="busy"
             @click="save(keepStatus)"
           >
@@ -564,7 +573,7 @@
           </button>
           <button
             v-if="!form.manual_publish"
-            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 disabled:opacity-50"
+            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-gray-7 disabled:opacity-50"
             :disabled="busy"
             @click="save('Scheduled')"
           >
@@ -572,7 +581,7 @@
           </button>
           <button
             v-if="!form.manual_publish && canApprove"
-            class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+            class="rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="busy"
             @click="publishNow"
           >

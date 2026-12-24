@@ -331,7 +331,7 @@
                   <!-- one meta line instead of a row of tags: kind · state or
                        deadline · age · who; only the deadline and alerts carry colour -->
                   <span
-                    class="mt-0.5 block truncate text-[13px] text-ink-gray-6"
+                    class="mt-0.5 block truncate text-[0.8125rem] text-ink-gray-6"
                     data-garantias-meta
                   >
                     <template

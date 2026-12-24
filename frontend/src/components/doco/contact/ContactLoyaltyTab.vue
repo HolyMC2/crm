@@ -224,14 +224,14 @@
           <a
             v-if="row.actions?.sell"
             :href="saleHref(row, 'sale')"
-            class="inline-flex min-h-[36px] items-center rounded-4 bg-surface-gray-10 px-3 text-sm font-semibold text-ink-base"
+            class="inline-flex min-h-9 items-center rounded-4 bg-surface-gray-10 px-3 text-sm font-semibold text-ink-base"
             data-testid="loyalty-sell"
             >{{ __('Sell at the register') }}</a
           >
           <a
             v-if="row.actions?.deposit"
             :href="saleHref(row, 'deposit')"
-            class="inline-flex min-h-[36px] items-center rounded-4 border border-outline-gray-3 px-3 text-sm font-semibold text-ink-gray-8"
+            class="inline-flex min-h-9 items-center rounded-4 border border-outline-gray-3 px-3 text-sm font-semibold text-ink-gray-8"
             data-testid="loyalty-deposit"
             >{{ __('Add to monedero') }}</a
           >

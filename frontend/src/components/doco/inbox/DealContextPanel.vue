@@ -23,7 +23,7 @@
       >
         <LucideChevronLeft class="h-6 w-6" />
       </button>
-      <span class="truncate text-[14px] font-bold text-ink-gray-9">
+      <span class="truncate text-[0.875rem] font-bold text-ink-gray-9">
         {{ isDeal ? __('Datos del trato') : __('Datos del cliente') }}
       </span>
     </div>
@@ -44,17 +44,17 @@
       data-testid="context-hero"
     >
       <span
-        class="flex size-20 items-center justify-center rounded-full bg-surface-gray-2 text-[26px] font-semibold text-ink-gray-7"
+        class="flex size-20 items-center justify-center rounded-full bg-surface-gray-2 text-[1.625rem] font-semibold text-ink-gray-7"
         aria-hidden="true"
       >
         {{ name ? initials(name) : '' }}
       </span>
       <h2
-        class="title-face mt-3 max-w-full truncate text-[22px] font-semibold leading-tight text-ink-gray-9"
+        class="title-face mt-3 max-w-full truncate text-[1.375rem] font-semibold leading-tight text-ink-gray-9"
       >
         {{ name }}
       </h2>
-      <p v-if="row.mobile_no" class="num mt-1 text-[15px] text-ink-gray-6">
+      <p v-if="row.mobile_no" class="num mt-1 text-[0.9375rem] text-ink-gray-6">
         {{ formatPhone(row.mobile_no) }}
       </p>
       <div class="mt-4 grid w-full grid-cols-3 gap-2">
@@ -62,7 +62,7 @@
           v-for="tile in heroTiles"
           :key="tile.key"
           type="button"
-          class="press flex min-h-16 flex-col items-center justify-center gap-1 rounded-[14px] border border-outline-gray-2 text-[13px] text-ink-gray-8 hover:bg-surface-gray-2 disabled:opacity-50"
+          class="press flex min-h-16 flex-col items-center justify-center gap-1 rounded-[14px] border border-outline-gray-2 text-[0.8125rem] text-ink-gray-8 hover:bg-surface-gray-2 disabled:opacity-50"
           :disabled="tile.disabled"
           @click="tile.run"
         >
@@ -101,14 +101,14 @@
         <!-- on the 360° page → jump to the inbox conversation; in the inbox → open 360° -->
         <button
           v-if="onDeal360"
-          class="text-[11px] text-ink-blue-link"
+          class="text-[0.6875rem] text-ink-blue-link"
           @click="$router.push({ path: '/inbox', query: { deal: activeDeal } })"
         >
           {{ __('Abrir en Bandeja') }} →
         </button>
         <button
           v-else
-          class="text-[11px] text-ink-blue-link"
+          class="text-[0.6875rem] text-ink-blue-link"
           @click="
             $router.push(
               isDeal
@@ -141,12 +141,12 @@
         />
 
         <!-- inline-editable deal controls -->
-        <div class="mt-3 flex flex-col gap-2 text-[12px]">
+        <div class="mt-3 flex flex-col gap-2 text-[0.75rem]">
           <div class="flex items-center justify-between gap-2">
             <span class="flex-none text-ink-gray-5">{{ __('Estado') }}</span>
             <Dropdown :options="statusOpts" align="end">
               <button
-                class="flex items-center gap-1 rounded-4 bg-surface-gray-2 px-2 py-1 text-[11.5px] font-semibold text-ink-gray-8 hover:bg-surface-gray-3"
+                class="flex items-center gap-1 rounded-4 bg-surface-gray-2 px-2 py-1 text-[0.71875rem] font-semibold text-ink-gray-8 hover:bg-surface-gray-3"
               >
                 {{ stageLabel(row.status) || '—' }} ⌄
               </button>
@@ -162,7 +162,7 @@
               >
                 <Avatar :label="a.label" :image="a.image" size="sm" />
                 <button
-                  class="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-surface-red-1 text-[8px] leading-none text-ink-red-8 transition-opacity focus:opacity-100 focus-visible:opacity-100"
+                  class="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-surface-red-1 text-[0.5rem] leading-none text-ink-red-8 transition-opacity focus:opacity-100 focus-visible:opacity-100"
                   :class="
                     isMobile
                       ? 'opacity-100'
@@ -177,7 +177,7 @@
               </span>
               <Dropdown :options="userOpts" align="end">
                 <button
-                  class="rounded-4 bg-surface-gray-2 px-1.5 py-1 text-[11px] text-ink-gray-5 hover:bg-surface-gray-3"
+                  class="rounded-4 bg-surface-gray-2 px-1.5 py-1 text-[0.6875rem] text-ink-gray-5 hover:bg-surface-gray-3"
                   :aria-label="__('Asignar usuario')"
                 >
                   +
@@ -193,7 +193,7 @@
               <span
                 v-for="t in tags"
                 :key="t"
-                class="inline-flex items-center gap-0.5 rounded-4 bg-surface-blue-1 px-1.5 py-px text-[10.5px] font-medium text-ink-blue-9"
+                class="inline-flex items-center gap-0.5 rounded-4 bg-surface-blue-1 px-1.5 py-px text-[0.65625rem] font-medium text-ink-blue-9"
               >
                 {{ t
                 }}<button
@@ -208,14 +208,14 @@
                 v-if="addingTag"
                 ref="tagInput"
                 v-model="newTag"
-                class="w-20 rounded-4 border border-outline-gray-2 bg-surface-gray-2 px-1.5 py-px text-[10.5px] text-ink-gray-8 focus:bg-surface-base focus:outline-none focus:ring-0"
+                class="w-20 rounded-4 border border-outline-gray-2 bg-surface-gray-2 px-1.5 py-px text-[0.65625rem] text-ink-gray-8 focus:bg-surface-base focus:outline-none focus:ring-0"
                 :placeholder="__('etiqueta')"
                 @keyup.enter="addTag"
                 @blur="addTag"
               />
               <button
                 v-else
-                class="rounded-4 bg-surface-gray-2 px-1.5 py-px text-[10.5px] text-ink-gray-5 hover:bg-surface-gray-3"
+                class="rounded-4 bg-surface-gray-2 px-1.5 py-px text-[0.65625rem] text-ink-gray-5 hover:bg-surface-gray-3"
                 :aria-label="__('Añadir etiqueta')"
                 @click="startAddTag"
               >
@@ -232,19 +232,19 @@
           </div>
           <div class="flex flex-col gap-1">
             <button
-              class="rounded-5 px-2 py-1.5 text-left text-[11.5px] font-medium text-ink-green-8 hover:bg-surface-green-2"
+              class="rounded-5 px-2 py-1.5 text-left text-[0.71875rem] font-medium text-ink-green-8 hover:bg-surface-green-2"
               @click="macroListo"
             >
               → {{ __('Listo para entregar') }}
             </button>
             <button
-              class="rounded-5 px-2 py-1.5 text-left text-[11.5px] font-medium text-ink-gray-7 hover:bg-surface-gray-2"
+              class="rounded-5 px-2 py-1.5 text-left text-[0.71875rem] font-medium text-ink-gray-7 hover:bg-surface-gray-2"
               @click="macroCompletado"
             >
               → {{ __('Marcar completado') }}
             </button>
             <button
-              class="rounded-5 px-2 py-1.5 text-left text-[11.5px] font-medium text-ink-amber-9 hover:bg-surface-amber-1"
+              class="rounded-5 px-2 py-1.5 text-left text-[0.71875rem] font-medium text-ink-amber-9 hover:bg-surface-amber-1"
               @click="macroPago"
             >
               → {{ __('Recordatorio de pago')
@@ -276,7 +276,7 @@
       <div class="mb-2 text-sm font-medium text-ink-gray-7">
         {{ __('Resumen del trato') }}
       </div>
-      <div class="flex flex-col gap-1.5 text-[12px]">
+      <div class="flex flex-col gap-1.5 text-[0.75rem]">
         <div class="flex items-center justify-between gap-2">
           <span class="flex-none text-ink-gray-5">{{ __('ID') }}</span>
           <span class="truncate font-mono text-ink-gray-8">{{
@@ -286,7 +286,7 @@
         <div class="flex items-center justify-between gap-2">
           <span class="flex-none text-ink-gray-5">{{ __('Estado') }}</span>
           <span
-            class="rounded-4 bg-surface-gray-2 px-1.5 py-px text-[10.5px] font-semibold text-ink-gray-7"
+            class="rounded-4 bg-surface-gray-2 px-1.5 py-px text-[0.65625rem] font-semibold text-ink-gray-7"
             >{{ stageLabel(dealSummary.status) || '—' }}</span
           >
         </div>
@@ -424,7 +424,7 @@
             />
           </svg>
           <div
-            class="absolute inset-0 flex items-center justify-center text-[12px] font-extrabold"
+            class="absolute inset-0 flex items-center justify-center text-[0.75rem] font-extrabold"
             :style="`color:${gradeColor}`"
           >
             {{ score }}
@@ -433,21 +433,24 @@
         <div>
           <div class="flex items-center gap-1.5">
             <span
-              class="text-[17px] font-extrabold"
+              class="text-[1.0625rem] font-extrabold"
               :style="`color:${gradeColor}`"
               >{{ grade }}</span
             >
             <span
-              class="rounded-4 px-1.5 py-px text-[10px] font-semibold text-ink-green-8 bg-surface-green-2"
+              class="rounded-4 px-1.5 py-px text-[0.625rem] font-semibold text-ink-green-8 bg-surface-green-2"
               >{{ gradeWord }}</span
             >
           </div>
-          <div v-if="probability" class="mt-0.5 text-[10px] text-ink-gray-5">
+          <div
+            v-if="probability"
+            class="mt-0.5 text-[0.625rem] text-ink-gray-5"
+          >
             {{ probability }}% {{ __('prob. conversión') }}
           </div>
         </div>
       </div>
-      <div class="mt-2.5 text-[11px]">
+      <div class="mt-2.5 text-[0.6875rem]">
         <button
           type="button"
           class="text-ink-blue-link hover:underline"

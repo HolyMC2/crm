@@ -293,21 +293,21 @@
               <div
                 v-if="row.items?.length"
                 class="flex flex-wrap items-center gap-1.5 pb-3 pr-4"
-                :class="row.posting_time ? 'pl-[4.25rem]' : 'pl-16'"
+                :class="row.posting_time ? 'pl-17' : 'pl-16'"
                 data-testid="lens-items"
               >
                 <template v-for="(item, i) in row.items" :key="i">
                   <RouterLink
                     v-if="itemTo(item)"
                     :to="itemTo(item)"
-                    class="press inline-flex h-8 max-w-full items-center gap-1 rounded-full border border-outline-gray-2 px-3 text-sm text-ink-gray-8 hover:bg-surface-gray-2"
+                    class="press inline-flex min-h-8 max-w-full items-center gap-1 rounded-full border border-outline-gray-2 px-3 text-sm text-ink-gray-8 hover:bg-surface-gray-2"
                     :title="item.item_name"
                   >
                     <span class="truncate">{{ itemText(item) }}</span>
                   </RouterLink>
                   <span
                     v-else
-                    class="inline-flex h-8 max-w-full items-center rounded-full bg-surface-gray-2 px-3 text-sm text-ink-gray-7"
+                    class="inline-flex min-h-8 max-w-full items-center rounded-full bg-surface-gray-2 px-3 text-sm text-ink-gray-7"
                     ><span class="truncate">{{ itemText(item) }}</span></span
                   >
                 </template>

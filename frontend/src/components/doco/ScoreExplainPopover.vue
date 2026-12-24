@@ -59,11 +59,11 @@
         <div class="flex items-center justify-between gap-2 px-3.5 pb-2 pt-3">
           <div class="flex items-center gap-2">
             <span
-              class="flex-none rounded-4 px-[7px] py-px text-[11px] font-bold"
+              class="flex-none rounded-4 px-[7px] py-px text-[0.6875rem] font-bold"
               :style="fill"
               >{{ grade }}</span
             >
-            <span class="text-[13px] font-semibold text-ink-gray-8">{{
+            <span class="text-[0.8125rem] font-semibold text-ink-gray-8">{{
               headline
             }}</span>
           </div>
@@ -80,7 +80,7 @@
         <div class="scb overflow-y-auto px-3.5 pb-3.5">
           <div
             v-if="loading"
-            class="py-4 text-center text-[12.5px] text-ink-gray-4"
+            class="py-4 text-center text-[0.78125rem] text-ink-gray-4"
           >
             {{ __('Cargando…') }}
           </div>
@@ -88,7 +88,7 @@
           <button
             v-else-if="error"
             type="button"
-            class="press w-full py-4 text-center text-[12.5px] font-medium text-ink-blue-9 hover:underline"
+            class="press w-full py-4 text-center text-[0.78125rem] font-medium text-ink-blue-9 hover:underline"
             @click="reload"
           >
             {{ __('No se pudo cargar — reintentar') }}
@@ -97,7 +97,7 @@
           <template v-else>
             <p
               v-if="decayed"
-              class="mb-2 rounded-6 bg-surface-amber-1 px-2.5 py-1.5 text-[11.5px] text-ink-amber-9"
+              class="mb-2 rounded-6 bg-surface-amber-1 px-2.5 py-1.5 text-[0.71875rem] text-ink-amber-9"
             >
               {{
                 __('Incluye ajuste por inactividad (las reglas suman {0}).', [
@@ -114,16 +114,16 @@
               >
                 <div class="min-w-0 flex-1">
                   <div
-                    class="truncate text-[12.5px] font-semibold text-ink-gray-8"
+                    class="truncate text-[0.78125rem] font-semibold text-ink-gray-8"
                   >
                     {{ c.rule }}
                   </div>
-                  <div class="truncate text-[11px] text-ink-gray-5">
+                  <div class="truncate text-[0.6875rem] text-ink-gray-5">
                     {{ c.description || criterion(c) }}
                   </div>
                 </div>
                 <span
-                  class="flex-none rounded-4 px-1.5 py-0.5 text-[11px] font-bold tabular-nums"
+                  class="flex-none rounded-4 px-1.5 py-0.5 text-[0.6875rem] font-bold tabular-nums"
                   :class="
                     c.points >= 0
                       ? 'bg-surface-green-2 text-ink-green-8'
@@ -134,13 +134,16 @@
               </li>
             </ul>
 
-            <div v-else class="py-3 text-center text-[12.5px] text-ink-gray-4">
+            <div
+              v-else
+              class="py-3 text-center text-[0.78125rem] text-ink-gray-4"
+            >
               {{ __('Sin reglas activas que expliquen este puntaje.') }}
             </div>
 
             <div
               v-if="moreCount > 0"
-              class="mt-1.5 text-center text-[11px] text-ink-gray-4"
+              class="mt-1.5 text-center text-[0.6875rem] text-ink-gray-4"
             >
               {{ __('y {0} regla(s) más', [moreCount]) }}
             </div>
@@ -150,14 +153,14 @@
               class="mt-3 border-t border-outline-gray-1 pt-2"
             >
               <div
-                class="mb-1 text-[10px] font-bold uppercase tracking-[.06em] text-ink-gray-4"
+                class="mb-1 text-[0.625rem] font-bold uppercase tracking-[.06em] text-ink-gray-4"
               >
                 {{ __('Cambios recientes') }}
               </div>
               <div
                 v-for="(h, i) in recentHistory"
                 :key="'h' + i"
-                class="flex items-center justify-between gap-2 py-0.5 text-[11.5px]"
+                class="flex items-center justify-between gap-2 py-0.5 text-[0.71875rem]"
               >
                 <span class="flex items-center gap-1.5 text-ink-gray-6">
                   <span
@@ -223,12 +226,13 @@ const triggerText = computed(() =>
 const triggerClass = computed(
   () =>
     ({
-      header: 'flex-none rounded-4 px-[7px] py-px text-[11px] font-bold',
-      card: 'flex-none rounded-4 px-[5px] py-px text-[9px] font-bold',
-      chip: 'rounded-[3px] px-[5px] py-px text-[9px] font-bold',
+      header: 'flex-none rounded-4 px-[7px] py-px text-[0.6875rem] font-bold',
+      card: 'flex-none rounded-4 px-[5px] py-px text-[0.5625rem] font-bold',
+      chip: 'rounded-[3px] px-[5px] py-px text-[0.5625rem] font-bold',
       quiet:
         'num inline-flex min-h-8 items-center gap-1 rounded-full bg-surface-gray-2 px-2.5 text-sm text-ink-gray-8 hover:bg-surface-gray-3',
-    })[props.variant] || 'rounded-[3px] px-[5px] py-px text-[9px] font-bold',
+    })[props.variant] ||
+    'rounded-[3px] px-[5px] py-px text-[0.5625rem] font-bold',
 )
 
 const headline = computed(() => gradeHeadline(props.grade, props.score))

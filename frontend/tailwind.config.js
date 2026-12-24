@@ -1,6 +1,7 @@
 import frappeUIPreset from 'frappe-ui/tailwind'
 import { withLeanLucide } from './tailwind/lucideIcons.js'
 import defaultTheme from 'tailwindcss/defaultTheme.js'
+import { largeText, rem, textScale } from './src/components/ui/textScale.js'
 
 const defaultSans = defaultTheme.fontFamily.sans
 
@@ -67,6 +68,8 @@ export default {
   ],
   theme: {
     extend: {
+      // What follows the text size of the person's phone (rem), and how far.
+      ...textScale,
       // frappe-ui 1.0 dropped the named radius aliases and kept the numbered
       // scale only. crm's 2 300 `rounded*` sites and 26 `@apply rounded*`
       // rules still name the aliases, so they are kept here at beta.29's
@@ -89,21 +92,21 @@ export default {
         text: ['Muelle Archivo', ...defaultSans],
       },
       fontSize: {
-        '2xs': ['11px', { lineHeight: '1.4', letterSpacing: '0.012em' }],
-        xs: ['12px', { lineHeight: '1.4', letterSpacing: '0.008em' }],
-        sm: ['13px', { lineHeight: '1.42', letterSpacing: '0.004em' }],
-        base: ['14px', { lineHeight: '1.45', letterSpacing: '0' }],
-        md: ['15px', { lineHeight: '1.42', letterSpacing: '-0.002em' }],
-        lg: ['16px', { lineHeight: '1.38', letterSpacing: '-0.005em' }],
-        xl: ['17px', { lineHeight: '1.32', letterSpacing: '-0.008em' }],
-        '2xl': ['19px', { lineHeight: '1.28', letterSpacing: '-0.012em' }],
-        '3xl': ['22px', { lineHeight: '1.22', letterSpacing: '-0.016em' }],
-        '4xl': ['26px', { lineHeight: '1.16', letterSpacing: '-0.02em' }],
-        '5xl': ['30px', { lineHeight: '1.12', letterSpacing: '-0.022em' }],
-        '6xl': ['34px', { lineHeight: '1.1', letterSpacing: '-0.024em' }],
-        '7xl': ['40px', { lineHeight: '1.06', letterSpacing: '-0.026em' }],
+        '2xs': [rem(11), { lineHeight: '1.4', letterSpacing: '0.012em' }],
+        xs: [rem(12), { lineHeight: '1.4', letterSpacing: '0.008em' }],
+        sm: [rem(13), { lineHeight: '1.42', letterSpacing: '0.004em' }],
+        base: [rem(14), { lineHeight: '1.45', letterSpacing: '0' }],
+        md: [rem(15), { lineHeight: '1.42', letterSpacing: '-0.002em' }],
+        lg: [rem(16), { lineHeight: '1.38', letterSpacing: '-0.005em' }],
+        xl: [rem(17), { lineHeight: '1.32', letterSpacing: '-0.008em' }],
+        '2xl': [rem(19), { lineHeight: '1.28', letterSpacing: '-0.012em' }],
+        '3xl': [rem(22), { lineHeight: '1.22', letterSpacing: '-0.016em' }],
+        '4xl': [rem(26), { lineHeight: '1.16', letterSpacing: '-0.02em' }],
+        '5xl': [rem(30), { lineHeight: '1.12', letterSpacing: '-0.022em' }],
+        '6xl': [rem(34), { lineHeight: '1.1', letterSpacing: '-0.024em' }],
+        '7xl': [rem(40), { lineHeight: '1.06', letterSpacing: '-0.026em' }],
       },
     },
   },
-  plugins: [],
+  plugins: [largeText],
 }

@@ -14,7 +14,7 @@
   >
     <div
       v-if="!messages.length"
-      class="py-10 text-center text-[13px] text-ink-gray-4"
+      class="py-10 text-center text-[0.8125rem] text-ink-gray-4"
     >
       {{ __('Sin mensajes todavía.') }}
     </div>
@@ -30,7 +30,7 @@
       <!-- attribution: the ad / m.me link / CTWA that drove this conversation -->
       <div
         v-if="m.referral_ref || m.referral_source"
-        class="mb-0.5 inline-flex items-center gap-1 rounded-full bg-surface-blue-1 px-2 py-0.5 text-[10px] font-semibold text-ink-blue-9"
+        class="mb-0.5 inline-flex items-center gap-1 rounded-full bg-surface-blue-1 px-2 py-0.5 text-[0.625rem] font-semibold text-ink-blue-9"
         :title="__('Origen del mensaje (anuncio / enlace)')"
       >
         📣 {{ __('vino de') }}: {{ m.referral_ref || m.referral_source }}
@@ -39,7 +39,7 @@
         >
       </div>
       <div
-        class="relative max-w-[78%] rounded-8 px-3 py-2 text-[13px] leading-snug"
+        class="relative max-w-[78%] rounded-8 px-3 py-2 text-[0.8125rem] leading-snug"
         :class="[
           m.direction !== 'out'
             ? 'bg-surface-gray-2 text-ink-gray-8 dark:bg-surface-gray-3'
@@ -133,7 +133,7 @@
           {{ m.content }}
         </div>
         <div
-          class="mt-0.5 flex items-center justify-end gap-1 text-[10px] opacity-70"
+          class="mt-0.5 flex items-center justify-end gap-1 text-[0.625rem] opacity-70"
         >
           <span
             v-if="originOf(m)"
@@ -154,7 +154,7 @@
         <!-- message_reaction: the emoji the customer tapped on this message -->
         <span
           v-if="m.reaction"
-          class="absolute -bottom-2.5 rounded-full border border-white bg-surface-base px-1 text-[11px] leading-tight shadow-sm dark:border-surface-gray-4 dark:bg-surface-gray-3"
+          class="absolute -bottom-2.5 rounded-full border border-white bg-surface-base px-1 text-[0.6875rem] leading-tight shadow-sm dark:border-surface-gray-4 dark:bg-surface-gray-3"
           :class="m.direction === 'out' ? 'left-1.5' : 'right-1.5'"
         >
           {{ m.reaction }}
@@ -165,7 +165,7 @@
          then only with the «Agente humano» tag up to 7 days. -->
     <div
       v-if="notice"
-      class="mx-auto mt-1 max-w-[92%] rounded-6 px-2.5 py-1 text-center text-[11px] leading-snug"
+      class="mx-auto mt-1 max-w-[92%] rounded-6 px-2.5 py-1 text-center text-[0.6875rem] leading-snug"
       :class="ORIGIN_CHIP_CLASS[notice.tone]"
       data-testid="messenger-window"
     >

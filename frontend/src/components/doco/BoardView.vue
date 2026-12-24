@@ -18,13 +18,13 @@
     >
       <div class="flex items-center justify-between px-3 py-2.5">
         <div
-          class="flex items-center gap-2 text-[12.5px] font-semibold text-ink-gray-8"
+          class="flex items-center gap-2 text-[0.78125rem] font-semibold text-ink-gray-8"
         >
           <!-- a stage's colour is an ink class (statuses store), not a hex -->
           <span v-bind="dotBinding(g.color || 'text-ink-gray-4')" />
           {{ g.label }}
           <span
-            class="rounded-full bg-surface-gray-2 px-1.5 text-[11px] font-medium text-ink-gray-6"
+            class="rounded-full bg-surface-gray-2 px-1.5 text-[0.6875rem] font-medium text-ink-gray-6"
           >
             {{ counts[g.value]?.count ?? colRows(g.value).length }}
           </span>
@@ -34,7 +34,7 @@
         <slot name="header-value" :group="g" :count="counts[g.value]">
           <span
             v-if="counts[g.value]?.value"
-            class="text-[11px] font-medium text-ink-gray-5"
+            class="text-[0.6875rem] font-medium text-ink-gray-5"
           >
             {{ formatValue(counts[g.value].value) }}
           </span>
@@ -56,7 +56,7 @@
         </div>
         <div
           v-if="!colRows(g.value).length"
-          class="px-1 py-4 text-center text-[11px] text-ink-gray-3"
+          class="px-1 py-4 text-center text-[0.6875rem] text-ink-gray-3"
         >
           —
         </div>

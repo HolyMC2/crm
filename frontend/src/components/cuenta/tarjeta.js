@@ -140,7 +140,8 @@ export function cardStyle({ el, muted, danger } = {}, win = window) {
     base: {
       color: css.color,
       fontFamily: css.fontFamily,
-      fontSize: '16px',
+      // Stripe's own frame does not know the size of this page's text: 1rem, in px.
+      fontSize: getComputedStyle(document.documentElement).fontSize || '16px',
       iconColor: soft,
       '::placeholder': { color: soft },
     },

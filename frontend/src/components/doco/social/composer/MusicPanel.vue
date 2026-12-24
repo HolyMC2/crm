@@ -9,12 +9,12 @@
 -->
 <template>
   <section class="mb-4" data-testid="music-panel">
-    <h3 class="mb-1.5 text-[12px] font-semibold text-ink-gray-7">
+    <h3 class="mb-1.5 text-[0.75rem] font-semibold text-ink-gray-7">
       {{ __('Música') }}
     </h3>
     <p
       v-if="trackName || reel"
-      class="mb-2 flex flex-wrap items-center gap-2 text-[12.5px] text-ink-gray-8"
+      class="mb-2 flex flex-wrap items-center gap-2 text-[0.78125rem] text-ink-gray-8"
     >
       <span class="lucide-music size-4 text-ink-gray-6" aria-hidden="true" />
       <span class="min-w-0 flex-1">
@@ -25,7 +25,7 @@
       <button
         v-if="editable"
         type="button"
-        class="press min-h-9 rounded-6 px-2.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+        class="press min-h-9 rounded-6 px-2.5 text-[0.75rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
         :disabled="busy"
         @click="remove"
       >
@@ -33,7 +33,7 @@
       </button>
     </p>
     <template v-if="editable">
-      <p v-if="loading" class="text-[12px] text-ink-gray-5">
+      <p v-if="loading" class="text-[0.75rem] text-ink-gray-5">
         {{ __('Cargando canciones…') }}
       </p>
       <template v-else>
@@ -55,14 +55,15 @@
                 class="size-4"
               />
               <span class="min-w-0 flex-1">
-                <span class="block text-[13px] text-ink-gray-9">{{
+                <span class="block text-[0.8125rem] text-ink-gray-9">{{
                   t.track_name
                 }}</span>
-                <span class="line-clamp-1 block text-[11px] text-ink-gray-5">{{
-                  t.rights
-                }}</span>
+                <span
+                  class="line-clamp-1 block text-[0.6875rem] text-ink-gray-5"
+                  >{{ t.rights }}</span
+                >
               </span>
-              <span class="num text-[11.5px] text-ink-gray-6">{{
+              <span class="num text-[0.71875rem] text-ink-gray-6">{{
                 songLength(t.duration)
               }}</span>
               <button
@@ -83,7 +84,7 @@
             </label>
           </li>
         </ul>
-        <p v-else class="mb-2 text-[12px] text-ink-gray-6">
+        <p v-else class="mb-2 text-[0.75rem] text-ink-gray-6">
           {{
             __(
               'La tienda aún no tiene canciones propias. Sube una con permiso para redes, o publícala a mano con música de la app.',
@@ -93,7 +94,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[12.5px] font-semibold text-ink-base disabled:opacity-50"
+            class="press min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
             :disabled="busy || !canRender"
             data-testid="make-reel"
             @click="makeReel"
@@ -109,20 +110,20 @@
           <button
             v-if="!manual"
             type="button"
-            class="press min-h-10 rounded-6 px-3 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+            class="press min-h-10 rounded-6 px-3 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
             @click="$emit('manual', true)"
           >
             {{ __('La publico a mano con música de la app') }}
           </button>
           <button
             type="button"
-            class="press min-h-10 rounded-6 px-3 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+            class="press min-h-10 rounded-6 px-3 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
             @click="adding = !adding"
           >
             {{ __('Subir canción') }}
           </button>
         </div>
-        <p v-if="!canRender" class="mt-1 text-[11px] text-ink-gray-5">
+        <p v-if="!canRender" class="mt-1 text-[0.6875rem] text-ink-gray-5">
           {{
             __(
               'Este servidor no puede armar reels todavía; publícala a mano con música de la app.',
@@ -133,20 +134,20 @@
           v-if="adding"
           class="mt-2.5 space-y-2 rounded-7 border border-outline-gray-2 p-2.5"
         >
-          <label class="block text-[12px] text-ink-gray-7"
+          <label class="block text-[0.75rem] text-ink-gray-7"
             >{{ __('Nombre de la canción') }}
             <input
               v-model="song.name"
               type="text"
-              class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[13px]"
+              class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
             />
           </label>
-          <label class="block text-[12px] text-ink-gray-7"
+          <label class="block text-[0.75rem] text-ink-gray-7"
             >{{ __('De dónde es y con qué permiso se usa') }}
             <input
               v-model="song.rights"
               type="text"
-              class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[13px]"
+              class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
               :placeholder="
                 __(
                   'Ej: licencia comercial de Epidemic Sound; grabada por la tienda',
@@ -157,14 +158,14 @@
           <div class="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              class="press min-h-10 rounded-6 px-3 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+              class="press min-h-10 rounded-6 px-3 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
               @click="fileInput?.click()"
             >
               {{ song.file ? song.file.name : __('Elegir archivo de audio') }}
             </button>
             <button
               type="button"
-              class="press ml-auto min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[12.5px] font-semibold text-ink-base disabled:opacity-50"
+              class="press ml-auto min-h-10 rounded-6 bg-surface-gray-10 px-3 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
               :disabled="
                 uploading ||
                 !song.file ||
@@ -176,7 +177,7 @@
               {{ uploading ? __('Subiendo…') : __('Guardar canción') }}
             </button>
           </div>
-          <p class="text-[11px] text-ink-gray-5">
+          <p class="text-[0.6875rem] text-ink-gray-5">
             {{
               __(
                 'Solo música que la tienda puede usar en redes. Una canción comercial sin licencia puede hacer que Meta silencie o quite el post.',

@@ -83,17 +83,18 @@ function tap(module, event) {
 // Five tabs below 360 px leave ~61 px each: «Documentos» at 11 px (~58 px)
 // touches its neighbours. 10 px and tighter tracking keep whole words with air
 // between tabs (measured at 305: «Documentos» 52 px); the ellipsis inside the
-// tab is only a last resort, never an overlap.
+// tab is only a last resort, never an overlap. For the same reason the words
+// stop growing with the phone's text at 3.6 % of its width (13 px of 360).
 // px-px: with negative tracking the last glyph overhangs its box by a hair,
 // and truncate's overflow:hidden would shave it («Pendiente» + half an s).
 const LABEL =
-  'block max-w-full truncate px-px tracking-tight max-[359px]:text-[10px]'
+  'block max-w-full truncate whitespace-nowrap px-px tracking-tight text-[min(0.6875rem,3.6vw)] max-[359px]:text-[min(0.625rem,3.6vw)]'
 // The bar is a tonal block (the container role), with no rule above it. A
 // tab gives under the finger (.press); its state layer is the pill's shape,
 // not the tab's rectangle, so `!bg-none` takes the kit's layer off the tab
 // and PILL_BOX paints it.
 const TAB =
-  'group press flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] !bg-none'
+  'group press flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] !bg-none'
 const TAB_ON = 'font-semibold text-ink-gray-9'
 const TAB_OFF = 'font-medium text-[var(--muelle-on-surface-variant)]'
 // The active tab's pill grows out from under its icon (Material's nav
@@ -137,5 +138,6 @@ const moreCount = computed(() => {
 // The count stays inside the nav, ring included. Below 360 px the last tab's
 // pill ends 2.5 px from the screen's edge, so the count keeps to the pill
 // there instead of hanging past it («20» on Más was cut).
-const COUNT_SPOT = 'absolute -right-1 top-0.5 max-[359px]:right-0'
+const COUNT_SPOT =
+  'absolute -right-1 top-0.5 max-[359px]:right-0 large-text:right-1'
 </script>

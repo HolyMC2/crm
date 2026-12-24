@@ -15,7 +15,7 @@
     "
   >
     <span
-      class="flex size-12 flex-none items-center justify-center rounded-full text-[15px] font-semibold"
+      class="flex size-12 flex-none items-center justify-center rounded-full text-[0.9375rem] font-semibold"
       :class="avatarClass(name)"
       aria-hidden="true"
     >
@@ -25,19 +25,19 @@
     <span class="flex min-w-0 flex-1 flex-col">
       <span class="flex min-w-0 items-center gap-2">
         <span
-          class="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink-gray-9"
+          class="min-w-0 flex-1 truncate text-[1rem] font-semibold text-ink-gray-9"
           data-queue-row-title
           >{{ title }}</span
         >
         <span v-if="channel" class="sr-only">{{ channel }}</span>
-        <span class="flex-none text-[12px] text-ink-gray-5">{{ meta }}</span>
+        <span class="flex-none text-[0.75rem] text-ink-gray-5">{{ meta }}</span>
       </span>
       <span
         v-if="subtitle || $slots.chip"
         class="mt-0.5 flex min-w-0 items-center gap-2"
       >
         <span
-          class="min-w-0 flex-1 truncate text-[14px] text-ink-gray-6"
+          class="min-w-0 flex-1 truncate text-[0.875rem] text-ink-gray-6"
           data-queue-row-subtitle
           >{{ subtitle }}</span
         >

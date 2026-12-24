@@ -36,10 +36,10 @@
       <!-- header -->
       <div class="mb-2 flex items-start justify-between gap-2">
         <div>
-          <div class="text-[13.5px] font-semibold text-ink-gray-8">
+          <div class="text-[0.84375rem] font-semibold text-ink-gray-8">
             {{ __('Llamada terminada') }}
           </div>
-          <div class="mt-0.5 text-[11.5px] text-ink-gray-5">
+          <div class="mt-0.5 text-[0.71875rem] text-ink-gray-5">
             {{ directionLabel }} · {{ duration }} · {{ counterpart }}
           </div>
         </div>
@@ -55,7 +55,7 @@
 
       <!-- outcome chips -->
       <div
-        class="mb-1 text-[10.5px] font-bold uppercase tracking-[.08em] text-ink-gray-4"
+        class="mb-1 text-[0.65625rem] font-bold uppercase tracking-[.08em] text-ink-gray-4"
       >
         {{ __('Resultado') }}
       </div>
@@ -65,7 +65,7 @@
           :key="o.value"
           type="button"
           :aria-pressed="outcome === o.value"
-          class="press inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12.5px] font-medium"
+          class="press inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[0.78125rem] font-medium"
           :class="
             outcome === o.value
               ? 'border-outline-blue-4 bg-surface-blue-2 text-ink-blue-9'
@@ -80,14 +80,14 @@
 
       <!-- note -->
       <label class="mt-3 block">
-        <span class="text-[10.5px] font-medium text-ink-gray-5"
+        <span class="text-[0.65625rem] font-medium text-ink-gray-5"
           >{{ __('Nota') }}
           <span class="text-ink-gray-4">({{ __('opcional') }})</span></span
         >
         <textarea
           v-model="note"
           rows="2"
-          class="mt-1 w-full resize-none rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[13px] text-ink-gray-8 placeholder:text-ink-gray-4 focus:border-outline-gray-3 focus:outline-none"
+          class="mt-1 w-full resize-none rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[0.8125rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:border-outline-gray-3 focus:outline-none"
           :placeholder="__('¿Qué pasó en la llamada?')"
         />
       </label>
@@ -95,7 +95,7 @@
       <!-- follow-up task toggle -->
       <button
         type="button"
-        class="press mt-2.5 flex w-full items-center justify-between rounded-7 border px-3 py-2.5 text-[12.5px] font-medium"
+        class="press mt-2.5 flex w-full items-center justify-between rounded-7 border px-3 py-2.5 text-[0.78125rem] font-medium"
         :class="
           createTask
             ? 'border-outline-blue-4 bg-surface-blue-2 text-ink-blue-9'
@@ -115,7 +115,7 @@
       <p
         v-if="problem"
         role="alert"
-        class="mt-3 text-[12.5px] text-ink-red-7"
+        class="mt-3 text-[0.78125rem] text-ink-red-7"
         data-postcall-problema
       >
         {{ problem }}
@@ -125,14 +125,14 @@
       <div class="mt-3.5 flex gap-2">
         <button
           type="button"
-          class="press flex-1 rounded-7 border border-outline-gray-2 bg-surface-base py-2 text-[13px] font-semibold text-ink-gray-6 hover:bg-surface-gray-2"
+          class="press flex-1 rounded-7 border border-outline-gray-2 bg-surface-base py-2 text-[0.8125rem] font-semibold text-ink-gray-6 hover:bg-surface-gray-2"
           @click="skip"
         >
           {{ __('Omitir') }}
         </button>
         <button
           type="button"
-          class="press flex-1 rounded-7 bg-surface-gray-10 py-2 text-[13px] font-semibold text-ink-base disabled:opacity-40"
+          class="press flex-1 rounded-7 bg-surface-gray-10 py-2 text-[0.8125rem] font-semibold text-ink-base disabled:opacity-40"
           :disabled="!outcome"
           @click="save"
         >

@@ -35,11 +35,11 @@
       <span
         v-for="c in chips"
         :key="c.key"
-        class="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full bg-surface-gray-2 px-2 py-[3px] text-[10px] font-medium text-ink-gray-7"
+        class="inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full bg-surface-gray-2 px-2 py-[3px] text-[0.625rem] font-medium text-ink-gray-7"
       >
         {{ c.label }}
         <button
-          class="-mx-3 -my-3.5 flex size-11 items-center justify-center text-[11px] leading-none sm:m-0 sm:size-auto"
+          class="-mx-3 -my-3.5 flex size-11 items-center justify-center text-[0.6875rem] leading-none sm:m-0 sm:size-auto"
           :aria-label="__('Quitar filtro') + ' ' + c.label"
           @click="c.remove()"
         >
@@ -48,7 +48,7 @@
       </span>
     </div>
     <button
-      class="-my-3 min-h-11 flex-none px-2 text-[10.5px] text-ink-gray-5 underline hover:text-ink-gray-8 sm:my-0 sm:min-h-0 sm:px-0"
+      class="-my-3 min-h-11 flex-none px-2 text-[0.65625rem] text-ink-gray-5 underline hover:text-ink-gray-8 sm:my-0 sm:min-h-0 sm:px-0"
       @click="clearQueueFilters"
     >
       {{ __('Limpiar') }}
@@ -132,7 +132,7 @@
 
   <div v-else-if="!summary" class="relative flex-none">
     <button
-      class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold sm:min-h-0 sm:gap-1 sm:px-2.5 sm:py-1 sm:text-[11px]"
+      class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[0.75rem] font-semibold sm:min-h-0 sm:gap-1 sm:px-2.5 sm:py-1 sm:text-[0.6875rem]"
       :class="
         narrowCount
           ? 'bg-surface-green-2 text-ink-green-8'
@@ -146,7 +146,7 @@
       {{ __('Filtros') }}
       <span
         v-if="narrowCount"
-        class="min-w-4 rounded-full bg-surface-green-7 px-1 text-center text-[10px] font-bold leading-4 text-white"
+        class="min-w-4 rounded-full bg-surface-green-7 px-1 text-center text-[0.625rem] font-bold leading-4 text-white"
         >{{ narrowCount }}</span
       >
     </button>
@@ -162,7 +162,7 @@
           <!-- ── quick filters: the questions people actually ask ───────── -->
           <div class="border-b border-outline-gray-1 px-3 py-2">
             <div
-              class="pb-1.5 text-[10px] font-bold uppercase tracking-[.07em] text-ink-gray-4"
+              class="pb-1.5 text-[0.625rem] font-bold uppercase tracking-[.07em] text-ink-gray-4"
             >
               {{ __('Rápidos') }}
             </div>
@@ -170,7 +170,7 @@
               <button
                 v-for="q in quickFilters"
                 :key="q.id"
-                class="rounded-full px-2.5 py-[5px] text-[11.5px] font-semibold"
+                class="rounded-full px-2.5 py-[5px] text-[0.71875rem] font-semibold"
                 :class="
                   q.active
                     ? 'bg-surface-green-2 text-ink-green-8'
@@ -188,7 +188,7 @@
           <!-- ── period ─────────────────────────────────────────────────── -->
           <div class="border-b border-outline-gray-1 px-3 py-2">
             <div
-              class="pb-1.5 text-[10px] font-bold uppercase tracking-[.07em] text-ink-gray-4"
+              class="pb-1.5 text-[0.625rem] font-bold uppercase tracking-[.07em] text-ink-gray-4"
             >
               {{ __('Última actividad') }}
             </div>
@@ -196,7 +196,7 @@
               <button
                 v-for="p in periods"
                 :key="p.days"
-                class="rounded-full px-2.5 py-[5px] text-[11.5px] font-semibold"
+                class="rounded-full px-2.5 py-[5px] text-[0.71875rem] font-semibold"
                 :class="
                   activePeriod === p.days
                     ? 'bg-surface-green-2 text-ink-green-8'
@@ -213,15 +213,15 @@
                 type="date"
                 :value="queueDateFrom"
                 :aria-label="__('Desde')"
-                class="w-full rounded-5 border border-outline-gray-2 bg-surface-base px-1.5 py-1 text-[11px] text-ink-gray-8 focus:outline-none focus:ring-1 focus:ring-outline-gray-3"
+                class="w-full rounded-5 border border-outline-gray-2 bg-surface-base px-1.5 py-1 text-[0.6875rem] text-ink-gray-8 focus:outline-none focus:ring-1 focus:ring-outline-gray-3"
                 @change="setQueueFilters({ date_from: $event.target.value })"
               />
-              <span class="flex-none text-[10px] text-ink-gray-4">→</span>
+              <span class="flex-none text-[0.625rem] text-ink-gray-4">→</span>
               <input
                 type="date"
                 :value="queueDateTo"
                 :aria-label="__('Hasta')"
-                class="w-full rounded-5 border border-outline-gray-2 bg-surface-base px-1.5 py-1 text-[11px] text-ink-gray-8 focus:outline-none focus:ring-1 focus:ring-outline-gray-3"
+                class="w-full rounded-5 border border-outline-gray-2 bg-surface-base px-1.5 py-1 text-[0.6875rem] text-ink-gray-8 focus:outline-none focus:ring-1 focus:ring-outline-gray-3"
                 @change="setQueueFilters({ date_to: $event.target.value })"
               />
             </div>
@@ -238,16 +238,16 @@
               :aria-expanded="expanded === s.key"
               @click="expanded = expanded === s.key ? '' : s.key"
             >
-              <span class="text-[10px] text-ink-gray-4">{{
+              <span class="text-[0.625rem] text-ink-gray-4">{{
                 expanded === s.key ? '▾' : '▸'
               }}</span>
               <span
-                class="flex-1 text-[10px] font-bold uppercase tracking-[.07em] text-ink-gray-4"
+                class="flex-1 text-[0.625rem] font-bold uppercase tracking-[.07em] text-ink-gray-4"
                 >{{ s.label }}</span
               >
               <span
                 v-if="s.selected.length"
-                class="rounded-full bg-surface-green-2 px-1.5 text-[10px] font-bold text-ink-green-8"
+                class="rounded-full bg-surface-green-2 px-1.5 text-[0.625rem] font-bold text-ink-green-8"
               >
                 {{ s.selected.length }}
               </span>
@@ -256,14 +256,14 @@
               <template v-for="grp in s.groups" :key="grp.label">
                 <div
                   v-if="grp.options.length"
-                  class="pb-1 pt-1 text-[9.5px] font-bold uppercase tracking-[.06em] text-ink-gray-4"
+                  class="pb-1 pt-1 text-[0.59375rem] font-bold uppercase tracking-[.06em] text-ink-gray-4"
                 >
                   {{ grp.label }}
                 </div>
                 <label
                   v-for="o in grp.options"
                   :key="o.value"
-                  class="flex cursor-pointer items-center gap-2 py-[3px] text-[12px] text-ink-gray-8"
+                  class="flex cursor-pointer items-center gap-2 py-[3px] text-[0.75rem] text-ink-gray-8"
                 >
                   <input
                     type="checkbox"
@@ -281,7 +281,7 @@
               </template>
               <div
                 v-if="!s.groups.some((g) => g.options.length)"
-                class="py-1 text-[11px] text-ink-gray-4"
+                class="py-1 text-[0.6875rem] text-ink-gray-4"
               >
                 {{ __('Sin opciones') }}
               </div>
@@ -292,13 +292,13 @@
           class="flex justify-between border-t border-outline-gray-1 px-3 py-2"
         >
           <button
-            class="text-[11.5px] text-ink-gray-5"
+            class="text-[0.71875rem] text-ink-gray-5"
             @click="clearQueueFilters"
           >
             {{ __('Limpiar todo') }}
           </button>
           <button
-            class="text-[11.5px] font-semibold text-ink-green-7"
+            class="text-[0.71875rem] font-semibold text-ink-green-7"
             @click="open = false"
           >
             {{ __('Listo') }}

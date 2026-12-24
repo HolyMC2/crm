@@ -74,7 +74,7 @@
               >{{ rank(photo) }}</span
             >
             <span
-              class="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-black/45 px-1.5 py-0.5 text-left text-[11px] text-white"
+              class="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-black/45 px-1.5 py-0.5 text-left text-[0.6875rem] text-white"
             >
               <span
                 v-if="photo.show_on_tracker"

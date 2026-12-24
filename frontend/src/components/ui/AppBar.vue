@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one phone top app bar (Shell SPEC §2.2.1), grown from PowerAppBar:
        up/back · title (optionally a scope picker) · ≤3 icon actions · bell.
@@ -117,7 +117,7 @@
         />
         <div
           ref="icons"
-          class="flex flex-none items-center"
+          class="flex flex-none items-center large-text:min-w-0 large-text:flex-initial large-text:flex-wrap large-text:justify-end"
           :class="island && !stacked ? 'md:mr-auto' : ''"
           :data-appbar-island="island ? '' : undefined"
         >
@@ -274,7 +274,7 @@
         <button
           v-if="searchAll && searchOpen"
           type="button"
-          class="state-layer relative flex min-h-11 w-full items-center gap-3 bg-[var(--muelle-surface-container)] px-5 py-2.5 text-left text-[15px] leading-snug text-[var(--muelle-on-surface-variant)]"
+          class="state-layer relative flex min-h-11 w-full items-center gap-3 bg-[var(--muelle-surface-container)] px-5 py-2.5 text-left text-[0.9375rem] leading-snug text-[var(--muelle-on-surface-variant)]"
           data-appbar-search-all
           @pointerdown.prevent
           @click="goWide"
@@ -609,11 +609,14 @@ watch(
 // slot breaks «Por comprar» one word per line) and, beside a back arrow, about
 // eleven letters: 7.75rem at 22px, 6.7rem on a phone under 360px, where the
 // title is 19px.
-const titleMin = () => (props.back ? (barWidth < 360 ? 107 : 124) : 152)
+const titleMin = () =>
+  (props.back ? (barWidth < 360 ? 107 : 124) : 152) * textSize
 // Average glyph width, Archivo semibold at the title width (92 %) and 22px,
 // the size of both titles: the estimate where the title's own width is not
 // measured (a custom #title, no layout).
-const charPx = () => 11.5
+const charPx = () => 11.5 * textSize
+// How much larger than usual the person's text is (rem follows it).
+let textSize = 1
 let observer = null
 let observedTitle = null
 // The widths come from the ResizeObserver, whose callback runs after layout
@@ -669,6 +672,7 @@ function fit() {
   stacked.value = room < titleMin() || (props.stack && needed > room * 2 * 0.9)
 }
 function measure() {
+  textSize = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1
   barWidth = bar.value?.clientWidth || 0
   iconsWidth = icons.value?.offsetWidth || 0
   measureTitle()
@@ -729,7 +733,7 @@ const AppBarTitle = (attrs, { emit: emitTitle }) => {
     attrs.count !== undefined && attrs.count !== null && attrs.count !== ''
       ? h(
           'span',
-          { class: 'num ml-1 font-normal text-ink-gray-6' },
+          { class: 'num ml-1 whitespace-nowrap font-normal text-ink-gray-6' },
           `(${attrs.count})`,
         )
       : null
@@ -742,7 +746,7 @@ const AppBarTitle = (attrs, { emit: emitTitle }) => {
         // down on the narrowest phones.
         attrs.large
           ? 'text-3xl max-[359px]:text-2xl'
-          : 'text-[22px] max-[359px]:text-2xl',
+          : 'text-[1.375rem] max-[359px]:text-2xl',
       ],
       'data-appbar-title': '',
     },

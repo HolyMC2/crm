@@ -9,7 +9,7 @@
     <template #default>
       <div class="px-4 py-4 sm:px-6">
         <div class="mb-3 flex items-center justify-between">
-          <h3 class="text-[15px] font-bold text-ink-gray-9">
+          <h3 class="text-[0.9375rem] font-bold text-ink-gray-9">
             {{ __('Bitácora') }}
           </h3>
           <button
@@ -26,7 +26,7 @@
           <span
             v-for="(n, ch) in counts"
             :key="ch"
-            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold"
             :style="`color:${chColor(ch)};background:color-mix(in srgb, ${chColor(ch)} 10%, transparent)`"
           >
             <span
@@ -37,7 +37,7 @@
           </span>
           <span
             v-if="!Object.keys(counts).length && !ledger.loading"
-            class="text-[12px] text-ink-gray-5"
+            class="text-[0.75rem] text-ink-gray-5"
           >
             {{ __('Sin historial todavía.') }}
           </span>
@@ -50,12 +50,12 @@
         >
           <div class="mb-1.5 flex items-center justify-between">
             <div
-              class="text-[10px] font-bold uppercase tracking-wide text-ink-gray-5"
+              class="text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-5"
             >
               {{ __('Consentimiento') }}
             </div>
             <a
-              class="text-[11px] font-semibold text-ink-gray-6 underline hover:text-ink-gray-9"
+              class="text-[0.6875rem] font-semibold text-ink-gray-6 underline hover:text-ink-gray-9"
               :href="csvHref"
               :download="true"
             >
@@ -64,7 +64,7 @@
           </div>
           <div
             v-if="consentTampered"
-            class="mb-1.5 rounded-4 bg-surface-red-1 px-2 py-1 text-[11px] font-semibold text-ink-red-8"
+            class="mb-1.5 rounded-4 bg-surface-red-1 px-2 py-1 text-[0.6875rem] font-semibold text-ink-red-8"
           >
             ⚠
             {{
@@ -77,7 +77,7 @@
             <span
               v-for="r in consentRows"
               :key="r.name"
-              class="inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-[11px] font-semibold"
+              class="inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-[0.6875rem] font-semibold"
               :class="consentChip(r)"
               :title="`${r.source_form || ''} · ${r.consent_class || ''}${r.consent_text ? ' · «' + r.consent_text + '»' : ''}`"
             >
@@ -96,11 +96,11 @@
           class="mb-3 rounded-6 border border-outline-gray-1 bg-surface-gray-1 px-3 py-2"
         >
           <div
-            class="mb-1 text-[10px] font-bold uppercase tracking-wide text-ink-gray-5"
+            class="mb-1 text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-5"
           >
             {{ __('Identidades') }}
           </div>
-          <div class="flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+          <div class="flex flex-wrap gap-x-4 gap-y-1 text-[0.75rem]">
             <span
               v-for="(id, i) in identities"
               :key="i"
@@ -120,13 +120,13 @@
         <div class="scb max-h-[55vh] overflow-y-auto">
           <div
             v-if="ledger.loading"
-            class="py-8 text-center text-[12px] text-ink-gray-4"
+            class="py-8 text-center text-[0.75rem] text-ink-gray-4"
           >
             {{ __('Cargando…') }}
           </div>
           <div
             v-else-if="ledger.error && !messages.length"
-            class="py-8 text-center text-[12px] text-ink-red-7"
+            class="py-8 text-center text-[0.75rem] text-ink-red-7"
           >
             {{ __('No se pudo cargar el historial.') }}
             <button
@@ -138,7 +138,7 @@
           </div>
           <div
             v-else-if="!messages.length"
-            class="py-8 text-center text-[12px] text-ink-gray-4"
+            class="py-8 text-center text-[0.75rem] text-ink-gray-4"
           >
             {{ __('Sin mensajes.') }}
           </div>
@@ -153,7 +153,7 @@
             />
             <div class="min-w-0 flex-1">
               <div
-                class="flex items-center gap-1.5 text-[10.5px] text-ink-gray-5"
+                class="flex items-center gap-1.5 text-[0.65625rem] text-ink-gray-5"
               >
                 <span
                   class="font-semibold"
@@ -168,7 +168,7 @@
                 >
                 <span>· {{ fmt(m.ts) }}</span>
               </div>
-              <div class="truncate text-[13px] text-ink-gray-8">
+              <div class="truncate text-[0.8125rem] text-ink-gray-8">
                 {{
                   m.content ||
                   (m.content_type !== 'text' ? '[' + m.content_type + ']' : '—')

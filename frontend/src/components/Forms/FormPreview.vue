@@ -27,7 +27,7 @@
         >
           <div
             v-if="business"
-            class="mb-4 text-[13px] font-semibold text-ink-gray-5"
+            class="mb-4 text-[0.8125rem] font-semibold text-ink-gray-5"
           >
             {{ business }}
           </div>

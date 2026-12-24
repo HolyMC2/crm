@@ -10,7 +10,7 @@
   <div class="flex min-h-0 w-full flex-1 flex-col bg-surface-gray-1">
     <div
       v-if="!activeCommentPost"
-      class="flex flex-1 items-center justify-center text-[13px] text-ink-gray-4"
+      class="flex flex-1 items-center justify-center text-[0.8125rem] text-ink-gray-4"
     >
       {{ __('Selecciona una publicación') }}
     </div>
@@ -45,14 +45,14 @@
             />
           </span>
           <div class="min-w-0 flex-1">
-            <div class="truncate text-[14px] font-bold text-ink-gray-9">
+            <div class="truncate text-[0.875rem] font-bold text-ink-gray-9">
               {{
                 isIG
                   ? __('Publicación de Instagram')
                   : __('Publicación de Facebook')
               }}
             </div>
-            <div class="text-[11px] text-ink-gray-5">
+            <div class="text-[0.6875rem] text-ink-gray-5">
               {{ post.comments ?? threadComments.length }}
               {{
                 (post.comments ?? threadComments.length) === 1
@@ -91,7 +91,7 @@
               <button
                 v-for="s in sortOptions"
                 :key="s.id"
-                class="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                class="rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold"
                 :class="
                   sort === s.id
                     ? 'bg-surface-blue-2 text-ink-blue-9'
@@ -109,20 +109,20 @@
               <input
                 v-model="search"
                 :placeholder="__('Buscar en comentarios…')"
-                class="w-full border-0 bg-transparent text-[12px] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
+                class="w-full border-0 bg-transparent text-[0.75rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
               />
             </div>
           </div>
 
           <div
             v-if="loading && !threadComments.length"
-            class="py-6 text-center text-[12px] text-ink-gray-4"
+            class="py-6 text-center text-[0.75rem] text-ink-gray-4"
           >
             {{ __('Cargando…') }}
           </div>
           <div
             v-else-if="threadError && !threadComments.length"
-            class="py-6 text-center text-[12px] text-ink-red-7"
+            class="py-6 text-center text-[0.75rem] text-ink-red-7"
           >
             {{ __('No se pudieron cargar los comentarios.') }}
             <button
@@ -134,7 +134,7 @@
           </div>
           <div
             v-else-if="!threadComments.length"
-            class="py-6 text-center text-[12px] text-ink-gray-4"
+            class="py-6 text-center text-[0.75rem] text-ink-gray-4"
           >
             {{ search ? __('Sin resultados') : __('Sin comentarios') }}
           </div>
@@ -147,27 +147,27 @@
           >
             <div class="mb-1 flex items-center gap-2">
               <span
-                class="truncate text-[13px] font-semibold text-ink-gray-9"
+                class="truncate text-[0.8125rem] font-semibold text-ink-gray-9"
                 >{{ cm.from_name || __('Usuario de Facebook') }}</span
               >
               <span
-                class="flex-none rounded-4 px-1.5 py-px text-[9.5px] font-semibold"
+                class="flex-none rounded-4 px-1.5 py-px text-[0.59375rem] font-semibold"
                 :style="statusChip(cm.status)"
                 >{{ statusLabel(cm.status) }}</span
               >
-              <span class="ml-auto flex-none text-[10px] text-ink-gray-4">{{
+              <span class="ml-auto flex-none text-[0.625rem] text-ink-gray-4">{{
                 timeAgo(cm.created_ts)
               }}</span>
             </div>
-            <div class="text-[13px] text-ink-gray-8">
+            <div class="text-[0.8125rem] text-ink-gray-8">
               {{ cm.message || __('(sin texto)') }}
             </div>
 
             <div
               v-if="cm.reply_text"
-              class="mt-2 rounded-6 border border-outline-blue-3 bg-surface-blue-1 px-2.5 py-1.5 text-[12px] text-ink-gray-8"
+              class="mt-2 rounded-6 border border-outline-blue-3 bg-surface-blue-1 px-2.5 py-1.5 text-[0.75rem] text-ink-gray-8"
             >
-              <div class="mb-0.5 text-[10px] font-semibold text-ink-blue-9">
+              <div class="mb-0.5 text-[0.625rem] font-semibold text-ink-blue-9">
                 {{ cm.reply_by || __('Tú')
                 }}<span v-if="cm.reply_at" class="font-normal text-ink-gray-5">
                   · {{ timeAgo(cm.reply_at) }}</span
@@ -176,7 +176,9 @@
               {{ cm.reply_text }}
             </div>
 
-            <div class="mt-2 flex flex-wrap items-center gap-2 text-[11.5px]">
+            <div
+              class="mt-2 flex flex-wrap items-center gap-2 text-[0.71875rem]"
+            >
               <button
                 class="font-semibold text-ink-blue-9 hover:underline"
                 :disabled="busy"
@@ -240,7 +242,7 @@
 
             <div v-if="replyingTo === cm.name" class="mt-2">
               <div
-                class="mb-1 text-[10px] font-semibold"
+                class="mb-1 text-[0.625rem] font-semibold"
                 :class="
                   mode === 'private' ? 'text-ink-blue-9' : 'text-ink-gray-5'
                 "
@@ -260,14 +262,14 @@
                       ? __('Responder por DM…')
                       : __('Responder en el comentario…')
                   "
-                  class="scb flex-1 resize-none rounded-6 border border-outline-gray-2 px-2.5 py-2 text-[13px] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-1 focus:ring-outline-blue-4"
+                  class="scb flex-1 resize-none rounded-6 border border-outline-gray-2 px-2.5 py-2 text-[0.8125rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-1 focus:ring-outline-blue-4"
                   @keydown.enter.exact.prevent="onReply(cm)"
                 />
                 <div class="flex h-8 items-center">
                   <CannedReplyPicker channel="Comentarios" @pick="onCanned" />
                 </div>
                 <button
-                  class="rounded-6 px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+                  class="rounded-6 px-3 py-2 text-[0.8125rem] font-semibold text-white disabled:opacity-50"
                   :style="
                     cm.channel === 'IG'
                       ? 'background: #E4405F'
@@ -284,7 +286,7 @@
 
           <button
             v-if="hasMore"
-            class="mb-2 w-full rounded-6 border border-outline-gray-2 py-2 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
+            class="mb-2 w-full rounded-6 border border-outline-gray-2 py-2 text-[0.75rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
             :disabled="loading"
             @click="loadMore"
           >

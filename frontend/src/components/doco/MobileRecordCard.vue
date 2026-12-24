@@ -19,7 +19,7 @@
     @keydown.enter.self="$emit('open')"
   >
     <span
-      class="mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-full text-[12.5px] font-semibold"
+      class="mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-full text-[0.78125rem] font-semibold"
       :class="avatarClass(title || '?')"
       aria-hidden="true"
     >
@@ -29,14 +29,14 @@
     <div class="min-w-0 flex-1">
       <div class="flex items-baseline gap-2">
         <span
-          class="line-clamp-2 min-w-0 flex-1 break-words text-[14px] font-semibold text-ink-gray-9"
+          class="line-clamp-2 min-w-0 flex-1 break-words text-[0.875rem] font-semibold text-ink-gray-9"
           >{{ title || '—' }}</span
         >
-        <span v-if="time" class="flex-none text-[11px] text-ink-gray-5">{{
+        <span v-if="time" class="flex-none text-[0.6875rem] text-ink-gray-5">{{
           time
         }}</span>
       </div>
-      <div v-if="subtitle" class="truncate text-[11.5px] text-ink-gray-5">
+      <div v-if="subtitle" class="truncate text-[0.71875rem] text-ink-gray-5">
         {{ subtitle }}
       </div>
       <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -46,7 +46,7 @@
 
     <Dropdown :options="menu" @click.stop>
       <button
-        class="-mr-2.5 flex size-11 flex-none items-center justify-center text-[15px] leading-none text-ink-gray-5"
+        class="-mr-2.5 flex size-11 flex-none items-center justify-center text-[0.9375rem] leading-none text-ink-gray-5"
         :aria-label="__('Más acciones')"
         @click.stop
       >

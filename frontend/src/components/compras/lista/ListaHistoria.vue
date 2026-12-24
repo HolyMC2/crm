@@ -268,7 +268,7 @@ const tipStyle = computed(() => {
 }
 .grid text {
   fill: var(--ink-gray-5, #999);
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 .step-line {
   fill: none;

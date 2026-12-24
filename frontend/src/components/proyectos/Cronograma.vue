@@ -42,7 +42,7 @@
           <div
             v-for="entry in model.days"
             :key="entry.day"
-            class="num pb-1 text-center text-[11px]"
+            class="num pb-1 text-center text-[0.6875rem]"
             :class="[
               entry.weekend ? 'bg-surface-gray-1' : '',
               entry.today ? 'font-semibold text-ink-gray-9' : 'text-ink-gray-5',

@@ -51,7 +51,7 @@
     :size="'4xl'"
   >
     <template #default>
-      <div :id="mapId" class="h-[500px] w-full rounded-4" />
+      <div :id="mapId" class="h-125 w-full rounded-4" />
     </template>
     <template #actions>
       <div class="flex items-center justify-end gap-2">

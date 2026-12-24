@@ -27,7 +27,7 @@
             aria-hidden="true"
           />
           <div class="flex items-center justify-between">
-            <span class="text-[15px] font-bold text-ink-gray-9">{{
+            <span class="text-[0.9375rem] font-bold text-ink-gray-9">{{
               __('Filtros')
             }}</span>
             <button
@@ -47,18 +47,18 @@
             class="border-b border-outline-gray-1 py-2 last:border-b-0"
           >
             <div
-              class="pb-1 text-[10.5px] font-bold uppercase tracking-[.07em] text-ink-gray-4"
+              class="pb-1 text-[0.65625rem] font-bold uppercase tracking-[.07em] text-ink-gray-4"
             >
               {{ g.label }}
             </div>
             <label
               v-for="o in g.options"
               :key="o.value"
-              class="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px] text-ink-gray-8"
+              class="flex min-h-11 cursor-pointer items-center gap-3 text-[0.875rem] text-ink-gray-8"
             >
               <input
                 type="checkbox"
-                class="h-[18px] w-[18px]"
+                class="h-4.5 w-4.5"
                 style="accent-color: var(--muelle-accent)"
                 :checked="(g.selected || []).includes(o.value)"
                 @change="toggle(g, o.value)"
@@ -72,7 +72,7 @@
             </label>
             <div
               v-if="!g.options.length"
-              class="py-2 text-[12px] text-ink-gray-4"
+              class="py-2 text-[0.75rem] text-ink-gray-4"
             >
               {{ __('Sin opciones') }}
             </div>
@@ -83,13 +83,13 @@
           class="flex flex-none items-center gap-2 border-t border-outline-gray-1 px-4 py-2.5"
         >
           <button
-            class="press h-11 flex-none rounded-[10px] border border-outline-gray-2 px-4 text-[13px] font-medium text-ink-gray-7"
+            class="press h-11 flex-none rounded-[10px] border border-outline-gray-2 px-4 text-[0.8125rem] font-medium text-ink-gray-7"
             @click="$emit('clear')"
           >
             {{ __('Limpiar') }}
           </button>
           <button
-            class="press h-11 flex-1 rounded-[10px] text-[14px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+            class="press h-11 flex-1 rounded-[10px] text-[0.875rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
             @click="close"
           >
             {{ resultLabel }}

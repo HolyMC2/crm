@@ -16,7 +16,7 @@
   <div class="relative inline-block">
     <button
       type="button"
-      class="press inline-flex h-8 items-center gap-1 rounded-full px-3 text-sm"
+      class="press inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-sm"
       :class="
         selectedView
           ? 'bg-surface-green-2 text-ink-green-8'
@@ -47,7 +47,7 @@
           }}</span>
           <button
             v-if="selectedView"
-            class="text-[11.5px] text-ink-gray-5 hover:text-ink-gray-8"
+            class="text-[0.71875rem] text-ink-gray-5 hover:text-ink-gray-8"
             @click="clearSelection"
           >
             {{ __('Quitar vista') }}
@@ -56,16 +56,16 @@
 
         <p
           v-if="views.loading && !views.data"
-          class="px-3 py-3 text-[12px] text-ink-gray-4"
+          class="px-3 py-3 text-[0.75rem] text-ink-gray-4"
         >
           {{ __('Cargando vistas…') }}
         </p>
         <div v-else-if="views.error" class="px-3 py-3">
-          <p role="alert" class="text-[12px] text-ink-red-8">
+          <p role="alert" class="text-[0.75rem] text-ink-red-8">
             {{ __('No se pudieron cargar las vistas guardadas.') }}
           </p>
           <button
-            class="mt-1 text-[12px] font-semibold underline"
+            class="mt-1 text-[0.75rem] font-semibold underline"
             @click="views.reload()"
           >
             {{ __('Reintentar') }}
@@ -75,7 +75,7 @@
         <template v-for="group in groups" :key="group.key">
           <div v-if="group.rows.length">
             <div
-              class="border-b border-outline-gray-1 bg-surface-gray-1 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[.07em] text-ink-gray-6"
+              class="border-b border-outline-gray-1 bg-surface-gray-1 px-3 py-1 text-[0.65625rem] font-semibold uppercase tracking-[.07em] text-ink-gray-6"
             >
               {{ group.label }}
             </div>
@@ -88,24 +88,24 @@
               "
             >
               <button
-                class="min-w-0 flex-1 truncate text-left text-[13px] text-ink-gray-8"
+                class="min-w-0 flex-1 truncate text-left text-[0.8125rem] text-ink-gray-8"
                 @click="apply(v)"
               >
                 {{ v.label }}
                 <span
                   v-if="v.public"
-                  class="ml-1 rounded-4 bg-surface-gray-3 px-1 py-px text-[10px] font-semibold text-ink-gray-6"
+                  class="ml-1 rounded-4 bg-surface-gray-3 px-1 py-px text-[0.625rem] font-semibold text-ink-gray-6"
                   >{{ __('Pública') }}</span
                 >
                 <span
                   v-if="v.is_default"
-                  class="ml-1 text-[10px] text-ink-gray-5"
+                  class="ml-1 text-[0.625rem] text-ink-gray-5"
                   >★ {{ __('Predeterminada') }}</span
                 >
               </button>
               <button
                 v-if="canEdit(v)"
-                class="press flex-none px-1 text-[12px]"
+                class="press flex-none px-1 text-[0.75rem]"
                 :class="v.pinned ? 'text-ink-green-8' : 'text-ink-gray-4'"
                 :title="v.pinned ? __('Quitar de fijadas') : __('Fijar')"
                 :aria-label="v.pinned ? __('Quitar de fijadas') : __('Fijar')"
@@ -115,7 +115,7 @@
               </button>
               <button
                 v-if="!v.is_default && canEdit(v)"
-                class="press flex-none px-1 text-[12px] text-ink-gray-4"
+                class="press flex-none px-1 text-[0.75rem] text-ink-gray-4"
                 :title="__('Usar como predeterminada')"
                 :aria-label="__('Usar como predeterminada')"
                 @click="makeDefault(v)"
@@ -124,7 +124,7 @@
               </button>
               <button
                 v-if="canPublish"
-                class="press flex-none px-1 text-[12px]"
+                class="press flex-none px-1 text-[0.75rem]"
                 :class="v.public ? 'text-ink-green-8' : 'text-ink-gray-4'"
                 :title="
                   v.public
@@ -142,7 +142,7 @@
               </button>
               <button
                 v-if="canEdit(v)"
-                class="press flex-none px-1 text-[12px] text-ink-gray-4 hover:text-ink-red-8"
+                class="press flex-none px-1 text-[0.75rem] text-ink-gray-4 hover:text-ink-red-8"
                 :title="__('Eliminar vista')"
                 :aria-label="__('Eliminar vista')"
                 @click="remove(v)"
@@ -155,7 +155,7 @@
 
         <div v-if="legacyViews.length">
           <div
-            class="border-b border-outline-gray-1 bg-surface-gray-1 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[.07em] text-ink-gray-6"
+            class="border-b border-outline-gray-1 bg-surface-gray-1 px-3 py-1 text-[0.65625rem] font-semibold uppercase tracking-[.07em] text-ink-gray-6"
           >
             {{ __('Solo en este navegador') }}
           </div>
@@ -165,13 +165,13 @@
             class="flex items-center gap-1 border-b border-outline-gray-1 px-2 py-1.5 hover:bg-surface-gray-2"
           >
             <button
-              class="min-w-0 flex-1 truncate text-left text-[13px] text-ink-gray-8"
+              class="min-w-0 flex-1 truncate text-left text-[0.8125rem] text-ink-gray-8"
               @click="applyLegacy(v)"
             >
               {{ v.label }}
             </button>
             <button
-              class="press flex-none px-1 text-[12px] text-ink-gray-4 hover:text-ink-red-8"
+              class="press flex-none px-1 text-[0.75rem] text-ink-gray-4 hover:text-ink-red-8"
               :title="__('Eliminar vista')"
               :aria-label="__('Eliminar vista')"
               @click="$emit('delete-legacy', v.label)"
@@ -183,7 +183,7 @@
 
         <p
           v-if="!views.loading && !anyView && !legacyViews.length"
-          class="px-3 py-3 text-[12px] text-ink-gray-4"
+          class="px-3 py-3 text-[0.75rem] text-ink-gray-4"
         >
           {{
             __(
@@ -194,7 +194,7 @@
 
         <div class="flex flex-col gap-1 px-3 py-2">
           <button
-            class="rounded-6 bg-surface-gray-10 px-3 py-1.5 text-[12px] font-semibold text-ink-base disabled:opacity-60"
+            class="rounded-6 bg-surface-gray-10 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-base disabled:opacity-60"
             :disabled="busy"
             @click="saveAsNew"
           >
@@ -202,7 +202,7 @@
           </button>
           <button
             v-if="selectedView"
-            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-medium text-ink-gray-7 disabled:opacity-60"
+            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.75rem] font-medium text-ink-gray-7 disabled:opacity-60"
             :disabled="busy"
             @click="updateSelected"
           >

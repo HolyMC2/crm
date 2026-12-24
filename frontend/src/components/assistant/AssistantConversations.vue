@@ -167,7 +167,7 @@
         <button
           v-if="sessions.current?.messages && !sessions.showArchived"
           type="button"
-          class="press -mx-2 block min-h-11 w-[calc(100%+1rem)] rounded-6 bg-surface-gray-2 px-2 py-2 text-left"
+          class="press -mx-2 block min-h-11 w-[calc(100%+16px)] rounded-6 bg-surface-gray-2 px-2 py-2 text-left"
           data-testid="assistant-current"
           @click="openConversation(CURRENT)"
         >

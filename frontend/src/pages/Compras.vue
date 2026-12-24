@@ -624,7 +624,7 @@
                       }}</span>
                       <span
                         v-if="facturas && dueText(row)"
-                        class="shrink-0 whitespace-nowrap"
+                        class="shrink-0 whitespace-nowrap large-text:shrink large-text:whitespace-normal"
                         :class="
                           overdue(row) ? 'font-medium text-ink-red-7' : ''
                         "
@@ -633,7 +633,7 @@
                       >
                       <span
                         v-else-if="!facturas && row.due_date"
-                        class="shrink-0 whitespace-nowrap"
+                        class="shrink-0 whitespace-nowrap large-text:shrink large-text:whitespace-normal"
                         :class="
                           lateDays(row) ? 'font-medium text-ink-red-7' : ''
                         "
@@ -712,7 +712,7 @@
                   @click="runPill(row)"
                 >
                   <span
-                    class="press relative inline-flex h-8 items-center whitespace-nowrap rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8"
+                    class="press relative inline-flex min-h-8 items-center whitespace-nowrap rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8"
                     ><span :class="{ invisible: pillOf(row).busy }">{{
                       pillOf(row).short || pillOf(row).label
                     }}</span
@@ -737,7 +737,7 @@
                   v-for="action in rowActions(row)"
                   :key="action.key"
                   type="button"
-                  class="press inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3 disabled:opacity-50"
+                  class="press inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3 disabled:opacity-50"
                   :aria-keyshortcuts="action.hint"
                   :disabled="busyRow === `${action.key}:${row.name}`"
                   @click="

@@ -54,7 +54,7 @@
         >
           <div class="mb-2 flex items-center justify-between gap-2">
             <h2
-              class="text-[12px] font-semibold uppercase tracking-[.06em] text-ink-gray-5"
+              class="text-[0.75rem] font-semibold uppercase tracking-[.06em] text-ink-gray-5"
             >
               {{
                 row.next_activity_task
@@ -64,7 +64,7 @@
             </h2>
             <button
               type="button"
-              class="text-[13px] leading-none text-ink-gray-5"
+              class="text-[0.8125rem] leading-none text-ink-gray-5"
               :aria-label="__('Cerrar')"
               @click="close"
             >
@@ -73,7 +73,7 @@
           </div>
 
           <label
-            class="block text-[11px] font-medium text-ink-gray-6"
+            class="block text-[0.6875rem] font-medium text-ink-gray-6"
             :for="`fu-title-${uid}`"
             >{{ __('Qué sigue') }}</label
           >
@@ -82,7 +82,7 @@
             ref="titleInput"
             v-model="draft.title"
             type="text"
-            class="mb-2 mt-1 h-8 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-2 text-[13px] text-ink-gray-9 placeholder:text-ink-gray-4 focus:border-outline-gray-4 focus:ring-0"
+            class="mb-2 mt-1 h-8 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-2 text-[0.8125rem] text-ink-gray-9 placeholder:text-ink-gray-4 focus:border-outline-gray-4 focus:ring-0"
             :placeholder="__('Ej. Confirmar entrega')"
             @keydown.enter.prevent="submit"
           />
@@ -90,7 +90,7 @@
           <div class="flex gap-2">
             <div class="min-w-0 flex-1">
               <label
-                class="block text-[11px] font-medium text-ink-gray-6"
+                class="block text-[0.6875rem] font-medium text-ink-gray-6"
                 :for="`fu-date-${uid}`"
                 >{{ __('Fecha') }}</label
               >
@@ -98,12 +98,12 @@
                 :id="`fu-date-${uid}`"
                 v-model="draft.date"
                 type="date"
-                class="mt-1 h-8 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-2 text-[13px] text-ink-gray-9 focus:border-outline-gray-4 focus:ring-0 dark:[color-scheme:dark]"
+                class="mt-1 h-8 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-2 text-[0.8125rem] text-ink-gray-9 focus:border-outline-gray-4 focus:ring-0 dark:[color-scheme:dark]"
               />
             </div>
             <div class="w-[104px] flex-none">
               <label
-                class="block text-[11px] font-medium text-ink-gray-6"
+                class="block text-[0.6875rem] font-medium text-ink-gray-6"
                 :for="`fu-time-${uid}`"
                 >{{ __('Hora (opcional)') }}</label
               >
@@ -111,7 +111,7 @@
                 :id="`fu-time-${uid}`"
                 v-model="draft.time"
                 type="time"
-                class="mt-1 h-8 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-2 text-[13px] text-ink-gray-9 focus:border-outline-gray-4 focus:ring-0 dark:[color-scheme:dark]"
+                class="mt-1 h-8 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-2 text-[0.8125rem] text-ink-gray-9 focus:border-outline-gray-4 focus:ring-0 dark:[color-scheme:dark]"
               />
             </div>
           </div>
@@ -121,7 +121,7 @@
               v-for="s in shortcuts"
               :key="s.days"
               type="button"
-              class="rounded-full border px-2 py-[3px] text-[11px] font-medium"
+              class="rounded-full border px-2 py-[3px] text-[0.6875rem] font-medium"
               :class="
                 draft.date === s.date
                   ? 'border-outline-green-3 bg-surface-green-2 text-ink-green-8'
@@ -135,7 +135,7 @@
           </div>
 
           <div class="mt-2" role="group" :aria-label="__('Tipo de actividad')">
-            <span class="block text-[11px] font-medium text-ink-gray-6">{{
+            <span class="block text-[0.6875rem] font-medium text-ink-gray-6">{{
               __('Tipo')
             }}</span>
             <div class="mt-1 flex flex-wrap gap-1">
@@ -143,7 +143,7 @@
                 v-for="t in activityTypes"
                 :key="t.value"
                 type="button"
-                class="rounded-5 border px-2 py-[3px] text-[11px] font-medium"
+                class="rounded-5 border px-2 py-[3px] text-[0.6875rem] font-medium"
                 :class="
                   draft.type === t.value
                     ? 'border-outline-gray-4 bg-surface-gray-3 text-ink-gray-9'
@@ -160,7 +160,7 @@
           <p
             v-if="error"
             role="alert"
-            class="mt-2 text-[11.5px] text-ink-red-8"
+            class="mt-2 text-[0.71875rem] text-ink-red-8"
           >
             {{ error }}
           </p>
@@ -169,7 +169,7 @@
             <button
               v-if="row.next_activity_task"
               type="button"
-              class="mr-auto rounded-6 bg-surface-green-2 px-2.5 py-1.5 text-[12px] font-semibold text-ink-green-8 hover:bg-surface-green-3 disabled:opacity-60"
+              class="mr-auto rounded-6 bg-surface-green-2 px-2.5 py-1.5 text-[0.75rem] font-semibold text-ink-green-8 hover:bg-surface-green-3 disabled:opacity-60"
               :disabled="saving"
               @click="complete"
             >
@@ -177,14 +177,14 @@
             </button>
             <button
               type="button"
-              class="rounded-6 px-2.5 py-1.5 text-[12px] text-ink-gray-6 hover:bg-surface-gray-2"
+              class="rounded-6 px-2.5 py-1.5 text-[0.75rem] text-ink-gray-6 hover:bg-surface-gray-2"
               @click="close"
             >
               {{ __('Cancelar') }}
             </button>
             <button
               type="button"
-              class="rounded-6 bg-surface-gray-10 px-3 py-1.5 text-[12px] font-semibold text-ink-base disabled:opacity-60"
+              class="rounded-6 bg-surface-gray-10 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-base disabled:opacity-60"
               :disabled="saving"
               @click="submit"
             >

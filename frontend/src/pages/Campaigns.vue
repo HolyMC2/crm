@@ -7,14 +7,14 @@
     <!-- toolbar: title, mode toggle and type chips wrap on phones instead of
          forcing a 700px row; the actions drop to their own line when needed -->
     <div
-      class="flex min-h-[52px] flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 px-5 py-2"
+      class="flex min-h-13 flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 px-5 py-2"
     >
       <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <span class="text-[15px] font-bold text-ink-gray-9">{{
+        <span class="text-[0.9375rem] font-bold text-ink-gray-9">{{
           modeLabel
         }}</span>
         <span
-          class="rounded-full bg-surface-gray-2 px-[9px] py-0.5 text-[11.5px] font-semibold text-ink-gray-6"
+          class="rounded-full bg-surface-gray-2 px-[9px] py-0.5 text-[0.71875rem] font-semibold text-ink-gray-6"
         >
           {{ rows.length }}
         </span>
@@ -25,7 +25,7 @@
           <button
             v-for="m in modeTabs"
             :key="m.key"
-            class="press rounded-full px-3 py-[4px] text-[12px] font-semibold"
+            class="press rounded-full px-3 py-[4px] text-[0.75rem] font-semibold"
             :class="
               mode === m.key
                 ? 'bg-surface-base text-ink-gray-9 shadow-sm'
@@ -38,11 +38,11 @@
           </button>
         </div>
         <template v-if="mode === 'campaigns'">
-          <div class="mx-1 h-[18px] w-px bg-outline-gray-2" />
+          <div class="mx-1 h-4.5 w-px bg-outline-gray-2" />
           <button
             v-for="t in typeTabs"
             :key="t.key"
-            class="rounded-full px-3 py-[5px] text-[12px] font-semibold"
+            class="rounded-full px-3 py-[5px] text-[0.75rem] font-semibold"
             :class="
               typeFilter === t.key
                 ? 'bg-surface-gray-3 text-ink-gray-9'
@@ -58,21 +58,21 @@
       <div class="flex items-center gap-2">
         <button
           v-if="mode === 'campaigns'"
-          class="rounded-6 border border-outline-gray-2 px-3 py-[7px] text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+          class="rounded-6 border border-outline-gray-2 px-3 py-[7px] text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
           @click="$router.push('/chatflows')"
         >
           🤖 {{ __('Flujos de bot') }}
         </button>
         <button
           v-if="mode === 'campaigns'"
-          class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+          class="rounded-6 px-3.5 py-[7px] text-[0.78125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
           @click="showNew = true"
         >
           + {{ __('Nueva campaña') }}
         </button>
         <button
           v-else
-          class="rounded-6 px-3.5 py-[7px] text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+          class="rounded-6 px-3.5 py-[7px] text-[0.78125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
           :disabled="creatingCadence"
           @click="createCadence"
         >
@@ -83,7 +83,7 @@
 
     <!-- table header -->
     <div
-      class="grid flex-none items-center border-b border-outline-gray-1 bg-surface-gray-1 px-5 text-[10.5px] font-semibold uppercase tracking-[.07em] text-ink-gray-6"
+      class="grid flex-none items-center border-b border-outline-gray-1 bg-surface-gray-1 px-5 text-[0.65625rem] font-semibold uppercase tracking-[.07em] text-ink-gray-6"
       :style="`grid-template-columns:${GRID};height:34px`"
     >
       <div>{{ mode === 'cadences' ? __('Cadencia') : __('Campaña') }}</div>
@@ -123,10 +123,10 @@
         @keydown.enter.self="$router.push(`/campaigns/${c.name}`)"
       >
         <div class="min-w-0">
-          <div class="truncate text-[13px] font-semibold text-ink-gray-9">
+          <div class="truncate text-[0.8125rem] font-semibold text-ink-gray-9">
             {{ c.title }}
           </div>
-          <div class="truncate text-[11px] text-ink-gray-4">
+          <div class="truncate text-[0.6875rem] text-ink-gray-4">
             <!-- phone: the type rides in the subtitle; its column and the metrics live on the detail page -->
             <span v-if="isMobile">{{ typeLabel(c.type) }} · </span
             >{{ mode === 'cadences' ? c.name : c.audience || c.name }}
@@ -134,14 +134,14 @@
         </div>
         <div v-if="!isMobile">
           <span
-            class="rounded-5 px-2 py-[3px] text-[11px] font-semibold"
+            class="rounded-5 px-2 py-[3px] text-[0.6875rem] font-semibold"
             :class="typeChip(c.type)"
             >{{ typeLabel(c.type) }}</span
           >
         </div>
         <div>
           <span
-            class="rounded-5 px-2 py-[3px] text-[11px] font-semibold"
+            class="rounded-5 px-2 py-[3px] text-[0.6875rem] font-semibold"
             :class="statusChip(c.status)"
             >{{ campaignState(c.status) }}</span
           >
@@ -149,7 +149,7 @@
         <template v-if="!isMobile">
           <div
             v-if="mode === 'campaigns'"
-            class="text-[13px] font-semibold text-ink-gray-8"
+            class="text-[0.8125rem] font-semibold text-ink-gray-8"
           >
             {{ c.enrolled_count || 0 }}
           </div>
@@ -158,7 +158,7 @@
         </template>
         <Dropdown :options="rowMenu(c)" @click.stop>
           <button
-            class="text-[14px] text-ink-gray-4"
+            class="text-[0.875rem] text-ink-gray-4"
             :aria-label="__('Más acciones')"
             @click.stop
           >
@@ -322,7 +322,11 @@ const Bar = (props) =>
         }),
       ],
     ),
-    h('span', { class: 'text-[11px] text-ink-gray-5' }, `${props.pct || 0}%`),
+    h(
+      'span',
+      { class: 'text-[0.6875rem] text-ink-gray-5' },
+      `${props.pct || 0}%`,
+    ),
   ])
 Bar.props = ['pct', 'color']
 

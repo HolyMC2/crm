@@ -13,14 +13,14 @@
   >
     <!-- toolbar -->
     <div
-      class="flex min-h-[52px] flex-none flex-wrap items-center justify-between gap-y-2 border-b border-outline-gray-1 bg-surface-base px-5 py-2"
+      class="flex min-h-13 flex-none flex-wrap items-center justify-between gap-y-2 border-b border-outline-gray-1 bg-surface-base px-5 py-2"
     >
       <div class="flex flex-wrap items-center gap-3 gap-y-2">
-        <span class="text-[15px] font-bold text-ink-gray-9">{{
+        <span class="text-[0.9375rem] font-bold text-ink-gray-9">{{
           __('Social')
         }}</span>
         <div
-          class="flex overflow-hidden rounded-6 border border-outline-gray-2 text-[11.5px] font-semibold"
+          class="flex overflow-hidden rounded-6 border border-outline-gray-2 text-[0.71875rem] font-semibold"
         >
           <button
             class="px-2.5 py-1"
@@ -48,7 +48,7 @@
         <select
           v-if="isManager || shopOptions.length > 1"
           v-model="shop"
-          class="fld rounded-6 border border-outline-gray-2 px-2 py-1 text-[12px] font-semibold"
+          class="fld rounded-6 border border-outline-gray-2 px-2 py-1 text-[0.75rem] font-semibold"
           :title="__('Filtrar por sucursal')"
           @change="onShopChange"
         >
@@ -62,7 +62,7 @@
         <template v-if="view === 'calendar'">
           <div
             v-if="!isMobile"
-            class="flex overflow-hidden rounded-6 border border-outline-gray-2 text-[11px] font-semibold"
+            class="flex overflow-hidden rounded-6 border border-outline-gray-2 text-[0.6875rem] font-semibold"
           >
             <button
               v-for="cv in CAL_VIEWS"
@@ -86,7 +86,7 @@
               ‹
             </button>
             <span
-              class="min-w-[140px] text-center text-[13px] font-semibold capitalize text-ink-gray-8"
+              class="min-w-[140px] text-center text-[0.8125rem] font-semibold capitalize text-ink-gray-8"
               >{{ rangeLabel }}</span
             >
             <button
@@ -101,21 +101,21 @@
       <div class="flex flex-wrap items-center gap-2">
         <router-link
           to="/social/evergreen"
-          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
           :title="__('Publicaciones evergreen reutilizables')"
         >
           🌲 {{ __('Biblioteca') }}
         </router-link>
         <router-link
           to="/social/mentions"
-          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
           :title="__('Menciones entrantes de clientes')"
         >
           💬 {{ __('Menciones') }}
         </router-link>
         <button
           v-if="isManager"
-          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
           :title="__('Un post del taller cada día, revisado por tu equipo')"
           data-testid="open-taller-daily"
           @click="openDaily"
@@ -124,7 +124,7 @@
         </button>
         <button
           v-if="isManager"
-          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
           :title="__('Asignar empleados a sucursales')"
           @click="openShops"
         >
@@ -132,7 +132,7 @@
         </button>
         <button
           v-if="isManager"
-          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7 disabled:opacity-50"
+          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7 disabled:opacity-50"
           :disabled="bulkBusy"
           :title="__('Un borrador IA por cada sucursal, desde su inventario')"
           @click="bulkDraft"
@@ -140,7 +140,7 @@
           {{ bulkBusy ? __('✨ generando…') : __('✨ IA · todas') }}
         </button>
         <button
-          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7 disabled:opacity-50"
+          class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7 disabled:opacity-50"
           :disabled="composeBusy"
           :title="__('Compositor IA: tipo, temporada, brief y ejemplo')"
           @click="openAiComposer"
@@ -148,7 +148,7 @@
           {{ composeBusy ? __('✨ generando…') : __('✨ Borrador IA') }}
         </button>
         <button
-          class="rounded-6 px-3 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+          class="rounded-6 px-3 py-1.5 text-[0.78125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
           @click="openNewPost()"
         >
           + {{ __('Nueva publicación') }}
@@ -163,13 +163,13 @@
       role="status"
       data-testid="my-reviews"
     >
-      <span class="text-[12px] font-bold text-ink-gray-9"
+      <span class="text-[0.75rem] font-bold text-ink-gray-9"
         >{{ __('Te toca') }} ({{ myReviews.length }}):</span
       >
       <button
         v-for="p in myReviews.slice(0, 6)"
         :key="p.name"
-        class="press min-h-8 max-w-[220px] truncate rounded-6 bg-surface-gray-2 px-2.5 text-[12px] font-medium text-ink-gray-8"
+        class="press min-h-8 max-w-[220px] truncate rounded-6 bg-surface-gray-2 px-2.5 text-[0.75rem] font-medium text-ink-gray-8"
         @click="openEditPost(p)"
       >
         {{ p.title || p.name }}
@@ -181,18 +181,21 @@
       class="flex flex-none flex-wrap items-center gap-1.5 border-b border-outline-gray-1 bg-surface-amber-1 px-4 py-2 dark:bg-amber-300/10"
       role="status"
     >
-      <span class="text-[11.5px] font-bold text-ink-amber-9 dark:text-amber-200"
+      <span
+        class="text-[0.71875rem] font-bold text-ink-amber-9 dark:text-amber-200"
         >⏳ {{ __('Por aprobar') }} ({{ pendingPosts.length }}):</span
       >
       <button
         v-for="p in pendingPosts.slice(0, 6)"
         :key="p.name"
-        class="press max-w-[180px] truncate rounded-5 bg-surface-base px-2 py-0.5 text-[11px] font-medium text-ink-gray-8"
+        class="press max-w-[180px] truncate rounded-5 bg-surface-base px-2 py-0.5 text-[0.6875rem] font-medium text-ink-gray-8"
         @click="openEditPost(p)"
       >
         {{ p.title || p.name }}
       </button>
-      <span v-if="pendingPosts.length > 6" class="text-[11px] text-ink-amber-9"
+      <span
+        v-if="pendingPosts.length > 6"
+        class="text-[0.6875rem] text-ink-amber-9"
         >+{{ pendingPosts.length - 6 }}</span
       >
     </div>
@@ -203,7 +206,7 @@
         view === 'calendar' &&
         (visiblePillars.length || visibleStatuses.length || hasFamilies)
       "
-      class="flex flex-none flex-wrap items-center gap-1.5 border-b border-outline-gray-1 bg-surface-base px-4 py-2 text-[11px]"
+      class="flex flex-none flex-wrap items-center gap-1.5 border-b border-outline-gray-1 bg-surface-base px-4 py-2 text-[0.6875rem]"
     >
       <button
         v-for="pl in visiblePillars"
@@ -268,12 +271,12 @@
     <!-- fetch robustness: a failed load gets a visible banner + retry, never a silently empty grid -->
     <div
       v-if="view === 'calendar' && cal.error"
-      class="flex flex-none items-center gap-2 border-b border-outline-gray-1 bg-surface-red-1 px-4 py-2 text-[12px] text-ink-red-8"
+      class="flex flex-none items-center gap-2 border-b border-outline-gray-1 bg-surface-red-1 px-4 py-2 text-[0.75rem] text-ink-red-8"
       role="alert"
     >
       <span>⚠ {{ __('No se pudo cargar el calendario.') }}</span>
       <button
-        class="rounded-5 border border-outline-gray-2 bg-surface-base px-2 py-0.5 text-[11px] font-semibold text-ink-gray-7"
+        class="rounded-5 border border-outline-gray-2 bg-surface-base px-2 py-0.5 text-[0.6875rem] font-semibold text-ink-gray-7"
         @click="cal.reload()"
       >
         {{ __('Reintentar') }}
@@ -281,7 +284,7 @@
     </div>
     <div
       v-else-if="view === 'calendar' && cal.loading && !cal.data"
-      class="flex flex-none items-center gap-1.5 px-4 py-2 text-[12px] text-ink-gray-5"
+      class="flex flex-none items-center gap-1.5 px-4 py-2 text-[0.75rem] text-ink-gray-5"
     >
       <LoadingIndicator class="size-3.5" /> {{ __('Cargando calendario…') }}
     </div>
@@ -319,13 +322,13 @@
         <div
           class="flex items-center justify-between border-b border-outline-gray-1 px-4 py-3"
         >
-          <span class="text-[14px] font-bold text-ink-gray-9"
+          <span class="text-[0.875rem] font-bold text-ink-gray-9"
             >✨ {{ __('Compositor IA') }}</span
           >
           <!-- brand kit mini-panel: the palette + rules the generator is bound to -->
           <div
             v-if="composeOpts?.brand_kit"
-            class="flex items-center gap-1.5 text-[11px] text-ink-gray-6"
+            class="flex items-center gap-1.5 text-[0.6875rem] text-ink-gray-6"
           >
             <span
               v-for="c in [
@@ -380,7 +383,7 @@
           <template v-else>
             <div>
               <div
-                class="mb-1 text-[11.5px] font-bold uppercase tracking-wide text-ink-gray-5"
+                class="mb-1 text-[0.71875rem] font-bold uppercase tracking-wide text-ink-gray-5"
               >
                 {{ __('Tipo de publicación') }}
               </div>
@@ -389,7 +392,7 @@
                   v-for="k in composeOpts?.kinds || []"
                   :key="k"
                   type="button"
-                  class="rounded-full border px-3 py-1 text-[12px] font-semibold"
+                  class="rounded-full border px-3 py-1 text-[0.75rem] font-semibold"
                   :class="
                     composeForm.post_kind === k
                       ? 'border-transparent bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
@@ -404,7 +407,7 @@
             <!-- season: auto-suggested, clearable -->
             <div>
               <div
-                class="mb-1 text-[11.5px] font-bold uppercase tracking-wide text-ink-gray-5"
+                class="mb-1 text-[0.71875rem] font-bold uppercase tracking-wide text-ink-gray-5"
               >
                 {{ __('Temporada') }}
               </div>
@@ -415,7 +418,7 @@
                     composeForm.season !== suggestedSeason.name
                   "
                   type="button"
-                  class="rounded-full border border-dashed border-outline-gray-3 px-3 py-1 text-[12px] text-ink-gray-6 hover:bg-surface-gray-2"
+                  class="rounded-full border border-dashed border-outline-gray-3 px-3 py-1 text-[0.75rem] text-ink-gray-6 hover:bg-surface-gray-2"
                   @click="composeForm.season = suggestedSeason.name"
                 >
                   {{ suggestedSeason.emoji }} {{ suggestedSeason.name }} ·
@@ -423,7 +426,7 @@
                 </button>
                 <select
                   v-model="composeForm.season"
-                  class="fld rounded-6 border border-outline-gray-2 px-2 py-1 text-[12.5px]"
+                  class="fld rounded-6 border border-outline-gray-2 px-2 py-1 text-[0.78125rem]"
                 >
                   <option :value="null">{{ __('Sin temporada') }}</option>
                   <option
@@ -443,12 +446,12 @@
               "
             >
               <label
-                class="mb-1 block text-[11.5px] font-bold uppercase tracking-wide text-ink-gray-5"
+                class="mb-1 block text-[0.71875rem] font-bold uppercase tracking-wide text-ink-gray-5"
                 >{{ __('Colección de productos') }}</label
               >
               <select
                 v-model="composeForm.collection"
-                class="fld w-full rounded-6 border border-outline-gray-2 px-2 py-1.5 text-[12.5px]"
+                class="fld w-full rounded-6 border border-outline-gray-2 px-2 py-1.5 text-[0.78125rem]"
               >
                 <option :value="null">
                   {{ __('Elegir un tema coherente del catálogo') }}
@@ -461,7 +464,7 @@
                   {{ c.title || c.name }}
                 </option>
               </select>
-              <p class="mt-1 text-[11px] text-ink-gray-5">
+              <p class="mt-1 text-[0.6875rem] text-ink-gray-5">
                 {{
                   __(
                     'Solo productos de esta colección con stock en la sucursal. El brief puede precisar el tema.',
@@ -472,7 +475,7 @@
             <!-- brief -->
             <div>
               <div
-                class="mb-1 text-[11.5px] font-bold uppercase tracking-wide text-ink-gray-5"
+                class="mb-1 text-[0.71875rem] font-bold uppercase tracking-wide text-ink-gray-5"
               >
                 {{ __('Brief') }}
                 <span
@@ -486,14 +489,14 @@
               <textarea
                 v-model="composeForm.brief"
                 rows="3"
-                class="fld w-full rounded-6 border border-outline-gray-2 px-2.5 py-1.5 text-[13px]"
+                class="fld w-full rounded-6 border border-outline-gray-2 px-2.5 py-1.5 text-[0.8125rem]"
                 :placeholder="briefPlaceholder"
               />
             </div>
             <!-- reference post few-shot picker -->
             <div v-if="(composeOpts?.recent_posts || []).length">
               <div
-                class="mb-1 text-[11.5px] font-bold uppercase tracking-wide text-ink-gray-5"
+                class="mb-1 text-[0.71875rem] font-bold uppercase tracking-wide text-ink-gray-5"
               >
                 {{ __('Imitar estilo de…') }}
                 <span class="font-normal normal-case"
@@ -519,17 +522,17 @@
                   <img
                     v-if="p.thumb"
                     :src="p.thumb"
-                    class="h-[64px] w-full object-cover"
+                    class="h-16 w-full object-cover"
                     loading="lazy"
                   />
                   <div
                     v-else
-                    class="flex h-[64px] w-full items-center justify-center bg-surface-gray-2 text-[18px]"
+                    class="flex h-16 w-full items-center justify-center bg-surface-gray-2 text-[1.125rem]"
                   >
                     📝
                   </div>
                   <div
-                    class="truncate px-1.5 py-1 text-[10.5px] leading-tight text-ink-gray-7"
+                    class="truncate px-1.5 py-1 text-[0.65625rem] leading-tight text-ink-gray-7"
                   >
                     {{ p.title || p.caption_head || p.name }}
                   </div>
@@ -539,12 +542,12 @@
             <!-- media source -->
             <div>
               <div
-                class="mb-1 text-[11.5px] font-bold uppercase tracking-wide text-ink-gray-5"
+                class="mb-1 text-[0.71875rem] font-bold uppercase tracking-wide text-ink-gray-5"
               >
                 {{ __('Imagen') }}
               </div>
               <div
-                class="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ink-gray-8"
+                class="flex flex-wrap gap-x-4 gap-y-1 text-[0.78125rem] text-ink-gray-8"
               >
                 <label class="flex items-center gap-1.5"
                   ><input
@@ -577,7 +580,7 @@
               </div>
             </div>
             <label
-              class="flex items-center gap-1.5 text-[12.5px] text-ink-gray-8"
+              class="flex items-center gap-1.5 text-[0.78125rem] text-ink-gray-8"
             >
               <input v-model="composeForm.evergreen" type="checkbox" /> 🌲
               {{ __('Marcar como evergreen (rotable si rinde bien)') }}
@@ -588,14 +591,14 @@
           class="flex items-center justify-end gap-2 border-t border-outline-gray-1 px-4 py-3"
         >
           <button
-            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7"
+            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7"
             @click="showAiComposer = false"
           >
             {{ __('Cancelar') }}
           </button>
           <button
             v-if="composeMode === 'editorial'"
-            class="rounded-6 px-4 py-1.5 text-[12.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+            class="rounded-6 px-4 py-1.5 text-[0.78125rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
             :disabled="
               composeBusy ||
               (['Noticia', 'Testimonio'].includes(composeForm.post_kind) &&
@@ -645,7 +648,7 @@
         <div
           class="flex items-center justify-between border-b border-outline-gray-1 px-4 py-3"
         >
-          <span class="text-[14px] font-bold text-ink-gray-9">{{
+          <span class="text-[0.875rem] font-bold text-ink-gray-9">{{
             __('Sucursales y empleados')
           }}</span>
           <button
@@ -659,12 +662,13 @@
           class="overflow-y-auto p-4"
           :class="isMobile ? 'min-h-0 flex-1' : 'max-h-[68vh]'"
         >
-          <label class="mb-1 block text-[11px] font-semibold text-ink-gray-6">{{
-            __('Sucursal')
-          }}</label>
+          <label
+            class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6"
+            >{{ __('Sucursal') }}</label
+          >
           <select
             v-model="onbShop"
-            class="fld mb-4 w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[13px]"
+            class="fld mb-4 w-full rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.8125rem]"
             @change="onOnbShopChange"
           >
             <option v-for="s in shopOptions" :key="s.name" :value="s.name">
@@ -672,12 +676,13 @@
             </option>
           </select>
 
-          <label class="mb-1 block text-[11px] font-semibold text-ink-gray-6">{{
-            __('Empleados asignados')
-          }}</label>
+          <label
+            class="mb-1 block text-[0.6875rem] font-semibold text-ink-gray-6"
+            >{{ __('Empleados asignados') }}</label
+          >
           <div
             v-if="!(employeesRes.data || []).length"
-            class="mb-3 text-[12px] text-ink-gray-4"
+            class="mb-3 text-[0.75rem] text-ink-gray-4"
           >
             {{
               employeesRes.loading
@@ -690,9 +695,9 @@
             :key="u"
             class="mb-1.5 flex items-center justify-between rounded-5 bg-surface-gray-1 px-2.5 py-1.5"
           >
-            <span class="text-[12.5px] text-ink-gray-8">{{ u }}</span>
+            <span class="text-[0.78125rem] text-ink-gray-8">{{ u }}</span>
             <button
-              class="text-[11px] font-semibold text-ink-red-7 hover:underline disabled:opacity-50"
+              class="text-[0.6875rem] font-semibold text-ink-red-7 hover:underline disabled:opacity-50"
               :disabled="onbBusy"
               @click="unassignEmp(u)"
             >
@@ -701,13 +706,13 @@
           </div>
 
           <label
-            class="mb-1 mt-4 block text-[11px] font-semibold text-ink-gray-6"
+            class="mb-1 mt-4 block text-[0.6875rem] font-semibold text-ink-gray-6"
             >{{ __('Agregar empleado') }}</label
           >
           <div class="flex items-center gap-2">
             <select
               v-model="newEmp"
-              class="fld flex-1 rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[13px]"
+              class="fld flex-1 rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.8125rem]"
             >
               <option value="">{{ __('Elegir Marketing User…') }}</option>
               <option v-for="u in availableToAssign" :key="u" :value="u">
@@ -715,14 +720,14 @@
               </option>
             </select>
             <button
-              class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+              class="rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
               :disabled="onbBusy || !newEmp"
               @click="assignEmp"
             >
               {{ __('Asignar') }}
             </button>
           </div>
-          <p class="mt-3 text-[11px] text-ink-gray-4">
+          <p class="mt-3 text-[0.6875rem] text-ink-gray-4">
             {{
               __(
                 'Solo aparecen usuarios con rol Marketing User. El gestor (Marketing Manager) ve todas las sucursales.',

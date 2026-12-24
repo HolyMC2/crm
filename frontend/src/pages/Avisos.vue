@@ -85,7 +85,7 @@
               data-list-search
               type="search"
               enterkeyhint="search"
-              class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] text-ink-gray-9 placeholder:text-[var(--muelle-on-surface-variant)] focus:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
+              class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.9375rem] text-ink-gray-9 placeholder:text-[var(--muelle-on-surface-variant)] focus:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
               :placeholder="__('Search avisos')"
               :aria-label="__('Search avisos')"
               :aria-keyshortcuts="'/'"

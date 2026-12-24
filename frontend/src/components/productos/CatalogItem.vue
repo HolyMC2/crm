@@ -175,7 +175,7 @@ function StockPill({ badge: value }) {
     {
       // Never wider than its column: at 305px a long stock line shortens
       // instead of running under the price.
-      class: `inline-flex h-5 min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium ${PILL[value.theme] || PILL.gray}`,
+      class: `inline-flex min-h-5 min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium ${PILL[value.theme] || PILL.gray}`,
       title: value.text,
     },
     [

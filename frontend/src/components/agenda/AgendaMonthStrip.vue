@@ -111,7 +111,7 @@ watch(selectedMonth, () => nextTick(() => center(true)))
   border-radius: 999px;
   background: var(--surface-gray-2);
   color: var(--ink-gray-8);
-  font-size: 15px;
+  font-size: 0.9375rem;
   scroll-snap-align: center;
   transition:
     background 0.18s,
@@ -133,7 +133,7 @@ watch(selectedMonth, () => nextTick(() => center(true)))
 .ag-strip__year {
   flex: none;
   padding: 0 4px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 500;
   color: var(--ink-gray-6);
 }

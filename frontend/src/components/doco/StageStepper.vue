@@ -22,7 +22,7 @@
          deal is somewhere else — show where it actually is. -->
     <span
       v-if="model.unknown"
-      class="flex-none rounded-5 border border-dashed border-outline-gray-3 px-2 py-[5px] text-[11.5px] font-medium text-ink-gray-5"
+      class="flex-none rounded-5 border border-dashed border-outline-gray-3 px-2 py-[5px] text-[0.71875rem] font-medium text-ink-gray-5"
       :title="__('Etapa fuera del embudo activo')"
     >
       {{ stageLabel(current) }}
@@ -34,7 +34,7 @@
     >
       <Tooltip v-for="s in model.steps" :key="s.name" :text="stageHint(s)">
         <button
-          class="whitespace-nowrap border-l border-outline-gray-2 px-[9px] py-[6px] text-[11.5px] leading-4 first:border-l-0 disabled:cursor-not-allowed"
+          class="whitespace-nowrap border-l border-outline-gray-2 px-[9px] py-[6px] text-[0.71875rem] leading-4 first:border-l-0 disabled:cursor-not-allowed"
           :class="
             s.state === 'current'
               ? 'font-bold'

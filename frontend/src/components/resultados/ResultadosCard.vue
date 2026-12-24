@@ -86,7 +86,12 @@
         <div class="min-w-0 flex-1">
           <p
             class="num font-semibold leading-none text-ink-gray-9"
-            :class="size === 'full' ? 'text-[2.75rem]' : 'text-[2.25rem]'"
+            :class="
+              // The figure keeps to its card: 15 % of a phone's width at most.
+              size === 'full'
+                ? 'text-[2.75rem] large-text:text-[min(2.75rem,15vw)]'
+                : 'text-[2.25rem] large-text:text-[min(2.25rem,13vw)]'
+            "
           >
             {{ formatValue(card.value, card.format, currency) }}
             <span

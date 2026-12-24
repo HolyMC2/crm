@@ -93,7 +93,7 @@
           </button>
           <button
             type="button"
-            class="press num inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 text-base text-ink-gray-8"
+            class="press num inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-3 text-base text-ink-gray-8 large-text:whitespace-normal"
             :aria-label="__('Period and rules', null, 'Asistencia')"
             data-testid="prenomina-periodo"
             @click="choosing = true"

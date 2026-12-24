@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one create action of a list (Shell SPEC §2.2.6), on the shop's
        accent wherever it sits, 16 px corners. On a phone it docks at the end of
@@ -78,7 +78,7 @@
           primaryDock
             ? 'bottom-full right-2 mb-3'
             : [
-                'bottom-[5.25rem]',
+                'bottom-21',
                 position === 'center' ? 'left-1/2 -translate-x-1/2' : 'right-4',
               ]
         "

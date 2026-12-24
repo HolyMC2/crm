@@ -15,7 +15,7 @@
         <div class="grid gap-3 sm:grid-cols-2">
           <label class="space-y-1">
             <span
-              class="text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+              class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
               >{{ __('Título') }}</span
             >
             <input
@@ -28,7 +28,7 @@
           </label>
           <label class="space-y-1">
             <span
-              class="text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+              class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
               >{{ __('Atajo') }}</span
             >
             <span class="flex items-center gap-1">
@@ -45,7 +45,7 @@
           </label>
           <label class="space-y-1">
             <span
-              class="text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+              class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
               >{{ __('Canal') }}</span
             >
             <select v-model="channel" :class="inputClass">
@@ -60,7 +60,7 @@
           </label>
           <label class="space-y-1">
             <span
-              class="text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+              class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
               >{{ __('Documento (opcional)') }}</span
             >
             <select v-model="documentType" :class="inputClass">
@@ -76,7 +76,7 @@
         </div>
         <div class="space-y-1">
           <span
-            class="text-[11px] font-semibold uppercase tracking-wide text-ink-gray-5"
+            class="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-gray-5"
             >{{ __('Texto') }}</span
           >
           <textarea
@@ -91,14 +91,14 @@
               v-for="v in VARIABLES"
               :key="v"
               type="button"
-              class="rounded-4 bg-surface-gray-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-gray-7 hover:bg-surface-gray-3"
+              class="rounded-4 bg-surface-gray-2 px-1.5 py-0.5 font-mono text-[0.6875rem] text-ink-gray-7 hover:bg-surface-gray-3"
               :title="__('Insertar variable')"
               @click="insertVariable(v)"
             >
               {{ chip(v) }}
             </button>
           </div>
-          <p v-if="documentType" class="text-[11px] text-ink-gray-5">
+          <p v-if="documentType" class="text-[0.6875rem] text-ink-gray-5">
             {{ __('Se usará como texto al enviar este tipo de documento.') }}
           </p>
         </div>

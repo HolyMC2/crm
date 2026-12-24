@@ -17,7 +17,7 @@
   <section class="mt-5 border-t border-outline-gray-1 pt-4">
     <div class="mb-2.5 flex items-center justify-between gap-2">
       <div
-        class="text-[11px] font-bold uppercase tracking-[.07em] text-ink-gray-4"
+        class="text-[0.6875rem] font-bold uppercase tracking-[.07em] text-ink-gray-4"
       >
         {{ __('Backtest de score') }}
       </div>
@@ -26,7 +26,7 @@
           v-for="m in MONTH_OPTIONS"
           :key="m"
           type="button"
-          class="press rounded-full px-2 py-0.5 text-[11px] font-semibold"
+          class="press rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold"
           :class="
             months === m
               ? 'bg-surface-gray-3 text-ink-gray-9'
@@ -42,7 +42,7 @@
     <!-- non-manager: server refused → banner (the server gate is the real guard) -->
     <div
       v-if="restricted"
-      class="rounded-[10px] border border-outline-amber-4 bg-surface-amber-1 px-3 py-2 text-[12px] text-ink-amber-9"
+      class="rounded-[10px] border border-outline-amber-4 bg-surface-amber-1 px-3 py-2 text-[0.75rem] text-ink-amber-9"
     >
       {{ __('El backtest de score requiere permiso de gerente.') }}
     </div>
@@ -61,20 +61,20 @@
           class="mb-3 rounded-[10px] border border-outline-gray-1 bg-surface-gray-1 px-3 py-2.5"
         >
           <template v-if="liftLabel">
-            <div class="text-[12.5px] leading-snug text-ink-gray-8">
+            <div class="text-[0.78125rem] leading-snug text-ink-gray-8">
               {{ __('Los prospectos A cierran') }}
               <span class="font-bold text-ink-gray-9">{{ liftLabel }}</span>
               {{ __('más que los D') }}
             </div>
           </template>
-          <div v-else class="text-[12px] leading-snug text-ink-gray-5">
+          <div v-else class="text-[0.75rem] leading-snug text-ink-gray-5">
             {{ __('Aún no hay suficientes cierres para comparar A vs D.') }}
           </div>
         </div>
 
         <!-- per-grade win-rate bars (overall) -->
         <div
-          class="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[.06em] text-ink-gray-4"
+          class="mb-1 flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[.06em] text-ink-gray-4"
         >
           <span>{{ __('Cierre por grado') }}</span>
           <span>{{ __('ganados/prospectos') }}</span>
@@ -85,7 +85,7 @@
           class="mb-2 flex items-center gap-2"
         >
           <span
-            class="w-3.5 flex-none text-[12.5px] font-bold"
+            class="w-3.5 flex-none text-[0.78125rem] font-bold"
             :style="`color:${gradeColor(row.grade)}`"
             >{{ row.grade }}</span
           >
@@ -96,11 +96,11 @@
             />
           </div>
           <span
-            class="w-14 flex-none text-right text-[11px] tabular-nums text-ink-gray-5"
+            class="w-14 flex-none text-right text-[0.6875rem] tabular-nums text-ink-gray-5"
             >{{ row.converted }}/{{ row.leads }}</span
           >
           <span
-            class="w-9 flex-none text-right text-[12px] font-semibold tabular-nums text-ink-gray-8"
+            class="w-9 flex-none text-right text-[0.75rem] font-semibold tabular-nums text-ink-gray-8"
             >{{ pct(row.win_rate) }}</span
           >
         </div>
@@ -111,7 +111,7 @@
             overall.avg_score_converted != null ||
             overall.avg_score_lost != null
           "
-          class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-gray-5"
+          class="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-gray-5"
         >
           <span v-if="overall.avg_score_converted != null">
             {{ __('Puntaje prom. ganados') }}:
@@ -130,7 +130,7 @@
         <!-- monthly cohorts -->
         <div v-if="monthlyRows.length" class="mt-4">
           <div
-            class="mb-1.5 text-[10px] font-semibold uppercase tracking-[.06em] text-ink-gray-4"
+            class="mb-1.5 text-[0.625rem] font-semibold uppercase tracking-[.06em] text-ink-gray-4"
           >
             {{ __('Por mes') }}
           </div>
@@ -139,9 +139,10 @@
             :key="c.cohort"
             class="mb-1.5 flex items-center gap-2"
           >
-            <span class="w-16 flex-none truncate text-[11px] text-ink-gray-6">{{
-              monthLabel(c.cohort)
-            }}</span>
+            <span
+              class="w-16 flex-none truncate text-[0.6875rem] text-ink-gray-6"
+              >{{ monthLabel(c.cohort) }}</span
+            >
             <div class="h-1.5 min-w-0 flex-1 rounded-1 bg-surface-gray-2">
               <div
                 class="h-full rounded-1 bg-surface-gray-8"
@@ -149,17 +150,17 @@
               />
             </div>
             <span
-              class="w-9 flex-none text-right text-[11px] tabular-nums text-ink-gray-6"
+              class="w-9 flex-none text-right text-[0.6875rem] tabular-nums text-ink-gray-6"
               >{{ pct(c.win_rate) }}</span
             >
             <span
-              class="w-8 flex-none text-right text-[10.5px] tabular-nums text-ink-gray-4"
+              class="w-8 flex-none text-right text-[0.65625rem] tabular-nums text-ink-gray-4"
               >{{ c.leads }}</span
             >
           </div>
         </div>
 
-        <div class="mt-3 text-[10px] leading-snug text-ink-gray-4">
+        <div class="mt-3 text-[0.625rem] leading-snug text-ink-gray-4">
           {{
             __(
               'Basado en el score actual de cada lead, no el del día de creación.',

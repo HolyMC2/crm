@@ -46,7 +46,9 @@
     >
       <!-- What the person reaches for on any day: their two pages, the
            assistant and the camera, which takes the whole row when it is odd. -->
-      <div class="grid grid-cols-2 gap-2">
+      <div
+        class="grid grid-cols-2 gap-2 large-text:grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]"
+      >
         <RouterLink
           to="/perfil"
           :class="PILL"
@@ -99,7 +101,9 @@
            and Tableros are for everyone: Frappe shows each worker only the
            mail and the numbers they may read. -->
       <section :aria-label="__('Modules')">
-        <div class="grid grid-cols-3 gap-2">
+        <div
+          class="grid grid-cols-3 gap-2 large-text:grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))]"
+        >
           <RouterLink
             v-for="module in extraModules"
             :key="module.key"
@@ -202,7 +206,9 @@
         >
           {{ __('Accounting') }}
         </h2>
-        <div class="grid grid-cols-3 gap-2">
+        <div
+          class="grid grid-cols-3 gap-2 large-text:grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))]"
+        >
           <RouterLink
             v-for="tool in accountantTools"
             :key="tool.key"
@@ -243,7 +249,7 @@
           <div
             v-if="showHidden"
             id="more-hidden"
-            class="grid grid-cols-3 gap-2 pt-2"
+            class="grid grid-cols-3 gap-2 large-text:grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] pt-2"
           >
             <component
               :is="place.app ? 'a' : RouterLink"
@@ -576,7 +582,7 @@ function openHelp() {
 
 // One tile for modules and apps, one door for settings, one row for the folds.
 const TILE =
-  'flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-7 bg-surface-gray-1 px-1 text-center text-sm leading-tight'
+  'flex min-h-18 flex-col items-center justify-center gap-1.5 rounded-7 bg-surface-gray-1 px-1 text-center text-sm leading-tight'
 const TILE_COUNT = 'absolute right-1.5 top-1.5'
 const DOOR =
   'press flex min-h-11 items-center gap-2.5 rounded-6 bg-surface-gray-1 px-2.5 py-1 text-left text-sm leading-tight'

@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <!-- A phone list's search (WhatsApp pattern, Marco 2026-10-28): only the
      search pill shows. Focusing it slides open the panel (channel or view
      toggles, filters, recent records: the default slot) over the greyed list.
@@ -76,7 +76,7 @@
             :value="query"
             :aria-label="label || placeholder"
             :placeholder="placeholder"
-            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] text-ink-gray-9 placeholder:text-[var(--muelle-on-surface-variant)] focus:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
+            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.9375rem] text-ink-gray-9 placeholder:text-[var(--muelle-on-surface-variant)] focus:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
             @focus="open = true"
             @input="query = $event.target.value"
             @keydown.esc="onEsc"
@@ -175,7 +175,7 @@
       <button
         v-if="searchAll && open"
         type="button"
-        class="state-layer relative flex min-h-11 w-full items-center gap-3 bg-[var(--muelle-surface-container)] px-5 py-2.5 text-left text-[15px] leading-snug text-[var(--muelle-on-surface-variant)]"
+        class="state-layer relative flex min-h-11 w-full items-center gap-3 bg-[var(--muelle-surface-container)] px-5 py-2.5 text-left text-[0.9375rem] leading-snug text-[var(--muelle-on-surface-variant)]"
         data-testid="search-panel-everywhere"
         @pointerdown.prevent
         @click="goWide"

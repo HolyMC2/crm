@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- Two to four views of the same thing (Shell SPEC §2.2.4): one tonal
        track (container-high), equal segments with no border or dividers, the
@@ -13,7 +13,7 @@
     :class="
       fit === 'content'
         ? 'overflow-x-auto overscroll-x-contain [scrollbar-width:none]'
-        : 'overflow-hidden'
+        : 'overflow-hidden large-text:overflow-x-auto large-text:[scrollbar-width:none]'
     "
     data-ui-segmented
     @keydown="onKey"
@@ -30,7 +30,7 @@
       :class="[
         fit === 'content'
           ? 'flex-auto whitespace-nowrap px-3'
-          : 'min-w-0 flex-1',
+          : 'min-w-0 flex-1 large-text:min-w-min',
         option.value === modelValue
           ? 'bg-[var(--muelle-secondary-container)] font-semibold text-[var(--muelle-on-secondary-container)]'
           : 'font-medium text-[var(--muelle-on-surface-variant)]',

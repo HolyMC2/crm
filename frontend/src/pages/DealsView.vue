@@ -196,7 +196,7 @@
       <div class="mt-3 flex flex-wrap items-center gap-1.5" data-deals-filters>
         <label
           v-if="(pipelines.data || []).length > 1 || pipelineF"
-          class="press inline-flex h-8 items-center gap-1 rounded-full px-3 text-sm"
+          class="press inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-sm"
           :class="
             pipelineF
               ? 'bg-surface-green-2 text-ink-green-8'
@@ -241,7 +241,7 @@
         <Dropdown v-if="view === 'list'" :options="groupByMenu">
           <button
             type="button"
-            class="press inline-flex h-8 items-center gap-1 rounded-full px-3 text-sm"
+            class="press inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-sm"
             :class="
               grouped
                 ? 'bg-surface-green-2 text-ink-green-8'
@@ -282,7 +282,7 @@
             v-for="c in chips"
             :key="c.key"
             type="button"
-            class="press inline-flex h-8 items-center gap-1 rounded-full bg-surface-green-2 px-3 text-sm text-ink-green-8"
+            class="press inline-flex min-h-8 items-center gap-1 rounded-full bg-surface-green-2 px-3 text-sm text-ink-green-8"
             :aria-label="__('Quitar filtro') + ' ' + c.label"
             @click="removeChip(c)"
           >
@@ -632,7 +632,7 @@
               <div v-if="col('owner')">
                 <span
                   v-if="r.deal_owner"
-                  class="flex size-7 items-center justify-center rounded-full bg-surface-gray-2 text-[11px] font-semibold text-ink-gray-7"
+                  class="flex size-7 items-center justify-center rounded-full bg-surface-gray-2 text-[0.6875rem] font-semibold text-ink-gray-7"
                   :title="ownerName(r.deal_owner)"
                 >
                   {{ initials(ownerName(r.deal_owner)) }}
@@ -748,14 +748,14 @@
         <div class="flex flex-none flex-col items-end leading-tight">
           <button
             v-if="metricsError"
-            class="text-[10px] text-ink-red-7"
+            class="text-[0.625rem] text-ink-red-7"
             @click="loadCounts"
           >
             {{ __('Totals unavailable · Retry') }}
           </button>
           <span
             v-if="groupCounts[group.value]?.outlier_count"
-            class="text-[10px] text-ink-amber-9"
+            class="text-[0.625rem] text-ink-amber-9"
             :title="
               __(
                 'Unusually large amount: left out of totals and averages. Check the value.',
@@ -767,20 +767,20 @@
           </span>
           <span
             v-if="groupCounts[group.value]?.missing_exchange_rate_count"
-            class="text-[10px] text-ink-orange-6"
+            class="text-[0.625rem] text-ink-orange-6"
           >
             {{ __('Missing exchange rate') }}:
             {{ groupCounts[group.value].missing_exchange_rate_count }}
           </span>
           <span
             v-if="columnValue(group)"
-            class="text-[11px] font-medium text-ink-gray-5"
+            class="text-[0.6875rem] font-medium text-ink-gray-5"
           >
             {{ formatDealMoney(columnValue(group)) }}
           </span>
           <span
             v-if="columnWeighted(group)"
-            class="text-[10px] text-ink-gray-5"
+            class="text-[0.625rem] text-ink-gray-5"
           >
             {{ __('pond.') }} {{ formatDealMoney(columnWeighted(group)) }}
           </span>
@@ -790,21 +790,23 @@
         <div class="min-w-0">
           <div class="flex items-start justify-between gap-2">
             <span
-              class="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink-gray-9"
+              class="min-w-0 flex-1 truncate text-[0.78125rem] font-semibold text-ink-gray-9"
               >{{ cardTitle(row) }}</span
             >
             <span
-              class="num flex-none text-[11px] font-semibold text-ink-gray-7"
+              class="num flex-none text-[0.6875rem] font-semibold text-ink-gray-7"
               >{{ amountOf(row) }}</span
             >
           </div>
           <div class="mt-0.5 flex items-center justify-between gap-2">
-            <span class="min-w-0 flex-1 truncate text-[11px] text-ink-gray-5">
+            <span
+              class="min-w-0 flex-1 truncate text-[0.6875rem] text-ink-gray-5"
+            >
               {{ deviceOf(row) || formatPhone(phoneOf(row)) }}
             </span>
             <span
               v-if="probabilityOf(row)"
-              class="flex-none rounded-full bg-surface-gray-2 px-1.5 text-[10px] font-semibold text-ink-gray-6"
+              class="flex-none rounded-full bg-surface-gray-2 px-1.5 text-[0.625rem] font-semibold text-ink-gray-6"
               :title="__('Probabilidad')"
             >
               {{ probabilityOf(row) }}%
@@ -817,7 +819,7 @@
             <span
               v-for="t in tagsOf(row)"
               :key="t"
-              class="max-w-[110px] truncate rounded-4 px-1 py-px text-[10px] font-medium text-ink-gray-6"
+              class="max-w-[110px] truncate rounded-4 px-1 py-px text-[0.625rem] font-medium text-ink-gray-6"
               style="background: var(--surface-gray-2)"
             >
               {{ t }}
@@ -838,13 +840,13 @@
             <div class="ml-auto flex flex-none items-center gap-1.5">
               <span
                 v-if="row.deal_owner"
-                class="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-surface-gray-2 text-[9px] font-semibold text-ink-gray-7"
+                class="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-surface-gray-2 text-[0.5625rem] font-semibold text-ink-gray-7"
                 :title="ownerName(row.deal_owner)"
               >
                 {{ initials(ownerName(row.deal_owner)) }}
               </span>
               <span
-                class="text-[10px] text-ink-gray-5"
+                class="text-[0.625rem] text-ink-gray-5"
                 :title="__('Antigüedad')"
                 >{{ relativeTime(row.creation) }}</span
               >

@@ -107,7 +107,7 @@
                 />
               </button>
               <ExpandTransition>
-                <ul v-if="open === reach.key" class="pb-2 pl-[3.25rem] pr-4">
+                <ul v-if="open === reach.key" class="pb-2 pl-13 pr-4">
                   <li
                     v-for="tool in reach.tools"
                     :key="tool.name"

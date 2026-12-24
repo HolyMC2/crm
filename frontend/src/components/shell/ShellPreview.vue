@@ -58,16 +58,16 @@
       "
       :data-preview-place="place.key"
     >
-      <span :class="[place.icon, 'block size-[18px]']" />
+      <span :class="[place.icon, 'block size-4.5']" />
     </span>
     <span
       class="relative flex size-10 flex-none items-center justify-center rounded-6 text-ink-gray-6"
       :class="hiddenLit ? 'bg-surface-gray-3 text-ink-gray-9' : ''"
     >
-      <span class="lucide-ellipsis size-[18px]" />
+      <span class="lucide-ellipsis size-4.5" />
       <span
         v-if="hiddenCount"
-        class="num absolute right-0.5 top-0.5 text-[10px] text-ink-gray-5"
+        class="num absolute right-0.5 top-0.5 text-[0.625rem] text-ink-gray-5"
         >{{ hiddenCount }}</span
       >
     </span>
@@ -87,7 +87,7 @@
               : 'bg-surface-gray-2 text-ink-gray-6'
           "
         >
-          <span :class="[app.icon, 'size-[18px]']" />
+          <span :class="[app.icon, 'size-4.5']" />
         </span>
       </span>
     </template>
@@ -119,5 +119,5 @@ const modules = computed(() => placed.value.filter((place) => !place.app))
 const apps = computed(() => placed.value.filter((place) => place.app))
 
 const TAB =
-  'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium max-[359px]:text-[10px]'
+  'flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium max-[359px]:text-[0.625rem]'
 </script>

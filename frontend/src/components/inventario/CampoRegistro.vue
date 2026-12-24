@@ -13,7 +13,7 @@
       <button
         v-bind="targetAttrs"
         type="button"
-        class="ui-field ui-focus state-layer flex h-14 w-full min-w-0 flex-col justify-center rounded-6 bg-[var(--muelle-surface-container-highest)] px-4 text-left sm:h-[52px]"
+        class="ui-field ui-focus state-layer flex h-14 w-full min-w-0 flex-col justify-center rounded-6 bg-[var(--muelle-surface-container-highest)] px-4 text-left sm:h-13"
         :data-autofocus="autofocus ? '' : undefined"
         @click="togglePopover()"
       >

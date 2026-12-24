@@ -32,17 +32,17 @@
       />
       <span
         v-else
-        class="flex h-10 w-10 flex-none items-center justify-center rounded-full text-[15px] font-bold text-white"
+        class="flex h-10 w-10 flex-none items-center justify-center rounded-full text-[0.9375rem] font-bold text-white"
         style="background: #1877f2"
         >{{ (pageName || 'F').slice(0, 1).toUpperCase() }}</span
       >
       <div class="min-w-0 flex-1">
         <div
-          class="truncate text-[14px] font-semibold leading-tight text-ink-gray-9"
+          class="truncate text-[0.875rem] font-semibold leading-tight text-ink-gray-9"
         >
           {{ pageName || __('Página de Facebook') }}
         </div>
-        <div class="flex items-center gap-1 text-[11.5px] text-ink-gray-5">
+        <div class="flex items-center gap-1 text-[0.71875rem] text-ink-gray-5">
           <span class="truncate">{{ timeLabel || '' }}</span>
           <span v-if="timeLabel">·</span>
           <svg viewBox="0 0 16 16" class="h-3 w-3 flex-none fill-current">
@@ -57,7 +57,7 @@
     <!-- caption -->
     <div
       v-if="message"
-      class="whitespace-pre-wrap [overflow-wrap:anywhere] px-3 py-2 text-[13.5px] leading-snug text-ink-gray-9"
+      class="whitespace-pre-wrap [overflow-wrap:anywhere] px-3 py-2 text-[0.84375rem] leading-snug text-ink-gray-9"
     >
       {{ message }}
     </div>
@@ -76,7 +76,7 @@
         <img :src="im" class="h-full w-full object-cover" :alt="__('imagen')" />
         <div
           v-if="i === shown.length - 1 && extra > 0"
-          class="absolute inset-0 flex items-center justify-center bg-black/45 text-[22px] font-bold text-white"
+          class="absolute inset-0 flex items-center justify-center bg-black/45 text-[1.375rem] font-bold text-white"
         >
           +{{ extra }}
         </div>
@@ -88,11 +88,11 @@
       v-if="cta"
       class="flex items-center justify-between gap-2 border-t border-outline-gray-1 bg-surface-gray-1 px-3 py-2"
     >
-      <span class="truncate text-[12.5px] text-ink-gray-6">{{
+      <span class="truncate text-[0.78125rem] text-ink-gray-6">{{
         cta.label
       }}</span>
       <span
-        class="flex-none rounded-5 bg-surface-gray-3 px-3 py-1 text-[12px] font-semibold text-ink-gray-8"
+        class="flex-none rounded-5 bg-surface-gray-3 px-3 py-1 text-[0.75rem] font-semibold text-ink-gray-8"
         >{{ cta.button || __('Más info') }}</span
       >
     </div>
@@ -100,11 +100,11 @@
     <!-- engagement counts -->
     <div
       v-if="hasCounts"
-      class="flex items-center gap-3 border-t border-outline-gray-1 px-3 py-1.5 text-[12px] text-ink-gray-5"
+      class="flex items-center gap-3 border-t border-outline-gray-1 px-3 py-1.5 text-[0.75rem] text-ink-gray-5"
     >
       <span class="inline-flex items-center gap-1">
         <span
-          class="flex h-4 w-4 items-center justify-center rounded-full text-[9px] text-white"
+          class="flex h-4 w-4 items-center justify-center rounded-full text-[0.5625rem] text-white"
           style="background: #1877f2"
           >👍</span
         >
@@ -117,7 +117,7 @@
     <!-- action bar -->
     <div
       v-if="showActions"
-      class="grid grid-cols-3 border-t border-outline-gray-1 text-[13px] font-semibold text-ink-gray-6"
+      class="grid grid-cols-3 border-t border-outline-gray-1 text-[0.8125rem] font-semibold text-ink-gray-6"
     >
       <span class="flex items-center justify-center gap-1.5 py-2"
         >👍 {{ __('Me gusta') }}</span

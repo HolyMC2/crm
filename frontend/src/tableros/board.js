@@ -320,7 +320,7 @@ const BRIDGE = `
 `
 
 const BASE_CSS = `
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; font-size: 14px; }
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; font-size: 0.875rem; }
 html, body { margin: 0; padding: 0; background: transparent; color: var(--ink, #171717); }
 [data-theme="dark"] { --ink: #f5f5f5; }
 `

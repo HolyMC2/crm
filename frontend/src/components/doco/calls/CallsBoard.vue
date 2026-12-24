@@ -132,7 +132,7 @@
         <span
           v-for="bar in hours"
           :key="bar.hour"
-          class="num min-w-0 flex-1 text-center text-[10px] text-[var(--muelle-on-surface-variant)]"
+          class="num min-w-0 flex-1 text-center text-[0.625rem] text-[var(--muelle-on-surface-variant)]"
           >{{ bar.hour % 3 === 0 ? bar.label : '' }}</span
         >
       </div>
@@ -162,7 +162,7 @@
             />
           </span>
           <span
-            class="num text-[10px] text-[var(--muelle-on-surface-variant)]"
+            class="num text-[0.625rem] text-[var(--muelle-on-surface-variant)]"
             >{{ w.label }}</span
           >
         </div>

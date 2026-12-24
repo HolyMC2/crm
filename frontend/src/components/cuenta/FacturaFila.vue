@@ -6,7 +6,7 @@
   <button
     v-if="tappable"
     type="button"
-    class="press -mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-lg px-2 py-1 text-left active:bg-surface-gray-2 [@media(hover:hover)]:hover:bg-surface-gray-2"
+    class="press -mx-2 flex w-[calc(100%+16px)] items-start gap-3 rounded-lg px-2 py-1 text-left active:bg-surface-gray-2 [@media(hover:hover)]:hover:bg-surface-gray-2"
     :title="__('See the detail of {0}', [inv.title], 'Cuenta')"
     data-testid="factura-abrir"
     @click="$emit('open')"

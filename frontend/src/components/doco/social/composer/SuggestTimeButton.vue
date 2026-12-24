@@ -10,7 +10,7 @@
     <button
       type="button"
       data-testid="suggest-time-open"
-      class="rounded-5 border border-outline-gray-2 px-2 py-0.5 text-[11px] font-semibold text-ink-gray-6 hover:text-ink-gray-8"
+      class="rounded-5 border border-outline-gray-2 px-2 py-0.5 text-[0.6875rem] font-semibold text-ink-gray-6 hover:text-ink-gray-8"
       @click="toggle"
     >
       {{ __('🕒 Sugerir hora') }}
@@ -20,12 +20,12 @@
       v-if="open"
       class="absolute right-0 z-20 mt-1 w-[280px] rounded-6 border border-outline-gray-2 bg-surface-base p-2 shadow-xl"
     >
-      <div v-if="loading" class="px-1 py-2 text-[12px] text-ink-gray-5">
+      <div v-if="loading" class="px-1 py-2 text-[0.75rem] text-ink-gray-5">
         {{ __('Buscando el mejor horario…') }}
       </div>
       <div
         v-else-if="!suggestions.length"
-        class="px-1 py-2 text-[12px] text-ink-gray-4"
+        class="px-1 py-2 text-[0.75rem] text-ink-gray-4"
       >
         {{ __('Sin datos suficientes todavía.') }}
       </div>
@@ -38,17 +38,19 @@
           class="mb-1 block w-full rounded-5 px-2 py-1.5 text-left hover:bg-surface-gray-2"
           @click="choose(s)"
         >
-          <span class="text-[12px] font-semibold text-ink-gray-8">{{
+          <span class="text-[0.75rem] font-semibold text-ink-gray-8">{{
             label(s)
           }}</span>
-          <span v-if="s.reason" class="block text-[10.5px] text-ink-gray-5">{{
-            s.reason
-          }}</span>
+          <span
+            v-if="s.reason"
+            class="block text-[0.65625rem] text-ink-gray-5"
+            >{{ s.reason }}</span
+          >
         </button>
       </template>
       <p
         v-if="fbOnly"
-        class="mt-0.5 border-t border-outline-gray-1 px-1 pt-1.5 text-[10px] text-ink-gray-4"
+        class="mt-0.5 border-t border-outline-gray-1 px-1 pt-1.5 text-[0.625rem] text-ink-gray-4"
       >
         {{
           __(

@@ -28,7 +28,7 @@
     />
     <span
       v-if="unread"
-      class="num pointer-events-none absolute right-0 top-0 min-w-4 rounded-full bg-[var(--muelle-accent)] px-1 text-center text-[10px] font-semibold leading-4 text-[var(--muelle-accent-ink)]"
+      class="num pointer-events-none absolute right-0 top-0 min-w-4 rounded-full bg-[var(--muelle-accent)] px-1 text-center text-[0.625rem] font-semibold leading-4 text-[var(--muelle-accent-ink)]"
       aria-hidden="true"
       data-testid="sala-door-count"
       >{{ countLabel(unread) }}</span

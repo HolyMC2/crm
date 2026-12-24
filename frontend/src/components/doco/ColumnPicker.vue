@@ -33,7 +33,7 @@
           <label
             v-for="c in columns"
             :key="c.key"
-            class="flex items-center gap-2.5 px-3 py-2 text-[13px] text-ink-gray-8"
+            class="flex items-center gap-2.5 px-3 py-2 text-[0.8125rem] text-ink-gray-8"
             :class="
               c.fixed
                 ? 'cursor-not-allowed opacity-50'
@@ -51,7 +51,7 @@
           </label>
         </div>
         <div class="flex justify-end border-t border-outline-gray-1 px-3 py-2">
-          <button class="text-[12px] text-ink-gray-5" @click="emit('reset')">
+          <button class="text-[0.75rem] text-ink-gray-5" @click="emit('reset')">
             {{ __('Restablecer') }}
           </button>
         </div>

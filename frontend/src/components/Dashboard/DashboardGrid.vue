@@ -3,7 +3,7 @@
     <GridLayout
       v-if="items.length > 0"
       class="h-fit w-full"
-      :class="[editing ? 'mb-[20rem] !select-none' : '']"
+      :class="[editing ? 'mb-80 !select-none' : '']"
       :cols="20"
       :rowHeight="42"
       :disabled="!editing"

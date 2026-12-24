@@ -80,7 +80,7 @@
       />
       <div class="min-w-0 flex-1">
         <h2
-          class="text-xl font-normal text-ink-gray-9 sm:text-[22px]"
+          class="text-xl font-normal text-ink-gray-9 sm:text-[1.375rem]"
           :class="
             ['Done', 'Cancelled'].includes(event.status) ? 'line-through' : ''
           "

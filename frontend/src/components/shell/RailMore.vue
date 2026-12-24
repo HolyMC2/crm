@@ -16,7 +16,7 @@
       data-testid="rail-more"
       @click="toggle"
     >
-      <span class="lucide-ellipsis size-[18px] flex-none" aria-hidden="true" />
+      <span class="lucide-ellipsis size-4.5 flex-none" aria-hidden="true" />
       <template v-if="expanded">
         <span class="min-w-0 flex-1 truncate text-left" aria-hidden="true">{{
           __('More')

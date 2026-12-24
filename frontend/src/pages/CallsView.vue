@@ -92,13 +92,13 @@
       <!-- toolbar: wraps on phones so the action button drops under the tabs
          instead of pushing the row past the viewport -->
       <div
-        class="flex min-h-[48px] flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 px-5 py-1.5"
+        class="flex min-h-12 flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 px-5 py-1.5"
       >
         <div class="flex flex-wrap items-center gap-1.5">
           <button
             v-for="t in deskTabs"
             :key="t.key"
-            class="rounded-full px-3 py-1 text-[11.5px] font-semibold"
+            class="rounded-full px-3 py-1 text-[0.71875rem] font-semibold"
             :class="
               tab === t.key
                 ? 'bg-surface-gray-3 text-ink-gray-9'

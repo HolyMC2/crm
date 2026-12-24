@@ -562,7 +562,7 @@ describe('muelleUiLook', () => {
         // the margin is part of the tap: 6 px + the 1 px border on each side
         expect(list).toContain('after:-inset-y-[7px]')
         expect(list).toContain('rounded-[var(--muelle-shape-chip)]')
-        expect(list).toContain('text-[14px]')
+        expect(list).toContain('text-[0.875rem]')
         expect(list).toContain('press')
       }
       expect(LIGHT.get('--muelle-shape-chip')).toBe('8px')
@@ -1068,7 +1068,7 @@ describe('muelleUiLook', () => {
         expect(classes(button)).toEqual(
           expect.arrayContaining(['size-12', 'press', 'rounded-full']),
         )
-      expect(classes(one('[data-appbar-title]'))).toContain('text-[22px]')
+      expect(classes(one('[data-appbar-title]'))).toContain('text-[1.375rem]')
     })
 
     it('AppBar: no rule above the summary either', async () => {
@@ -1103,7 +1103,7 @@ describe('muelleUiLook', () => {
       expect(surface.decls.get('--surface-gray-1')).toBe(
         'var(--muelle-surface-container)',
       )
-      expect(classes(one('[data-ui-sheet] h2'))).toContain('text-[22px]')
+      expect(classes(one('[data-ui-sheet] h2'))).toContain('text-[1.375rem]')
       expect(
         classes(one('[data-ui-sheet-actions]')).some((c) =>
           c.startsWith('border'),

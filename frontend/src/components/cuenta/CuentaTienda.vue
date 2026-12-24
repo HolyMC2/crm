@@ -74,7 +74,7 @@
               }}</span>
               <span
                 v-if="plan.current"
-                class="inline-flex h-6 items-center rounded-full bg-[var(--muelle-accent)] px-2 text-xs font-medium text-[var(--muelle-accent-ink)]"
+                class="inline-flex min-h-6 items-center rounded-full bg-[var(--muelle-accent)] px-2 text-xs font-medium text-[var(--muelle-accent-ink)]"
                 >{{ __('Your plan', null, 'Cuenta') }}</span
               >
               <StatusChip

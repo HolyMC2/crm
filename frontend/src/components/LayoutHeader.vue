@@ -5,7 +5,7 @@
            last crumb); the actions side keeps its size. Neither may widen the
            shell past the phone. -->
       <header
-        class="flex h-10.5 items-center justify-between gap-2 py-[7px] sm:pl-5 pl-2"
+        class="flex h-10.5 large-text:h-auto large-text:min-h-10.5 items-center justify-between gap-2 py-[7px] sm:pl-5 pl-2"
       >
         <div class="flex min-w-0 flex-1 items-center gap-2">
           <slot name="left-header" />

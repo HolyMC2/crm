@@ -512,7 +512,7 @@
             class="flex gap-3"
           >
             <span
-              class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold"
+              class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[0.6875rem] font-semibold"
               :class="
                 entry.kind === 'comment'
                   ? 'bg-surface-blue-1 text-ink-blue-7'

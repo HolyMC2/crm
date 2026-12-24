@@ -62,7 +62,7 @@
         <button
           v-if="row.ask"
           type="button"
-          class="press mb-2 ml-[3.25rem] inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-gray-2 px-4 text-base-medium text-ink-gray-9"
+          class="press mb-2 ml-13 inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-gray-2 px-4 text-base-medium text-ink-gray-9"
           @click="emit('ask', row.reason)"
         >
           {{ __('Ask for it to be received') }}

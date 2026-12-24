@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one sheet for bounded tasks (Shell SPEC §2.2.3, Material bottom
        sheet): drag handle, title, scrim; back, swipe down, Esc or the scrim
@@ -83,7 +83,7 @@
           >
             <div class="min-w-0 flex-1">
               <DialogTitle
-                class="break-words text-[22px] font-semibold leading-7 [text-wrap:balance] max-[359px]:text-2xl"
+                class="break-words text-[1.375rem] font-semibold leading-7 [text-wrap:balance] max-[359px]:text-2xl"
                 :class="title ? '' : 'sr-only'"
               >
                 {{ title || ariaLabel || t('Options') }}

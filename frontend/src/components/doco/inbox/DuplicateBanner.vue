@@ -20,10 +20,12 @@
     class="flex-none border-b border-outline-amber-4 bg-surface-amber-1 px-3.5 py-2.5"
   >
     <div class="flex items-start gap-2">
-      <span class="flex-none text-[13px] leading-5" aria-hidden="true">⚠</span>
+      <span class="flex-none text-[0.8125rem] leading-5" aria-hidden="true"
+        >⚠</span
+      >
       <div class="min-w-0 flex-1">
         <div
-          class="text-[11px] font-bold uppercase tracking-[.06em] text-ink-amber-9"
+          class="text-[0.6875rem] font-bold uppercase tracking-[.06em] text-ink-amber-9"
         >
           {{ __('Posible duplicado') }}
         </div>
@@ -33,7 +35,7 @@
             :key="d.doctype + ':' + d.name"
             class="flex items-center justify-between gap-2"
           >
-            <span class="min-w-0 truncate text-[12px] text-ink-gray-8">
+            <span class="min-w-0 truncate text-[0.75rem] text-ink-gray-8">
               {{ d.title
               }}<span v-if="d.status" class="text-ink-gray-5">
                 ({{ recordStageLabel(d.status, d.doctype) }})</span
@@ -41,14 +43,14 @@
             </span>
             <div class="flex flex-none items-center gap-1.5">
               <button
-                class="press rounded-5 border border-outline-amber-4 bg-surface-base px-2 py-0.5 text-[11.5px] font-semibold text-ink-amber-9 hover:bg-surface-amber-2"
+                class="press rounded-5 border border-outline-amber-4 bg-surface-base px-2 py-0.5 text-[0.71875rem] font-semibold text-ink-amber-9 hover:bg-surface-amber-2"
                 @click="$emit('open', d.doctype, d.name)"
               >
                 {{ __('Ver') }}
               </button>
               <button
                 v-if="canMerge"
-                class="press rounded-5 border border-outline-amber-4 bg-surface-base px-2 py-0.5 text-[11.5px] font-semibold text-ink-amber-9 hover:bg-surface-amber-2"
+                class="press rounded-5 border border-outline-amber-4 bg-surface-base px-2 py-0.5 text-[0.71875rem] font-semibold text-ink-amber-9 hover:bg-surface-amber-2"
                 @click="askMerge(d)"
               >
                 {{ __('Fusionar…') }}

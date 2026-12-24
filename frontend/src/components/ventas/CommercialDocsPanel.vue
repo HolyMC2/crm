@@ -63,7 +63,7 @@
           v-for="c in model.counters"
           :key="c.key"
           type="button"
-          class="flex min-h-11 flex-col items-start rounded-6 px-2.5 py-1.5 text-left hover:bg-surface-gray-3"
+          class="flex min-h-11 flex-col items-start rounded-6 px-2.5 py-1.5 text-left large-text:px-1.5 hover:bg-surface-gray-3"
           :class="
             c.key === 'outstanding' && c.amount > 0
               ? 'bg-surface-red-1'

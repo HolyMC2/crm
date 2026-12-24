@@ -182,7 +182,7 @@
         :aria-label="__('Choose a date')"
         @click="picker = !picker"
       >
-        <span class="truncate">{{ phoneTitle }}</span>
+        <span class="truncate whitespace-nowrap">{{ phoneTitle }}</span>
         <span
           class="lucide-chevron-down ag-ptitle__caret h-5 w-5"
           :class="{ 'is-open': picker }"
@@ -3625,7 +3625,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   margin-right: 28px;
-  font-size: 22px;
+  font-size: 1.375rem;
   color: var(--ink-gray-8);
 }
 .ag-brand__icon {
@@ -3636,7 +3636,7 @@ onBeforeUnmount(() => {
   border-radius: 7px;
   background: var(--ag-accent);
   color: var(--ag-on-accent);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 .ag-back {
@@ -3646,7 +3646,7 @@ onBeforeUnmount(() => {
   max-width: 220px;
   min-height: 40px;
   margin-right: 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-gray-7);
 }
 .ag-today {
@@ -3655,7 +3655,7 @@ onBeforeUnmount(() => {
   padding: 0 16px;
   border: 1px solid var(--outline-gray-3);
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ink-gray-8);
 }
@@ -3668,12 +3668,12 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 400;
   color: var(--ink-gray-9);
 }
 .is-phone .ag-title {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 500;
 }
 .ag-spinner {
@@ -3697,7 +3697,7 @@ onBeforeUnmount(() => {
   padding: 0 12px 0 16px;
   border: 1px solid var(--outline-gray-3);
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ink-gray-8);
 }
@@ -3724,7 +3724,7 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: 36px;
   padding: 0 16px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-gray-8);
 }
 .ag-viewmenu__item:hover {
@@ -3737,7 +3737,7 @@ onBeforeUnmount(() => {
 }
 .ag-viewmenu__item kbd {
   font-family: inherit;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--ink-gray-5);
 }
 .ag-main {
@@ -3822,7 +3822,8 @@ onBeforeUnmount(() => {
   height: 44px;
   padding: 0 8px 0 10px;
   border-radius: 999px;
-  font-size: 22px;
+  /* the month keeps to its line between the icons */
+  font-size: min(1.375rem, 7vw);
   font-weight: 400;
   color: var(--ink-gray-9);
 }
@@ -3830,7 +3831,7 @@ onBeforeUnmount(() => {
 @media (max-width: 360px) {
   .ag-ptitle {
     padding: 0 2px 0 6px;
-    font-size: 19px;
+    font-size: min(1.1875rem, 6vw);
   }
   .ag-ptop {
     gap: 0;
@@ -3866,7 +3867,7 @@ onBeforeUnmount(() => {
   top: 17px;
   left: 0;
   right: 0;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 700;
   text-align: center;
   color: var(--ink-gray-8);
@@ -3926,7 +3927,7 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   background: var(--surface-elevation-2, var(--surface-base));
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ink-gray-9);
 }
@@ -4049,7 +4050,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 12px;
   padding: 8px 24px 12px;
-  font-size: 22px;
+  font-size: 1.375rem;
   color: var(--ink-gray-9);
 }
 .ag-drawer__logo {
@@ -4060,7 +4061,7 @@ onBeforeUnmount(() => {
   border-radius: 7px;
   background: var(--ag-accent);
   color: var(--ag-on-accent);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 .ag-drawer__views {
@@ -4075,7 +4076,7 @@ onBeforeUnmount(() => {
   min-height: 52px;
   padding: 0 24px;
   border-radius: 0 999px 999px 0;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 500;
   color: var(--ink-gray-8);
   text-align: left;

@@ -408,7 +408,7 @@
             class="space-y-4 px-4"
             :aria-label="__('Purchase details', null, 'Compras')"
           >
-            <div class="compra-fields grid gap-3 sm:grid-cols-2">
+            <div class="compra-fields grid gap-3 sm:grid-cols-2 [&>*]:min-w-0">
               <ComprasPicker
                 v-model="form.supplier"
                 class="sm:col-span-2"

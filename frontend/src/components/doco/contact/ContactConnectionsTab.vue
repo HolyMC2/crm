@@ -246,7 +246,7 @@ const Panel = defineComponent({
             'div',
             {
               class:
-                'mb-2 text-[10px] font-bold uppercase tracking-wide text-ink-gray-6',
+                'mb-2 text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-6',
             },
             p.title,
           ),

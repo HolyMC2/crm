@@ -19,16 +19,16 @@
   >
     <!-- toolbar -->
     <div
-      class="flex min-h-[52px] flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 bg-surface-base px-5 py-2"
+      class="flex min-h-13 flex-none flex-wrap items-center justify-between gap-2 border-b border-outline-gray-1 bg-surface-base px-5 py-2"
     >
       <div class="flex items-center gap-3">
-        <span class="text-[15px] font-bold text-ink-gray-9"
+        <span class="text-[0.9375rem] font-bold text-ink-gray-9"
           >🌲 {{ __('Biblioteca evergreen') }}</span
         >
         <select
           v-if="isManager || shopOptions.length > 1"
           v-model="shop"
-          class="rounded-6 border border-outline-gray-2 bg-surface-base px-2 py-1 text-[12px] font-semibold text-ink-gray-7"
+          class="rounded-6 border border-outline-gray-2 bg-surface-base px-2 py-1 text-[0.75rem] font-semibold text-ink-gray-7"
           :title="__('Filtrar por sucursal')"
           @change="onShopChange"
         >
@@ -42,7 +42,7 @@
       </div>
       <router-link
         to="/social"
-        class="text-[12px] font-semibold text-ink-blue-9 hover:underline"
+        class="text-[0.75rem] font-semibold text-ink-blue-9 hover:underline"
         :title="
           __('Los borradores reciclados aparecen en Social → Por aprobar')
         "
@@ -53,7 +53,7 @@
 
     <!-- intro -->
     <p
-      class="flex-none border-b border-outline-gray-1 bg-surface-base px-5 py-2 text-[12px] text-ink-gray-6"
+      class="flex-none border-b border-outline-gray-1 bg-surface-base px-5 py-2 text-[0.75rem] text-ink-gray-6"
     >
       {{
         __(
@@ -66,7 +66,7 @@
       <!-- loading -->
       <div
         v-if="pool.loading && !rows.length"
-        class="py-16 text-center text-[13px] text-ink-gray-5"
+        class="py-16 text-center text-[0.8125rem] text-ink-gray-5"
       >
         {{ __('Cargando…') }}
       </div>
@@ -76,12 +76,12 @@
         v-else-if="!rows.length"
         class="mx-auto mt-10 max-w-[520px] rounded-8 border border-dashed border-outline-gray-2 bg-surface-base px-6 py-10 text-center"
       >
-        <div class="text-[34px]">🌲</div>
-        <div class="mt-2 text-[15px] font-bold text-ink-gray-8">
+        <div class="text-[2.125rem]">🌲</div>
+        <div class="mt-2 text-[0.9375rem] font-bold text-ink-gray-8">
           {{ __('Aún no hay publicaciones evergreen') }}
         </div>
         <p
-          class="mx-auto mt-2 max-w-[420px] text-[12.5px] leading-relaxed text-ink-gray-6"
+          class="mx-auto mt-2 max-w-[420px] text-[0.78125rem] leading-relaxed text-ink-gray-6"
         >
           {{
             __(
@@ -91,7 +91,7 @@
         </p>
         <router-link
           to="/social"
-          class="mt-4 inline-block rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+          class="mt-4 inline-block rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
         >
           {{ __('Ir al calendario') }}
         </router-link>
@@ -108,24 +108,24 @@
           <!-- title + meta -->
           <div class="min-w-[180px] flex-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-[13.5px] font-semibold text-ink-gray-9">{{
+              <span class="text-[0.84375rem] font-semibold text-ink-gray-9">{{
                 row.title || row.name
               }}</span>
               <span
-                class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-[10.5px] font-semibold text-ink-gray-7"
+                class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-[0.65625rem] font-semibold text-ink-gray-7"
               >
                 {{ KIND_EMOJI[row.post_kind] || '' }}
                 {{ row.post_kind || __('Sin tipo') }}
               </span>
               <span
-                class="rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
+                class="rounded-full px-2 py-0.5 text-[0.65625rem] font-semibold"
                 :class="chip(row.status)"
               >
                 {{ statusLabel(row.status) }}
               </span>
             </div>
             <div
-              class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-ink-gray-5"
+              class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[0.71875rem] text-ink-gray-5"
             >
               <span>♻ {{ recycledLabel(row.times_recycled) }}</span>
               <span v-if="row.last_recycled_at"
@@ -139,7 +139,7 @@
 
           <!-- eligibility -->
           <span
-            class="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+            class="rounded-full px-2.5 py-1 text-[0.6875rem] font-semibold"
             :class="
               available(row)
                 ? 'bg-surface-green-2 text-ink-green-8'
@@ -157,7 +157,7 @@
           <div v-if="isManager" class="flex items-center gap-2">
             <button
               :data-testid="`evergreen-recycle-${i}`"
-              class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-40"
+              class="rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-40"
               :disabled="!available(row) || busy === row.name"
               :title="
                 available(row)
@@ -170,7 +170,7 @@
             </button>
             <button
               :data-testid="`evergreen-toggle-${i}`"
-              class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[12px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-40"
+              class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-40"
               :disabled="busy === row.name"
               :title="__('Sacar de la rotación evergreen')"
               @click="askRemove(row)"

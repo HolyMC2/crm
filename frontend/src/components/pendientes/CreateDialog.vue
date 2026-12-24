@@ -95,7 +95,7 @@
             @click="pickPerson(person)"
           >
             <span
-              class="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-gray-3 text-[10px] font-semibold text-ink-gray-7"
+              class="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-gray-3 text-[0.625rem] font-semibold text-ink-gray-7"
               aria-hidden="true"
               >{{ initials(person.name) }}</span
             >

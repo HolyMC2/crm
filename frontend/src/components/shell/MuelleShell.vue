@@ -248,7 +248,7 @@
           <button
             v-if="!pageToolsDocked"
             type="button"
-            class="press flex h-12 items-center gap-2 rounded-full bg-[var(--muelle-surface-container-highest)] text-left text-[15px] text-[var(--muelle-on-surface-variant)]"
+            class="press flex h-12 items-center gap-2 rounded-full bg-[var(--muelle-surface-container-highest)] text-left text-[0.9375rem] text-[var(--muelle-on-surface-variant)]"
             :class="
               primaryDockExtended
                 ? 'w-12 flex-none justify-center'

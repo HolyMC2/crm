@@ -202,7 +202,7 @@ const SidebarEntry = defineComponent({
               'span',
               {
                 class: [
-                  'absolute -right-1 -top-1 rounded-full bg-surface-gray-3 px-1 text-[10px] font-semibold text-ink-gray-8',
+                  'absolute -right-1 -top-1 rounded-full bg-surface-gray-3 px-1 text-[0.625rem] font-semibold text-ink-gray-8',
                   props.wide && 'lg:static lg:px-1.5 lg:text-xs',
                 ],
               },

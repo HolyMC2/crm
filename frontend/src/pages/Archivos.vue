@@ -129,7 +129,7 @@
         :class="[
           documentName || fileId ? 'hidden' : 'grid',
           boot.companies.length > 1
-            ? 'grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
+            ? 'grid-cols-[minmax(0,3fr)_minmax(0,2fr)] large-text:grid-cols-1'
             : '',
         ]"
       >

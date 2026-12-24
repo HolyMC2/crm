@@ -177,16 +177,17 @@
         <RouterLink
           v-if="budgetOn && !state.po && !finding"
           to="/gastos/presupuesto"
-          class="press mx-4 my-2 flex min-h-11 items-center gap-3 rounded-6 border border-outline-gray-2 px-3 py-2 text-sm active:bg-surface-gray-1 sm:mx-6 [@media(hover:hover)]:hover:bg-surface-gray-1"
+          class="press mx-4 my-2 flex min-h-11 items-center gap-3 large-text:flex-wrap rounded-6 border border-outline-gray-2 px-3 py-2 text-sm active:bg-surface-gray-1 sm:mx-6 [@media(hover:hover)]:hover:bg-surface-gray-1"
           data-testid="gastos-presupuesto"
         >
           <span
             class="lucide-wallet size-5 flex-none text-ink-gray-6"
             aria-hidden="true"
           />
-          <span class="min-w-0 flex-1 truncate text-ink-gray-9">{{
-            budgetDoor.title
-          }}</span>
+          <span
+            class="min-w-0 flex-1 truncate text-ink-gray-9 large-text:min-w-32"
+            >{{ budgetDoor.title }}</span
+          >
           <span
             v-if="budgetDoor.meta"
             class="num flex-none tabular-nums"
@@ -209,7 +210,7 @@
         <RouterLink
           v-if="subsDoor && !state.po && !finding"
           to="/gastos/suscripciones"
-          class="press mx-4 my-2 flex min-h-11 items-center gap-3 rounded-6 border border-outline-gray-2 px-3 py-2 text-sm active:bg-surface-gray-1 sm:mx-6 [@media(hover:hover)]:hover:bg-surface-gray-1"
+          class="press mx-4 my-2 flex min-h-11 items-center gap-3 large-text:flex-wrap rounded-6 border border-outline-gray-2 px-3 py-2 text-sm active:bg-surface-gray-1 sm:mx-6 [@media(hover:hover)]:hover:bg-surface-gray-1"
           data-testid="gastos-suscripciones"
         >
           <span

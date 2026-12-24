@@ -46,7 +46,7 @@
         >
           <div class="min-w-[920px]">
             <div
-              class="grid grid-cols-[1.1fr_1.2fr_1.6fr_1fr_1fr_1fr_1fr] gap-x-3 bg-surface-gray-1 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-ink-gray-6"
+              class="grid grid-cols-[1.1fr_1.2fr_1.6fr_1fr_1fr_1fr_1fr] gap-x-3 bg-surface-gray-1 px-3 py-2 text-[0.625rem] font-bold uppercase tracking-wide text-ink-gray-6"
             >
               <span>{{ __('Folio') }}</span
               ><span>{{ __('Equipo') }}</span

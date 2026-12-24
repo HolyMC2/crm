@@ -201,7 +201,7 @@
               <div class="mt-2 flex flex-wrap items-center gap-1.5">
                 <span
                   v-if="kind"
-                  class="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium"
+                  class="inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium"
                   :class="
                     kind.kind === 'service'
                       ? 'bg-surface-gray-2 text-ink-gray-8'
@@ -218,7 +218,7 @@
                 <a
                   v-if="isTemplate"
                   href="#variantes"
-                  class="inline-flex h-6 items-center gap-1.5 rounded-full bg-surface-blue-2 px-2.5 text-xs font-medium text-ink-blue-8 hover:underline"
+                  class="inline-flex min-h-6 items-center gap-1.5 rounded-full bg-surface-blue-2 px-2.5 text-xs font-medium text-ink-blue-8 hover:underline"
                 >
                   <LucideLayers class="h-3.5 w-3.5" aria-hidden="true" />
                   {{ variantsLabel({ count: data.variants.count }) }}
@@ -248,7 +248,7 @@
                   v-for="entry in product.attributes"
                   :key="entry.attribute"
                   :title="entry.attribute"
-                  class="inline-flex h-6 items-center rounded-full bg-surface-gray-2 px-2.5 text-xs font-medium text-ink-gray-8"
+                  class="inline-flex min-h-6 items-center rounded-full bg-surface-gray-2 px-2.5 text-xs font-medium text-ink-gray-8"
                   >{{ entry.value }}</span
                 >
               </p>
@@ -347,7 +347,7 @@
 
             <!-- What a worker opens the product for: price and stock. -->
             <dl
-              class="grid grid-cols-2 gap-3 sm:col-span-2 xl:col-span-1 xl:w-64 xl:grid-cols-1"
+              class="grid grid-cols-2 gap-3 large-text:grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] sm:col-span-2 xl:col-span-1 xl:w-64 xl:grid-cols-1"
             >
               <a
                 href="#precios"
@@ -760,7 +760,7 @@
                       <button
                         v-if="row.minimum"
                         type="button"
-                        class="-mx-1 block min-h-11 w-[calc(100%+0.5rem)] rounded-5 px-1 text-left hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-0"
+                        class="-mx-1 block min-h-11 w-[calc(100%+8px)] rounded-5 px-1 text-left hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-0"
                         aria-haspopup="dialog"
                         data-minimos-open
                         @click="openMinimum(row.warehouse)"

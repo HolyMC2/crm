@@ -10,7 +10,7 @@
     <div class="mx-auto max-w-[680px] space-y-2.5">
       <div v-for="g in groups" :key="g.value" class="flex items-center gap-3">
         <div
-          class="w-[140px] flex-none truncate text-[12.5px] font-medium text-ink-gray-7"
+          class="w-[140px] flex-none truncate text-[0.78125rem] font-medium text-ink-gray-7"
         >
           <span
             class="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
@@ -20,18 +20,18 @@
         </div>
         <div class="h-7 flex-1 overflow-hidden rounded-5 bg-surface-gray-1">
           <div
-            class="flex h-full min-w-[34px] items-center justify-end rounded-5 px-2 text-[11px] font-semibold text-ink-gray-8 transition-all"
+            class="flex h-full min-w-8.5 items-center justify-end rounded-5 px-2 text-[0.6875rem] font-semibold text-ink-gray-8 transition-all"
             :class="funnelColorClasses(g.color).bar"
             :style="{ width: `${pct(g.value)}%` }"
           >
             {{ countOf(g.value) }}
           </div>
         </div>
-        <div class="w-[64px] flex-none text-right text-[11px] text-ink-gray-5">
+        <div class="w-16 flex-none text-right text-[0.6875rem] text-ink-gray-5">
           <span>{{ shareOf(g.value) }}%</span>
         </div>
       </div>
-      <p v-if="total" class="pt-3 text-[11px] text-ink-gray-5">
+      <p v-if="total" class="pt-3 text-[0.6875rem] text-ink-gray-5">
         {{
           __(
             'Current stage distribution; percentages are shares of the total, not conversion rates.',

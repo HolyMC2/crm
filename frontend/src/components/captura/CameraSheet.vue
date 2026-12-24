@@ -191,7 +191,7 @@
           </button>
           <button
             type="button"
-            class="flex size-[72px] items-center justify-center justify-self-center rounded-full border-4 border-white disabled:opacity-40"
+            class="flex size-18 items-center justify-center justify-self-center rounded-full border-4 border-white disabled:opacity-40"
             :aria-label="__('Take photo')"
             :disabled="
               !streaming ||

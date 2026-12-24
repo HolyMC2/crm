@@ -151,7 +151,7 @@
                   <span
                     v-for="item in tier.surfaces"
                     :key="item"
-                    class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-[11px] font-medium text-ink-gray-7"
+                    class="rounded-full bg-surface-gray-2 px-2 py-0.5 text-[0.6875rem] font-medium text-ink-gray-7"
                   >
                     {{ item }}
                   </span>

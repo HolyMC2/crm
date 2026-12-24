@@ -36,7 +36,7 @@
     >
       <div class="mb-1.5 flex items-center justify-between gap-2">
         <div
-          class="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-gray-8"
+          class="inline-flex items-center gap-1.5 text-[0.78125rem] font-semibold text-ink-gray-8"
         >
           <span
             class="lucide-sparkles size-3.5 text-ink-violet-7"
@@ -70,29 +70,29 @@
         </div>
       </div>
 
-      <div v-if="loading" class="text-[12.5px] text-ink-gray-4">
+      <div v-if="loading" class="text-[0.78125rem] text-ink-gray-4">
         {{ __('Generando resumen…') }}
       </div>
       <template v-else-if="hasSummary">
         <p
-          class="whitespace-pre-line text-[12.5px] leading-relaxed text-ink-gray-7"
+          class="whitespace-pre-line text-[0.78125rem] leading-relaxed text-ink-gray-7"
         >
           {{ summary }}
         </p>
         <div
-          class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-ink-gray-4"
+          class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[0.65625rem] text-ink-gray-4"
         >
           <span>{{ __('actualizado') }} {{ staleLabel }}</span>
           <span v-if="data && data.cached">· {{ __('en caché') }}</span>
         </div>
       </template>
-      <div v-else-if="isEmpty" class="text-[12.5px] text-ink-gray-4">
+      <div v-else-if="isEmpty" class="text-[0.78125rem] text-ink-gray-4">
         {{ __('Aún no hay mensajes para resumir') }}
       </div>
       <button
         v-else
         type="button"
-        class="press text-[12px] font-medium text-ink-blue-9 hover:underline"
+        class="press text-[0.75rem] font-medium text-ink-blue-9 hover:underline"
         @click="refresh"
       >
         {{ __('No se pudo generar — reintentar') }}

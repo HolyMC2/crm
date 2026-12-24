@@ -309,7 +309,7 @@ const tipStyle = computed(() => {
 }
 .grid-lines text {
   fill: var(--ink-gray-5, #999);
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 .price-line {
   fill: none;
@@ -355,7 +355,7 @@ const tipStyle = computed(() => {
   stroke-dasharray: 3 3;
 }
 .end-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .price-ink {

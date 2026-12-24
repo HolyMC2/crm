@@ -16,14 +16,14 @@
     <input
       ref="inputEl"
       v-model="query"
-      class="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-ink-gray-9 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
+      class="min-w-0 flex-1 border-0 bg-transparent text-[0.8125rem] text-ink-gray-9 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
       :aria-label="__('Buscar en la conversación (solo mensajes cargados)')"
       :placeholder="__('Buscar en lo cargado…')"
       @keydown.enter.prevent="go(1)"
       @keydown.esc.prevent="close"
     />
     <span
-      class="flex-none text-[11px] tabular-nums text-ink-gray-5"
+      class="flex-none text-[0.6875rem] tabular-nums text-ink-gray-5"
       role="status"
       aria-live="polite"
       :aria-label="
@@ -41,7 +41,7 @@
       }}
     </span>
     <button
-      class="press flex-none px-1 text-[13px] text-ink-gray-6 disabled:opacity-40"
+      class="press flex-none px-1 text-[0.8125rem] text-ink-gray-6 disabled:opacity-40"
       :disabled="!matches.length"
       :aria-label="__('Anterior')"
       @click="go(-1)"
@@ -49,7 +49,7 @@
       ↑
     </button>
     <button
-      class="press flex-none px-1 text-[13px] text-ink-gray-6 disabled:opacity-40"
+      class="press flex-none px-1 text-[0.8125rem] text-ink-gray-6 disabled:opacity-40"
       :disabled="!matches.length"
       :aria-label="__('Siguiente')"
       @click="go(1)"
@@ -57,7 +57,7 @@
       ↓
     </button>
     <button
-      class="press flex-none px-1 text-[15px] text-ink-gray-5"
+      class="press flex-none px-1 text-[0.9375rem] text-ink-gray-5"
       :aria-label="__('Cerrar búsqueda')"
       @click="close"
     >

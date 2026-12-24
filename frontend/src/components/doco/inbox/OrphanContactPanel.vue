@@ -8,21 +8,21 @@
   <section class="mb-3 rounded-8 border border-outline-gray-2 p-2.5">
     <div class="mb-1.5 flex items-center justify-between gap-2">
       <div class="min-w-0">
-        <div class="truncate text-[12.5px] font-semibold text-ink-gray-9">
+        <div class="truncate text-[0.78125rem] font-semibold text-ink-gray-9">
           {{ contact.name }}
         </div>
-        <div class="text-[10.5px] text-ink-gray-5">
+        <div class="text-[0.65625rem] text-ink-gray-5">
           {{ __('Contacto sin trato · sigue aquí hasta archivarlo') }}
         </div>
       </div>
       <RouterLink
         :to="contactoRoute({ source: 'contact', name: contact.contact })"
-        class="flex-none rounded-5 border border-outline-gray-2 px-2 py-1 text-[11px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+        class="flex-none rounded-5 border border-outline-gray-2 px-2 py-1 text-[0.6875rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
         >{{ __('Abrir contacto') }}</RouterLink
       >
     </div>
 
-    <p v-if="error" class="mb-1.5 text-[11px] text-ink-red-7">
+    <p v-if="error" class="mb-1.5 text-[0.6875rem] text-ink-red-7">
       {{ error }}
       <button class="ml-1 font-semibold underline" @click="load(true)">
         {{ __('Reintentar') }}
@@ -32,12 +32,12 @@
     <!-- seguimientos -->
     <div class="mt-1 flex items-center justify-between">
       <span
-        class="text-[10px] font-bold uppercase tracking-[.08em] text-ink-gray-4"
+        class="text-[0.625rem] font-bold uppercase tracking-[.08em] text-ink-gray-4"
         >{{ __('Seguimientos') }}</span
       >
       <button
         v-if="caps.followups?.create"
-        class="text-[11px] font-semibold text-ink-blue-7 hover:underline"
+        class="text-[0.6875rem] font-semibold text-ink-blue-7 hover:underline"
         @click="addFollowup"
       >
         + {{ __('Añadir') }}
@@ -49,18 +49,18 @@
       class="mt-1 rounded-5 bg-surface-gray-1 px-2 py-1.5"
     >
       <div class="flex items-start justify-between gap-2">
-        <span class="min-w-0 text-[12px] text-ink-gray-8">{{
+        <span class="min-w-0 text-[0.75rem] text-ink-gray-8">{{
           plain(task.description)
         }}</span>
         <span
-          class="flex-none text-[10px] font-semibold"
+          class="flex-none text-[0.625rem] font-semibold"
           :class="
             dueLabel(task) === 'Vencido' ? 'text-ink-red-7' : 'text-ink-gray-5'
           "
           >{{ dueLabel(task) }}</span
         >
       </div>
-      <div class="mt-1 flex gap-2 text-[10.5px]">
+      <div class="mt-1 flex gap-2 text-[0.65625rem]">
         <button
           class="font-semibold text-ink-gray-6 hover:underline"
           @click="editFollowup(task)"
@@ -77,14 +77,14 @@
     </div>
     <p
       v-if="!loading && !followups.length"
-      class="mt-1 text-[11px] text-ink-gray-4"
+      class="mt-1 text-[0.6875rem] text-ink-gray-4"
     >
       {{ __('Sin seguimientos pendientes.') }}
     </p>
 
     <!-- notas -->
     <div
-      class="mt-2.5 text-[10px] font-bold uppercase tracking-[.08em] text-ink-gray-4"
+      class="mt-2.5 text-[0.625rem] font-bold uppercase tracking-[.08em] text-ink-gray-4"
     >
       {{ __('Notas') }}
     </div>
@@ -95,10 +95,10 @@
         :placeholder="
           __('Ej. es técnico, no compra; pregunta precios de pantallas')
         "
-        class="min-w-0 flex-1 resize-none rounded-5 border border-outline-gray-2 bg-surface-gray-2 px-2 py-1 text-[12px] text-ink-gray-8 focus:border-outline-gray-4 focus:bg-surface-base focus:outline-none"
+        class="min-w-0 flex-1 resize-none rounded-5 border border-outline-gray-2 bg-surface-gray-2 px-2 py-1 text-[0.75rem] text-ink-gray-8 focus:border-outline-gray-4 focus:bg-surface-base focus:outline-none"
       />
       <button
-        class="flex-none rounded-5 px-2.5 py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
+        class="flex-none rounded-5 px-2.5 py-1.5 text-[0.71875rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:opacity-50"
         :disabled="!noteText.trim()"
         @click="saveNote"
       >
@@ -111,20 +111,20 @@
       class="mt-1.5 border-l-2 border-outline-gray-2 pl-2"
       :data-pending="note._pending || undefined"
     >
-      <p class="whitespace-pre-line text-[12px] text-ink-gray-8">
+      <p class="whitespace-pre-line text-[0.75rem] text-ink-gray-8">
         {{ plain(note.content || note.comment || note.text) }}
       </p>
-      <small v-if="note._pending" class="text-[10px] text-ink-gray-4">{{
+      <small v-if="note._pending" class="text-[0.625rem] text-ink-gray-4">{{
         __('Saving…')
       }}</small>
-      <small v-else class="text-[10px] text-ink-gray-4"
+      <small v-else class="text-[0.625rem] text-ink-gray-4"
         >{{ note.comment_by || note.owner }} ·
         {{ formatMoment(note.creation) }}</small
       >
     </div>
     <p
       v-if="!loading && !shownNotes.length"
-      class="mt-1 text-[11px] text-ink-gray-4"
+      class="mt-1 text-[0.6875rem] text-ink-gray-4"
     >
       {{ __('Aún no hay notas.') }}
     </p>

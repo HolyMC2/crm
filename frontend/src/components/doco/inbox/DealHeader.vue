@@ -21,7 +21,7 @@
       <!-- grey initials, as every avatar in the shell; nothing while the name
            loads (never «?») -->
       <span
-        class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-sm-semibold text-ink-gray-7 sm:size-[38px]"
+        class="flex size-10 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-sm-semibold text-ink-gray-7 sm:size-9.5"
         :class="isMobile ? 'cursor-pointer' : ''"
         aria-hidden="true"
         @click="isMobile && openContext()"
@@ -40,7 +40,7 @@
           <!-- the record's name owns the header; never its id (CRM-DEAL-…),
                not even while it loads -->
           <span
-            class="title-face truncate text-lg font-semibold text-ink-gray-9 max-sm:text-[16px]"
+            class="title-face truncate text-lg font-semibold text-ink-gray-9 max-sm:text-[1rem]"
             data-testid="deal-header-name"
             >{{ name }}</span
           >
@@ -55,7 +55,7 @@
         </div>
         <!-- meta row wraps on narrow screens (was clipping the WA/saldo chips) -->
         <div
-          class="mt-0.5 flex items-center gap-x-2.5 gap-y-1 overflow-hidden text-[12px] text-ink-gray-6 sm:flex-wrap"
+          class="mt-0.5 flex items-center gap-x-2.5 gap-y-1 overflow-hidden text-[0.75rem] text-ink-gray-6 sm:flex-wrap"
         >
           <span
             v-if="row.device"
@@ -86,7 +86,7 @@
           </template>
           <span
             v-if="waWindow"
-            class="flex-none whitespace-nowrap rounded-4 px-1.5 py-px text-[10.5px] font-semibold"
+            class="flex-none whitespace-nowrap rounded-4 px-1.5 py-px text-[0.65625rem] font-semibold"
             :class="
               waWindow.open
                 ? 'bg-surface-amber-1 text-ink-amber-9'
@@ -102,7 +102,7 @@
           </span>
           <span
             v-if="saldoChip"
-            class="flex-none whitespace-nowrap rounded-4 bg-surface-red-1 px-1.5 py-px text-[10.5px] font-semibold text-ink-red-8"
+            class="flex-none whitespace-nowrap rounded-4 bg-surface-red-1 px-1.5 py-px text-[0.65625rem] font-semibold text-ink-red-8"
             :title="__('Saldo pendiente en facturas del trato')"
           >
             💰 {{ __('Saldo') }} {{ saldoChip }}
@@ -111,7 +111,7 @@
                meta row, so the header's action cluster never squeezes the name -->
           <span
             v-if="due"
-            class="order-first flex-none whitespace-nowrap rounded-4 px-1.5 py-px text-[10.5px] font-semibold sm:order-none"
+            class="order-first flex-none whitespace-nowrap rounded-4 px-1.5 py-px text-[0.65625rem] font-semibold sm:order-none"
             :class="CHIP_CLASS[due.tone]"
             data-testid="header-due-chip"
           >
@@ -126,17 +126,17 @@
           :title="__('Responsable') + ': ' + responsible.name"
         >
           <span
-            class="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full bg-surface-gray-2 text-[10px] font-semibold text-ink-gray-7"
+            class="flex h-6.5 w-6.5 flex-none items-center justify-center rounded-full bg-surface-gray-2 text-[0.625rem] font-semibold text-ink-gray-7"
           >
             {{ initials(responsible.name) }}
           </span>
-          <span class="text-[12px] font-medium text-ink-gray-7">{{
+          <span class="text-[0.75rem] font-medium text-ink-gray-7">{{
             responsible.name.split(' ')[0]
           }}</span>
         </div>
         <div
           v-if="!isMobile"
-          class="hidden h-[30px] w-px bg-outline-gray-2 xl:block"
+          class="hidden h-7.5 w-px bg-outline-gray-2 xl:block"
         />
         <!-- «Resolver»: primary once we answered last; the sheet says what happens next.
              Short label beside the other actions (the name keeps its room in the
@@ -174,7 +174,7 @@
              unchanged. Mobile is untouched: neither control renders there. -->
         <Dropdown v-if="!isMobile && !isDeal" :options="stageOptions">
           <button
-            class="flex items-center gap-1.5 rounded-6 border border-outline-gray-2 bg-surface-gray-2 px-[11px] py-[7px] text-[12.5px] font-semibold text-ink-gray-8"
+            class="flex items-center gap-1.5 rounded-6 border border-outline-gray-2 bg-surface-gray-2 px-[11px] py-[7px] text-[0.78125rem] font-semibold text-ink-gray-8"
           >
             <span
               class="h-2 w-2 rounded-full"
@@ -335,11 +335,11 @@
           <span
             v-for="tg in localTags"
             :key="tg"
-            class="inline-flex items-center gap-1 rounded-full bg-surface-violet-2 px-2.5 py-1 text-[12px] font-semibold text-ink-violet-8"
+            class="inline-flex items-center gap-1 rounded-full bg-surface-violet-2 px-2.5 py-1 text-[0.75rem] font-semibold text-ink-violet-8"
           >
             🏷 {{ tg }}
             <button
-              class="press text-[13px] leading-none"
+              class="press text-[0.8125rem] leading-none"
               :aria-label="__('Quitar') + ' ' + tg"
               @click="removeTag(tg)"
             >
@@ -347,12 +347,12 @@
             </button>
           </span>
         </div>
-        <div v-else class="mb-3 text-[12px] text-ink-gray-5">
+        <div v-else class="mb-3 text-[0.75rem] text-ink-gray-5">
           {{ __('Sin etiquetas') }}
         </div>
         <div v-if="tagSuggestions.length" class="mb-3">
           <div
-            class="mb-1.5 text-[10.5px] font-bold uppercase tracking-[.07em] text-ink-gray-4"
+            class="mb-1.5 text-[0.65625rem] font-bold uppercase tracking-[.07em] text-ink-gray-4"
           >
             {{ __('Sugerencias') }}
           </div>
@@ -360,7 +360,7 @@
             <button
               v-for="tg in tagSuggestions"
               :key="tg"
-              class="press rounded-full bg-surface-gray-2 px-2.5 py-1 text-[12px] font-medium text-ink-gray-7 hover:bg-surface-gray-3"
+              class="press rounded-full bg-surface-gray-2 px-2.5 py-1 text-[0.75rem] font-medium text-ink-gray-7 hover:bg-surface-gray-3"
               @click="addTag(tg)"
             >
               + {{ tg }}
@@ -412,28 +412,28 @@
       class="mt-[11px] flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-[10px] border border-outline-amber-4 bg-surface-amber-1 px-[13px] py-[9px]"
     >
       <span
-        class="flex-none text-[9.5px] font-bold uppercase tracking-[.08em] text-ink-amber-9"
+        class="flex-none text-[0.59375rem] font-bold uppercase tracking-[.08em] text-ink-amber-9"
       >
         ⏱ {{ __('Próxima acción') }}
       </span>
-      <span class="truncate text-[13px] font-semibold text-ink-gray-9">{{
+      <span class="truncate text-[0.8125rem] font-semibold text-ink-gray-9">{{
         nextTask.title
       }}</span>
       <span
         v-if="nextTask.due"
-        class="flex-none text-[11.5px] text-ink-amber-6"
+        class="flex-none text-[0.71875rem] text-ink-amber-6"
       >
         · {{ dueLabel }}
       </span>
       <div class="ml-auto flex flex-none gap-1.5">
         <button
-          class="rounded-[7px] px-[11px] py-1.5 text-[11.5px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+          class="rounded-[7px] px-[11px] py-1.5 text-[0.71875rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
           @click="markDone"
         >
           {{ __('Marcar hecho') }}
         </button>
         <button
-          class="rounded-[7px] border border-outline-gray-2 bg-surface-base px-[11px] py-1.5 text-[11.5px] font-medium text-ink-gray-7 hover:bg-surface-gray-2"
+          class="rounded-[7px] border border-outline-gray-2 bg-surface-base px-[11px] py-1.5 text-[0.71875rem] font-medium text-ink-gray-7 hover:bg-surface-gray-2"
           @click="reschedule"
         >
           {{ __('Reprogramar') }}

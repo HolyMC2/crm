@@ -22,7 +22,7 @@
       <div
         class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
       >
-        <h2 class="text-[15px] font-semibold text-ink-gray-9">
+        <h2 class="text-[0.9375rem] font-semibold text-ink-gray-9">
           {{ __('Post diario del taller') }}
         </h2>
         <button
@@ -38,11 +38,11 @@
       <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3.5">
         <label
           v-if="shopOptions.length > 1"
-          class="block text-[12.5px] text-ink-gray-7"
+          class="block text-[0.78125rem] text-ink-gray-7"
           >{{ __('Sucursal') }}
           <select
             v-model="shop"
-            class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[13px]"
+            class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
             @change="load"
           >
             <option v-for="s in shopOptions" :key="s.name" :value="s.name">
@@ -50,13 +50,13 @@
             </option>
           </select>
         </label>
-        <p v-if="loading" class="text-[12.5px] text-ink-gray-5">
+        <p v-if="loading" class="text-[0.78125rem] text-ink-gray-5">
           {{ __('Cargando…') }}
         </p>
         <p
           v-else-if="problem"
           role="alert"
-          class="text-[12.5px] text-ink-red-7"
+          class="text-[0.78125rem] text-ink-red-7"
         >
           {{ problem }}
         </p>
@@ -68,11 +68,11 @@
               class="size-5"
               :disabled="!data.can_edit"
             />
-            <span class="text-[13.5px] text-ink-gray-9">{{
+            <span class="text-[0.84375rem] text-ink-gray-9">{{
               __('Preparar un post del taller cada día')
             }}</span>
           </label>
-          <p class="-mt-2 text-[12px] text-ink-gray-6">
+          <p class="-mt-2 text-[0.75rem] text-ink-gray-6">
             {{
               __(
                 'Se arma con la reparación más reciente que tenga foto de después aprobada y no se haya publicado: la foto, el tipo de reparación y el equipo. Si no hay, la tarea es elegirla.',
@@ -80,27 +80,27 @@
             }}
           </p>
           <div class="grid grid-cols-2 gap-3">
-            <label class="block text-[12.5px] text-ink-gray-7"
+            <label class="block text-[0.78125rem] text-ink-gray-7"
               >{{ __('Se prepara a las') }}
               <input
                 v-model="form.prepare_at"
                 type="time"
-                class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[13px]"
+                class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
                 :disabled="!data.can_edit"
               />
             </label>
-            <label class="block text-[12.5px] text-ink-gray-7"
+            <label class="block text-[0.78125rem] text-ink-gray-7"
               >{{ __('Se publica a las') }}
               <input
                 v-model="form.time"
                 type="time"
-                class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[13px]"
+                class="mt-1 h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
                 :disabled="!data.can_edit"
               />
             </label>
           </div>
           <fieldset>
-            <legend class="mb-1 text-[12.5px] text-ink-gray-7">
+            <legend class="mb-1 text-[0.78125rem] text-ink-gray-7">
               {{ __('Cómo se publica') }}
             </legend>
             <div class="flex flex-wrap gap-2" role="radiogroup">
@@ -109,7 +109,7 @@
                 :key="m.value"
                 type="button"
                 role="radio"
-                class="press min-h-10 rounded-full border px-3.5 text-[12.5px] font-semibold"
+                class="press min-h-10 rounded-full border px-3.5 text-[0.78125rem] font-semibold"
                 :class="
                   form.mode === m.value
                     ? 'border-transparent bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]'
@@ -122,22 +122,22 @@
                 {{ m.label }}
               </button>
             </div>
-            <p class="mt-1 text-[12px] text-ink-gray-6">
+            <p class="mt-1 text-[0.75rem] text-ink-gray-6">
               {{ modeHint }}
             </p>
           </fieldset>
           <div>
-            <p class="mb-1 text-[12.5px] text-ink-gray-7">
+            <p class="mb-1 text-[0.78125rem] text-ink-gray-7">
               {{ __('Lo revisan') }}
             </p>
             <ul v-if="chosen.length" class="mb-2 flex flex-wrap gap-1.5">
               <li
                 v-for="p in chosen"
                 :key="p.user"
-                class="flex items-center gap-1 rounded-full bg-surface-gray-2 py-0.5 pl-2.5 pr-0.5 text-[12.5px] text-ink-gray-8"
+                class="flex items-center gap-1 rounded-full bg-surface-gray-2 py-0.5 pl-2.5 pr-0.5 text-[0.78125rem] text-ink-gray-8"
               >
                 {{ p.full_name }}
-                <span v-if="!p.access" class="text-[11px] text-ink-amber-8"
+                <span v-if="!p.access" class="text-[0.6875rem] text-ink-amber-8"
                   >· {{ __('sin acceso a Redes') }}</span
                 >
                 <button
@@ -156,7 +156,7 @@
               v-if="data.can_edit"
               v-model="query"
               type="search"
-              class="h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[13px]"
+              class="h-10 w-full rounded-6 bg-surface-gray-2 px-3 text-[0.8125rem]"
               :placeholder="__('Agregar persona')"
               :aria-label="__('Agregar persona')"
             />
@@ -167,17 +167,19 @@
               <li v-for="p in matches" :key="p.user">
                 <button
                   type="button"
-                  class="flex min-h-11 w-full items-center gap-2 px-3 text-left text-[13px] hover:bg-surface-gray-1"
+                  class="flex min-h-11 w-full items-center gap-2 px-3 text-left text-[0.8125rem] hover:bg-surface-gray-1"
                   @click="addPerson(p)"
                 >
                   <span class="min-w-0 flex-1">{{ p.full_name }}</span>
-                  <span v-if="!p.access" class="text-[11px] text-ink-gray-5">{{
-                    __('sin acceso a Redes')
-                  }}</span>
+                  <span
+                    v-if="!p.access"
+                    class="text-[0.6875rem] text-ink-gray-5"
+                    >{{ __('sin acceso a Redes') }}</span
+                  >
                 </button>
               </li>
             </ul>
-            <p class="mt-1 text-[12px] text-ink-gray-6">
+            <p class="mt-1 text-[0.75rem] text-ink-gray-6">
               {{
                 __(
                   'Cada una recibe el pendiente del día: elegir fotos si faltan, revisar el texto, ponerle música y aprobarlo o publicarlo.',
@@ -185,7 +187,7 @@
               }}
             </p>
           </div>
-          <p class="text-[12px] text-ink-gray-6">
+          <p class="text-[0.75rem] text-ink-gray-6">
             {{
               data.requester
                 ? __(
@@ -199,7 +201,7 @@
           </p>
           <p
             v-if="!data.connected.length"
-            class="rounded-6 bg-surface-gray-2 px-3 py-2 text-[12px] text-ink-gray-7"
+            class="rounded-6 bg-surface-gray-2 px-3 py-2 text-[0.75rem] text-ink-gray-7"
           >
             {{
               __(
@@ -210,7 +212,7 @@
           <div
             v-if="needsAccess.length"
             role="alert"
-            class="rounded-6 bg-surface-amber-1 px-3 py-2.5 text-[12.5px] text-ink-amber-9"
+            class="rounded-6 bg-surface-amber-1 px-3 py-2.5 text-[0.78125rem] text-ink-amber-9"
           >
             <p class="mb-2">
               {{
@@ -223,7 +225,7 @@
                     ])
               }}
             </p>
-            <p v-if="!data.can_grant" class="text-[12px]">
+            <p v-if="!data.can_grant" class="text-[0.75rem]">
               {{
                 __(
                   'Solo quien administra usuarios puede darlo: pídeselo, o elige a otra persona.',
@@ -231,7 +233,7 @@
               }}
             </p>
           </div>
-          <p v-if="data.today" class="text-[12.5px] text-ink-gray-7">
+          <p v-if="data.today" class="text-[0.78125rem] text-ink-gray-7">
             {{ __('El post de hoy ya está en el calendario.') }}
             <button
               type="button"
@@ -250,7 +252,7 @@
         <button
           v-if="form.enabled && !data.today"
           type="button"
-          class="press mr-auto min-h-10 rounded-6 px-3 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
+          class="press mr-auto min-h-10 rounded-6 px-3 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2 disabled:opacity-50"
           :disabled="busy || dirty"
           :title="dirty ? __('Guarda primero') : ''"
           data-testid="prepare-today"
@@ -260,14 +262,14 @@
         </button>
         <button
           type="button"
-          class="press min-h-10 rounded-6 px-3 text-[12.5px] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
+          class="press min-h-10 rounded-6 px-3 text-[0.78125rem] font-semibold text-ink-gray-7 hover:bg-surface-gray-2"
           @click="open = false"
         >
           {{ __('Cancelar') }}
         </button>
         <button
           type="button"
-          class="press min-h-10 rounded-6 bg-surface-gray-10 px-3.5 text-[12.5px] font-semibold text-ink-base disabled:opacity-50"
+          class="press min-h-10 rounded-6 bg-surface-gray-10 px-3.5 text-[0.78125rem] font-semibold text-ink-base disabled:opacity-50"
           :disabled="busy || (needsAccess.length && !data.can_grant)"
           data-testid="save-daily"
           @click="save(Boolean(needsAccess.length))"

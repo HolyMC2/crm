@@ -9,12 +9,12 @@
 <template>
   <div>
     <div class="mb-3 flex items-center justify-between">
-      <div class="text-[13px] font-bold text-ink-gray-9">
+      <div class="text-[0.8125rem] font-bold text-ink-gray-9">
         {{ __('Secuencia') }}
       </div>
       <button
         v-if="!frozen"
-        class="rounded-6 px-3 py-1.5 text-[12px] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
+        class="rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)]"
         @click="addStep"
       >
         + {{ __('Paso') }}
@@ -23,7 +23,7 @@
 
     <div
       v-if="frozen"
-      class="mb-3 max-w-[520px] rounded-[10px] border border-outline-amber-4 bg-surface-amber-1 px-3 py-2 text-[12px] text-ink-amber-9"
+      class="mb-3 max-w-[520px] rounded-[10px] border border-outline-amber-4 bg-surface-amber-1 px-3 py-2 text-[0.75rem] text-ink-amber-9"
     >
       {{ frozenHint }}
     </div>
@@ -50,7 +50,7 @@
               <GripIcon class="h-4 w-4" />
             </span>
             <span
-              class="flex h-7 w-7 flex-none items-center justify-center rounded-6 bg-surface-gray-2 text-[14px]"
+              class="flex h-7 w-7 flex-none items-center justify-center rounded-6 bg-surface-gray-2 text-[0.875rem]"
             >
               {{ glyph(s) }}
             </span>
@@ -94,11 +94,12 @@
 
             <span
               v-if="kind === 'chatflow' && Number(s.wait_hours) > 0"
-              class="flex-none rounded-full bg-surface-amber-1 px-2 py-[2px] text-[10.5px] font-semibold text-ink-amber-9"
+              class="flex-none rounded-full bg-surface-amber-1 px-2 py-[2px] text-[0.65625rem] font-semibold text-ink-amber-9"
             >
               ⏳ {{ s.wait_hours }}h
             </span>
-            <span class="flex-none text-[10.5px] font-semibold text-ink-gray-4"
+            <span
+              class="flex-none text-[0.65625rem] font-semibold text-ink-gray-4"
               >#{{ i + 1 }}</span
             >
             <button
@@ -115,7 +116,7 @@
           <template v-if="kind === 'campaign'">
             <div
               v-if="s.step_type === 'wait'"
-              class="flex items-center gap-2 text-[12px]"
+              class="flex items-center gap-2 text-[0.75rem]"
             >
               <span class="text-ink-gray-5">{{ __('Esperar') }}</span>
               <input
@@ -129,7 +130,7 @@
             </div>
             <div
               v-else-if="s.step_type === 'send_whatsapp'"
-              class="flex items-center gap-2 text-[12px]"
+              class="flex items-center gap-2 text-[0.75rem]"
             >
               <span class="text-ink-gray-5">{{ __('Plantilla') }}</span>
               <select
@@ -150,7 +151,7 @@
             </div>
             <div
               v-if="s.step_type === 'send_whatsapp' && needsParams(s)"
-              class="mt-2 flex flex-col gap-1 text-[12px]"
+              class="mt-2 flex flex-col gap-1 text-[0.75rem]"
             >
               <div class="flex items-center gap-2">
                 <span class="flex-none text-ink-gray-5">{{
@@ -164,7 +165,7 @@
                 />
               </div>
               <div
-                class="text-[10.5px]"
+                class="text-[0.65625rem]"
                 :class="
                   paramsNote(s).bad ? 'text-ink-red-7' : 'text-ink-gray-4'
                 "
@@ -174,7 +175,7 @@
             </div>
             <div
               v-else-if="s.step_type === 'send_email'"
-              class="flex items-center gap-2 text-[12px]"
+              class="flex items-center gap-2 text-[0.75rem]"
             >
               <span class="text-ink-gray-5">{{ __('Plantilla') }}</span>
               <select
@@ -194,7 +195,7 @@
             </div>
             <div
               v-else-if="s.step_type === 'branch'"
-              class="flex flex-wrap items-center gap-2 text-[12px]"
+              class="flex flex-wrap items-center gap-2 text-[0.75rem]"
             >
               <select
                 v-model="s.branch_condition"
@@ -234,7 +235,7 @@
                   s.step_type === 'send_email') &&
                 (s.sent || s.opened || s.clicked)
               "
-              class="mt-1.5 text-[11px] text-ink-gray-5"
+              class="mt-1.5 text-[0.6875rem] text-ink-gray-5"
             >
               {{ s.sent || 0 }} {{ __('enviados') }} · {{ s.opened || 0 }}
               {{ __('abiertos') }} · {{ s.clicked || 0 }} {{ __('clics') }}
@@ -245,7 +246,7 @@
           <template v-else>
             <div
               v-if="s.send_type === 'message'"
-              class="flex flex-col gap-2 text-[12px]"
+              class="flex flex-col gap-2 text-[0.75rem]"
             >
               <div class="flex items-center gap-2">
                 <span class="text-ink-gray-5">{{ __('Canal') }}</span>
@@ -266,7 +267,7 @@
             </div>
             <div
               v-else-if="s.send_type === 'template'"
-              class="flex items-center gap-2 text-[12px]"
+              class="flex items-center gap-2 text-[0.75rem]"
             >
               <span class="text-ink-gray-5">{{ __('Plantilla') }}</span>
               <select
@@ -287,7 +288,7 @@
             </div>
             <div
               v-else-if="s.send_type === 'escalate'"
-              class="flex flex-col gap-2 text-[12px]"
+              class="flex flex-col gap-2 text-[0.75rem]"
             >
               <div class="flex items-center gap-2">
                 <span class="flex-none text-ink-gray-5">{{
@@ -311,7 +312,7 @@
               />
             </div>
             <div
-              class="mt-2 flex items-center gap-2 text-[11.5px] text-ink-gray-5"
+              class="mt-2 flex items-center gap-2 text-[0.71875rem] text-ink-gray-5"
             >
               <span>{{ __('Espera antes de este paso') }}</span>
               <input
@@ -329,7 +330,7 @@
           <div v-if="isPreviewOpen(s) && previewTpl(s)" class="mt-2">
             <div class="rounded-[10px] bg-surface-green-2 px-3 py-2">
               <div
-                class="whitespace-pre-wrap text-[12px] leading-relaxed text-ink-gray-8"
+                class="whitespace-pre-wrap text-[0.75rem] leading-relaxed text-ink-gray-8"
               >
                 <template
                   v-for="(part, k) in tplParts(previewTpl(s).template)"
@@ -337,7 +338,7 @@
                 >
                   <span
                     v-if="k % 2 === 1"
-                    class="mx-[1px] rounded-4 bg-surface-amber-1 px-1 font-mono text-[11px] font-semibold text-ink-amber-9"
+                    class="mx-[1px] rounded-4 bg-surface-amber-1 px-1 font-mono text-[0.6875rem] font-semibold text-ink-amber-9"
                     >{{ part }}</span
                   >
                   <span v-else>{{ part }}</span>
@@ -345,13 +346,13 @@
               </div>
               <div
                 v-if="previewTpl(s).footer"
-                class="mt-1 text-[11px] text-ink-gray-5"
+                class="mt-1 text-[0.6875rem] text-ink-gray-5"
               >
                 {{ previewTpl(s).footer }}
               </div>
             </div>
             <div
-              class="mt-1 flex items-center gap-2 text-[10.5px] text-ink-gray-4"
+              class="mt-1 flex items-center gap-2 text-[0.65625rem] text-ink-gray-4"
             >
               <span>{{ variablesHint }}</span>
               <span
@@ -569,7 +570,7 @@ const PreviewToggle = (p, { emit }) =>
     'button',
     {
       class:
-        'flex-none rounded-5 border border-outline-gray-2 px-2 py-1 text-[11px] font-medium text-ink-gray-6 hover:bg-surface-gray-2',
+        'flex-none rounded-5 border border-outline-gray-2 px-2 py-1 text-[0.6875rem] font-medium text-ink-gray-6 hover:bg-surface-gray-2',
       onClick: () => emit('toggle'),
     },
     (p.open ? '▴ ' : '▾ ') + __('Vista previa'),
@@ -583,7 +584,7 @@ PreviewToggle.emits = ['toggle']
   border: 1px solid var(--outline-gray-2, #e4e7ec);
   border-radius: 8px;
   padding: 5px 9px;
-  font-size: 12px;
+  font-size: 0.75rem;
   background: var(--surface-gray-2);
   color: var(--ink-gray-8);
 }

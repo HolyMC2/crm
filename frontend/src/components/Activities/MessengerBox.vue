@@ -10,7 +10,7 @@
     class="border-t border-outline-gray-1 bg-surface-base px-3 py-2 dark:bg-surface-gray-1 sm:px-10"
   >
     <div
-      class="mb-1 text-[10px] font-semibold uppercase tracking-wide"
+      class="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide"
       style="color: #0084ff"
     >
       {{ __('Responder · Messenger') }}
@@ -61,7 +61,7 @@
         <CannedReplyPicker channel="Messenger" @pick="onCanned" />
         <button
           type="button"
-          class="rounded-5 bg-surface-green-2 px-1.5 py-0.5 text-[12px] font-semibold text-ink-green-8 hover:bg-surface-green-7"
+          class="rounded-5 bg-surface-green-2 px-1.5 py-0.5 text-[0.75rem] font-semibold text-ink-green-8 hover:bg-surface-green-7"
           :title="__('Catálogo (o escribe /cat)')"
           @click="emit('catalog', '')"
         >
@@ -77,14 +77,14 @@
             ? __('Escribe un mensaje… (/ para comandos)')
             : __('Escribe un mensaje…')
         "
-        class="min-h-[38px] flex-1 resize-none rounded-6 border border-outline-gray-2 px-3 py-2 text-[13px] text-ink-gray-8 dark:bg-surface-gray-2"
+        class="min-h-9.5 flex-1 resize-none rounded-6 border border-outline-gray-2 px-3 py-2 text-[0.8125rem] text-ink-gray-8 dark:bg-surface-gray-2"
         @input="(e) => syncSlash(e.target)"
         @click="(e) => syncSlash(e.target)"
         @blur="slash.close()"
         @keydown="onKeydown"
       />
       <button
-        class="flex-none rounded-6 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+        class="flex-none rounded-6 px-4 py-2 text-[0.8125rem] font-semibold text-white disabled:opacity-50"
         style="background: #0084ff"
         :disabled="busy || !text.trim()"
         @click="send"
@@ -94,7 +94,7 @@
     </div>
     <p
       v-if="window24h && window24h.open"
-      class="mt-1 text-[10px] font-medium text-ink-green-7"
+      class="mt-1 text-[0.625rem] font-medium text-ink-green-7"
     >
       {{
         __('Ventana de 24 h abierta · respuesta gratis ({0} h restantes)', [
@@ -104,7 +104,7 @@
     </p>
     <p
       v-else-if="window24h && !window24h.open"
-      class="mt-1 text-[10px] font-medium text-ink-amber-9"
+      class="mt-1 text-[0.625rem] font-medium text-ink-amber-9"
     >
       {{
         __(
@@ -112,7 +112,7 @@
         )
       }}
     </p>
-    <p v-else class="mt-1 text-[10px] text-ink-gray-4">
+    <p v-else class="mt-1 text-[0.625rem] text-ink-gray-4">
       {{
         __(
           'Fuera de la ventana de 24 h, Meta solo permite mensajes con etiqueta de agente humano.',

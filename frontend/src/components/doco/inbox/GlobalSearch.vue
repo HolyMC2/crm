@@ -24,7 +24,7 @@
       <!-- header + search -->
       <div class="flex-none border-b border-outline-gray-1 px-4 pb-3 pt-3.5">
         <div class="mb-2.5 flex items-center justify-between">
-          <div class="text-[14px] font-bold text-ink-gray-9">
+          <div class="text-[0.875rem] font-bold text-ink-gray-9">
             {{ __('Buscar mensajes') }}
           </div>
           <button
@@ -46,7 +46,7 @@
             @input="onInput($event.target.value)"
             @keydown.esc="close"
             :placeholder="__('Buscar en las conversaciones…')"
-            class="min-w-0 w-full border-0 bg-transparent text-[13px] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
+            class="min-w-0 w-full border-0 bg-transparent text-[0.8125rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
           />
           <button
             v-if="query"
@@ -63,19 +63,19 @@
       <div class="scb flex-1 overflow-y-auto">
         <div
           v-if="tooShort"
-          class="px-4 py-10 text-center text-[12px] text-ink-gray-4"
+          class="px-4 py-10 text-center text-[0.75rem] text-ink-gray-4"
         >
           {{ __('Escribe al menos 2 letras para buscar.') }}
         </div>
         <div
           v-else-if="loading"
-          class="px-4 py-10 text-center text-[12px] text-ink-gray-4"
+          class="px-4 py-10 text-center text-[0.75rem] text-ink-gray-4"
         >
           {{ __('Buscando…') }}
         </div>
         <div
           v-else-if="error"
-          class="px-4 py-10 text-center text-[12px] text-ink-red-7"
+          class="px-4 py-10 text-center text-[0.75rem] text-ink-red-7"
         >
           {{ __('No se pudo buscar.') }}
           <button class="ml-1 font-semibold underline" @click="runNow">
@@ -84,7 +84,7 @@
         </div>
         <div
           v-else-if="!results.length"
-          class="px-4 py-10 text-center text-[12px] text-ink-gray-4"
+          class="px-4 py-10 text-center text-[0.75rem] text-ink-gray-4"
         >
           {{ __('Sin resultados para «{0}».', [query]) }}
         </div>
@@ -95,7 +95,7 @@
               @click="pick(r)"
             >
               <span
-                class="mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full text-[11px] font-bold"
+                class="mt-0.5 flex h-8 w-8 flex-none items-center justify-center rounded-full text-[0.6875rem] font-bold"
                 :style="avatarStyle(r.contact_name)"
               >
                 {{ initials(r.contact_name) }}
@@ -103,12 +103,12 @@
               <span class="flex min-w-0 flex-1 flex-col">
                 <span class="flex items-center justify-between gap-2">
                   <span
-                    class="truncate text-[12.5px] font-semibold text-ink-gray-8"
+                    class="truncate text-[0.78125rem] font-semibold text-ink-gray-8"
                   >
                     {{ r.contact_name || __('Sin nombre') }}
                   </span>
                   <span
-                    class="flex flex-none items-center gap-1.5 text-[10.5px] text-ink-gray-4"
+                    class="flex flex-none items-center gap-1.5 text-[0.65625rem] text-ink-gray-4"
                   >
                     <span
                       class="h-1.5 w-1.5 rounded-full"
@@ -119,7 +119,7 @@
                   </span>
                 </span>
                 <span
-                  class="mt-0.5 line-clamp-2 text-[12px] leading-snug text-ink-gray-6"
+                  class="mt-0.5 line-clamp-2 text-[0.75rem] leading-snug text-ink-gray-6"
                 >
                   <template v-for="(seg, j) in segmentsFor(r.snippet)" :key="j">
                     <b v-if="seg.match" class="font-semibold text-ink-gray-9">{{

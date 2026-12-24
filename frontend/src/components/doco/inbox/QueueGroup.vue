@@ -15,11 +15,11 @@
       @click="$emit('toggle')"
     >
       <span
-        class="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink-gray-9"
+        class="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold text-ink-gray-9"
         >{{ label }}</span
       >
       <span
-        class="num w-12 flex-none text-right text-[15px] font-semibold"
+        class="num w-12 flex-none text-right text-[0.9375rem] font-semibold"
         :class="
           warm ? 'text-[var(--muelle-status-orange-ink)]' : 'text-ink-gray-7'
         "

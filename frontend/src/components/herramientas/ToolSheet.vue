@@ -30,7 +30,7 @@
         <li v-if="row.efecto !== 'lectura'">
           <button
             type="button"
-            class="press state-layer -mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-5 px-2 py-1 text-left"
+            class="press state-layer -mx-2 flex min-h-12 w-[calc(100%+16px)] items-center gap-3 rounded-5 px-2 py-1 text-left"
             data-tool-solo
             @click="openRules"
           >

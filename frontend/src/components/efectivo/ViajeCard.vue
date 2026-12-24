@@ -45,7 +45,7 @@
       </ol>
       <span
         v-if="chip"
-        class="ml-auto inline-flex h-7 items-center gap-1 rounded-full bg-[var(--muelle-secondary-container)] px-3 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
+        class="ml-auto inline-flex min-h-7 items-center gap-1 rounded-full bg-[var(--muelle-secondary-container)] px-3 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
         data-viaje-razon
       >
         <span :class="[chip.icon, 'size-4']" aria-hidden="true" />

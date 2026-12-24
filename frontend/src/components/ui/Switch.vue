@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.7.2 (c2db1ad9c3f5). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.8.0 (8e23cfa71472). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The kit's switch (Material 3): a 52 x 32 track in a 44 px target. On,
        the track takes the shop's accent and the thumb grows with a check; off,
@@ -52,7 +52,7 @@
       @click.stop.prevent="turn"
     >
       <span
-        class="relative inline-flex h-8 w-[52px] items-center rounded-full border-2 transition-colors"
+        class="relative inline-flex h-8 w-13 items-center rounded-full border-2 transition-colors"
         :class="
           modelValue
             ? 'border-transparent bg-[var(--muelle-accent)]'
@@ -63,7 +63,7 @@
           class="absolute flex items-center justify-center rounded-full transition-all"
           :class="
             modelValue
-              ? 'left-[22px] size-6 bg-[var(--muelle-accent-ink)] text-[var(--muelle-accent)]'
+              ? 'left-5.5 size-6 bg-[var(--muelle-accent-ink)] text-[var(--muelle-accent)]'
               : 'left-1 size-4 bg-[var(--muelle-outline)]'
           "
         >

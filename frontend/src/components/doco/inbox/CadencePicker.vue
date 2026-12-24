@@ -36,7 +36,7 @@
             class="rounded-7 border border-outline-violet-1 bg-surface-violet-2 p-3"
           >
             <div
-              class="flex items-center gap-1.5 text-[13px] font-semibold text-ink-violet-8"
+              class="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-ink-violet-8"
             >
               <LucideCalendarClock class="h-4 w-4 flex-none" />
               <span class="min-w-0 truncate">{{
@@ -44,7 +44,7 @@
               }}</span>
             </div>
             <div
-              class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-ink-gray-7"
+              class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.75rem] text-ink-gray-7"
             >
               <span v-if="stepLabel">{{ stepLabel }}</span>
               <span v-if="stepLabel && nextLabel" class="text-ink-gray-4"
@@ -66,13 +66,13 @@
         <div v-else class="flex flex-col gap-2">
           <div
             v-if="loadingList"
-            class="py-6 text-center text-[12.5px] text-ink-gray-4"
+            class="py-6 text-center text-[0.78125rem] text-ink-gray-4"
           >
             {{ __('Cargando cadencias…') }}
           </div>
           <div
             v-else-if="!cadences.length"
-            class="py-6 text-center text-[12.5px] text-ink-gray-4"
+            class="py-6 text-center text-[0.78125rem] text-ink-gray-4"
           >
             {{ __('No hay cadencias activas configuradas.') }}
           </div>
@@ -86,16 +86,16 @@
           >
             <span class="min-w-0">
               <span
-                class="block truncate text-[13px] font-semibold text-ink-gray-8"
+                class="block truncate text-[0.8125rem] font-semibold text-ink-gray-8"
                 >{{ c.title }}</span
               >
-              <span class="block text-[11.5px] text-ink-gray-5">
+              <span class="block text-[0.71875rem] text-ink-gray-5">
                 {{ c.touches }}
                 {{ c.touches === 1 ? __('toque') : __('toques') }}
               </span>
             </span>
             <span
-              class="flex-none text-[12px] font-semibold text-ink-violet-8"
+              class="flex-none text-[0.75rem] font-semibold text-ink-violet-8"
               >{{ __('Iniciar') }}</span
             >
           </button>

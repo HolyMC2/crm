@@ -366,7 +366,7 @@
               @click="filter = filter === o.value ? '' : o.value"
             >
               {{ o.label }}
-              <span class="num text-[10px] opacity-70">{{ o.count }}</span>
+              <span class="num text-[0.625rem] opacity-70">{{ o.count }}</span>
             </button>
           </div>
         </div>
@@ -424,7 +424,7 @@
             @click="section = o.value"
           >
             {{ o.label }}
-            <span class="num text-[10px] opacity-70">{{ o.count }}</span>
+            <span class="num text-[0.625rem] opacity-70">{{ o.count }}</span>
           </button>
         </div>
 
@@ -546,7 +546,9 @@
                   @click="filter = o.value"
                 >
                   {{ o.label }}
-                  <span class="num text-[10px] opacity-70">{{ o.count }}</span>
+                  <span class="num text-[0.625rem] opacity-70">{{
+                    o.count
+                  }}</span>
                 </button>
                 <button
                   type="button"
@@ -555,7 +557,7 @@
                   @click="pickView('lista')"
                 >
                   {{ __('Whole list', null, 'Lista') }}
-                  <span class="num text-[10px] opacity-70">{{
+                  <span class="num text-[0.625rem] opacity-70">{{
                     lineCount
                   }}</span>
                 </button>
@@ -683,7 +685,7 @@
                         >
                           <span
                             v-if="flash[line.name]"
-                            class="inline-flex flex-none items-center gap-1 rounded-full bg-surface-amber-2 px-1.5 text-[11px] font-medium text-ink-amber-8"
+                            class="inline-flex flex-none items-center gap-1 rounded-full bg-surface-amber-2 px-1.5 text-[0.6875rem] font-medium text-ink-amber-8"
                             data-lista-quien
                           >
                             <span
@@ -881,7 +883,7 @@
                         </span>
                         <span
                           v-if="flash[line.name]"
-                          class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-surface-amber-2 px-1.5 text-[11px] font-medium text-ink-amber-8"
+                          class="mt-0.5 inline-flex items-center gap-1 rounded-full bg-surface-amber-2 px-1.5 text-[0.6875rem] font-medium text-ink-amber-8"
                           data-lista-quien
                         >
                           <span
@@ -1964,7 +1966,7 @@ const ChangeCell = {
           'span',
           {
             class:
-              'rounded-full bg-surface-blue-1 px-1.5 py-0.5 text-[11px] font-medium text-ink-blue-9',
+              'rounded-full bg-surface-blue-1 px-1.5 py-0.5 text-[0.6875rem] font-medium text-ink-blue-9',
           },
           __('Newly listed', null, 'Lista'),
         )
@@ -2001,7 +2003,7 @@ const ChangeCell = {
               ? null
               : h(
                   'span',
-                  { class: 'text-[11px] text-ink-gray-5' },
+                  { class: 'text-[0.6875rem] text-ink-gray-5' },
                   __(
                     'was {0}',
                     [money(change.oldPrice, p.line.currency)],

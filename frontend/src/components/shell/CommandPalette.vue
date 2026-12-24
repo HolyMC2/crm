@@ -73,7 +73,7 @@
             type="search"
             enterkeyhint="search"
             autocomplete="off"
-            class="min-h-14 min-w-0 flex-1 border-0 bg-transparent text-base text-ink-gray-9 placeholder-ink-gray-5 focus:ring-0 max-sm:!text-[16px] [&::-webkit-search-cancel-button]:hidden"
+            class="min-h-14 min-w-0 flex-1 border-0 bg-transparent text-base text-ink-gray-9 placeholder-ink-gray-5 focus:ring-0 max-sm:!text-[1rem] [&::-webkit-search-cancel-button]:hidden"
             :placeholder="placeholder"
             :aria-label="placeholder"
             role="combobox"

@@ -155,7 +155,7 @@
                 <!-- The orphan's fixes, one tap each. -->
                 <div
                   v-if="!line.hold"
-                  class="mt-2 flex flex-wrap items-center gap-2 pl-[3.25rem]"
+                  class="mt-2 flex flex-wrap items-center gap-2 pl-13"
                   data-piezas-arreglos
                 >
                   <Button
@@ -223,7 +223,7 @@
                     line.hold.pending_confirm &&
                     line.hold.doctype === 'Repair Order'
                   "
-                  class="mt-2 flex flex-wrap items-center gap-2 pl-[3.25rem]"
+                  class="mt-2 flex flex-wrap items-center gap-2 pl-13"
                   data-piezas-confirmar
                 >
                   <StatusChip label="Por confirmar" tone="warning" />
@@ -242,7 +242,7 @@
                 <p
                   v-if="line.hold && refusals[lineKey(line)]"
                   role="alert"
-                  class="mt-1 pl-[3.25rem] text-sm text-ink-red-7"
+                  class="mt-1 pl-13 text-sm text-ink-red-7"
                   data-piezas-rechazo
                 >
                   {{ refusals[lineKey(line)] }}

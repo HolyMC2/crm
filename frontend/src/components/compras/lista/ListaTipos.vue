@@ -55,13 +55,13 @@
               :style="{ height: Math.max(m.pct, m.amount ? 8 : 0) + '%' }"
             />
           </span>
-          <span class="text-[10px] leading-none text-ink-gray-5">{{
+          <span class="text-[0.625rem] leading-none text-ink-gray-5">{{
             m.label
           }}</span>
         </span>
         <span
           v-if="row.average"
-          class="num ml-auto self-center text-right text-[11px] leading-tight tabular-nums text-ink-gray-6"
+          class="num ml-auto self-center text-right text-[0.6875rem] leading-tight tabular-nums text-ink-gray-6"
           >{{
             __('{0} a month', [money(row.average, currency)], 'Lista')
           }}</span

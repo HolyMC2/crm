@@ -31,7 +31,7 @@
         data-testid="rail-search"
         @click="$emit('palette')"
       >
-        <span class="lucide-search size-[18px] flex-none" aria-hidden="true" />
+        <span class="lucide-search size-4.5 flex-none" aria-hidden="true" />
         <template v-if="expanded">
           <span class="min-w-0 flex-1 truncate text-left" aria-hidden="true">{{
             __('Search')
@@ -57,7 +57,7 @@
         @focus="warmAssistant"
         v-on="askHold"
       >
-        <span class="lucide-sparkles size-[18px]" aria-hidden="true" />
+        <span class="lucide-sparkles size-4.5" aria-hidden="true" />
       </button>
     </div>
     <div
@@ -91,7 +91,7 @@
             :class="ACTIVE_TONE"
             data-rail-tone
           />
-          <span :class="[module.icon, 'relative block size-[18px]']" />
+          <span :class="[module.icon, 'relative block size-4.5']" />
           <span
             v-if="!expanded && counts[module.key]"
             :class="iconCount(counts[module.key])"
@@ -128,7 +128,7 @@
         @click="showShell"
       >
         <span class="relative flex-none" aria-hidden="true">
-          <span :class="[module.icon, 'block size-[18px]']" />
+          <span :class="[module.icon, 'block size-4.5']" />
           <span
             class="lucide-circle-alert absolute -right-1.5 -top-1.5 size-3 text-ink-amber-8"
           />
@@ -192,7 +192,7 @@
             aria-hidden="true"
           >
             <span class="relative">
-              <span :class="[app.icon, 'block size-[18px]']" />
+              <span :class="[app.icon, 'block size-4.5']" />
               <span
                 v-if="!expanded && counts[app.key]"
                 :class="iconCount(counts[app.key])"
@@ -252,7 +252,7 @@
       <span
         :class="[
           expanded ? 'lucide-panel-left-close' : 'lucide-panel-left-open',
-          'size-[18px] flex-none',
+          'size-4.5 flex-none',
         ]"
         aria-hidden="true"
       />
@@ -290,7 +290,7 @@
         @focus="loadHelpSheet"
         @click="openHelp"
       >
-        <span class="lucide-circle-help size-[18px]" aria-hidden="true" />
+        <span class="lucide-circle-help size-4.5" aria-hidden="true" />
       </button>
     </div>
     <!-- One label for every icon, beside the rail: the name (and count) a

@@ -637,7 +637,7 @@ onBeforeUnmount(() => {
 .is-compact .ag-month__weekday {
   padding: 4px 0 2px;
   border-right: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -657,8 +657,8 @@ onBeforeUnmount(() => {
   min-width: 22px;
   height: 22px;
   padding: 0 5px;
-  font-size: 12px;
-  line-height: 22px;
+  font-size: 0.75rem;
+  line-height: 1.375rem;
 }
 /* Phone: the day number is the day's button; its hit area is the whole day
    cell (about 50 x 56 px), not only the 22 px number. */
@@ -675,7 +675,7 @@ onBeforeUnmount(() => {
 .ag-month__weekday {
   padding: 6px 0 2px;
   text-align: center;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--ink-gray-6);
   border-right: 1px solid var(--outline-gray-1);
@@ -719,9 +719,9 @@ onBeforeUnmount(() => {
   height: 24px;
   padding: 0 6px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 1.5rem;
   text-align: center;
   color: var(--ink-gray-8);
   white-space: nowrap;
@@ -741,7 +741,7 @@ onBeforeUnmount(() => {
   padding: 0 6px;
   border-radius: 4px;
   text-align: left;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--ink-gray-7);
 }
@@ -757,8 +757,8 @@ onBeforeUnmount(() => {
   height: 20px;
   padding: 0 6px;
   border-radius: 4px;
-  font-size: 12px;
-  line-height: 20px;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
   color: var(--ink-gray-8);
   text-align: left;
   white-space: nowrap;
@@ -823,9 +823,9 @@ onBeforeUnmount(() => {
   height: 20px;
   padding: 0 6px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.25rem;
   white-space: nowrap;
   overflow: hidden;
   pointer-events: none;
@@ -842,9 +842,9 @@ onBeforeUnmount(() => {
   padding: 0 3px;
   border-radius: 3px;
   overflow: hidden;
-  font-size: 10.5px;
+  font-size: 0.65625rem;
   font-weight: 500;
-  line-height: 15px;
+  line-height: 0.9375rem;
   white-space: nowrap;
   text-overflow: clip;
 }
@@ -864,9 +864,9 @@ onBeforeUnmount(() => {
   position: absolute;
   height: 15px;
   padding: 0 3px;
-  font-size: 10.5px;
+  font-size: 0.65625rem;
   font-weight: 600;
-  line-height: 15px;
+  line-height: 0.9375rem;
   color: var(--ink-gray-7);
 }
 .ag-month__card {
@@ -883,7 +883,7 @@ onBeforeUnmount(() => {
   width: 44px;
   height: 44px;
   border-radius: 999px;
-  font-size: 22px;
+  font-size: 1.375rem;
   color: var(--ink-gray-8);
 }
 .ag-month__cardnum:hover {
