@@ -878,16 +878,21 @@
         >
           {{ __('Showing the {0} most urgent.', [rows.length]) }}
         </p>
-        <!-- infinite-scroll: the observer loads the next page as this nears the viewport -->
+        <!-- infinite-scroll: the observers load the next page as this comes near. What sits
+             under the last row is no anchor: a page that lands while the end is on screen
+             goes below the rows being read, and does not carry the person past it. -->
         <div
           v-if="paginatable && queueHasMore"
           ref="sentinelEl"
           class="h-px w-full"
+          style="overflow-anchor: none"
           aria-hidden="true"
+          data-testid="queue-end"
         />
         <div
           v-if="paginatable && queueLoadingMore"
           class="px-2 py-3 text-center text-[11px] text-ink-gray-4"
+          style="overflow-anchor: none"
         >
           {{ __('Cargando más…') }}
         </div>
@@ -1050,6 +1055,8 @@ import {
   queueHasMore,
   queueLoadingMore,
   loadMoreQueue,
+  mayLoadAhead,
+  queueSettled,
   messengerEnabled,
   inboxTab,
   commentStatus,
@@ -1547,35 +1554,53 @@ function onListKeydown(e) {
 }
 
 // Only the recency queue pages (Vencidos = its own ranked list; Comentarios/Por-aprobar
-// are separate surfaces). An IntersectionObserver on a bottom sentinel pulls the next
-// page as it nears the viewport — no scroll-event polling, no extra dependency.
+// are separate surfaces). Two IntersectionObservers on a bottom sentinel pull the next
+// page: `ahead` from about half a page of rows away, so it is there before the person is
+// (never more than the one: a page is longer than AHEAD_PX), and `end` at the end itself,
+// for a slow, busy line that takes nothing ahead.
+const AHEAD_PX = 2400
+const END_PX = 300
 const sentinelEl = ref(null)
 // 'all' + the channel tabs page. Vencidos/Comentarios/Por-aprobar are separate
 // surfaces.
 const paginatable = computed(() =>
   ['all', 'whatsapp', 'messenger'].includes(inboxTab.value),
 )
-let _io = null
-// The sentinel is v-if'd (only while more pages exist) — (re)observe as it comes
-// and goes. Top-level watch (not inside onMounted) so its disposal on unmount is
-// explicit, not reliant on hook-scope binding.
-const stopSentinelWatch = watch(sentinelEl, (el, old) => {
-  if (old) _io?.unobserve(old)
-  if (el) _io?.observe(el)
-})
-onMounted(() => {
-  _io = new IntersectionObserver(
+let _near = []
+function nearEnd(px, may) {
+  return new IntersectionObserver(
     (entries) => {
-      if (paginatable.value && entries.some((e) => e.isIntersecting))
+      // the newest entry is how things are now
+      if (paginatable.value && entries.at(-1).isIntersecting && may())
         loadMoreQueue()
     },
-    { root: listEl.value, rootMargin: '300px' },
+    { root: listEl.value, rootMargin: `${px}px 0px` },
   )
-  if (sentinelEl.value) _io.observe(sentinelEl.value)
+}
+function watchEnd(el, old) {
+  for (const io of _near) {
+    if (old) io.unobserve(old)
+    if (el) io.observe(el)
+  }
+}
+// The sentinel is v-if'd (only while more pages exist): (re)observe as it comes and goes,
+// and once each page is over: observing again tells whether the end is still in reach.
+// Top-level watches (not inside onMounted) so their disposal on unmount is explicit, not
+// reliant on hook-scope binding.
+const stopSentinelWatch = watch(sentinelEl, watchEnd)
+const stopSettledWatch = watch(
+  queueSettled,
+  () => watchEnd(sentinelEl.value, sentinelEl.value),
+  { flush: 'post' },
+)
+onMounted(() => {
+  _near = [nearEnd(AHEAD_PX, mayLoadAhead), nearEnd(END_PX, () => true)]
+  watchEnd(sentinelEl.value)
 })
 onBeforeUnmount(() => {
   stopSentinelWatch()
-  _io?.disconnect()
+  stopSettledWatch()
+  for (const io of _near) io.disconnect()
 })
 
 // «/» and Ctrl+Shift+K focus the queue search (never while typing a draft),

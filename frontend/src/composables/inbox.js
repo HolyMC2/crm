@@ -1488,8 +1488,15 @@ export const QUEUE_PAGE = 50
 export const queueRows = ref([])
 export const queueHasMore = ref(false)
 export const queueLoadingMore = ref(false)
+// Moves each time a page or a reload is over, whatever came of it: the list looks again at
+// how near its end is. Its observers only tell of the end coming into reach or leaving it,
+// and a page that lands, fails or is dropped with the end in reach is neither.
+export const queueSettled = ref(0)
+const MORE_RETRY_MS = 5000
 let _queueStart = 0
 let _queueReqId = 0
+let _tail = null // the last row of the last page scrolled to, as the server sent it
+let _replacing = 0 // the reload that is changing the whole list, while it is out
 
 // ── Opening the list ──
 // A conversation's place depends on what sits over it: the groups (Sin asignar,
@@ -1690,8 +1697,12 @@ let _lastQueueFetch = 0
 // person asks for ends an opening: it waits for nothing.
 export function reloadQueue(opts = {}) {
   const merge = !!opts.merge
-  if (!merge) _queueStart = 0
   const myId = ++_queueReqId
+  if (!merge) {
+    _replacing = myId
+    _queueStart = 0
+    _tail = null
+  }
   if (!merge && !opts.opening) endOpening()
   const from = tapWrites.readFrom()
   const fromOrphan = orphanWrites.readFrom()
@@ -1722,7 +1733,8 @@ export function reloadQueue(opts = {}) {
         } else {
           queueRows.value = fresh
         }
-        queueHasMore.value = read.length === QUEUE_PAGE
+        // the page as the server cut it: a row hidden here (just snoozed) is not the end
+        queueHasMore.value = page.length === QUEUE_PAGE
         queueFromCache.value = false
         queueKnown.value = true
         if (stillTheirs()) keepRows(view, read)
@@ -1738,6 +1750,8 @@ export function reloadQueue(opts = {}) {
     .finally(() => {
       // An opening whose conversations could not be read ends too.
       if (myId === _queueReqId) _rowsAnswered()
+      if (_replacing === myId) _replacing = 0
+      queueSettled.value++
     })
 }
 
@@ -1753,18 +1767,32 @@ export function scheduleQueueReload() {
   }, 400)
 }
 
-// Fetch + append the next page. No-op while one is in flight or when the list is
-// exhausted; a filter change (reloadQueue) bumps _queueReqId and drops a stale page.
+/** Whether the next page may come before the person reaches the end: not on a slow line that is busy with something they are waiting for. */
+export function mayLoadAhead(connection = globalThis.navigator?.connection) {
+  const slow =
+    connection?.saveData ||
+    (connection?.effectiveType && connection.effectiveType !== '4g')
+  const busy =
+    opening.value ||
+    [queue, unassigned, thread, unassignedThread].some((read) => read.loading)
+  return !(slow && busy)
+}
+
+// Fetch + append the next page. No-op while one is in flight, while the list is being
+// replaced (its last row belongs to the list that goes) or when it is exhausted; a filter
+// change (reloadQueue) bumps _queueReqId and drops a stale page.
 export function loadMoreQueue() {
-  if (!queueHasMore.value || queueLoadingMore.value) return
+  if (!queueHasMore.value || queueLoadingMore.value || _replacing) return
   queueLoadingMore.value = true
-  _queueStart += QUEUE_PAGE
+  const start = _queueStart + QUEUE_PAGE
   const myId = _queueReqId
   // Keyset continuation: echo the last row's sort key so the next page resumes
   // AFTER it in sort order — offset pages over the live-reordering queue could
   // MISS rows that moved across the boundary (dedupe only fixed the duplicate
   // half of that bug). Falls back to offset when the tail lacks keys.
-  const tail = queueRows.value[queueRows.value.length - 1]
+  // The server's last row, not the list's: every page then goes further down, even one
+  // whose rows were all here already.
+  const tail = _tail || queueRows.value[queueRows.value.length - 1]
   const from = tapWrites.readFrom()
   return queue
     .submit({
@@ -1774,14 +1802,17 @@ export function loadMoreQueue() {
       tag: queueTag.value || undefined,
       ...queueFilterParams(),
       limit: QUEUE_PAGE,
-      start: _queueStart,
+      start,
       cursor_ts: tail?.sort_ts || undefined,
       cursor_name: tail?.sort_ts ? tail.name : undefined,
       cursor_rank: tail?.sort_ts ? tail.sort_rank || 1 : undefined,
     })
     .then(() => {
       queueLoadingMore.value = false
+      queueSettled.value++
       if (myId !== _queueReqId) return // filter changed mid-flight — discard this page
+      _queueStart = start
+      _tail = queue.data?.at(-1) || tail
       // DEDUPE on append: pages are offset slices of a list that reorders live
       // (an inbound message moves its row up), so a row crossing the page
       // boundary between fetches arrives twice — showed as duplicated
@@ -1792,8 +1823,10 @@ export function loadMoreQueue() {
       )
       queueHasMore.value = (queue.data || []).length === QUEUE_PAGE
     })
-    .catch(() => {
+    .catch((error) => {
       queueLoadingMore.value = false
+      // asked again by itself while the end is still in reach; a refusal is an answer
+      if (!refused(error)) setTimeout(() => queueSettled.value++, MORE_RETRY_MS)
     })
 }
 export function onSearchInput(v) {

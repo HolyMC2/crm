@@ -20,6 +20,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Why:** `palabras-de-cada-app`, landed an hour before, put crm's plain Spanish over the words doco ships for es-MX. For a person in es-MX 585 texts got worse: a task's priority said «Alto» for «Alta», «Añadir» came back for «Agregar».
 - **Change:** crm's words of a language go over the other apps' of that language; what any app ships for the dialect stays over them, and crm's own for the dialect over that.
 - **Tests:** `test_install.py`. Settings: none. Migration: none. Rollback: revert together with `palabras-de-cada-app`.
+## 2026-12-24 — The inbox's list goes on to its last conversation, and the next page is there first (lane bandeja-cabos-sueltos, with doco_marketing; not deployed)
+
+- **Why (F-196):** somebody who reached the end before the next 50 came was carried past them (4,780 px, measured) and the list then stopped at 100 for good. The browser held on to the end mark instead of the row being read, and an observer only tells of the end coming into reach or leaving it: after that page it did neither.
+- **Now** the end is no scroll anchor, so a page lands under the rows on screen; and the list looks at how near its end is each time a page is over, whether it landed, was dropped by a reload or failed. A page that failed is asked for again after 5 s, and a refused one is not.
+- **Ahead:** the next page is asked for 2,400 px before the end, never more than one; on a slow line that is busy, only at the end.
+- **Also:** a page with a row just snoozed no longer counts as the last one, a failed page is not skipped, and no page is asked for while another filter is loading.
+- **Measured** on 200 conversations with answers of 300 ms, at 2,000 and 4,000 px a second: no wait (up to 0.35 s a page before).
+- **Tests:** `inboxQueue.test.js`. Settings: none. Migration: none. Rollback: revert.
 
 ## 2026-12-24 — Ventas says its own words, whatever is installed beside it (lane palabras-de-cada-app, with muelle, mercado, taller and doco; not deployed)
 

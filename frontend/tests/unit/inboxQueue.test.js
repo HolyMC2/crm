@@ -131,6 +131,101 @@ describe('queue pagination + merge', () => {
     expect(queue.lastParams.start).toBe(50)
   })
 
+  // `n` rows named after `from`, each older than the one before.
+  const pageOf = (n, from = 0) =>
+    Array.from({ length: n }, (_, i) =>
+      row(`R${from + i}`, { sort_ts: `ts-${from + i}`, sort_rank: 1 }),
+    )
+
+  it('a row hidden here does not end the list: the server cut a whole page', async () => {
+    const { inbox, queue } = await freshInbox()
+    queue.data = pageOf(50)
+    await inbox.reloadQueue()
+    const { __callState } = await import('frappe-ui')
+    __callState.behavior = () => new Promise(() => {}) // the snooze has not answered
+    inbox.snoozeConversation('CRM Deal', 'R3', new Date(2026, 11, 31, 9))
+    await inbox.reloadQueue()
+    expect(inbox.queueRows.value).toHaveLength(49)
+    expect(inbox.queueHasMore.value).toBe(true)
+  })
+
+  it('goes on from the last row the server sent, even when a page brought nothing new', async () => {
+    const { inbox, queue } = await freshInbox()
+    queue.data = pageOf(50)
+    await inbox.reloadQueue()
+    queue.data = pageOf(50).reverse() // every one of them is on the list already
+    await inbox.loadMoreQueue()
+    expect(inbox.queueRows.value).toHaveLength(50)
+    queue.data = pageOf(10, 50)
+    await inbox.loadMoreQueue()
+    expect(queue.lastParams.cursor_name).toBe('R0')
+    expect(inbox.queueRows.value).toHaveLength(60)
+    expect(inbox.queueHasMore.value).toBe(false)
+  })
+
+  it('a page that failed is not skipped: the next ask is for the same one, by itself', async () => {
+    const { inbox, queue } = await freshInbox()
+    queue.data = pageOf(50)
+    await inbox.reloadQueue()
+    const before = inbox.queueSettled.value
+    queue.submit.mockImplementationOnce(async () => {
+      throw new Error('offline')
+    })
+    await inbox.loadMoreQueue()
+    expect(inbox.queueLoadingMore.value).toBe(false)
+    expect(inbox.queueSettled.value).toBe(before) // not at once: it would ask without rest
+    vi.advanceTimersByTime(5000)
+    expect(inbox.queueSettled.value).toBe(before + 1)
+    queue.data = pageOf(5, 50)
+    await inbox.loadMoreQueue()
+    expect(queue.lastParams.start).toBe(50)
+    expect(inbox.queueRows.value).toHaveLength(55)
+  })
+
+  it('a refused page is not asked again by itself', async () => {
+    const { inbox, queue } = await freshInbox()
+    queue.data = pageOf(50)
+    await inbox.reloadQueue()
+    const before = inbox.queueSettled.value
+    queue.submit.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('no'), { exc_type: 'PermissionError' })
+    })
+    await inbox.loadMoreQueue()
+    vi.advanceTimersByTime(60000)
+    expect(inbox.queueSettled.value).toBe(before)
+  })
+
+  it('asks for no page while the whole list is being replaced', async () => {
+    const { inbox, queue } = await freshInbox()
+    queue.data = pageOf(50)
+    await inbox.reloadQueue()
+    let answer
+    queue.submit.mockImplementationOnce(
+      () => new Promise((done) => (answer = done)),
+    )
+    const reload = inbox.reloadQueue() // another filter: the last row goes with the old list
+    queue.submit.mockClear()
+    inbox.loadMoreQueue()
+    expect(queue.submit).not.toHaveBeenCalled()
+    answer()
+    await reload
+    inbox.loadMoreQueue()
+    expect(queue.submit).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads ahead, but not on a slow line that is busy', async () => {
+    const { inbox, queue } = await freshInbox()
+    const slow = { effectiveType: '3g' }
+    expect(inbox.mayLoadAhead(slow)).toBe(true)
+    queue.loading = true
+    expect(inbox.mayLoadAhead(slow)).toBe(false)
+    expect(inbox.mayLoadAhead({ effectiveType: '4g', saveData: true })).toBe(
+      false,
+    )
+    expect(inbox.mayLoadAhead({ effectiveType: '4g' })).toBe(true)
+    expect(inbox.mayLoadAhead(undefined)).toBe(true) // Safari does not say
+  })
+
   it('merge reload keeps the scrolled-in tail below the fresh first page', async () => {
     const { inbox, queue } = await freshInbox()
     queue.data = [row('A'), row('B'), row('C')]
@@ -669,6 +764,76 @@ describe('Bandeja queue: groups over the conversations', () => {
     app?.unmount()
     app = null
     document.body.innerHTML = ''
+  })
+
+  // The browser tells of the end coming into reach or leaving it, and of where it is when it
+  // is first watched: this one says `reach(px)` each time it is asked to watch.
+  function watchTheEnd(reach) {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(tell, { rootMargin }) {
+          this.tell = tell
+          this.px = parseInt(rootMargin)
+        }
+        observe() {
+          queueMicrotask(() => this.tell([{ isIntersecting: reach(this.px) }]))
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+  }
+  const fifty = (from) =>
+    Array.from({ length: 50 }, (_, i) =>
+      row(`R${from + i}`, { sort_ts: `ts-${from + i}`, sort_rank: 1 }),
+    )
+  async function mountPaged(reach) {
+    const { inbox, queue } = await freshInbox()
+    watchTheEnd((px) => reach(px, inbox.queueRows.value.length))
+    let page = 0
+    queue.submit.mockImplementation(async (params) => {
+      queue.lastParams = params
+      queue.data = page < 4 ? fifty(50 * page) : []
+      page += 1
+      return queue.data
+    })
+    await inbox.reloadQueue()
+    const Queue = (
+      await import('@/components/doco/inbox/LegacyConversationQueue.vue')
+    ).default
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    app = createApp(Queue)
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(el)
+    for (let i = 0; i < 60; i++) await nextTick()
+    return { inbox, queue, el }
+  }
+
+  it('the third page comes even when the end never left the screen', async () => {
+    const { inbox, el } = await mountPaged(() => true)
+    expect(inbox.queueRows.value).toHaveLength(200)
+    expect(inbox.queueHasMore.value).toBe(false)
+    expect(el.querySelector('[data-testid="queue-end"]')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
+  it('one page comes ahead of the person, and no second one', async () => {
+    // a person 3700 px down a list of 94 px rows: 1000 px left under the first page
+    const { inbox, queue } = await mountPaged(
+      (px, rows) => rows * 94 - 3700 <= px,
+    )
+    expect(queue.submit).toHaveBeenCalledTimes(2)
+    expect(inbox.queueRows.value).toHaveLength(100)
+    vi.unstubAllGlobals()
+  })
+
+  it('a page that lands at the end goes under the rows on screen: the end is no scroll anchor', async () => {
+    const { el } = await mountPaged(() => false)
+    const end = el.querySelector('[data-testid="queue-end"]')
+    expect(end.getAttribute('style')).toMatch(/overflow-anchor:\s*none/u)
+    vi.unstubAllGlobals()
   })
 
   // An opening whose reads answer when the test says so.
