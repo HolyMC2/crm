@@ -16,8 +16,10 @@ import {
   connectorMethod,
   deliveryLabel,
   durationLabel,
+  eitherOf,
   formFromConnector,
   formProblems,
+  formatWhen,
   needsSupport,
   healthLabel,
   healthTheme,
@@ -888,13 +890,25 @@ describe('the connections page', () => {
     })
     const text = root.textContent
     expect(text).toContain('Connections')
+    expect(text).not.toContain('Where Archivos brings documents')
     expect(text).toContain('Not working')
     expect(text).toContain('La última consulta falló.')
     expect(text).toContain('Paperless 3.0.5 · API 10')
     expect(text).toContain('500 of 500 documents used this month')
     expect(text).toContain('The monthly capacity is used up')
+    expect(text).toContain('See what came in, in Archivos')
     const back = root.querySelector('a')
     expect(back.getAttribute('href')).toBe('/archivos?company=ACME')
+    // Cards sit in one tonal ListGroup with no border on the article, and the
+    // narrow-screen indent lives on the badge wrapper, not inside the pill.
+    const group = root.querySelector('[data-ui-list-group]')
+    expect(group).not.toBeNull()
+    const card = group.querySelector('article')
+    expect(card.className).not.toContain('border')
+    const badgeWrap = card.querySelector('.pl-13')
+    expect(badgeWrap).not.toBeNull()
+    expect(badgeWrap.textContent).toContain('Not working')
+    expect(badgeWrap.firstElementChild.className).not.toContain('pl-13')
   })
   it('explains the guards with a next step', async () => {
     await mountPage({
@@ -933,11 +947,31 @@ describe('the connections page', () => {
     })
     const text = root.textContent
     expect(text.split('is not part of the plans yet').length - 1).toBe(1)
+    expect(text).toContain('Back to Archivos')
+    expect(text).not.toContain('See what came in, in Archivos')
     expect(text).not.toContain('Activa Documentos en tu plan.')
     expect(text).not.toContain('Test connection')
     expect(text).not.toContain('Check now')
-    expect(text).toContain('Not in your plan')
+    expect(text).not.toContain('Not in your plan')
     expect(root.querySelectorAll('button').length).toBeLessThan(3)
+  })
+  it('formats connector dates and lists in the shop locale, not window.lang', () => {
+    const prevCountry = window.country_code
+    const prevLang = window.lang
+    const prevHtml = document.documentElement.lang
+    try {
+      window.country_code = 'MX'
+      window.lang = 'en'
+      document.documentElement.lang = 'en-US'
+      expect(eitherOf(['Gmail', 'Yahoo'])).toBe('Gmail o Yahoo')
+      expect(formatWhen('2026-03-03 10:00:00')).toBe(
+        formatWhen('2026-03-03 10:00:00', 'es-MX'),
+      )
+    } finally {
+      window.country_code = prevCountry
+      window.lang = prevLang
+      document.documentElement.lang = prevHtml
+    }
   })
   it('opens the new mailbox a link asked for, with its service chosen', async () => {
     await mountPage(

@@ -1,8 +1,5 @@
 <template>
-  <article
-    class="rounded-7 border border-outline-gray-2 bg-surface-base"
-    :aria-labelledby="`conn-${connector.name}`"
-  >
+  <article :aria-labelledby="`conn-${connector.name}`">
     <div class="space-y-3 p-4">
       <!-- Who and how it is doing -->
       <!-- On a narrow screen the badge wraps under the title, not beside it -->
@@ -27,12 +24,14 @@
             {{ addressLine }}
           </p>
         </div>
-        <Badge
-          class="max-w-full pl-13 sm:pl-0"
-          size="lg"
-          :theme="healthTheme(health.status)"
-          :label="healthLabel(health.status)"
-        />
+        <div v-if="!blocked" class="max-w-full pl-13 sm:pl-0">
+          <Badge
+            class="max-w-full"
+            size="lg"
+            :theme="healthTheme(health.status)"
+            :label="healthLabel(health.status)"
+          />
+        </div>
       </div>
       <!-- Locked by the site or the plan: the page says it once; the card stays quiet -->
       <p
@@ -250,6 +249,7 @@ import {
   typeLabel,
   versionLabel,
 } from '@/utils/archivosConectores'
+import { tenantLocale } from '@/utils/tenantFormat'
 import Icon from '@/components/Icon.vue'
 import LucidePause from '~icons/lucide/pause'
 import LucidePlay from '~icons/lucide/play'
@@ -268,9 +268,6 @@ const props = defineProps({
   blocked: { type: Boolean, default: false },
 })
 const emit = defineEmits(['updated'])
-const locale =
-  (window.lang || document.documentElement.lang || '').replace('_', '-') ||
-  undefined
 
 const panel = ref(''),
   busy = ref(''),
@@ -285,7 +282,9 @@ const panel = ref(''),
 
 const isPaperless = computed(() => props.connector.connector_type !== 'Mailbox')
 const health = computed(() => props.connector.health || {})
-const times = computed(() => timeline(props.connector, new Date(), locale))
+const times = computed(() =>
+  timeline(props.connector, new Date(), tenantLocale()),
+)
 const queue = computed(() => queueLabel(health.value))
 const delivery = computed(() => deliveryLabel(props.connector))
 const version = computed(() => versionLabel(props.connector))

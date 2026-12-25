@@ -9,6 +9,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - Extracted `QueFueSheet.vue` from `PorExplicar.vue`, docking the picked account and its «Al guardar» lines on the secondary container in `#actions` directly above «Cancelar / Explicar N movimientos», keeping the picked account first in the list (even past the 40-row cap or on fallback), replacing the kind cards with a `ChipGroup` (no hint lines, ~30 fewer words), moving account search and note to kit `Field` controls (dropping the tenant-specific note placeholder), and switching `accountsFor` to `@muelle/shell-contracts` `matchTokens`.
   - Loaded `QueFueSheet`, `AdjuntarSheet`, `ConteoCajaSheet`, `EtiquetasSheet`, `GastoEfectivoSheet`, and `RecordatorioSheet` with `defineAsyncComponent` and mounted each on first open.
 - **Tests:** `porComprar.test.js`, `tienda.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `nav.test.js`. **Settings:** none. **Migration:** none. **Rollback:** revert.
+## 2026-12-24 — Espacio area plumbing & Conexiones polish (lane `espacio-comunes`; not landed)
+
+- **Why:** Manual conflicts displayed purchase wording («Otro usuario cambió esta compra»), Archivos/Manual/Conexiones derived locale five different ways instead of `tenantLocale()`, six record pages statically bundled `CfdiCard.vue`, and Conexiones repeated the plan guard on every card with a 52 px padded status pill and bordered cards.
+- **Change:**
+  - Moved neutral `problemOf(error, { conflictTitle })` and `outcomeUnknown` to `utils/errorText.js`, extracted neutral `postMethod`/`requestId` to `utils/frappeApi.js`, and decoupled Manual, Tableros, Hojas and Inmobiliaria from `useCompras`/`useCobranza` (`safeReturn` via shell contracts).
+  - Unified locale resolution in `Archivos.vue`, `BackfillPanel.vue`, `ConnectorCard.vue`, `archivosConectores.js` and `useManual.js` onto `tenantLocale()`.
+  - Lazy-loaded `CfdiCard.vue` via `defineAsyncComponent` inside `ArchivosRegistroPanel.vue` so non-stamped record pages never fetch it.
+  - Polished `ArchivosConectores.vue` and `ConnectorCard.vue`: removed the lede, wrapped cards in a tonal `ListGroup` with no borders, moved `pl-13` to a badge wrapper, hid status badges while blocked, and hid the redundant footer link when a guard already offers «Volver a Archivos».
+- **Tests:** `manual.test.js`, `archivosConectores.test.js`, `cfdi-card.test.js`, `archivos.test.js`, `inmobiliaria.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`. **Settings / Migration:** none. **Rollback:** revert.
 
 ## 2026-12-24 — Productos › Lo parado: swipeable deck of plays to move slow stock (lane `mover-lo-parado`, with doco; not landed)
 

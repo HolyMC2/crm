@@ -9,13 +9,6 @@
             <h1 class="text-2xl font-semibold text-ink-gray-9">
               {{ __('Connections') }}
             </h1>
-            <p class="text-sm text-ink-gray-6">
-              {{
-                __(
-                  'Where Archivos brings documents from on its own: the mailbox where suppliers send invoices.',
-                )
-              }}
-            </p>
           </div>
           <Button
             v-if="canCreate && data?.connectors?.length"
@@ -154,18 +147,20 @@
           {{ __('No connections for {0}.', [data.company]) }}
         </p>
 
-        <ConnectorCard
-          v-for="connector in data.connectors"
-          :key="connector.name"
-          :connector="connector"
-          :kinds="data.kinds || []"
-          :providers="data.mail_providers || []"
-          :other-servers="data.mail_other_servers ?? null"
-          :blocked="blocked"
-          @updated="onUpdated"
-        />
+        <ListGroup v-if="data.connectors.length">
+          <ConnectorCard
+            v-for="connector in data.connectors"
+            :key="connector.name"
+            :connector="connector"
+            :kinds="data.kinds || []"
+            :providers="data.mail_providers || []"
+            :other-servers="data.mail_other_servers ?? null"
+            :blocked="blocked"
+            @updated="onUpdated"
+          />
+        </ListGroup>
 
-        <div v-if="data.connectors.length" class="pt-2">
+        <div v-if="data.connectors.length && !hasBackGuard" class="pt-2">
           <router-link
             :to="archivosLink"
             class="inline-flex min-h-11 items-center gap-2 rounded-4 border border-outline-gray-2 px-4 text-base text-ink-gray-8 hover:bg-surface-gray-1 sm:min-h-9"
@@ -182,6 +177,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, FormControl, toast } from 'frappe-ui'
+import { ListGroup } from '@/components/ui'
 import ArchivoGuard from '@/components/archivos/ArchivoGuard.vue'
 import ConnectorCard from '@/components/archivos/conectores/ConnectorCard.vue'
 import ConnectorForm from '@/components/archivos/conectores/ConnectorForm.vue'
@@ -302,6 +298,11 @@ const guards = computed(() => {
     })
   return out
 })
+const hasBackGuard = computed(() =>
+  guards.value.some((guard) =>
+    guard.actions?.some((action) => action.kind === 'back'),
+  ),
+)
 
 let seq = 0
 async function load() {
