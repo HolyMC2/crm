@@ -658,6 +658,14 @@ const OTHER_CONFIG_AREAS = computed(() => [
     visible: (boot) => canManageBusiness(boot),
   },
   {
+    key: 'envios',
+    label: __('Shipping', null, 'Ajustes del negocio'),
+    help: __('Locations, boxes and carriers for parcels', null, 'Envios'),
+    icon: 'lucide-truck',
+    to: '/negocio/envios',
+    visible: (boot) => canManageBusiness(boot),
+  },
+  {
     key: 'modulos',
     label: __('Modules by industry'),
     help: __('Turn on the modules your shop needs'),

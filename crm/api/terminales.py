@@ -10,7 +10,7 @@ APP = "payment_terminals"
 MANAGER_ROLES = ("System Manager", "Accounts Manager", "POS Manager")
 
 
-def _who_adds_the_app() -> str:
+def who_adds_the_app() -> str:
 	"""Who turns an app on here: «me» (this person opens Mi cuenta), «owner» (someone else does) or «muelle» (the site has no account page)."""
 	mine = account()
 	if mine["cuenta"]:
@@ -24,4 +24,4 @@ def page() -> dict:
 	if APP in frappe.get_installed_apps():
 		return frappe.get_attr(f"{APP}.api.pairing.listar_terminales_configuradas")()
 	frappe.only_for(MANAGER_ROLES)
-	return {"setup": _who_adds_the_app()}
+	return {"setup": who_adds_the_app()}

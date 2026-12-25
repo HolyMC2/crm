@@ -73479,3 +73479,852 @@ msgstr "Cuenta para pagar: la confirma el dueño"
 
 msgid "plus tax"
 msgstr "más impuestos"
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "See shipping"
+msgstr "Ver envío"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Get the label"
+msgstr "Sacar guía"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The label could not be printed."
+msgstr "No se pudo imprimir la guía."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "It was not bought"
+msgstr "No se compró"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Tracking number"
+msgstr "Número de rastreo"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Open the shipping settings"
+msgstr "Abrir ajustes de envíos"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Exterior number"
+msgstr "Número exterior"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Country"
+msgstr "País"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "See prices"
+msgstr "Ver precios"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Choose the branch"
+msgstr "Elegir sucursal"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "I already have the number"
+msgstr "Ya tengo el número"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Save number"
+msgstr "Guardar número"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Buy for {0}"
+msgstr "Comprar por {0}"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "To door"
+msgstr "A domicilio"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "To branch"
+msgstr "En sucursal"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Return label"
+msgstr "Guía de devolución"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Address missing"
+msgstr "Falta dirección"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Branches could not be loaded."
+msgstr "No se pudieron cargar las sucursales."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "That branch could not be chosen."
+msgstr "No se pudo elegir esa sucursal."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The number could not be saved."
+msgstr "No se pudo guardar el número."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "A void label cannot be printed."
+msgstr "Una guía anulada no se puede imprimir."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Mark this printer as ZPL to print ZPL labels."
+msgstr "Marca esta impresora como ZPL para imprimir guías ZPL."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "ZPL labels need a printer marked as ZPL on a computer."
+msgstr "Las guías ZPL necesitan una impresora marcada como ZPL en una computadora."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "There is no ready label to print."
+msgstr "No hay ninguna guía lista para imprimir."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Purchase to confirm"
+msgstr "Compra por confirmar"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Making the label"
+msgstr "Haciendo la guía"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "A label is missing"
+msgstr "Falta una guía"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Not bought"
+msgstr "No se compró"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "No label"
+msgstr "Sin guía"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "With the carrier"
+msgstr "Con la paquetería"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "On its way"
+msgstr "En camino"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Out for delivery"
+msgstr "En reparto"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Waiting at the branch"
+msgstr "En sucursal"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "With a problem"
+msgstr "Con problema"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Coming back"
+msgstr "De regreso"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "With its number"
+msgstr "Con número"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Ready to leave"
+msgstr "Listo para salir"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "To print"
+msgstr "Por imprimir"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Label on its way"
+msgstr "Guía en camino"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Return from {0}"
+msgstr "Devolución de {0}"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Return of {0}"
+msgstr "Devolución de {0}"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Comes from {0}"
+msgstr "Viene de {0}"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "{0} orders"
+msgstr "{0} pedidos"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Had to leave {0}"
+msgstr "Debía salir {0}"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "About {0}"
+msgstr "Aprox. {0}"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Handed over"
+msgstr "Entregado a paquetería"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "At the branch"
+msgstr "En sucursal"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Back in the shop"
+msgstr "De vuelta en tienda"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Settle it"
+msgstr "Resolverlo"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "See how it goes"
+msgstr "Ver cómo va"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Ask for a pickup"
+msgstr "Pedir recolección"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "List for the driver"
+msgstr "Lista para el chofer"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Cancel shipment"
+msgstr "Cancelar envío"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Send it back"
+msgstr "Devolverlo"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Send another parcel"
+msgstr "Mandar otro paquete"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "To send"
+msgstr "Por enviar"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "{0} to {1} days"
+msgstr "{0} a {1} días"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "See prices again"
+msgstr "Ver precios otra vez"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "See what happened"
+msgstr "Ver qué pasó"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "See that parcel"
+msgstr "Ver ese paquete"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Complete the data"
+msgstr "Completar los datos"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Ask whoever manages the shop to do it."
+msgstr "Pídele a quien administra la tienda que lo haga."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Ask a manager to buy it."
+msgstr "Pídele a un encargado que la compre."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Buying the label…"
+msgstr "Comprando la guía…"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The answer got lost. Checking whether it was bought…"
+msgstr "Se perdió la respuesta. Revisando si se compró…"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "No connection: we do not know yet whether it was bought"
+msgstr "Sin conexión: aún no sabemos si se compró"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "This parcel has no purchase"
+msgstr "Este paquete no tiene compra"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The request did not reach the shop."
+msgstr "La solicitud no llegó a la tienda."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The label was not bought"
+msgstr "No se compró la guía"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The label is ready"
+msgstr "La guía está lista"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "A parcel was left without its label"
+msgstr "Un paquete se quedó sin guía"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Prices for the one missing"
+msgstr "Precios para el que falta"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The carrier is making the label"
+msgstr "La paquetería está haciendo la guía"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The label is being cancelled"
+msgstr "La guía se está cancelando"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "We do not know if it was bought"
+msgstr "No sabemos si se compró"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Do not send it another way until this is settled."
+msgstr "No lo mandes por otro lado hasta resolver esto."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The price changed"
+msgstr "Cambió el precio"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Someone is working on this same sale"
+msgstr "Alguien está trabajando en esta misma venta"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "This parcel has no label"
+msgstr "Este paquete no tiene guía"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "It cost {0}, not {1}"
+msgstr "Costó {0}, no {1}"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The carrier charged a different price"
+msgstr "La paquetería cobró un precio distinto"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "It could not be bought. Try again."
+msgstr "No se pudo comprar. Intenta otra vez."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The answer got lost. Press again: it counts only once."
+msgstr "Se perdió la respuesta. Presiona otra vez: cuenta solo una vez."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The prices did not arrive. Try again."
+msgstr "No llegaron los precios. Intenta otra vez."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Its account is switched off"
+msgstr "Su cuenta está apagada"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Its account is waiting for the owner"
+msgstr "Su cuenta espera confirmación del dueño"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Its account is blocked"
+msgstr "Su cuenta está bloqueada"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Only the shop’s own account can buy it"
+msgstr "Solo la cuenta propia de la tienda puede comprarla"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Data is missing"
+msgstr "Faltan datos"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "This price was already used"
+msgstr "Este precio ya se usó"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Without an exchange rate to compare it"
+msgstr "Sin tipo de cambio para compararlo"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Cannot be bought now"
+msgstr "No se puede comprar ahora"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Locations, boxes and carriers for parcels"
+msgstr "Orígenes, cajas y paqueterías para tus envíos"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Parcels to send, labels and tracking"
+msgstr "Paquetes por salir, guías y rastreo"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Loading shipment…"
+msgstr "Cargando envío…"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Cancel this shipment and void its label?"
+msgstr "¿Cancelar este envío y anular su guía?"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Reason for another parcel"
+msgstr "Motivo de otro paquete"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Ready to print"
+msgstr "Lista para imprimir"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Loading shipping settings…"
+msgstr "Cargando ajustes de envíos…"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Your shop has no shipping app yet"
+msgstr "Tu tienda aún no tiene la app de envíos"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Carrier account connection will be enabled once the billing method is chosen."
+msgstr "La conexión de cuentas de paquetería se activará cuando se elija quién paga las guías."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Add box"
+msgstr "Agregar caja"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Save location"
+msgstr "Guardar origen"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Save box"
+msgstr "Guardar caja"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Turn on the «Shipping» app to set up locations and boxes."
+msgstr "Activa la app «Envíos» para configurar orígenes y cajas."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Open Apps"
+msgstr "Abrir Apps"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Ask whoever manages the Muelle account to turn on the «Shipping» app."
+msgstr "Pídele a quien administra la cuenta de Muelle que active la app «Envíos»."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "We turn it on with you, and you set up your locations here."
+msgstr "La activamos contigo y aquí configuras tus orígenes."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Shipping settings are managed by an administrator: ask them, or the owner."
+msgstr "Los ajustes de envíos los maneja un administrador: pídeselo o al dueño."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The location could not be saved."
+msgstr "No se pudo guardar el origen."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "The box could not be saved."
+msgstr "No se pudo guardar la caja."
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Search order, person or tracking number"
+msgstr "Buscar pedido, persona o número de rastreo"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Loading shipments…"
+msgstr "Cargando envíos…"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Nothing here right now"
+msgstr "Nada por aquí ahora"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Shipping"
+msgstr "Envíos"
+
+#: frontend/src/components/envios/
+msgctxt "Ajustes del negocio"
+msgid "Shipping"
+msgstr "Envíos"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Print label"
+msgstr "Imprimir guía"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Preparing shipment…"
+msgstr "Preparando envío…"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Check now"
+msgstr "Revisar ahora"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Carrier"
+msgstr "Paquetería"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Shop location"
+msgstr "Origen de la tienda"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Done"
+msgstr "Listo"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Edit"
+msgstr "Editar"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Recipient"
+msgstr "Destinatario"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Phone"
+msgstr "Teléfono"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Street"
+msgstr "Calle"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Postal code"
+msgstr "Código postal"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "City"
+msgstr "Ciudad"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "State"
+msgstr "Estado"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Length"
+msgstr "Largo"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Width"
+msgstr "Ancho"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Height"
+msgstr "Alto"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Weight"
+msgstr "Peso"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Close"
+msgstr "Cerrar"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Buyer chose"
+msgstr "Eligió el cliente"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Back"
+msgstr "Volver"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Cancelled"
+msgstr "Cancelado"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Cancelling"
+msgstr "Cancelando"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Delivered"
+msgstr "Entregado"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Returned"
+msgstr "Devuelto"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Closed"
+msgstr "Cerrado"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "No news"
+msgstr "Sin novedad"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Purchase {0}"
+msgstr "Compra {0}"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Leaves {0}"
+msgstr "Sale {0}"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Label"
+msgstr "Guía"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Late"
+msgstr "Atrasados"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "1 day"
+msgstr "1 día"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "{0} days"
+msgstr "{0} días"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Try again"
+msgstr "Intentar otra vez"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Void"
+msgstr "Anulada"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Printed {0}"
+msgstr "Impresa {0}"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Track"
+msgstr "Rastrear"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Dismiss"
+msgstr "Descartar"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Carrier accounts"
+msgstr "Cuentas de paquetería"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "{0} connected"
+msgstr "{0} conectadas"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Coming soon"
+msgstr "Próximamente"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Shop locations"
+msgstr "Orígenes de la tienda"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Add location"
+msgstr "Agregar origen"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Ready"
+msgstr "Listo"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Incomplete"
+msgstr "Incompleto"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Boxes"
+msgstr "Cajas"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Contact"
+msgstr "Contacto"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Box"
+msgstr "Caja"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Ask for help"
+msgstr "Pedir ayuda"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Inventory"
+msgstr "Inventario"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Shipping queues"
+msgstr "Bandejas de envíos"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Select"
+msgstr "Seleccionar"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "{0} selected"
+msgstr "{0} seleccionados"
+
+#: frontend/src/components/envios/
+msgctxt "Envios"
+msgid "Load more"
+msgstr "Cargar más"

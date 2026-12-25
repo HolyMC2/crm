@@ -272,6 +272,18 @@ const groups = computed(() => {
           subtitle: 'Quién movió qué, y cuándo',
           to: { name: 'InventarioMovimientos' },
         })
+      if (
+        group.key === 'inventario' &&
+        readable.has('Envia Shipment') &&
+        hasApp('envia_connector')
+      )
+        items.push({
+          key: 'envios',
+          icon: 'lucide-truck',
+          label: __('Shipping', null, 'Envios'),
+          subtitle: __('Parcels to send, labels and tracking', null, 'Envios'),
+          to: { name: 'EnviosBandeja' },
+        })
       if (group.key === 'inventario' && readable.has('Stock Ledger Entry'))
         items.push({
           key: 'valuacion',

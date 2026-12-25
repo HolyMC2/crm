@@ -246,6 +246,15 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
     keywords:
       'terminales pago clip point mercado pago lector tarjeta cobro pinpad pos',
   }),
+  Object.freeze({
+    id: 'negocio.envios',
+    title: 'Negocio › Envíos',
+    href: '/negocio/envios',
+    icon: 'lucide-truck',
+    businessAdmin: true,
+    keywords:
+      'envios paqueteria guias cajas origenes direcciones recoleccion envia',
+  }),
   settingsPlace(
     'negocio.avisos',
     'avisos-equipo',

@@ -1,4 +1,4 @@
-"""The SPA's entry gates: which paths each module's neutral boot opens, the server gate of every module that needs doco, and the boots and entries of Mi cuenta / Mi perfil, Hoy, Pendientes, Gastos, Equipo and the Manual de la tienda."""
+"""The SPA's entry gates: which paths each module's neutral boot opens, the server gate of every module that needs doco, and the boots and entries of Mi cuenta / Mi perfil, Ajustes del negocio, Hoy, Pendientes, Gastos, Equipo and the Manual de la tienda."""
 
 import importlib.util
 import sys
@@ -20,6 +20,7 @@ from crm.garantias_routes import is_garantias_path
 from crm.gastos_routes import is_gastos_path
 from crm.hoy_routes import is_hoy_path
 from crm.manual_routes import is_manual_path
+from crm.negocio_routes import is_negocio_path
 from crm.pendientes_routes import is_pendientes_path
 from crm.productos_routes import is_productos_path
 from crm.recibido_routes import is_recibido_path, without_foreign_key
@@ -206,6 +207,27 @@ ENTRY_PATHS = (
 			"//evil.invalid/crm/recibido",
 			"https://evil.invalid/crm/recibido",
 			"/crm\\recibido",
+			None,
+		),
+	),
+	(
+		is_negocio_path,
+		(
+			"/crm/negocio",
+			"/crm/negocio/",
+			"/crm/negocio?ajuste=envios.activo",
+			"/crm/negocio/envios",
+			"/crm/negocio/envios?parte=cajas",
+			"/crm/negocio/terminales/",
+		),
+		(
+			"/crm",
+			"/crm/negocios",
+			"/crm/negocio/envios/extra",
+			"/crm/deals/negocio",
+			"//evil.invalid/crm/negocio",
+			"https://evil.invalid/crm/negocio/envios",
+			"/crm\\negocio",
 			None,
 		),
 	),
@@ -710,6 +732,17 @@ class TestAccountEntry(TestCase):
 
 	def test_perfil_for_a_staff_account_without_any_module(self):
 		self.assertEqual(self.gate("/crm/perfil"), ((True, "perfil"), None))
+
+	def test_a_reload_of_the_business_settings_needs_no_sales_role(self):
+		for path in ("/crm/negocio", "/crm/negocio/envios?parte=cajas"):
+			with self.subTest(path=path):
+				self.assertEqual(self.gate(path), ((True, "negocio"), None))
+
+	def test_a_storefront_customer_on_the_business_settings_recovers(self):
+		self.assertEqual(
+			self.gate("/crm/negocio/envios", system_user=False),
+			(None, "/crm/not-permitted?intended=%2Fnegocio%2Fenvios"),
+		)
 
 	def test_a_storefront_customer_on_perfil_recovers(self):
 		self.assertEqual(

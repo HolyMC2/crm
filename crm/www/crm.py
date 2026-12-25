@@ -77,6 +77,7 @@ def _gate(path):
 	from crm.gastos_routes import is_gastos_path
 	from crm.hoy_routes import is_hoy_path
 	from crm.manual_routes import is_manual_path
+	from crm.negocio_routes import is_negocio_path
 	from crm.pendientes_routes import is_pendientes_path, is_shell_root
 	from crm.productos_routes import is_productos_path
 	from crm.recibido_routes import is_recibido_path, without_foreign_key
@@ -103,6 +104,7 @@ def _gate(path):
 	cuenta = is_cuenta_path(path)
 	perfil = is_perfil_path(path)
 	recibido = is_recibido_path(path)
+	negocio = is_negocio_path(path)
 	neutral = (
 		recovery
 		or hoy
@@ -125,6 +127,7 @@ def _gate(path):
 		or cuenta
 		or perfil
 		or recibido
+		or negocio
 		or is_contactos_path(path)
 	)
 	if recibido:
@@ -262,6 +265,9 @@ def _gate(path):
 	elif recibido:
 		# What came in is on the person's own phone; each place it can go asks its own permission.
 		allowed = check_perfil_permission()
+	elif negocio:
+		# «Ajustes del negocio» and its pages: each one says whom to ask when its own read is refused.
+		allowed = check_perfil_permission()
 	else:
 		allowed = check_contactos_permission() if neutral else check_app_permission()
 	if not recovery and not allowed:
@@ -302,6 +308,7 @@ def _gate(path):
 		("cuenta", cuenta),
 		("perfil", perfil),
 		("recibido", recibido),
+		("negocio", negocio),
 	):
 		if matched:
 			return neutral, key
@@ -337,6 +344,7 @@ def get_shell_context_for_dev(path: str = "/crm"):
 	from crm.gastos_routes import is_gastos_path
 	from crm.hoy_routes import is_hoy_path
 	from crm.manual_routes import is_manual_path
+	from crm.negocio_routes import is_negocio_path
 	from crm.pendientes_routes import is_pendientes_path
 	from crm.productos_routes import is_productos_path
 	from crm.recibido_routes import is_recibido_path
@@ -392,6 +400,8 @@ def get_shell_context_for_dev(path: str = "/crm"):
 		return get_boot(neutral=True, module="perfil")
 	if is_recibido_path(path):
 		return get_boot(neutral=True, module="recibido")
+	if is_negocio_path(path):
+		return get_boot(neutral=True, module="negocio")
 	if is_avisos_path(path):
 		from crm.api.avisos import check_avisos_permission
 

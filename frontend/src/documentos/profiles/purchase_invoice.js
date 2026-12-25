@@ -6,6 +6,7 @@ import { draftStep, genericProfile, stagesAt } from './_generic'
 import {
   BUYER_FILTER,
   CADENA_PANEL,
+  ENVIO_PANEL,
   dueOf,
   periodFilter,
   purchaseRow,
@@ -25,7 +26,7 @@ export const OWED = [
 
 export default {
   fields: ['supplier', 'bill_no', 'is_return', 'on_hold', '_items'],
-  panels: [CADENA_PANEL],
+  panels: [CADENA_PANEL, ENVIO_PANEL],
   owedLabel: 'Por pagar',
   printFormats: {
     first: 'Purchase Invoice Standard',

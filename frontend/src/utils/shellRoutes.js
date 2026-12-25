@@ -94,6 +94,8 @@ const RECOVERY_MODULES = {
   cuenta: 'cuenta',
   // Mi perfil opens for every staff account, the same people Hoy opens for.
   perfil: 'hoy',
+  // «Ajustes del negocio» too: each of its pages says whom to ask.
+  negocio: 'hoy',
   // A refused Inmobiliaria screen recovers into Inmobiliaria, never Ventas.
   inmobiliaria: 'inmobiliaria',
   // A refused GSM server screen recovers into Servidor GSM.

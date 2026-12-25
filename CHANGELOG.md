@@ -32,6 +32,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **The lock (`conversation_scope.py`):** a number that doco.proveedores says is a supplier's is no customer: it leaves the queue, its counts, search, notices and transcripts by the same rule as the team's own numbers. What the shop sends it goes out without a customer conversation, also when it once had one. A number nobody has decided yet is answered by people, not by automations.
 - **The screens:** the suppliers with something to look at first, the conversation as a chat with its promotions folded in one line, a message about to leave to change or stop in place, the task with its live comparison and one field to change its course, and who may see them. Closed to whoever the owner has not let in; a person given one task opens only that task.
 - **Tests:** `test_whatsapp.py`, `test_outbox.py`, `proveedores.test.js`. **Settings:** the owner turns it on in the page. **Migration:** none here. **Rollback:** revert after turning it off.
+## 2026-12-24 — Shipping screens in /crm: tray, parcel page, order card, and origins/boxes settings (lane envios-pantalla; not deployed)
+
+- **Why:** warehouse and sales staff had no /crm screens to quote, buy, print, track, cancel, or return parcels, and managers without a Ventas role could not reload `/crm/negocio/*` pages.
+- **Change:**
+  - Adds `/crm/inventario/envios` (`EnviosBandeja.vue`) with five queues, counts, live search, and batch print/pickup/manifest, plus `/crm/inventario/envios/:name` (`EnvioPaquete.vue`) with parcel detail, void-safe label printing, failed channel notice retry/dismiss, and allowed server actions.
+  - Adds the «Envío» card (`Envio.vue`) on Sales Order, Delivery Note, Sales Invoice, POS Invoice, and the three purchase profiles, opening `EnvioSheet.vue` (direction-aware ends, quotes, `choose_branch`, one-press buy with `request_id`/`max_price`, `price_changed` accept, `unknown` resolution without re-buy, manual tracking, and per-size QZ PDF / opt-in ZPL / phone PDF sharing).
+  - Adds `/crm/negocio/envios` (`EnviosAjustes.vue`) and `crm.api.envios.page` for origins and boxes (carrier account connection intentionally left as a placeholder pending owner billing decision), plus server neutral gate `crm/negocio_routes.py` for `/crm/negocio*`.
+- **Tests:** `envios.test.js`, `nav.test.js`, `nativePlacesPalette.test.js`, `wave2CuentaNegocio.test.js`, `guards.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`; `crm/tests/test_boot_gates.py` and `crm/tests/test_settings.py` updated for `/crm/negocio*` and `crm.api.envios.page`. Settings: `/crm/negocio/envios`. Migration: none. Rollback: revert.
+
 ## 2026-12-24 — The deal's other tabs, as modern as its chat (lane pestanas-del-chat; not deployed)
 
 - **Why:** after the chat, the owner asked the same of Resumen, Actividad, Artículos and Reparación. They were bordered boxes with headings and sentences around small text.

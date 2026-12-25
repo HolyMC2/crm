@@ -538,6 +538,20 @@ export async function printLabelPdfViaQz(
   ])
 }
 
+/** Sends raw printer commands (ZPL) directly to a printer the user marked as ZPL. */
+export async function printRawViaQz(
+  rawText: string,
+  options: { printerName: string; jobName?: string },
+) {
+  if (!rawText) throw new QzError('qz_nothing_to_print')
+  if (!options.printerName) throw new QzError('qz_no_printer')
+  if (!(await connectQzTray())) throw new QzError(QZ_UNAVAILABLE)
+  const config = qz.configs.create(options.printerName, {
+    jobName: options.jobName || null,
+  })
+  await qz.print(config, [rawText])
+}
+
 export async function printDocumentViaQz(options: QzPrintDocumentOptions) {
   if (!options?.doctype || !options?.name) throw new QzError('qz_no_document')
 

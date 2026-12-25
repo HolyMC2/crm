@@ -34,6 +34,8 @@ INVENTARIO_DOCTYPES = (
 	"Stock Reconciliation",
 	"Stock Ledger Entry",
 	"Warehouse",
+	# The shipping app's parcels: they have pages of their own under /inventario/envios.
+	"Envia Shipment",
 )
 MODULE_DOCTYPES = {"documentos": DOCUMENTOS_DOCTYPES, "inventario": INVENTARIO_DOCTYPES}
 

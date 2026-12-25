@@ -64,12 +64,22 @@ export function fechas(field) {
 
 // The record panels (DD6, DD7): lazy, on sales records only.
 const cadena = () => import('@/components/documentos/ventas/Cadena.vue')
+const envio = () => import('@/components/documentos/ventas/Envio.vue')
 const atribucion = () => import('@/components/documentos/ventas/Atribucion.vue')
+const SHIPPABLE = new Set([
+  'Sales Order',
+  'Delivery Note',
+  'Sales Invoice',
+  'POS Invoice',
+])
+const shipsFrom = (record) => SHIPPABLE.has(record?.doctype)
 export const PANELS = Object.freeze([
   { key: 'cadena', at: 'hero', load: cadena },
+  { key: 'envio', at: 'hero', load: envio, when: shipsFrom },
   { key: 'atribucion', at: 'aside', load: atribucion },
 ])
 export const PANELS_NO_CHAIN = Object.freeze([
+  { key: 'envio', at: 'hero', load: envio, when: shipsFrom },
   { key: 'atribucion', at: 'aside', load: atribucion },
 ])
 

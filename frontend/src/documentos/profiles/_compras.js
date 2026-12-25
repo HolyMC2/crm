@@ -115,3 +115,10 @@ export const CADENA_PANEL = {
   at: 'aside',
   load: () => import('@/components/documentos/compras/Cadena.vue'),
 }
+
+/** The shipping card on purchase documents; draws nothing when shipping is off. */
+export const ENVIO_PANEL = {
+  key: 'envio',
+  at: 'hero',
+  load: () => import('@/components/documentos/ventas/Envio.vue'),
+}

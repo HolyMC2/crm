@@ -4,6 +4,7 @@ import { draftStep, stagesAt } from './_generic'
 import {
   BUYER_FILTER,
   CADENA_PANEL,
+  ENVIO_PANEL,
   periodFilter,
   purchaseRow,
   STORE_FILTER,
@@ -13,7 +14,7 @@ import { formatDate } from '@/utils/display'
 
 export default {
   fields: ['supplier', 'set_warehouse', 'per_billed', 'is_return', '_items'],
-  panels: [CADENA_PANEL],
+  panels: [CADENA_PANEL, ENVIO_PANEL],
   printFormats: {
     labels: {
       'Purchase Receipt Serial and Batch Bundle Print': 'Con series y lotes',

@@ -436,6 +436,7 @@ describe('Wave 2B — Cuenta IA, trial activation, fiscal cross-links, skeletons
       '/impresion',
       '/disparadores',
       '/negocio/terminales',
+      '/negocio/envios',
       '/negocio/modulos',
       '/negocio/autonomia',
       '/negocio/avisos',

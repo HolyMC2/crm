@@ -6,6 +6,7 @@ import {
   arrivalLine,
   BUYER_FILTER,
   CADENA_PANEL,
+  ENVIO_PANEL,
   localToday,
   periodFilter,
   purchaseRow,
@@ -18,7 +19,7 @@ const TO_BILL = ['To Bill']
 
 export default {
   fields: ['supplier', 'set_warehouse', 'per_received', 'per_billed', '_items'],
-  panels: [CADENA_PANEL],
+  panels: [CADENA_PANEL, ENVIO_PANEL],
   printFormats: {
     first: 'Orden de compra',
     hide: ['Drop Shipping Format'],

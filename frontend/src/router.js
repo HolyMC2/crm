@@ -1334,6 +1334,32 @@ const routes = [
     },
   },
   {
+    // Envíos (envia_connector): what must go out today and each parcel. Before
+    // /inventario/:slug, as «movimientos».
+    path: '/inventario/envios',
+    name: 'EnviosBandeja',
+    component: () => import('@/pages/EnviosBandeja.vue'),
+    meta: {
+      app: 'inventario',
+      title: 'Envíos',
+      listParent: 'Inventario',
+      ownPhoneHeader: true,
+      stableKey: true,
+    },
+  },
+  {
+    path: '/inventario/envios/:name',
+    name: 'EnvioPaquete',
+    component: () => import('@/pages/EnvioPaquete.vue'),
+    meta: {
+      app: 'inventario',
+      title: 'Envío',
+      listParent: 'EnviosBandeja',
+      ownPhoneHeader: true,
+      stableKey: true,
+    },
+  },
+  {
     path: '/inventario/valuacion',
     name: 'InventarioValuacion',
     component: () => import('@/pages/InventarioValuacion.vue'),
@@ -1654,6 +1680,17 @@ const routes = [
     meta: {
       app: 'negocio',
       title: 'Terminales de pago',
+      ownPhoneHeader: true,
+      listParent: 'AjustesNegocio',
+    },
+  },
+  {
+    path: '/negocio/envios',
+    name: 'NegocioEnvios',
+    component: () => import('@/pages/EnviosAjustes.vue'),
+    meta: {
+      app: 'negocio',
+      title: 'Envíos',
       ownPhoneHeader: true,
       listParent: 'AjustesNegocio',
     },

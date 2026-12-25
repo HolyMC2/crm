@@ -70,6 +70,7 @@ const EXPECTED_ROUTES = [
   '/negocio/modulos',
   '/negocio/integraciones',
   '/negocio/terminales',
+  '/negocio/envios',
   '/negocio/avisos',
   '/tiendas',
   '/disparadores',
@@ -117,18 +118,18 @@ const fullOwnerBoot = ({ hr = true } = {}) => {
 }
 
 describe('nativePlacesPalette', () => {
-  it('indexes all 34 native and admin routes and the two doors that open otherwise, with unique ids, ir_a group and lucide icons', () => {
+  it('indexes all 35 native and admin routes and the two doors that open otherwise, with unique ids, ir_a group and lucide icons', () => {
     const routes = NATIVE_PALETTE_PLACES.map((entry) => entry.href).filter(
       Boolean,
     )
-    expect(routes).toHaveLength(34)
+    expect(routes).toHaveLength(35)
     expect(new Set(routes)).toEqual(new Set(EXPECTED_ROUTES))
 
     const ids = NATIVE_PALETTE_PLACES.map((entry) => entry.id)
-    expect(new Set(ids).size).toBe(36)
+    expect(new Set(ids).size).toBe(37)
 
     const items = nativePlaces(fullOwnerBoot())
-    expect(items).toHaveLength(36)
+    expect(items).toHaveLength(37)
     // Ventas' settings open over Ventas; the Desk is another page.
     expect(
       items
@@ -280,6 +281,7 @@ describe('nativePlacesPalette', () => {
     expect(accountantRoutes).not.toContain('/negocio/integraciones')
     expect(accountantRoutes).not.toContain('/negocio/modulos')
     expect(accountantRoutes).not.toContain('/negocio/terminales')
+    expect(accountantRoutes).not.toContain('/negocio/envios')
     expect(accountantRoutes).not.toContain('/negocio/avisos')
     expect(accountantRoutes).not.toContain('/tiendas')
     expect(accountantRoutes).not.toContain('/disparadores')
@@ -306,6 +308,7 @@ describe('nativePlacesPalette', () => {
       '/negocio/modulos',
       '/negocio/integraciones',
       '/negocio/terminales',
+      '/negocio/envios',
       '/negocio/avisos',
       '/tiendas',
       '/disparadores',
@@ -327,6 +330,7 @@ describe('nativePlacesPalette', () => {
       '/negocio/modulos',
       '/negocio/integraciones',
       '/negocio/terminales',
+      '/negocio/envios',
       '/negocio/avisos',
       '/tiendas',
       '/disparadores',

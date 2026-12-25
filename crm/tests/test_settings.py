@@ -14,7 +14,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.tests.utils import FrappeTestCase
 
 from crm import business_settings as hub
-from crm.api import prospects, terminales
+from crm.api import envios, prospects, terminales
 from crm.api.effective_settings import get_effective_settings
 from crm.api.exchange_rate import (
 	_fetch_from_exchangerate_api,
@@ -492,6 +492,40 @@ class TestTerminalesPage(IntegrationTestCase):
 		except ImportError:
 			self.skipTest("payment_terminals is not on this bench")
 		self.assertEqual(terminales.MANAGER_ROLES, PAIRING_MANAGER_ROLES)
+
+
+class TestEnviosPage(IntegrationTestCase):
+	"""Envíos (crm.api.envios): the shipping app's own page, or who adds the app the shop lacks."""
+
+	def setUp(self):
+		installed = [app for app in frappe.get_installed_apps() if app != envios.APP]
+		self.apps = self.enterContext(
+			patch.object(envios.frappe, "get_installed_apps", return_value=installed)
+		)
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def as_roles(self, *roles):
+		self.enterContext(patch.object(frappe, "get_roles", return_value=["All", *roles]))
+		frappe.set_user("test@example.com")
+
+	def test_a_shop_without_the_app_says_who_adds_it_only_to_whom_the_app_would_open(self):
+		self.as_roles("System Manager")
+		with patch.object(terminales, "account", return_value={"cuenta": True, "available": True}):
+			self.assertEqual(envios.page(), {"setup": "me"})
+		self.as_roles("Stock Manager", "Sales Manager")
+		with self.assertRaises(frappe.PermissionError):
+			envios.page()
+
+	def test_with_the_app_its_own_page_answers_and_refuses(self):
+		self.apps.return_value = [*self.apps.return_value, envios.APP]
+		self.as_roles("Stock User")
+		own = MagicMock(return_value={"enabled": True})
+		with patch.object(envios.frappe, "get_attr", return_value=own) as found:
+			self.assertEqual(envios.page(), {"enabled": True})
+			found.assert_called_once_with("envia_connector.api.cuentas.page")
+			own.side_effect = frappe.PermissionError
+			with self.assertRaises(frappe.PermissionError):
+				envios.page()
 
 
 class ShellColourRowTests(TestCase):
