@@ -250,6 +250,15 @@
               <span class="lucide-tag h-4 w-4" aria-hidden="true" />
               Etiquetas
             </RouterLink>
+            <!-- «Mover lo parado»: what stopped selling and how to get its money back. -->
+            <RouterLink
+              to="/productos/parado"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-5 px-3 text-base text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
+              data-productos-parado
+            >
+              <span class="lucide-package-open h-4 w-4" aria-hidden="true" />
+              Lo parado
+            </RouterLink>
             <!-- «Claves SAT»: where the fiscal app is installed. -->
             <RouterLink
               v-if="clavesSat"
@@ -497,6 +506,15 @@
           >
             <span class="lucide-tag h-4 w-4" aria-hidden="true" />
             Etiquetas
+          </RouterLink>
+          <RouterLink
+            v-if="isPhone && !returnTo && !searching"
+            to="/productos/parado"
+            class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-gray-8"
+            data-productos-parado
+          >
+            <span class="lucide-package-open h-4 w-4" aria-hidden="true" />
+            Lo parado
           </RouterLink>
           <RouterLink
             v-if="isPhone && !returnTo && clavesSat && !searching"

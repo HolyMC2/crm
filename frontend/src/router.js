@@ -667,6 +667,19 @@ const routes = [
     },
   },
   {
+    // «Mover lo parado»: the stock that stopped selling, one play at a time
+    // (doco.parados). Before `:item`.
+    path: '/productos/parado',
+    name: 'Parado',
+    component: () => import('@/pages/Parado.vue'),
+    meta: {
+      app: 'productos',
+      title: 'Mover lo parado',
+      listParent: 'Productos',
+      ownPhoneHeader: true,
+    },
+  },
+  {
     path: '/productos/etiquetas/trabajo/:name',
     name: 'EtiquetasTrabajo',
     component: () => import('@/pages/EtiquetasTrabajo.vue'),

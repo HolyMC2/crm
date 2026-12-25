@@ -196,6 +196,15 @@ export const NATIVE_PALETTE_PLACES = Object.freeze([
       'descuentos reglas de precio mayoreo volumen listas de precios simulador margen pricing rule',
   }),
   Object.freeze({
+    id: 'productos.parado',
+    title: 'Productos › Mover lo parado',
+    href: '/productos/parado',
+    icon: 'lucide-package-open',
+    module: 'productos',
+    keywords:
+      'parado parados liquidar liquidacion remate rematar no se vende inventario muerto stock viejo slow movers clearance',
+  }),
+  Object.freeze({
     id: 'proyectos.rentabilidad',
     title: 'Proyectos › Rentabilidad y horas',
     href: '/proyectos/rentabilidad',

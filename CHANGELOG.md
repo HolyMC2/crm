@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — Productos › Lo parado: swipeable deck of plays to move slow stock (lane `mover-lo-parado`, with doco; not landed)
+
+- **Why:** slow-moving stock sat in reports without a concrete next step. Shop owners needed one place to see what is stuck, pick a play (discount, bundle, transfer, repair/clearance) and track results.
+- **Screen (`/productos/parado`, registered in Productos and `⌘K`):** swipeable deck (`ParadoMazo.vue`, `ParadoCarta.vue`, `ParadoJugada.vue`) with running plays (`ParadoMarcha.vue`), cost clarifications (`ParadoCostos.vue`), shop settings (`ParadoAjustes.vue`), printable promo sign helper (`utils/letrero.js`), and composable (`useParado.js`).
+- **Tests:** `parado.test.js`, `paradoMazo.test.js`, `nativePlacesPalette.test.js`, `spanishCatalog.test.js`. Settings: in-page (`Ajustes de lo parado`). Migration: none (frontend). Rollback: revert.
+
 ## 2026-12-24 — «Al día»: everything that waits, one card at a time (lane al-dia, with doco and muelle; not deployed)
 
 - **Why:** the owner asked for one swipe tool for all his notices, pendientes, agenda and what Muelle did, with a few actions; the deck of «Por decidir» held only decisions, on a small card under three rows of controls.

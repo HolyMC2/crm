@@ -64,6 +64,7 @@ const EXPECTED_ROUTES = [
   '/ventas/suscripciones',
   '/ventas/ciclo',
   '/productos/precios?vista=reglas',
+  '/productos/parado',
   '/proyectos/rentabilidad',
   '/manufactura/piso',
   '/negocio',
@@ -118,18 +119,18 @@ const fullOwnerBoot = ({ hr = true } = {}) => {
 }
 
 describe('nativePlacesPalette', () => {
-  it('indexes all 35 native and admin routes and the two doors that open otherwise, with unique ids, ir_a group and lucide icons', () => {
+  it('indexes all 36 native and admin routes and the two doors that open otherwise, with unique ids, ir_a group and lucide icons', () => {
     const routes = NATIVE_PALETTE_PLACES.map((entry) => entry.href).filter(
       Boolean,
     )
-    expect(routes).toHaveLength(35)
+    expect(routes).toHaveLength(36)
     expect(new Set(routes)).toEqual(new Set(EXPECTED_ROUTES))
 
     const ids = NATIVE_PALETTE_PLACES.map((entry) => entry.id)
-    expect(new Set(ids).size).toBe(37)
+    expect(new Set(ids).size).toBe(38)
 
     const items = nativePlaces(fullOwnerBoot())
-    expect(items).toHaveLength(37)
+    expect(items).toHaveLength(38)
     // Ventas' settings open over Ventas; the Desk is another page.
     expect(
       items
@@ -186,6 +187,9 @@ describe('nativePlacesPalette', () => {
     ['ciclo', '/ventas/ciclo'],
     ['descuentos', '/productos/precios?vista=reglas'],
     ['simulador', '/productos/precios?vista=reglas'],
+    ['parado', '/productos/parado'],
+    ['liquidar', '/productos/parado'],
+    ['remate', '/productos/parado'],
     ['proyectos', '/proyectos/rentabilidad'],
     ['horas', '/proyectos/rentabilidad'],
     ['manufactura', '/manufactura/piso'],
