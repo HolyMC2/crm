@@ -145,16 +145,16 @@ vi.mock('@/components/ui/BottomSheet.vue', async (importOriginal) =>
 
 const api = vi.fn()
 
-vi.mock('@/composables/useCompras', async (importOriginal) =>
+vi.mock('@/utils/frappeApi', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
     {
       resultadosVistas: async (importOriginal) => ({
         ...(await importOriginal()),
-        comprasApi: (...args) => api(...args),
+        postMethod: (...args) => api(...args),
       }),
       tableros: async (importOriginal) => ({
         ...(await importOriginal()),
-        comprasApi: vi.fn(async () => ({
+        postMethod: vi.fn(async () => ({
           fuentes: [
             {
               id: 'resultados.tendencia',
