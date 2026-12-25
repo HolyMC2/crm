@@ -615,10 +615,13 @@ async function story() {
   const tab = window.open('', '_blank')
   sharing.value = true
   try {
-    const answer = await productosApi('mercado.api.exports.build_item_share', {
-      item_code: props.item,
-      aspect: 'story',
-    })
+    const answer = await productosApi(
+      'doco.docoutils.exports.api.build_item_share',
+      {
+        item_code: props.item,
+        aspect: 'story',
+      },
+    )
     if (answer?.file_url && tab) tab.location.href = answer.file_url
     else if (answer?.file_url) window.location.assign(answer.file_url)
     else tab?.close()

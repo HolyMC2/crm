@@ -112,7 +112,7 @@ import {
   printOpening,
 } from '@/composables/useEtiquetas'
 
-// «Imprimir etiqueta» in place: Mercado renders the label (its sizes, the
+// «Imprimir etiqueta» in place: Doco renders the label (its sizes, the
 // shop's price and barcode) and the browser prints it. Serialized and batched
 // products print one label per unit on hand, chosen here. The labels are
 // drawn while the dialog is open, so «Imprimir» opens the print at the tap.
@@ -126,7 +126,7 @@ const props = defineProps({
   onHand: { type: Array, default: () => [] },
 })
 const open = defineModel({ type: Boolean, default: false })
-const LABELS = 'mercado.api.labels'
+const LABELS = 'doco.docoutils.exports.labels_api'
 const SIZE_KEY = 'muelle:productos:label-size'
 const SIZES = [
   { id: 'xs', label: '30 × 15 mm' },

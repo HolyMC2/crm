@@ -19,6 +19,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `pages/Hoja.vue` & `hojas/hoja.js`: added single-tap live refresh chip with tenant-localized timestamp, plus a mobile-first touch grid (sticky first column, smooth horizontal pan, 44×44 px touch targets, `tenantFormat` currency/dates, semantic Muelle light+dark tokens, and tap-to-inspect row/cell `<BottomSheet>`).
   - `crm/locale/es.po`: added plain Mexican Spanish translations under context `ListasAHojas`.
 - **Tests:** `listasAHojas.test.js`, `guards.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `muelleUi.test.js`, `verify-no-hardcoded-locale.mjs`, `check_po_duplicates.py`, `check_server_translations.py`, `check_whitelist_permissions.py`, `check_slop.py`, `jargon_guard.py`, `check_test_runs.py`, `pre-commit`. **Settings / Migration:** none (land `doco` before `crm`). **Rollback:** revert.
+## 2026-12-25 — Productos labels, packs, and photo share call Doco natively (lane `retiro-mercado-b2-precios-packs`, with `doco`, `mercado`, `doco_marketing`; not deployed)
+
+- **Why:** Mercado Retirement Phase B2 moved label rendering, catalogue packs, and photo shares into `doco` so every Muelle tenant gets them natively without `mercado`.
+- **Change:**
+  - `components/productos/LabelDialog.vue`: switched `LABELS` from `mercado.api.labels` to `doco.docoutils.exports.labels_api`.
+  - `components/productos/PackDialog.vue`: switched `EXPORTS` from `mercado.api.exports` to `doco.docoutils.exports.api`.
+  - `components/productos/PhotoGallery.vue`: switched `build_item_share` from `mercado.api.exports.build_item_share` to `doco.docoutils.exports.api.build_item_share`.
+  - Updated `frontend/tests/unit/producto.test.js` for the new `doco` endpoints.
+- **Tests:** focused Vitest (`producto.test.js`, `guards.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`), `verify-no-hardcoded-locale.mjs`, `check_slop.py`, `jargon_guard.py`, `pre-commit`. **Settings / Migration:** none. **Rollback:** revert with `doco`.
 
 ## 2026-12-25 — Mensajes por revisar: live queue component, kit chips/states, Segmented Inbox switcher, and tonal review cards (lane `por-revisar`; not deployed)
 

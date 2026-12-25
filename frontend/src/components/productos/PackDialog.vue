@@ -127,8 +127,8 @@ import { CTX, problemOf, productosApi } from '@/composables/useProductos'
 import Icon from '@/components/Icon.vue'
 import LucideFileText from '~icons/lucide/file-text'
 
-// «Armar pack»: the filtered list (or the selected products) as Mercado's
-// collage images, a PDF catalogue or a price message, ready to send. Mercado
+// «Armar pack»: the filtered list (or the selected products) as Doco's
+// collage images, a PDF catalogue or a price message, ready to send. Doco
 // renders; the codes come in the list's order, up to its cap.
 const props = defineProps({
   // `catalog_codes` arguments of the list (search and filters), or `codes`.
@@ -137,7 +137,7 @@ const props = defineProps({
   label: { type: String, default: '' },
 })
 const open = defineModel({ type: Boolean, default: false })
-const EXPORTS = 'mercado.api.exports'
+const EXPORTS = 'doco.docoutils.exports.api'
 const PER_PAGE = [4, 6, 9, 12, 16, 24]
 const MODES = [
   { value: 'images', label: __('Images', null, CTX), icon: 'image' },

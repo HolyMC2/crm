@@ -5367,14 +5367,14 @@ describe('productosPack', () => {
   })
 
   describe('Productos › Armar pack', () => {
-    it('sends the list codes, in order, to Mercado and shows the message', async () => {
+    it('sends the list codes, in order, to Doco and shows the message', async () => {
       answers = {
         'doco.workspaces.products.catalog_codes': () => ({
           codes: ['IPN1', 'IPN2'],
           total: 300,
           cap: 240,
         }),
-        'mercado.api.exports.share_message': (args) => ({
+        'doco.docoutils.exports.api.share_message': (args) => ({
           text: `Pack ${JSON.parse(args.item_codes).join(',')}`,
         }),
       }
@@ -5405,7 +5405,7 @@ describe('productosPack', () => {
       build.click()
       await flush()
       expect(calls.at(-1)).toEqual([
-        'mercado.api.exports.share_message',
+        'doco.docoutils.exports.api.share_message',
         { item_codes: '["IPN1","IPN2"]', filter_label: 'funda · Fundas' },
       ])
       expect(document.querySelector('textarea').value).toBe('Pack IPN1,IPN2')
@@ -5413,7 +5413,7 @@ describe('productosPack', () => {
   })
 
   describe('Productos › etiquetas', () => {
-    const LABELS = 'mercado.api.labels.render_label_batch'
+    const LABELS = 'doco.docoutils.exports.labels_api.render_label_batch'
     const drawnRows = () =>
       JSON.parse(calls.filter(([m]) => m === LABELS).at(-1)?.[1].rows || '[]')
     const printButton = () =>
@@ -5425,7 +5425,7 @@ describe('productosPack', () => {
       document.querySelector('iframe[data-etq-print-frame]')
     beforeEach(() => {
       answers = {
-        'mercado.api.labels.resolve_label_items': () => ({
+        'doco.docoutils.exports.labels_api.resolve_label_items': () => ({
           items: {
             IPN1: {
               item_code: 'IPN1',
