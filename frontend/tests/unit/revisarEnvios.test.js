@@ -46,10 +46,19 @@ vi.mock('frappe-ui', async () => {
         loading: false,
         async reload() {
           resource.loading = true
-          const data = await call(options.url, options.makeParams?.() || {})
-          resource.data = data
-          resource.loading = false
-          options.onSuccess?.(data)
+          resource.error = null
+          try {
+            const data = await call(options.url, options.makeParams?.() || {})
+            resource.data = data
+            resource.loading = false
+            options.onSuccess?.(data)
+            return data
+          } catch (err) {
+            resource.error = err
+            resource.loading = false
+            options.onError?.(err)
+            return null
+          }
         },
         fetch() {
           return resource.reload()
@@ -70,11 +79,24 @@ vi.mock('frappe-ui', async () => {
     },
   }
 })
-vi.mock('vue-router', () => ({
-  RouterLink: { props: ['to'], render: () => null },
-  useRoute: () => ({ query: {} }),
-  useRouter: () => ({ push: vi.fn() }),
-}))
+vi.mock('vue-router', async () => {
+  const { h } = await import('vue')
+  return {
+    RouterLink: {
+      props: ['to'],
+      setup:
+        (props, { slots, attrs }) =>
+        () =>
+          h(
+            'a',
+            { ...attrs, 'data-to': JSON.stringify(props.to) },
+            slots.default?.(),
+          ),
+    },
+    useRoute: () => ({ query: {} }),
+    useRouter: () => ({ push: vi.fn() }),
+  }
+})
 vi.mock('@/stores/users', () => ({
   usersStore: () => ({ isManager: () => true }),
 }))
@@ -87,21 +109,11 @@ vi.mock('@/composables/breakpoint', async () => {
   const { ref } = await import('vue')
   return { isMobile: ref(true) }
 })
-vi.mock('@/components/ui', async () => {
-  const { h } = await import('vue')
+vi.mock('@/components/ui', async (importOriginal) => {
+  const real = await importOriginal()
   return {
+    ...real,
     Fab: { render: () => null },
-    FilterChips: {
-      props: ['chips'],
-      setup: (props) => () =>
-        h(
-          'div',
-          { 'data-chips': '' },
-          props.chips.map((c) =>
-            h('span', { 'data-chip': c.value }, `${c.label} ${c.count ?? ''}`),
-          ),
-        ),
-    },
   }
 })
 vi.mock('@/utils/dialogs', () => ({
@@ -211,11 +223,14 @@ describe('Mensajes por revisar', () => {
   }
   const cards = (el) =>
     [...el.querySelectorAll('[data-review-enviar]')].map((b) =>
-      b.closest('.rounded-\\[10px\\]').textContent.includes('Mensaje rev-a')
+      b.closest('[data-review-card]').textContent.includes('Mensaje rev-a')
         ? 'rev-a'
         : 'rev-b',
     )
-  const chip = (el) => el.querySelector('[data-chip="Pendiente"]').textContent
+  const chip = (el) =>
+    [...el.querySelectorAll('[data-chip="Pendiente"] > span')]
+      .map((s) => s.textContent.trim())
+      .join(' ')
 
   it('«Enviar» leaves at the tap with «Enviando…» and «Deshacer», and sends after the window with no list read', async () => {
     const el = await open()
@@ -380,7 +395,7 @@ describe('Mensajes por revisar', () => {
       return undefined
     }
     const card = () =>
-      [...el.querySelectorAll('.rounded-\\[10px\\]')].find((c) =>
+      [...el.querySelectorAll('[data-review-card]')].find((c) =>
         c.textContent.includes('Mensaje rev-a'),
       )
     card().querySelector('[data-review-enviar]').click()
@@ -561,9 +576,30 @@ describe('Mensajes por revisar', () => {
       'No connection',
     )
   })
+  it('shows the error state with Retry when get_queue fails, and recovers on retry', async () => {
+    let fail = true
+    api.answer = async (method) => {
+      if (method.endsWith('.get_queue')) {
+        if (fail) throw refusal('La cola no respondió.')
+        return queue
+      }
+      if (method.endsWith('.counts')) return countsNow
+      return undefined
+    }
+    const el = await open()
+    const err = el.querySelector('[data-review-error]')
+    expect(err).not.toBeNull()
+    expect(err.textContent).toContain('La cola no respondió.')
+    expect(el.textContent).not.toContain('Nothing to send')
+    fail = false
+    err.querySelector('button').click()
+    await settle()
+    expect(el.querySelector('[data-review-error]')).toBeNull()
+    expect(cards(el)).toEqual(['rev-a', 'rev-b'])
+  })
 })
 
-describe('Mensajes por revisar, «Todos» on a computer', () => {
+describe('Mensajes por revisar on a computer', () => {
   const row = (name, extra = {}) => ({
     name,
     status: 'Pendiente',
@@ -585,7 +621,9 @@ describe('Mensajes por revisar, «Todos» on a computer', () => {
     answer = null
     api.answer = async (method, args) => {
       if (method.endsWith('.get_queue'))
-        return [row('rev-c'), row('rev-d', { status: 'Fallido', error: 'x' })]
+        return args?.status === 'Fallido'
+          ? [row('rev-d', { status: 'Fallido', error: 'x' })]
+          : [row('rev-c')]
       if (method.endsWith('.counts')) return { pendiente: 1, fallido: 1 }
       return answer?.(method, args)
     }
@@ -594,43 +632,34 @@ describe('Mensajes por revisar, «Todos» on a computer', () => {
     isMobile.value = true
   })
 
-  async function open(filter) {
+  async function open(chipValue = null) {
     const el = mount(WhatsAppQueue)
     await settle()
-    ;[...el.querySelectorAll('button')]
-      .find((b) => b.textContent.trim().startsWith(filter))
-      .click()
-    await settle()
+    if (chipValue) {
+      el.querySelector(`[data-chip="${chipValue}"]`).click()
+      await settle()
+    }
     return el
   }
   const card = (el, name) =>
-    [...el.querySelectorAll('.rounded-\\[10px\\]')].find((c) =>
+    [...el.querySelectorAll('[data-review-card]')].find((c) =>
       c.textContent.includes(`Mensaje ${name}`),
     )
 
-  it('a sent card stays in its place saying «Enviando…», then shows as sent', async () => {
-    const el = await open('Todos')
-    answer = async (method, args) =>
-      method.endsWith('.approve')
-        ? {
-            ...row(args.name),
-            status: 'Enviado',
-            counts: { pendiente: 0, fallido: 1 },
-          }
-        : undefined
-    card(el, 'rev-c').querySelector('[data-review-enviar]').click()
-    await nextTick()
-    const waiting = card(el, 'rev-c').querySelector('[data-review-enviar]')
-    expect(waiting.textContent.trim()).toBe('Enviando…')
-    expect(waiting.disabled).toBe(true)
+  it('uses the same three FilterChips, one filled «Decide one by one» pill, and no Actualizar button', async () => {
+    const el = await open()
+    const chipValues = [...el.querySelectorAll('[data-chip]')].map(
+      (c) => c.dataset.chip,
+    )
+    expect(chipValues).toEqual(['Pendiente', 'Fallido', 'Enviado,Cancelado'])
+    expect(el.textContent).not.toContain('Actualizar')
+    expect(el.textContent).not.toContain('Todos')
+    const mazo = el.querySelector('[data-inbox-mazo]')
+    expect(mazo).not.toBeNull()
+    expect(mazo.dataset.kitButton).toBe('solid')
     expect(
-      card(el, 'rev-c').querySelector('[data-review-no-enviar]'),
-    ).toBeNull()
-    await vi.advanceTimersByTimeAsync(UNDO_MS)
-    await settle()
-    expect(card(el, 'rev-c').textContent).toContain('Enviado')
-    expect(card(el, 'rev-c').querySelector('[data-review-enviar]')).toBeNull()
-    expect(sent('.get_queue')).toHaveLength(2)
+      card(el, 'rev-c').querySelector('[data-review-enviar]').dataset.kitButton,
+    ).toBe('subtle')
   })
 
   it('a retry answered as it stands does not say «Mensaje enviado»', async () => {

@@ -2,10 +2,10 @@
   WhatsAppReviewCard — one row of the supervised WhatsApp Send Review queue.
   Leads with WHO the message goes to and WHAT it is about (customer, repair order
   and its status, deal + stage, owner — resolved server-side in
-  doco_marketing.api.review_queue._enrich), then the rendered message, then the
-  actions. Used by the standalone Aprobaciones page (WhatsAppQueue.vue) and, with
-  `showContext=false`, by the in-conversation strip (ConversationReviewStrip.vue)
-  where the surrounding page already is the customer.
+  doco_marketing.api.review_queue._enrich), then the rendered message on the same
+  container-low tile, then the actions in its foot. Used by ReviewQueue.vue and,
+  with `showContext=false`, by the in-conversation strip
+  (ConversationReviewStrip.vue) where the surrounding page already is the customer.
 
   Its decisions go through reviewSends.js: the card leaves its lists at the tap
   with «Deshacer» (a list that also shows the new status keeps it in place, its
@@ -13,27 +13,27 @@
   `decided` tells the parent at the tap.
 -->
 <template>
-  <div class="rounded-[10px] border border-outline-gray-2 bg-surface-base">
+  <article
+    class="rounded-7 bg-[var(--muelle-surface-container-low)]"
+    data-review-card
+  >
     <!-- who + what -->
-    <div v-if="showContext" class="flex items-start gap-2.5 px-3 pt-3">
+    <div v-if="showContext" class="flex items-start gap-2.5 px-4 pt-3.5">
       <Avatar :label="customerName || '?'" size="lg" class="mt-0.5 shrink-0" />
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <component
             :is="recordLink ? RouterLink : 'span'"
             :to="recordLink || undefined"
-            class="truncate text-[0.84375rem] font-bold text-ink-gray-9"
+            class="truncate text-sm font-semibold text-ink-gray-9"
             :class="recordLink ? 'hover:underline' : ''"
             >{{ customerName || __('Sin nombre') }}</component
           >
-          <span class="text-2xs text-ink-gray-6" :title="row.to">{{
+          <span class="text-xs text-ink-gray-6" :title="row.to">{{
             phone
           }}</span>
         </div>
-        <div
-          v-if="about"
-          class="mt-0.5 truncate text-[0.75rem] text-ink-gray-7"
-        >
+        <div v-if="about" class="mt-0.5 truncate text-xs text-ink-gray-7">
           {{ about }}
         </div>
         <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -42,7 +42,7 @@
             :href="repairHref"
             target="_blank"
             rel="noopener"
-            class="inline-flex items-center gap-1 rounded-4 bg-surface-gray-2 px-1.5 py-0.5 text-2xs text-ink-gray-7 hover:bg-surface-gray-3"
+            class="press inline-flex items-center gap-1 rounded-4 bg-surface-gray-2 px-2 py-0.5 text-xs text-ink-gray-7"
             :title="__('Abrir la orden')"
           >
             <LucideWrench class="size-3" />
@@ -53,8 +53,8 @@
             :is="refLink ? RouterLink : 'span'"
             v-if="row.reference_name && ctx.kind !== 'Repair Order'"
             :to="refLink || undefined"
-            class="inline-flex items-center gap-1 rounded-4 bg-surface-gray-2 px-1.5 py-0.5 text-2xs text-ink-gray-7"
-            :class="refLink ? 'hover:bg-surface-gray-3' : ''"
+            class="inline-flex items-center gap-1 rounded-4 bg-surface-gray-2 px-2 py-0.5 text-xs text-ink-gray-7"
+            :class="refLink ? 'press' : ''"
           >
             {{ kindLabel
             }}<template v-if="!looksLikeId(row.reference_name)">
@@ -63,7 +63,7 @@
           </component>
           <span
             v-if="ctx.owner_name"
-            class="inline-flex items-center gap-1 rounded-4 px-1 py-0.5 text-2xs text-ink-gray-5"
+            class="inline-flex items-center gap-1 px-1 py-0.5 text-xs text-ink-gray-5"
             :title="__('Responsable')"
           >
             <LucideUser class="size-3" />{{ ctx.owner_name }}
@@ -71,86 +71,79 @@
         </div>
       </div>
       <div class="flex shrink-0 flex-col items-end gap-1">
-        <span
+        <StatusChip
           v-if="!hideStatus"
-          class="rounded-full px-2 py-0.5 text-2xs-semibold"
-          :class="statusChip.cls"
-          >{{ statusChip.label }}</span
-        >
-        <span class="text-2xs text-ink-gray-5" :title="fullTs">{{
+          :tone="statusChip.tone"
+          :label="statusChip.label"
+        />
+        <span class="text-xs text-ink-gray-5" :title="fullTs">{{
           relTime
         }}</span>
       </div>
     </div>
 
-    <!-- the message: template + provenance, rendered preview, variable editor -->
-    <div
-      class="rounded-5 bg-surface-gray-1"
-      :class="showContext ? 'mx-3 mt-2.5' : 'm-2'"
-    >
+    <!-- the message sits directly on the tile: template + provenance, preview,
+         and kit fields when editing -->
+    <div :class="showContext ? 'px-4 pt-3' : 'px-3 pt-2.5'">
       <div
-        class="flex items-center justify-between gap-2 border-b border-outline-gray-1 px-2.5 py-1.5 text-2xs text-ink-gray-5"
+        class="flex items-center justify-between gap-2 text-xs text-ink-gray-5"
       >
-        <span class="flex min-w-0 items-center gap-1.5">
-          <LucideMessageSquare class="size-3 shrink-0" />
+        <span class="flex min-w-0 flex-wrap items-center gap-1.5">
+          <LucideMessageSquare class="size-3.5 shrink-0" />
           <span class="truncate">{{ templateLabel }}</span>
           <span v-if="provenance" class="shrink-0" :title="provenance.tip"
             >· {{ provenance.icon }} {{ provenance.label }}</span
           >
           <template v-if="!showContext">
-            <span
-              class="shrink-0 rounded-full px-1.5 py-0.5 text-2xs-semibold"
-              :class="statusChip.cls"
-              >{{ statusChip.label }}</span
-            >
+            <StatusChip :tone="statusChip.tone" :label="statusChip.label" />
             <span class="shrink-0" :title="fullTs">{{ relTime }}</span>
           </template>
         </span>
-        <button
+        <Button
           v-if="canAct && row.status === 'Pendiente' && !onWay && !final"
-          type="button"
-          class="shrink-0 text-2xs-semibold text-ink-blue-link hover:underline disabled:opacity-50"
+          variant="ghost"
+          size="xs"
           :disabled="varsLoading"
           data-review-variables
           @click="toggleEdit"
         >
           {{
             editing
-              ? __('Ocultar variables')
+              ? __('Ocultar')
               : varsLoading
                 ? __('Cargando…')
-                : __('Editar variables')
+                : __('Editar')
           }}
-        </button>
+        </Button>
       </div>
       <div
         v-if="row.preview"
-        class="whitespace-pre-line break-words px-2.5 py-2 text-[0.78125rem] leading-snug text-ink-gray-8"
+        class="mt-1.5 whitespace-pre-line break-words text-sm leading-snug text-ink-gray-9"
         v-html="whatsappHtml(row.preview)"
       />
       <div
         v-if="editing && vars.length && !final"
-        class="flex flex-col gap-1.5 border-t border-outline-gray-1 px-2.5 py-2"
+        class="mt-3 flex flex-col gap-2.5"
+        data-review-vars-editor
       >
-        <div v-for="v in vars" :key="v.index" class="flex items-center gap-1.5">
-          <span class="w-7 shrink-0 font-mono text-2xs text-ink-gray-5">{{
-            v.placeholder
-          }}</span>
-          <select
-            v-model="v.field"
-            class="w-1/3 shrink-0 rounded-4 border border-outline-gray-2 bg-surface-base px-1 py-0.5 text-[0.6875rem] text-ink-gray-7 focus:outline-none dark:bg-surface-gray-1"
-            @change="onFieldChange(v)"
-          >
-            <option value="">{{ __('(libre)') }}</option>
-            <option v-for="o in fieldOptions" :key="o.value" :value="o.value">
-              {{ o.label }}
-            </option>
-          </select>
-          <input
-            v-model="v.value"
-            type="text"
-            class="min-w-0 flex-1 rounded-4 border border-outline-gray-2 bg-surface-base px-1.5 py-0.5 text-[0.71875rem] text-ink-gray-8 focus:outline-none dark:bg-surface-gray-1"
-            @input="keepEdits"
+        <div
+          v-for="v in vars"
+          :key="v.index"
+          class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+        >
+          <Field
+            :label="valueLabel(v)"
+            :model-value="v.value"
+            :data-review-var-value="v.index"
+            @update:model-value="onValueChange(v, $event)"
+          />
+          <Field
+            type="select"
+            :label="__('Origen del dato')"
+            :model-value="v.field"
+            :options="sourceOptionsFor(v)"
+            :data-review-var-source="v.index"
+            @update:model-value="onFieldChange(v, $event)"
           />
         </div>
       </div>
@@ -162,14 +155,14 @@
       <div
         v-if="refused"
         role="alert"
-        class="mx-3 mt-2 rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-2xs text-ink-red-8"
+        class="mx-4 mt-2.5 rounded-5 bg-surface-red-1 px-3 py-2 text-xs text-ink-red-8"
         data-review-motivo
       >
         {{ refused.reason }}
       </div>
       <div
         v-else-if="row.status === 'Fallido' && row.error"
-        class="mx-3 mt-2 rounded-5 bg-surface-red-1 px-2.5 py-1.5 text-2xs text-ink-red-8"
+        class="mx-4 mt-2.5 rounded-5 bg-surface-red-1 px-3 py-2 text-xs text-ink-red-8"
       >
         {{ shortError }}
         <span v-if="row.attempts" class="opacity-70"
@@ -181,12 +174,14 @@
          decision is on its way shows only that decision, without a tap; after
          a refusal sending again cannot change, «No enviar» is the way on -->
       <div
-        class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+        class="flex flex-wrap items-center justify-between gap-2"
+        :class="showContext ? 'px-4 py-3' : 'px-3 py-2.5'"
       >
         <div v-if="canAct" class="flex items-center gap-2">
-          <button
+          <Button
             v-if="row.status === 'Pendiente' && onWay !== 'Cancelado' && !final"
-            class="rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold bg-[var(--muelle-accent)] text-[var(--muelle-accent-ink)] disabled:cursor-default"
+            variant="subtle"
+            size="md"
             :disabled="!!onWay"
             data-review-enviar
             @click="decide('approve')"
@@ -198,48 +193,49 @@
                   ? __('Reintentar')
                   : __('Enviar')
             }}
-          </button>
-          <button
+          </Button>
+          <Button
             v-if="row.status === 'Fallido' && onWay !== 'Cancelado' && !final"
-            class="rounded-6 border border-outline-gray-2 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-gray-8 disabled:cursor-default"
+            variant="subtle"
+            size="md"
             :disabled="!!onWay"
             data-review-reintentar
             @click="decide('retry')"
           >
             {{ onWay ? __('Enviando…') : __('Reintentar') }}
-          </button>
+          </Button>
           <!-- a decline the server cannot take back: the first tap turns it into
              «Sí, no enviar», the second (within a few seconds) declines -->
-          <button
+          <Button
             v-if="onWay !== 'Enviado'"
-            class="rounded-6 px-3 py-1.5 text-[0.75rem] font-semibold text-ink-red-8"
-            :class="
-              armed || onWay ? 'bg-surface-red-1' : 'hover:bg-surface-red-1'
-            "
+            :variant="armed || onWay ? 'subtle' : 'ghost'"
+            theme="red"
+            size="md"
             :disabled="!!onWay"
             data-review-no-enviar
             :data-review-no-enviar-armado="armed ? '' : undefined"
             @click="noEnviar"
           >
             {{ armed ? __('Sí, no enviar') : __('No enviar') }}
-          </button>
+          </Button>
         </div>
         <span v-else />
         <RouterLink
           v-if="showContext && recordLink"
           :to="recordLink"
-          class="inline-flex items-center gap-1 text-2xs-semibold text-ink-gray-6 hover:text-ink-gray-9"
+          class="press inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-ink-gray-6"
           >{{ openLabel }}</RouterLink
         >
       </div>
     </div>
-  </div>
+  </article>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Avatar, call as frappeCall, toast } from 'frappe-ui'
+import { Button, Field, StatusChip } from '@/components/ui'
 import { usersStore } from '@/stores/users'
 import {
   decideReview,
@@ -301,7 +297,7 @@ const kindLabel = computed(
   () =>
     ({
       'CRM Deal': __('Trato'),
-      'CRM Lead': __('Lead'),
+      'CRM Lead': __('Prospecto'),
     })[props.row.reference_doctype] ||
     props.row.reference_doctype ||
     '',
@@ -364,6 +360,29 @@ const refName = ref(draft?.record || '')
 const fieldOptions = computed(() => fieldChoices(refDoctype.value))
 if (draft) warmFieldOptions([draft.doctype])
 
+function fieldLabel(field) {
+  if (!field) return ''
+  const match = fieldOptions.value.find((o) => o.value === field)
+  if (match?.label) return match.label
+  const human = String(field).replace(/[._]+/g, ' ').trim()
+  return human ? human.charAt(0).toUpperCase() + human.slice(1) : ''
+}
+
+function valueLabel(v) {
+  return fieldLabel(v.field) || __('Dato {0}', [v.index])
+}
+
+function sourceOptionsFor(v) {
+  const base = [
+    { value: '', label: __('Escrito a mano') },
+    ...fieldOptions.value,
+  ]
+  if (v.field && !base.some((o) => o.value === v.field)) {
+    base.push({ value: v.field, label: fieldLabel(v.field) })
+  }
+  return base
+}
+
 async function toggleEdit() {
   if (editing.value) {
     editing.value = false
@@ -389,7 +408,7 @@ async function readVariables() {
       { name: props.row.name },
     )
   } catch (e) {
-    toast.error(e?.messages?.[0] || __('No se pudieron cargar las variables'))
+    toast.error(e?.messages?.[0] || __('No se pudieron cargar los datos'))
     return null
   } finally {
     varsLoading.value = false
@@ -404,7 +423,13 @@ function keepEdits() {
   })
 }
 
-async function onFieldChange(v) {
+function onValueChange(v, next) {
+  v.value = next
+  keepEdits()
+}
+
+async function onFieldChange(v, next) {
+  v.field = next
   keepEdits()
   if (!v.field || !refDoctype.value || !refName.value) return
   try {
@@ -447,20 +472,23 @@ const statusChip = computed(() => {
     {
       Pendiente: {
         label: __('Pendiente'),
-        cls: 'bg-surface-amber-1 text-ink-amber-9',
+        tone: 'warning',
       },
       Enviado: {
         label: __('Enviado'),
-        cls: 'bg-surface-green-2 text-ink-green-8',
+        tone: 'success',
       },
-      Fallido: { label: __('Fallido'), cls: 'bg-surface-red-1 text-ink-red-8' },
+      Fallido: {
+        label: __('Fallido'),
+        tone: 'danger',
+      },
       Cancelado: {
-        label: __('Cancelado'),
-        cls: 'bg-surface-gray-2 text-ink-gray-5',
+        label: __('No enviado'),
+        tone: 'neutral',
       },
     }[props.row.status] || {
       label: props.row.status,
-      cls: 'bg-surface-gray-2 text-ink-gray-5',
+      tone: 'neutral',
     }
   )
 })

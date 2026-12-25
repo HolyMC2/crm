@@ -41,6 +41,9 @@ import {
 import { useStubs } from './helpers/mockSwitch.js'
 import PostCallSheet from '@/components/doco/inbox/PostCallSheet.vue'
 import { nextStepDialog } from '@/composables/useNextStep'
+import ReviewQueue from '@/components/Inbox/ReviewQueue.vue'
+import WhatsAppQueue from '@/pages/WhatsAppQueue.vue'
+import { LIVE_DELAY_MS } from '@/composables/liveList'
 
 const api = vi.hoisted(() => ({
   calls: [],
@@ -104,6 +107,54 @@ vi.mock('frappe-ui', async (importOriginal) =>
           },
         }
       },
+      reviewQueue: async () => {
+        const { reactive: makeReactive } = await import('vue')
+        return {
+          Avatar: { props: ['label'], render: () => null },
+          call: (...args) => context.call(...args),
+          toast: {
+            success: vi.fn(),
+            error: vi.fn(),
+            info: vi.fn(),
+            loading: vi.fn(),
+            dismiss: vi.fn(),
+          },
+          createResource(options) {
+            const resource = makeReactive({
+              data: null,
+              loading: false,
+              error: null,
+              async reload() {
+                resource.loading = true
+                resource.error = null
+                try {
+                  const data = await context.call(
+                    options.url,
+                    options.makeParams?.() || {},
+                  )
+                  resource.data = data
+                  resource.loading = false
+                  options.onSuccess?.(data)
+                  return data
+                } catch (err) {
+                  resource.error = err
+                  resource.loading = false
+                  options.onError?.(err)
+                  return null
+                }
+              },
+              fetch() {
+                return resource.reload()
+              },
+              setData(data) {
+                resource.data = data
+              },
+            })
+            if (options.auto) resource.reload()
+            return resource
+          },
+        }
+      },
     },
     importOriginal,
   ),
@@ -135,8 +186,12 @@ vi.mock('@/components/Settings/Inbox/SettingSwitch.vue', () => ({
 const context = vi.hoisted(() => ({
   call: vi.fn(),
   listeners: {},
+  listenerSets: new Map(),
   replace: vi.fn(),
   query: {},
+  emit(name, payload) {
+    for (const fn of context.listenerSets.get(name) || []) fn(payload)
+  },
 }))
 
 vi.mock('vue-router', async () => {
@@ -168,10 +223,20 @@ vi.mock('@/stores/session', () => ({
 vi.mock('@/stores/global', () => ({
   globalStore: () => ({
     $socket: {
+      connected: true,
+      emit: vi.fn(),
       on: (name, handler) => {
         context.listeners[name] = handler
+        if (!context.listenerSets.has(name))
+          context.listenerSets.set(name, new Set())
+        context.listenerSets.get(name).add(handler)
       },
-      off: (name) => {
+      off: (name, handler) => {
+        if (handler) {
+          context.listenerSets.get(name)?.delete(handler)
+        } else {
+          context.listenerSets.delete(name)
+        }
         delete context.listeners[name]
       },
     },
@@ -1743,5 +1808,121 @@ describe('ringNow', () => {
       expect(skippedAreas('nope').size).toBe(0)
       expect(skippedAreas('').size).toBe(0)
     })
+  })
+})
+
+describe('reviewQueue', () => {
+  beforeAll(() => useStubs('reviewQueue'))
+
+  const cleanups = []
+  afterEach(() => {
+    cleanups.splice(0).forEach((cleanup) => cleanup())
+    vi.useRealTimers()
+  })
+
+  function mount(component) {
+    const el = document.createElement('div')
+    document.body.append(el)
+    const app = createApp({ render: () => h(component) })
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(el)
+    cleanups.push(() => {
+      app.unmount()
+      el.remove()
+    })
+    return el
+  }
+
+  async function settle() {
+    for (let i = 0; i < 4; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
+  }
+
+  it('shows EmptyState error with Retry when get_queue rejects, instead of empty copy', async () => {
+    context.call.mockReset()
+    let fail = true
+    context.call.mockImplementation(async (method) => {
+      if (method === 'doco_marketing.api.review_queue.get_queue') {
+        if (fail) {
+          throw Object.assign(new Error('Sin conexión con la cola'), {
+            messages: ['Sin conexión con la cola'],
+          })
+        }
+        return []
+      }
+      if (method === 'doco_marketing.api.review_queue.counts')
+        return { pendiente: 0, fallido: 0 }
+      return undefined
+    })
+    const el = mount(ReviewQueue)
+    await settle()
+    const errorPane = el.querySelector('[data-review-error]')
+    expect(errorPane).not.toBeNull()
+    expect(errorPane.dataset.paneState).toBe('error')
+    expect(errorPane.textContent).toContain('Sin conexión con la cola')
+    expect(errorPane.textContent).not.toContain('Nothing to send')
+    fail = false
+    errorPane.querySelector('button').click()
+    await settle()
+    expect(el.querySelector('[data-review-error]')).toBeNull()
+    expect(el.querySelector('[data-pane-state="empty"]').textContent).toContain(
+      'Nothing to send',
+    )
+  })
+
+  it('reloads queue and counts on live WhatsApp Send Review updates with no Actualizar button', async () => {
+    vi.useFakeTimers()
+    context.call.mockReset()
+    context.call.mockImplementation(async (method) => {
+      if (method === 'doco_marketing.api.review_queue.get_queue') return []
+      if (method === 'doco_marketing.api.review_queue.counts')
+        return { pendiente: 1, fallido: 0 }
+      return undefined
+    })
+    const el = mount(ReviewQueue)
+    await settle()
+    expect(el.querySelector('[data-review-toolbar]')).toBeNull()
+    expect(el.textContent).not.toContain('Actualizar')
+    const beforeQueue = context.call.mock.calls.filter(
+      ([m]) => m === 'doco_marketing.api.review_queue.get_queue',
+    ).length
+    const beforeCounts = context.call.mock.calls.filter(
+      ([m]) => m === 'doco_marketing.api.review_queue.counts',
+    ).length
+    context.emit('list_update', {
+      doctype: 'WhatsApp Send Review',
+      name: 'REV-99',
+      user: 'other@example.invalid',
+    })
+    await vi.advanceTimersByTimeAsync(LIVE_DELAY_MS + 50)
+    await settle()
+    expect(
+      context.call.mock.calls.filter(
+        ([m]) => m === 'doco_marketing.api.review_queue.get_queue',
+      ).length,
+    ).toBeGreaterThan(beforeQueue)
+    expect(
+      context.call.mock.calls.filter(
+        ([m]) => m === 'doco_marketing.api.review_queue.counts',
+      ).length,
+    ).toBeGreaterThan(beforeCounts)
+  })
+
+  it('standalone WhatsAppQueue wraps ReviewQueue with its toolbar and no Actualizar button', async () => {
+    context.call.mockReset()
+    context.query = {}
+    context.call.mockImplementation(async (method) => {
+      if (method === 'doco_marketing.api.review_queue.get_queue') return []
+      if (method === 'doco_marketing.api.review_queue.counts')
+        return { pendiente: 2, fallido: 0 }
+      return undefined
+    })
+    const el = mount(WhatsAppQueue)
+    await settle()
+    expect(el.querySelector('[data-review-toolbar]')).not.toBeNull()
+    expect(el.querySelector('[data-review-queue]')).not.toBeNull()
+    expect(el.textContent).not.toContain('Actualizar')
   })
 })

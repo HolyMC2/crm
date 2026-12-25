@@ -206,9 +206,26 @@ describe('whatsappReviewCard', () => {
       expect(text).toContain('Abrir trato')
       expect(
         [...el.querySelectorAll('button')].map((b) => b.textContent.trim()),
-      ).toEqual(
-        expect.arrayContaining(['Editar variables', 'Enviar', 'No enviar']),
+      ).toEqual(expect.arrayContaining(['Editar', 'Enviar', 'No enviar']))
+      const card = el.querySelector('[data-review-card]')
+      expect(card.className).toContain(
+        'bg-[var(--muelle-surface-container-low)]',
       )
+      expect(card.className).not.toContain('border')
+      expect(el.querySelector('[data-review-enviar]').dataset.kitButton).toBe(
+        'subtle',
+      )
+      expect(
+        el.querySelector('[data-review-no-enviar]').dataset.kitButton,
+      ).toBe('ghost')
+    })
+
+    it('shows «No enviado» on a declined history card', () => {
+      const el = mount({ row: dealRow({ status: 'Cancelado' }) })
+      expect(el.querySelector('[data-ui-status]').textContent.trim()).toBe(
+        'No enviado',
+      )
+      expect(el.textContent).not.toContain('Cancelado')
     })
 
     it('hides the identity header inside a conversation but keeps status, age and actions', () => {
@@ -300,24 +317,37 @@ describe('whatsappReviewCard', () => {
         if (method.endsWith('get_row_template_vars')) {
           return {
             variables: [
-              { index: 1, placeholder: '{{1}}', value: 'Test', field: '' },
+              {
+                index: 1,
+                placeholder: '{{1}}',
+                value: 'Test',
+                field: 'customer_name',
+              },
+              { index: 2, placeholder: '{{2}}', value: 'RO-12', field: '' },
             ],
             reference_doctype: 'CRM Deal',
             reference_name: 'CRM-DEAL-2026-00968',
           }
         }
-        if (method.endsWith('get_template_field_options')) return []
+        if (method.endsWith('get_template_field_options'))
+          return [{ value: 'customer_name', label: 'Nombre del cliente' }]
         return {}
       }
       const el = mount({ row: dealRow() })
       const buttons = () => [...el.querySelectorAll('button')]
       buttons()
-        .find((b) => b.textContent.trim() === 'Editar variables')
+        .find((b) => b.textContent.trim() === 'Editar')
         .click()
       await Promise.resolve()
       await nextTick()
       await Promise.resolve()
       await nextTick()
+      const editor = el.querySelector('[data-review-vars-editor]')
+      expect(editor.querySelectorAll('[data-kit-field]').length).toBe(4)
+      expect(editor.textContent).toContain('Nombre del cliente')
+      expect(editor.textContent).toContain('Escrito a mano')
+      expect(editor.textContent).not.toContain('{{1}}')
+      expect(editor.querySelector('.font-mono')).toBeNull()
       const field = el.querySelector('input[type="text"]')
       field.value = 'Pablo'
       field.dispatchEvent(new Event('input', { bubbles: true }))
@@ -331,7 +361,7 @@ describe('whatsappReviewCard', () => {
       vi.useRealTimers()
       expect(approve[1]).toEqual({
         name: 'hh59vh33oi',
-        body_param: { 1: 'Pablo' },
+        body_param: { 1: 'Pablo', 2: 'RO-12' },
       })
     })
   })

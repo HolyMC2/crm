@@ -8,7 +8,7 @@
     >
       <button
         type="button"
-        class="flex min-h-11 items-center gap-1 text-sm text-ink-gray-7 hover:text-ink-gray-9 sm:min-h-8"
+        class="press flex min-h-11 items-center gap-1 rounded-6 pr-2 text-sm text-ink-gray-7 sm:min-h-8"
         data-testid="inbox-return"
         @click="goToReturn(router, returnTo)"
       >
@@ -16,58 +16,28 @@
         {{ __('Back to {0}', [returnLabel]) }}
       </button>
     </div>
-    <!-- Phone: the shared Segmented, each segment as wide as its words so none
-         breaks at 305px. An open conversation takes the whole screen, as a
-         WhatsApp chat does. -->
-    <div
+    <!-- The shared Segmented at every width with the same three spaces. An open
+         conversation on a phone takes the whole screen, as a WhatsApp chat does. -->
+    <nav
       v-if="
         addonAvailable &&
-        isMobile &&
-        (space !== 'activity' || mobileView === 'list')
+        (!isMobile || space !== 'activity' || mobileView === 'list')
       "
       class="flex-none border-b border-outline-gray-1 px-4 py-2"
+      :class="pending ? 'pointer-events-none opacity-60' : ''"
+      :aria-label="__('Inbox spaces')"
+      :aria-disabled="pending ? 'true' : undefined"
+      :data-pending="pending ? 'true' : undefined"
     >
-      <Segmented
-        :model-value="space"
-        :options="phoneSpaces"
-        fit="content"
-        :label="__('Espacios de la bandeja')"
-        @update:model-value="selectWorkspace"
-      />
-    </div>
-    <nav
-      v-else-if="addonAvailable && !isMobile"
-      class="flex flex-none gap-2 border-b border-outline-gray-1 px-3"
-      :aria-label="__('Espacios de la bandeja')"
-    >
-      <button
-        type="button"
-        :class="chipClass(space === 'conversations')"
-        :aria-pressed="space === 'conversations'"
-        :disabled="pending"
-        @click="selectWorkspace('conversations')"
-      >
-        {{ __('Conversations') }}
-      </button>
-      <button
-        type="button"
-        :class="chipClass(space === 'activity')"
-        :aria-pressed="space === 'activity'"
-        :disabled="pending"
-        @click="selectWorkspace('activity')"
-      >
-        {{ __('Deals and activity') }}
-      </button>
-      <button
-        type="button"
-        :class="chipClass(space === 'review')"
-        data-testid="inbox-review"
-        :aria-pressed="space === 'review'"
-        :disabled="pending"
-        @click="selectWorkspace('review')"
-      >
-        {{ __('To approve') }}
-      </button>
+      <div :class="isMobile ? '' : 'inline-block'">
+        <Segmented
+          :model-value="space"
+          :options="spaces"
+          fit="content"
+          :label="__('Inbox spaces')"
+          @update:model-value="selectWorkspace"
+        />
+      </div>
     </nav>
     <WhatsAppReviewQueue v-if="space === 'review'" />
     <ConversationLegacyWorkspace v-else-if="space === 'activity'" />
@@ -97,18 +67,21 @@ import { computed, defineAsyncComponent, h, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { isMobile } from '@/composables/breakpoint'
 import { mobileView } from '@/composables/mobileView'
-import { safeReturn } from '@/composables/useCompras'
+import {
+  RETURN_PREFIXES_WITH_DESK,
+  safeReturn,
+} from '@/vendor/muelle-shell/contracts'
 import { goToReturn } from '@/utils/atencion'
 import { inboxSpace, inboxSpaceQuery } from '@/utils/inboxSpaces'
 import { openInboxSettings } from '@/components/Inbox/inboxSettings'
 import InboxShape from '@/components/doco/inbox/InboxShape.vue'
-import PaneState from '@/components/ui/PaneState.vue'
-import { Segmented, chipClass } from '@/components/ui'
+import { PaneState, Segmented } from '@/components/ui'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
-const phoneSpaces = [
+
+const spaces = [
   { value: 'conversations', label: __('Chats') },
-  { value: 'activity', label: __('Actividad') },
-  { value: 'review', label: __('Por aprobar') },
+  { value: 'activity', label: __('Activity') },
+  { value: 'review', label: __('To approve') },
 ]
 // While its code loads the page has its shape at once, and offers a reload if the
 // chunk cannot be fetched, never a blank pane. A link to one conversation opens on a
@@ -137,11 +110,10 @@ const ConversationWorkspace = defineAsyncComponent({
   },
   delay: 200,
 })
-// «Por aprobar»: WhatsApp messages waiting for a person's approval are a filter
-// of the Inbox, not a separate list. The standalone page stays for Pendientes ›
-// Por aprobar links.
+// «Por aprobar»: WhatsApp messages waiting for a person's approval are a space
+// of the Inbox, mounted bare without the standalone page's toolbar.
 const WhatsAppReviewQueue = defineAsyncComponent({
-  loader: () => import('@/pages/WhatsAppQueue.vue'),
+  loader: () => import('@/components/Inbox/ReviewQueue.vue'),
   loadingComponent: { render: () => h(PaneState, { state: 'loading' }) },
   errorComponent: {
     render: () => h(PaneState, { state: 'error', reload: true }),
@@ -156,7 +128,9 @@ const pending = ref(false)
 if (typeof route.query.ajustes === 'string' && route.query.ajustes) {
   openInboxSettings(route.query.ajustes)
 }
-const returnTo = computed(() => safeReturn(route.query.return_to))
+const returnTo = computed(() =>
+  safeReturn(route.query.return_to, RETURN_PREFIXES_WITH_DESK),
+)
 const returnLabel = computed(() =>
   typeof route.query.return_label === 'string' && route.query.return_label
     ? route.query.return_label.slice(0, 40)

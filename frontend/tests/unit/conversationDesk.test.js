@@ -736,8 +736,13 @@ describe('conversationInboxShell', () => {
         expect(el.querySelector('[data-legacy]')).not.toBeNull(),
       )
       expect(el.querySelector('[data-native]')).toBeNull()
-      const buttons = [...el.querySelectorAll('nav button')]
-      expect(buttons[1].getAttribute('aria-pressed')).toBe('true')
+      const buttons = [...el.querySelectorAll('nav [role="radio"]')]
+      expect(buttons.map((b) => b.textContent.trim())).toEqual([
+        'Chats',
+        'Activity',
+        'To approve',
+      ])
+      expect(buttons[1].getAttribute('aria-checked')).toBe('true')
       buttons[0].click()
       expect(context.replace).toHaveBeenCalledWith({
         query: {
@@ -769,8 +774,8 @@ describe('conversationInboxShell', () => {
       )
       el.querySelector('[data-native]').click()
       await nextTick()
-      const buttons = [...el.querySelectorAll('nav button')]
-      expect(buttons.every((button) => button.disabled)).toBe(true)
+      expect(el.querySelector('nav').dataset.pending).toBe('true')
+      const buttons = [...el.querySelectorAll('nav [role="radio"]')]
       buttons[1].click()
       expect(context.replace).not.toHaveBeenCalled()
     })
