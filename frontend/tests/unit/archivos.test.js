@@ -1051,7 +1051,7 @@ describe('archivosPage', () => {
 
   let router
 
-  async function mountAt(path) {
+  async function mountAt(path, { documents = [] } = {}) {
     const calls = []
     vi.stubGlobal(
       'fetch',
@@ -1070,7 +1070,12 @@ describe('archivosPage', () => {
             user: 'ana@example.invalid',
           }
         else if (method.endsWith('.queue'))
-          message = { documents: [], page: 1, has_more: false, counts: {} }
+          message = {
+            documents,
+            page: 1,
+            has_more: false,
+            counts: { por_clasificar: documents.length },
+          }
         else if (method.endsWith('.folders')) message = { folders: [] }
         else if (method.endsWith('.summary')) message = { total: 0 }
         else if (method.endsWith('browse.files'))
@@ -1130,6 +1135,40 @@ describe('archivosPage', () => {
       expect(calls.filter(([m]) => m.endsWith('.summary'))[0][1].company).toBe(
         'Otra SA',
       )
+    })
+    it('formats both dates on a queue row in the shop locale even when window.lang differs', async () => {
+      const prevCountry = window.country_code
+      const prevLang = window.lang
+      const prevHtml = document.documentElement.lang
+      try {
+        window.country_code = 'MX'
+        window.lang = 'en'
+        document.documentElement.lang = 'en-US'
+        await mountAt('/archivos?view=por_clasificar', {
+          documents: [
+            {
+              name: 'DOC-LOCALE-1',
+              title: 'a1b2c3d4-e5f6-4789-abcd-0123456789ab',
+              document_kind: 'Invoice',
+              counterparty: 'Proveedor Demo',
+              document_date: '2026-03-03',
+              modified: '2026-03-05 10:00:00',
+              status: 'Needs Review',
+            },
+          ],
+        })
+        const text = root.textContent
+        const expectedDocDay = formatDay('2026-03-03', 'es-MX')
+        const expectedModDay = formatDay('2026-03-05 10:00:00', 'es-MX')
+        expect(text).toContain(expectedDocDay)
+        expect(text).toContain(expectedModDay)
+        expect(text).not.toContain('Mar 3, 2026')
+        expect(text).not.toContain('Mar 5, 2026')
+      } finally {
+        window.country_code = prevCountry
+        window.lang = prevLang
+        document.documentElement.lang = prevHtml
+      }
     })
   })
 

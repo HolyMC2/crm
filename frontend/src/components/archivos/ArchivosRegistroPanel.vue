@@ -115,11 +115,10 @@
   </section>
 </template>
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { Badge } from 'frappe-ui'
 import { pageRead } from '@/utils/recordPage'
 import ArchivoGuard from './ArchivoGuard.vue'
-import CfdiCard from './CfdiCard.vue'
 import {
   archivosApi,
   archivosHref,
@@ -133,6 +132,8 @@ import {
 import LucideUpload from '~icons/lucide/upload'
 import LucideFileText from '~icons/lucide/file-text'
 import LucidePaperclip from '~icons/lucide/paperclip'
+
+const CfdiCard = defineAsyncComponent(() => import('./CfdiCard.vue'))
 
 // «Archivos de este registro»: one panel any record page can mount. Linked
 // evidence and native attachments appear once each; adding a file opens the

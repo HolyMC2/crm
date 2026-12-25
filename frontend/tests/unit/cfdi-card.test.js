@@ -730,6 +730,39 @@ describe('Record panel of a sale', () => {
     const card = root.querySelector('[class*="border-t"] section')
     expect(card?.closest('div')?.style.display).toBe('none')
   })
+  it('never loads CfdiCard for a non-stamped record like Purchase Order', async () => {
+    const called = []
+    stubApi({
+      '.record_files': { ...files, doctype: 'Purchase Order', name: 'PO-1' },
+      '.record_card': () => {
+        called.push('record_card')
+        return cardResponse({ source: 'stamped', direction: 'issued' })
+      },
+    })
+    await mount(ArchivosRegistroPanel, {
+      doctype: 'Purchase Order',
+      name: 'PO-1',
+    })
+    expect(called).toEqual([])
+    expect(root.textContent).not.toContain(UUID)
+  })
+  it('loads CfdiCard lazily via defineAsyncComponent so non-stamped pages never pull it in', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const source = readFileSync(
+      resolve(
+        __dirname,
+        '../../src/components/archivos/ArchivosRegistroPanel.vue',
+      ),
+      'utf8',
+    )
+    expect(source).not.toMatch(
+      /import\s+CfdiCard\s+from\s+['"]\.\/CfdiCard\.vue['"]/,
+    )
+    expect(source).toMatch(
+      /defineAsyncComponent\(\s*\(\)\s*=>\s*import\(['"]\.\/CfdiCard\.vue['"]\)/,
+    )
+  })
 })
 
 describe('Huecos fiscales', () => {

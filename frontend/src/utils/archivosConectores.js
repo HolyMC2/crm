@@ -1,3 +1,5 @@
+import { tenantLocale } from '@/utils/tenantFormat'
+
 // Archivos › Connections: pure helpers for the settings page and the OCR action.
 // Labels go through `__` at call time so tests can run without a catalog.
 
@@ -85,7 +87,7 @@ export function durationLabel(seconds) {
   return tr('{0} days', [Math.floor(s / 86400)])
 }
 
-export function formatWhen(value, locale) {
+export function formatWhen(value, locale = tenantLocale()) {
   const date = toDate(value)
   if (!date) return ''
   return new Intl.DateTimeFormat(locale || undefined, {
@@ -98,7 +100,7 @@ export function formatWhen(value, locale) {
 }
 
 /** The three timestamps the card shows, only those that exist: [{ key, label, title }] where label is «Last checked 5 minutes ago». */
-export function timeline(conn, now = new Date(), locale) {
+export function timeline(conn, now = new Date(), locale = tenantLocale()) {
   const rows = [
     ['last_checked', 'Last checked {0}'],
     ['last_success', 'Last success {0}'],
@@ -429,17 +431,8 @@ export function serverNote(server) {
     .join(' · ')
 }
 
-function pageLocale() {
-  if (typeof document === 'undefined') return undefined
-  const lang = (window.lang || document.documentElement.lang || '').replace(
-    '_',
-    '-',
-  )
-  return lang || undefined
-}
-
-/** «Gmail, Yahoo, iCloud o Zoho Mail» in the page's language. */
-export function eitherOf(names, locale = pageLocale()) {
+/** «Gmail, Yahoo, iCloud o Zoho Mail» in the shop's locale. */
+export function eitherOf(names, locale = tenantLocale()) {
   try {
     return new Intl.ListFormat(locale, { type: 'disjunction' }).format(names)
   } catch {

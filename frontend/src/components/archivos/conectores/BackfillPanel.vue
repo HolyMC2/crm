@@ -285,6 +285,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Badge, Button, toast } from 'frappe-ui'
 import { pollWhileVisible } from '@/utils/visiblePolling'
+import { tenantLocale } from '@/utils/tenantFormat'
 import {
   archivosApi,
   doctypeLabel,
@@ -309,9 +310,7 @@ const props = defineProps({
   connector: { type: Object, required: true },
 })
 const emit = defineEmits(['progress', 'refresh'])
-const locale =
-  (window.lang || document.documentElement.lang || '').replace('_', '-') ||
-  undefined
+const locale = computed(() => tenantLocale())
 
 const busy = ref(''),
   actionError = ref('')

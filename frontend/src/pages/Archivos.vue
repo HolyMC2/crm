@@ -637,6 +637,7 @@ import {
   viewLabel,
   withDone,
 } from '@/composables/useArchivos'
+import { tenantLocale } from '@/utils/tenantFormat'
 import Icon from '@/components/Icon.vue'
 import LucideSettings from '~icons/lucide/settings'
 import LucideCloudUpload from '~icons/lucide/cloud-upload'
@@ -648,9 +649,7 @@ import LucideLock from '~icons/lucide/lock'
 
 const route = useRoute(),
   router = useRouter()
-const locale =
-  (window.lang || document.documentElement.lang || '').replace('_', '-') ||
-  undefined
+const locale = computed(() => tenantLocale())
 
 // URL is state: view, key, search, filters, company, open file or document.
 const view = computed(() => normalizeView(route.query.view))
@@ -726,7 +725,7 @@ function viewPicture(opened) {
   const found = folderPictures(
     browseData.value?.items,
     { ...opened, id: fileId.value },
-    locale,
+    locale.value,
   )
   if (!found) return
   Object.assign(viewer, { ...found, wanted: true, open: true })
