@@ -196,6 +196,12 @@
                 </p>
               </div>
             </div>
+            <ProgramaTopeCard
+              class="mt-3"
+              :company="board?.company || ''"
+              :currency="currency"
+              :program="program"
+            />
             <input
               v-model="memberQuery"
               type="search"
@@ -376,6 +382,12 @@
                     </dd>
                   </div>
                 </dl>
+                <ProgramaTopeCard
+                  class="mt-3"
+                  :company="board?.company || ''"
+                  :currency="currency"
+                  :program="program"
+                />
                 <input
                   v-model="memberQuery"
                   type="search"
@@ -603,6 +615,9 @@ const ChallengeSheet = defineAsyncComponent(
 // The register's customer cards: loaded with their section.
 const TarjetasCliente = defineAsyncComponent(
   () => import('@/components/fidelidad/TarjetasCliente.vue'),
+)
+const ProgramaTopeCard = defineAsyncComponent(
+  () => import('@/components/fidelidad/ProgramaTopeCard.vue'),
 )
 // The door to what customers see in their app: asks the cell once the board
 // is on screen, and shows only where the shop has an online store.

@@ -119,6 +119,56 @@
       >
         {{ preview }}
       </p>
+      <div
+        v-if="impact || impactLoading"
+        class="space-y-1.5 rounded-6 border border-outline-gray-2 bg-surface-base p-3 text-sm"
+        data-testid="promo-impact"
+      >
+        <p
+          v-if="impactLoading && !impact"
+          class="text-ink-gray-6"
+          role="status"
+        >
+          {{ __('Checking against past sales…', null, SIM_CTX) }}
+        </p>
+        <template v-else-if="impact">
+          <p class="font-medium text-ink-gray-9">{{ impact.headline }}</p>
+          <p
+            v-if="impact.lowSample"
+            class="text-ink-gray-6"
+            data-testid="promo-impact-low"
+          >
+            {{ impact.lowSampleNote }}
+          </p>
+          <p
+            v-if="impact.belowCost > 0"
+            class="rounded-5 bg-surface-amber-1 px-2.5 py-1.5 text-ink-amber-9"
+            data-testid="promo-impact-below"
+          >
+            {{ impact.belowCostNote }}
+          </p>
+          <p
+            v-for="hit in impact.collisions"
+            :key="hit.name"
+            class="rounded-5 bg-surface-amber-1 px-2.5 py-1.5 text-ink-amber-9"
+            data-testid="promo-impact-collision"
+          >
+            {{
+              hit.below > 0
+                ? __(
+                    'Overlaps with «{0}»: together {1} sold lines fall below cost.',
+                    [hit.name, hit.below],
+                    SIM_CTX,
+                  )
+                : __(
+                    'Overlaps with active promotion «{0}».',
+                    [hit.name],
+                    SIM_CTX,
+                  )
+            }}
+          </p>
+        </template>
+      </div>
       <p v-if="error" role="alert" class="text-sm text-ink-red-7">
         {{ error }}
       </p>
@@ -151,6 +201,7 @@
 </template>
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
+import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'frappe-ui'
 import { BottomSheet, ChipGroup, Segmented } from '@/components/ui'
 import { BTN } from '@/documentos/tools'
@@ -159,6 +210,12 @@ import { formatMoney } from '@/utils/display'
 import { stableRequest } from '@/utils/contactos'
 import BuscarRegistro from './BuscarRegistro.vue'
 import { POINTS_CHIPS, pointsPreview } from './puntosExtra'
+import {
+  SIM_CTX,
+  canSimulatePromo,
+  promoImpactSummary,
+  promoTestPayload,
+} from './simulador'
 import {
   AMOUNT_CHIPS,
   MINIMUM_CHIPS,
@@ -192,7 +249,36 @@ const draft = reactive(blank())
 const saving = ref(false)
 const error = ref('')
 const touched = ref(false)
+const impactRaw = ref(null)
+const impactLoading = ref(false)
 let pending = null
+let impactSeq = 0
+
+const impact = computed(() =>
+  promoImpactSummary(impactRaw.value, props.currency),
+)
+
+async function runImpact() {
+  if (!props.open || !canSimulatePromo(draft)) {
+    impactRaw.value = null
+    impactLoading.value = false
+    return
+  }
+  const mine = ++impactSeq
+  impactLoading.value = true
+  try {
+    const out = await fidelidadApi('probar_promocion', {
+      data: promoTestPayload(draft),
+      company: props.company || '',
+    })
+    if (mine === impactSeq) impactRaw.value = out || null
+  } catch {
+    if (mine === impactSeq) impactRaw.value = null
+  } finally {
+    if (mine === impactSeq) impactLoading.value = false
+  }
+}
+const debouncedImpact = useDebounceFn(runImpact, 300)
 
 watch(
   () => props.open,
@@ -201,7 +287,29 @@ watch(
     Object.assign(draft, blank())
     error.value = ''
     touched.value = false
+    impactRaw.value = null
+    impactLoading.value = false
+    impactSeq++
     pending = null
+  },
+)
+watch(
+  () => [
+    props.open,
+    draft.target,
+    draft.pick?.name,
+    draft.kind,
+    draft.value,
+    draft.minimum,
+  ],
+  () => {
+    if (!props.open || !canSimulatePromo(draft)) {
+      impactSeq++
+      impactRaw.value = null
+      impactLoading.value = false
+      return
+    }
+    debouncedImpact()
   },
 )
 watch(

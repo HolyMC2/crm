@@ -7,6 +7,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Why:** slow-moving stock sat in reports without a concrete next step. Shop owners needed one place to see what is stuck, pick a play (discount, bundle, transfer, repair/clearance) and track results.
 - **Screen (`/productos/parado`, registered in Productos and `⌘K`):** swipeable deck (`ParadoMazo.vue`, `ParadoCarta.vue`, `ParadoJugada.vue`) with running plays (`ParadoMarcha.vue`), cost clarifications (`ParadoCostos.vue`), shop settings (`ParadoAjustes.vue`), printable promo sign helper (`utils/letrero.js`), and composable (`useParado.js`).
 - **Tests:** `parado.test.js`, `paradoMazo.test.js`, `nativePlacesPalette.test.js`, `spanishCatalog.test.js`. Settings: in-page (`Ajustes de lo parado`). Migration: none (frontend). Rollback: revert.
+## 2026-12-24 — Promotion cost preview and monthly points cap in Ventas › Fidelidad (lane premios-y-promos, with doco and posawesome; not deployed)
+
+- **Why:** shop owners starting a promotion or running a points program had no visibility into historical discount cost, overlapping promos that push lines below cost, or a way to cap monthly points liability from the SPA.
+- **Change:**
+  - `PromoSheet.vue` now previews the draft against the shop's last 90 days of real tickets (`doco.fidelidad.api.probar_promocion`), displaying ticket reach, sales volume, estimated discount cost, low-sample caveats, below-cost line warnings (for users with cost visibility), and overlapping active promotions.
+  - `ProgramaTopeCard.vue` (in `Fidelidad.vue` › Points, phone and desktop) shows current month points liability vs the optional monthly cap (`como_va_el_programa`), alerts when earning is paused, and opens a bottom sheet to simulate monthly cost and cap exhaustion day (`simular_programa`) and save or remove the cap (`guardar_tope`, off by default at `0`) directly from `/crm`.
+- **Tests:** `fidelidadSimulador.test.js`, `fidelidad.test.js`, `spanishCatalog.test.js`. **Settings:** off by default (`tope = 0`). **Migration:** in `doco`. **Rollback:** revert with `doco` and `posawesome`.
 
 ## 2026-12-24 — «Al día»: everything that waits, one card at a time (lane al-dia, with doco and muelle; not deployed)
 

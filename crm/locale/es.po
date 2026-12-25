@@ -74492,3 +74492,148 @@ msgstr "Volvió lo que habías escrito"
 msgctxt "Recibido"
 msgid "Discard it"
 msgstr "Descartar"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "In the last {0} days, 1 ticket would have used it ({1} in sales, {2} off)."
+msgstr "En los últimos {0} días, 1 ticket la habría usado ({1} en ventas, {2} de descuento)."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "In the last {0} days, {1} tickets would have used it ({2} in sales, {3} off)."
+msgstr "En los últimos {0} días, {1} tickets la habrían usado ({2} en ventas, {3} de descuento)."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Too few past tickets match to estimate the real cost."
+msgstr "Muy pocos tickets pasados coinciden para calcular el costo real."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "1 sold line would fall below its cost."
+msgstr "1 renglón vendido habría quedado abajo del costo."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "{0} sold lines would fall below their cost."
+msgstr "{0} renglones vendidos habrían quedado abajo del costo."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Checking against past sales…"
+msgstr "Probando con tus ventas pasadas…"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Overlaps with «{0}»: together {1} sold lines fall below cost."
+msgstr "Choca con «{0}»: juntas dejan {1} renglones abajo del costo."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Overlaps with active promotion «{0}»."
+msgstr "Choca con la promoción activa «{0}»."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Monthly points cap"
+msgstr "Tope mensual de puntos"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "{0} of {1} this month"
+msgstr "{0} de {1} este mes"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "No monthly cap set"
+msgstr "Sin tope mensual"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "{0} issued this month"
+msgstr "{0} emitidos este mes"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Adjust"
+msgstr "Ajustar"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Simulate and set cap"
+msgstr "Simular y poner tope"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Monthly cap reached: new sales pause earning points until next month. Points already earned can still be redeemed."
+msgstr "El programa llegó a su tope del mes: las ventas nuevas no dan puntos hasta el mes siguiente. Lo ya ganado sigue disponible para canjear."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Program cost and monthly cap"
+msgstr "Costo del programa y tope mensual"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Customers who give their phone number"
+msgstr "Clientes que dan su número"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Today {0} % of your tickets have a customer phone number."
+msgstr "Hoy {0} % de tus tickets tienen número de cliente."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Monthly cap (0 for no cap)"
+msgstr "Tope al mes (0 para quitar el tope)"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Once reached, new sales stop earning points until the next month. Earned points stay valid."
+msgstr "Al llegar, las ventas nuevas dejan de dar puntos hasta el próximo mes. Los puntos ya ganados se respetan."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Estimated monthly cost"
+msgstr "Costo estimado al mes"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Share of sales"
+msgstr "Parte de tus ventas"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Monthly points"
+msgstr "Puntos al mes"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "At this pace it reaches your cap around day {0} of the month."
+msgstr "A ese ritmo llega a tu tope alrededor del día {0} del mes."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "An accounts manager or system manager can change the monthly cap."
+msgstr "Un encargado de cuentas o administrador puede cambiar el tope mensual."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Remove cap"
+msgstr "Quitar tope"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Save monthly cap"
+msgstr "Guardar tope mensual"
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Monthly cap saved."
+msgstr "Tope mensual guardado."
+
+#: frontend/src/components/fidelidad/
+msgctxt "FidelidadSimulador"
+msgid "Monthly cap removed."
+msgstr "Tope mensual quitado."
