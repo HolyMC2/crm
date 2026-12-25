@@ -36,6 +36,7 @@ function tr(message, replace, context = null) {
 export const TEAM = 'doco.erp_experience.equipo_team'
 export const PERSON = 'doco.erp_experience.equipo.get_person'
 export const PUESTO = 'doco.erp_experience.puesto'
+export const PUESTO_PERFIL = 'doco.erp_experience.puesto_perfil'
 export const AUSENCIAS = 'doco.docoutils.hr.ausencias'
 export const LFT = 'doco.docoutils.hr.vacaciones_lft'
 // Translation context: short generic words stay Equipo-only in the catalog.
@@ -1244,4 +1245,47 @@ export function shopLevelChoices(current) {
 export function shopChanged(tiendas, shop, level) {
   const grant = shopGrant(tiendas, shop)
   return !grant?.enabled || grant.level !== level
+}
+
+// «Puestos al día» (doco puesto_perfil): puestos behind the shop's current
+// definition, and what each hired person would gain on the owner's tap.
+
+/** Valid behind-puesto entries returned by doco (owner only). */
+export function behindPuestos(list) {
+  return (Array.isArray(list) ? list : []).filter(
+    (item) => item && typeof item.puesto === 'string' && item.puesto,
+  )
+}
+
+/** Plain-word list of behind puestos: «Cajero», «Cajero y Encargado», «Cajero, Técnico y Encargado». */
+export function behindSummaryLine(items) {
+  const names = behindPuestos(items).map((item) => tr(item.puesto))
+  if (!names.length) return ''
+  if (names.length === 1) return names[0]
+  return tr('{0} and {1}', [names.slice(0, -1).join(', '), names.at(-1)], CTX)
+}
+
+/** Plain-word abilities plus the count of unnamed permissions, never raw role names. */
+export function puestoGainsText(gains, more = 0) {
+  const words = (gains || []).filter((text) => text && !/«.*»$/.test(text))
+  const rest = Number(more || 0) + ((gains || []).length - words.length)
+  if (rest > 0)
+    words.push(
+      rest === 1
+        ? tr('1 more permission', null, CTX)
+        : tr('{0} more permissions', [rest], CTX),
+    )
+  return words.join(', ')
+}
+
+/** What one hired person gains in an upgrade: abilities, workshop note and landing change. */
+export function personGainLines(person) {
+  return {
+    abilities: puestoGainsText(person?.gains, person?.gains_more),
+    workshop: person?.workshop || '',
+    placesInLab: Boolean(person?.places_in_lab),
+    landing: person?.landing
+      ? tr('Opens Muelle on {0}.', [person.landing], CTX)
+      : '',
+  }
 }

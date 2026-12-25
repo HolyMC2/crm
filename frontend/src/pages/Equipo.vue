@@ -214,6 +214,35 @@
             </template>
           </div>
         </section>
+        <section
+          v-if="behind.length"
+          role="status"
+          class="mx-4 mb-3 flex flex-col gap-2 rounded-6 bg-surface-amber-1 p-3 text-sm text-ink-amber-8 sm:mx-6 sm:flex-row sm:items-center sm:justify-between"
+          data-testid="equipo-puestos-atrasados"
+        >
+          <p class="min-w-0 flex-1 break-words">
+            {{
+              behind.length === 1
+                ? __(
+                    'Position {0} has new permissions available.',
+                    [__(behind[0].puesto)],
+                    'Equipo',
+                  )
+                : __(
+                    'Positions {0} have new permissions available.',
+                    [behindSummaryLine(behind)],
+                    'Equipo',
+                  )
+            }}
+          </p>
+          <Button
+            variant="solid"
+            :label="__('Review and update', null, 'Equipo')"
+            class="min-h-11 shrink-0 sm:min-h-8"
+            data-testid="equipo-puestos-revisar"
+            @click="openBehind()"
+          />
+        </section>
         <div
           v-if="notice"
           role="status"
@@ -398,6 +427,12 @@
       :tiendas="shopRow.tiendas"
       @saved="afterShop"
     />
+    <PuestosAlDiaSheet
+      v-if="behindMounted"
+      v-model:open="behindOpen"
+      :puestos="behind"
+      @updated="afterBehind"
+    />
     <InvitarSheet
       v-if="inviteMounted"
       :open="inviteOpen"
@@ -422,6 +457,8 @@ import { Fab, PageHeader } from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
 import {
+  behindPuestos,
+  behindSummaryLine,
   equipoApi,
   equipoBoot,
   lazySeatStep,
@@ -464,6 +501,10 @@ const TiendaSheet = defineAsyncComponent(
   () => import('@/components/equipo/TiendaSheet.vue'),
 )
 
+const PuestosAlDiaSheet = defineAsyncComponent(
+  () => import('@/components/equipo/PuestosAlDiaSheet.vue'),
+)
+
 const route = useRoute()
 const router = useRouter()
 const boot = equipoBoot
@@ -483,6 +524,10 @@ const noAccess = ref(false)
 const stores = ref(null)
 const shopRow = ref(null)
 const shopOpen = ref(false)
+// Puestos behind today's definition (owner only): reviewed and completed on tap.
+const behind = ref([])
+const behindMounted = ref(false)
+const behindOpen = ref(false)
 // Without access to the team the banner is the whole answer: no FAB.
 const fab = computed(
   () =>
@@ -604,6 +649,7 @@ function showPage(page) {
   rows.value = page.rows || []
   counts.value = page.counts || {}
   stores.value = page.tiendas || null
+  behind.value = behindPuestos(page.puestos_atrasados)
   // No access to employee records: the backend guard is an English role name
   // and admin copy. The page says it in worker words instead (see noAccess).
   noAccess.value = page.guard?.code === 'no_employee_access'
@@ -720,6 +766,15 @@ function openShop(row) {
   shopOpen.value = true
 }
 function afterShop(answer) {
+  notice.value = answer?.message || ''
+  load({ quiet: true })
+}
+function openBehind() {
+  behindMounted.value = true
+  behindOpen.value = true
+}
+function afterBehind(answer) {
+  behind.value = behindPuestos(answer?.remaining)
   notice.value = answer?.message || ''
   load({ quiet: true })
 }

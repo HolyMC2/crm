@@ -74821,3 +74821,67 @@ msgstr "Alguien más cambió este tablero"
 #: frontend/src/hojas/hoja.js
 msgid "Someone else changed this sheet"
 msgstr "Alguien más cambió esta hoja"
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "{0} and {1}"
+msgstr "{0} y {1}"
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "Bring up to date"
+msgstr "Poner al día"
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "Review and update"
+msgstr "Revisar y poner al día"
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "Update positions"
+msgstr "Poner puestos al día"
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "Update {0}"
+msgstr "Poner al día {0}"
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "The position gains"
+msgstr "El puesto suma"
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "What each person gains"
+msgstr "Qué gana cada persona"
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "{0} has new permissions available"
+msgstr "{0} tiene permisos nuevos"
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "Position {0} has new permissions available."
+msgstr "El puesto {0} tiene permisos nuevos."
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "Positions {0} have new permissions available."
+msgstr "Los puestos {0} tienen permisos nuevos."
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "Opens Muelle on {0}."
+msgstr "Entra a Muelle en {0}."
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "Already has these permissions; only the position updates."
+msgstr "Ya tiene estos permisos; solo se actualiza el puesto."
+
+#: frontend/src/components/equipo/
+msgctxt "Equipo"
+msgid "Nobody has this position yet; new people will get it."
+msgstr "Nadie tiene este puesto todavía; quienes entren después los tendrán."
