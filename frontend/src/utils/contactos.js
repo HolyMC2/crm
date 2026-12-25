@@ -1,4 +1,6 @@
 import { errorText } from '@/utils/errorText'
+import { displayPhone } from '@/utils/reviewCardFormat'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 import { readListState, writeListState } from './listViewState.js'
 import { refusalKind, sessionEnded } from '@/utils/sessionGuard'
 
@@ -227,6 +229,69 @@ export function contactColumns(columns, width) {
   return width && width < 860
     ? columns.filter((c) => c !== 'roles' && c !== 'company')
     : columns
+}
+
+const LEGACY_SEGMENT_FILTERS = {
+  people: { kind: 'person' },
+  companies: { kind: 'company' },
+  customers: { role: 'customer' },
+  suppliers: { role: 'supplier' },
+}
+
+/** Old ?segment=people/companies/customers/suppliers links map onto «Todos» + Tipo/Rol filters so views and filters never duplicate or contradict each other. */
+export function normalizeContactSegment(segment, filters = {}) {
+  const mapped = LEGACY_SEGMENT_FILTERS[segment]
+  if (!mapped) return { segment: segment || 'all', filters: { ...filters } }
+  return {
+    segment: 'all',
+    filters: { ...filters, ...mapped },
+  }
+}
+
+/** Primary reachable channel for a contact row: phone numbers grouped with their data prefix through displayPhone, email as-is. */
+export function contactRowChannel(row) {
+  const f = row?.fields || {}
+  const phone = f.mobile_no || f.phone
+  if (phone) return { text: displayPhone(phone), isPhone: true }
+  if (f.email_id) return { text: f.email_id, isPhone: false }
+  return { text: '', isPhone: false }
+}
+
+/** Line 2 of a phone contact row: reachable channel first, else company or subtitle. Never the ID. */
+export function contactRowLine(row) {
+  const channel = contactRowChannel(row)
+  if (channel.text) return channel
+  const f = row?.fields || {}
+  return {
+    text:
+      f.company_name || f.organization || row?.subtitle || f.designation || '',
+    isPhone: false,
+  }
+}
+
+/** Instant client-side filter over already loaded contact rows per keystroke using shell matchTokens (accent-blind, order-independent, digits-friendly). */
+export function filterLoadedContacts(rows = [], query = '') {
+  const q = String(query || '').trim()
+  if (!q) return [...rows]
+  return rows.filter((row) => {
+    const f = row?.fields || {}
+    const mobile = f.mobile_no || ''
+    const phone = f.phone || ''
+    return matchTokens(
+      q,
+      row?.title,
+      row?.subtitle,
+      mobile,
+      String(mobile).replace(/\D/g, ''),
+      phone,
+      String(phone).replace(/\D/g, ''),
+      f.email_id,
+      f.company_name,
+      f.organization,
+      f.designation,
+      f.tax_id,
+    )
+  })
 }
 /** A server timestamp (naive, in the system time zone) as «hace 2 horas» or «5 oct, 1:22 p.m.». */
 export function formatMoment(value, { lang, timezone, now = Date.now() } = {}) {

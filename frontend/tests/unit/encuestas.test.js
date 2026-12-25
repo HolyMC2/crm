@@ -392,12 +392,9 @@ describe('atencion', () => {
       expect(bare.draft_key).toBe('')
     })
 
-    it('Contactos and the conversation header are wired to it', () => {
+    it('the conversation header is wired to reopen Resolve', () => {
       const src = (file) =>
         readFileSync(resolve(here, '../../src', file), 'utf8')
-      const contactos = src('pages/Contactos.vue')
-      expect(contactos).toContain(':defaults="createDefaults"')
-      expect(contactos).toContain('goToReturn(router, returnTo.value)')
       expect(src('components/Inbox/ConversationLegacyWorkspace.vue')).toContain(
         'resolve: route.query[RESOLVE_PARAM]',
       )

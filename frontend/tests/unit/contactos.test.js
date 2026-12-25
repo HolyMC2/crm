@@ -62,9 +62,13 @@ import {
 import { resetRecordMemory } from '@/utils/recordCache'
 import {
   contactColumns,
+  contactRowChannel,
+  contactRowLine,
+  filterLoadedContacts,
   followupWhen,
   formatDay as formatDay2,
   identityPrefill,
+  normalizeContactSegment,
 } from '@/utils/contactos'
 import {
   availableKinds,
@@ -177,7 +181,61 @@ vi.mock('@/components/captura/CapturarDocumentoButton.vue', quiet)
 vi.mock('@/components/doco/contact/ContactTabPanel.vue', quiet)
 vi.mock('@/components/contactos/ExtraFieldsPanel.vue', quiet)
 vi.mock('@/components/contactos/ExtraFieldsSettings.vue', quiet)
-vi.mock('@/components/documentos/AccionesMenu.vue', quiet)
+vi.mock('@/components/documentos/AccionesMenu.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    default: {
+      props: {
+        groups: { type: Array, default: () => [] },
+        phone: { type: Boolean, default: false },
+        subtitle: { type: String, default: '' },
+      },
+      emits: ['pick'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          h(
+            'div',
+            {
+              'data-testid': 'acciones-menu',
+              'data-phone': props.phone ? 'true' : 'false',
+            },
+            (props.groups || []).flatMap((group) =>
+              (group.items || []).map((item) =>
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    'data-action-key': item.key,
+                    'data-action-hint': item.hint || '',
+                    onClick: () => emit('pick', item),
+                  },
+                  item.label,
+                ),
+              ),
+            ),
+          ),
+    },
+  }
+})
+vi.mock('@/components/Controls/Link.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    default: {
+      props: ['modelValue', 'doctype', 'label'],
+      emits: ['update:modelValue'],
+      setup:
+        (props, { emit }) =>
+        () =>
+          h('input', {
+            'data-link-doctype': props.doctype,
+            'data-label': props.label,
+            value: props.modelValue ?? '',
+            onInput: (event) => emit('update:modelValue', event.target.value),
+          }),
+    },
+  }
+})
 vi.mock('@/components/archivos', async () => ({
   ArchivosRegistroPanel: (await quiet()).default,
 }))
@@ -632,6 +690,65 @@ describe('contactos', () => {
       expect(accessLost({ exc_type: 'PermissionError' })).toBe(true)
       expect(accessLost({ status: 403 })).toBe(true)
       expect(accessLost(new Error('Network down'))).toBe(false)
+    })
+
+    it('maps legacy kind/role segments to filters, formats phones with their data prefix, and filters loaded contacts locally', () => {
+      expect(normalizeContactSegment('companies', {})).toEqual({
+        segment: 'all',
+        filters: { kind: 'company' },
+      })
+      expect(normalizeContactSegment('suppliers', { tags: 'VIP' })).toEqual({
+        segment: 'all',
+        filters: { tags: 'VIP', role: 'supplier' },
+      })
+      expect(normalizeContactSegment('followups', {})).toEqual({
+        segment: 'followups',
+        filters: {},
+      })
+      expect(
+        contactRowChannel({ fields: { mobile_no: '6959517355' } }),
+      ).toEqual({ text: '695 951 7355', isPhone: true })
+      expect(contactRowChannel({ fields: { phone: '+14155550100' } })).toEqual({
+        text: '+1 415 555 0100',
+        isPhone: true,
+      })
+      expect(
+        contactRowChannel({ fields: { email_id: 'ana@shop.test' } }),
+      ).toEqual({ text: 'ana@shop.test', isPhone: false })
+      expect(
+        contactRowLine({
+          name: 'CONT-9',
+          fields: { company_name: 'Taller Norte' },
+        }),
+      ).toEqual({ text: 'Taller Norte', isPhone: false })
+
+      const sample = [
+        {
+          source: 'contact',
+          name: 'C-1',
+          title: 'María López',
+          fields: { mobile_no: '+52 695 951 7355', email_id: 'maria@x.test' },
+        },
+        {
+          source: 'contact',
+          name: 'C-2',
+          title: 'Juan Pérez',
+          fields: { phone: '6671112222', company_name: 'Refacciones Sur' },
+        },
+      ]
+      expect(filterLoadedContacts(sample, 'maria').map((r) => r.name)).toEqual([
+        'C-1',
+      ])
+      expect(
+        filterLoadedContacts(sample, 'lopez maria').map((r) => r.name),
+      ).toEqual(['C-1'])
+      expect(filterLoadedContacts(sample, '695951').map((r) => r.name)).toEqual(
+        ['C-1'],
+      )
+      expect(
+        filterLoadedContacts(sample, 'refacciones').map((r) => r.name),
+      ).toEqual(['C-2'])
+      expect(filterLoadedContacts(sample, '   ')).toHaveLength(2)
     })
   })
 })
@@ -1776,6 +1893,7 @@ describe('contactosPendientes', () => {
           name: 'Contacto',
           component: Contacto,
         },
+        { path: '/inbox', name: 'Inbox', component: { render: () => null } },
       ],
     })
     await router.push(path)
@@ -2472,6 +2590,437 @@ describe('contactosPendientes', () => {
       expect(state.toast.error).toHaveBeenCalledWith(
         '«Llamar para confirmar» sigue pendiente',
         expect.objectContaining({ description: 'El pendiente cambió.' }),
+      )
+    })
+  })
+
+  describe('Contactos lista', () => {
+    const sampleRows = [
+      {
+        source: 'contact',
+        name: 'CONT-1',
+        title: 'María López',
+        kind: 'person',
+        fields: { mobile_no: '6959517355', email_id: 'maria@shop.test' },
+        refs: [{ doctype: 'Customer', name: 'CUST-1' }],
+      },
+      {
+        source: 'contact',
+        name: 'CONT-2',
+        title: 'Juan Pérez',
+        kind: 'person',
+        fields: { phone: '+14155550100', company_name: 'Taller Norte' },
+        refs: [],
+      },
+      {
+        source: 'organization',
+        name: 'ORG-1',
+        title: 'Refacciones Sur',
+        kind: 'company',
+        fields: { email_id: 'ventas@refacciones.test' },
+        refs: [{ doctype: 'Supplier', name: 'SUP-1' }],
+      },
+    ]
+
+    function setWidth(px) {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: px,
+      })
+      window.dispatchEvent(new Event('resize'))
+    }
+
+    function listServer(overrides = {}) {
+      server({
+        bootstrap: () => ({
+          capabilities: {
+            create: true,
+            manager: true,
+            sources: { customer: { create: true } },
+            fields: { define: false },
+          },
+          today: TODAY,
+          default_segment: 'all',
+          segments: {
+            rows: [
+              {
+                name: 'SEG-1',
+                title: 'VIP Norte',
+                visibility: 'Team',
+                filters: { q: '', role: 'customer' },
+              },
+            ],
+          },
+          extra_fields: [
+            {
+              fieldname: 'pz_talla',
+              label: 'Talla',
+              kind: 'list',
+              options: ['Chica', 'Mediana'],
+            },
+          ],
+          configuration: { country: 'Mexico' },
+          ...(overrides.bootstrap ? overrides.bootstrap() : {}),
+        }),
+        search: (args) =>
+          overrides.search
+            ? overrides.search(args)
+            : { rows: sampleRows, has_more: false, next_cursor: null },
+        save_segment: (args) =>
+          overrides.save_segment ? overrides.save_segment(args) : { ok: true },
+        get_editor_meta: (args) =>
+          overrides.get_editor_meta
+            ? overrides.get_editor_meta(args)
+            : {
+                doctype:
+                  args?.source === 'organization'
+                    ? 'CRM Organization'
+                    : args?.source === 'customer'
+                      ? 'Customer'
+                      : 'Contact',
+                can_create: true,
+                fields: [
+                  { fieldname: 'first_name', label: 'Nombre' },
+                  { fieldname: 'last_name', label: 'Apellidos' },
+                  { fieldname: 'organization_name', label: 'Empresa' },
+                  { fieldname: 'customer_name', label: 'Cliente' },
+                  { fieldname: 'phone_nos', label: 'Teléfonos' },
+                ],
+              },
+        create_identity: (args) =>
+          overrides.create_identity
+            ? overrides.create_identity(args)
+            : { source: 'contact', name: 'CONT-NEW' },
+        candidates: (args) =>
+          overrides.candidates ? overrides.candidates(args) : { rows: [] },
+      })
+    }
+
+    beforeEach(() => setWidth(1280))
+    afterEach(() => {
+      vi.useRealTimers()
+      setWidth(1280)
+    })
+
+    it('keeps Lista to views only, maps legacy ?segment=companies to Tipo filter, formats numbers in .num, drops lede/paging, and appends rows with Cargar más', async () => {
+      let pageCalls = 0
+      listServer({
+        search: (args) => {
+          pageCalls++
+          if (args.cursor === 'cur-2')
+            return {
+              rows: [
+                {
+                  source: 'organization',
+                  name: 'ORG-2',
+                  title: 'Baterías del Norte',
+                  kind: 'company',
+                  fields: { mobile_no: '+526691234567' },
+                },
+              ],
+              has_more: false,
+              next_cursor: null,
+            }
+          return {
+            rows: sampleRows.slice(0, 2),
+            has_more: true,
+            next_cursor: 'cur-2',
+          }
+        },
+      })
+      await mount('/contactos?segment=companies')
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('.c-contact-row')).toHaveLength(2),
+      )
+
+      // No desktop lede and no page-by-page paging footer.
+      expect(root.textContent).not.toContain(
+        'Personas, empresas y tu siguiente acción',
+      )
+      expect(root.querySelector('.c-pagination')).toBeNull()
+      expect(root.textContent).not.toContain('registros en esta página')
+
+      // Views only in Lista chips (no Personas/Empresas/Clientes/Proveedores).
+      const listChipLabels = [
+        ...root.querySelectorAll('[data-testid^="contactos-list-"]'),
+      ].map((el) => el.textContent.trim())
+      expect(listChipLabels).toEqual([
+        'Todos',
+        'Mis pendientes',
+        'Direcciones',
+        'Posibles duplicados',
+      ])
+
+      // Legacy ?segment=companies mapped to filters.kind = 'company'.
+      expect(calls('search')[0].filters).toEqual({ kind: 'company' })
+      expect(root.querySelector('[data-chip="kind"]')?.textContent.trim()).toBe(
+        'Empresas',
+      )
+      expect(root.querySelector('[data-chip="kind"] .lucide-x')).not.toBeNull()
+
+      // Search placeholder is short; long hint is aria-label.
+      const input = root.querySelector('[data-list-search]')
+      expect(input.getAttribute('placeholder')).toBe('Buscar contactos')
+      expect(input.getAttribute('aria-label')).toBe(
+        'Buscar nombre, teléfono, correo o RFC',
+      )
+
+      // Phone numbers grouped via displayPhone in .num tabular figures.
+      const channels = [...root.querySelectorAll('.c-row-channel')]
+      expect(channels[0].textContent.trim()).toBe('695 951 7355')
+      expect(channels[0].classList.contains('num')).toBe(true)
+      expect(channels[1].textContent.trim()).toBe('+1 415 555 0100')
+      expect(channels[1].classList.contains('num')).toBe(true)
+
+      // Desktop «Cargar más» appends page 2 cleanly.
+      const more = root.querySelector('[data-testid="contactos-load-more"]')
+      expect(more).not.toBeNull()
+      more.click()
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('.c-contact-row')).toHaveLength(3),
+      )
+      expect(pageCalls).toBe(2)
+      expect(root.textContent).toContain('+52 669 123 4567')
+      expect(
+        root.querySelector('[data-testid="contactos-load-more"]'),
+      ).toBeNull()
+
+      // «Nuevo» starts on Empresa when filtered to kind=company.
+      button('Nuevo').click()
+      await vi.waitFor(() =>
+        expect(calls('get_editor_meta')[0]?.source).toBe('organization'),
+      )
+    })
+
+    it('renders desktop inline filter ChipGroups, kit BottomSheet for Más filtros without Select option, unified AccionesMenu on phone/desktop, and Guardar como vista sheet', async () => {
+      listServer()
+      await mount('/contactos')
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('.c-contact-row')).toHaveLength(3),
+      )
+
+      // Unified AccionesMenu: saved views first, list actions carry no hints.
+      const menu = root.querySelector('[data-testid="acciones-menu"]')
+      expect(menu.getAttribute('data-phone')).toBe('false')
+      const actionKeys = [
+        ...menu.querySelectorAll('button[data-action-key]'),
+      ].map((el) => el.getAttribute('data-action-key'))
+      expect(actionKeys[0]).toBe('vista:SEG-1')
+      expect(actionKeys).toContain('guardar')
+      expect(
+        menu
+          .querySelector('[data-action-key="guardar"]')
+          .getAttribute('data-action-hint'),
+      ).toBe('')
+      expect(
+        menu.querySelector('[data-action-key="guardar"]').textContent.trim(),
+      ).toBe('Guardar como vista')
+
+      // Desktop Filtros opens inline ChipGroups; Más filtros opens kit BottomSheet without «Select option».
+      root.querySelector('[data-testid="contactos-filters-toggle"]').click()
+      await settle()
+      expect(
+        root.querySelector('[data-testid="contactos-desktop-filters"]'),
+      ).not.toBeNull()
+      root.querySelector('[data-contactos-more-filters]').click()
+      await settle()
+      const sheet = document.querySelector('[data-ui-sheet]')
+      expect(sheet).not.toBeNull()
+      expect(sheet.textContent).toContain('Más filtros')
+      expect(sheet.textContent).toContain('Etiqueta')
+      expect(sheet.textContent).not.toContain('Select option')
+      button('Listo', sheet).click()
+      await settle()
+
+      // «Guardar como vista» opens kit BottomSheet with Field, Solo yo · Equipo chips, no paragraph, and Cancelar + Guardar vista in #actions.
+      menu.querySelector('[data-action-key="guardar"]').click()
+      await settle()
+      const saveSheet = document.querySelector('[data-ui-sheet]')
+      expect(saveSheet.textContent).toContain('Guardar como vista')
+      expect(saveSheet.textContent).toContain('Solo yo')
+      expect(saveSheet.textContent).toContain('Equipo')
+      expect(saveSheet.textContent).not.toContain('El segmento conserva')
+      const actions = [
+        ...saveSheet.querySelectorAll('[data-ui-sheet-actions] button'),
+      ].map((el) => el.textContent.trim())
+      expect(actions).toEqual(['Cancelar', 'Guardar vista'])
+      button('Cancelar', saveSheet).click()
+      await settle()
+
+      // Phone width uses the same AccionesMenu (phone=true), no .c-mobile-actions, and formats phone numbers in .num.
+      setWidth(412)
+      await settle()
+      expect(root.querySelector('.c-mobile-actions')).toBeNull()
+      const phoneMenu = root.querySelector('[data-testid="acciones-menu"]')
+      expect(phoneMenu.getAttribute('data-phone')).toBe('true')
+      expect(
+        phoneMenu
+          .querySelector('[data-action-key="guardar"]')
+          .textContent.trim(),
+      ).toBe('Guardar como vista')
+      expect(
+        root.querySelector('[data-testid="contactos-phone-list"] .num')
+          ?.textContent,
+      ).toBe('695 951 7355')
+    })
+
+    it('makes desktop empty-state Nuevo contacto subtle instead of a second filled button', async () => {
+      listServer({
+        search: () => ({ rows: [], has_more: false, next_cursor: null }),
+      })
+      await mount('/contactos')
+      await vi.waitFor(() =>
+        expect(root.querySelector('.c-empty')).not.toBeNull(),
+      )
+      const emptyBtn = button('Nuevo contacto', root.querySelector('.c-empty'))
+      expect(emptyBtn.getAttribute('data-kit-button')).toBe('subtle')
+    })
+
+    it('filters loaded rows locally on each keystroke immediately while debounced server answers reconcile without stale clobbering', async () => {
+      vi.useFakeTimers()
+      const firstSearch = deferred()
+      const secondSearch = deferred()
+      listServer({
+        search: (args) => {
+          if (!args.q)
+            return { rows: sampleRows, has_more: true, next_cursor: 'cur-2' }
+          if (args.q === 'maria') return firstSearch.promise
+          if (args.q === 'juan') return secondSearch.promise
+          return { rows: [], has_more: false, next_cursor: null }
+        },
+      })
+      await mount('/contactos')
+      await settle()
+      const rowTitles = () =>
+        [...root.querySelectorAll('.c-contact-row strong')].map((el) =>
+          el.textContent.trim(),
+        )
+      expect(rowTitles()).toEqual([
+        'María López',
+        'Juan Pérez',
+        'Refacciones Sur',
+      ])
+      expect(calls('search')).toHaveLength(1)
+
+      // Keystroke 1: immediately filters loaded rows without waiting for debounce or server.
+      const input = root.querySelector('[data-list-search]')
+      input.value = 'maria'
+      input.dispatchEvent(new Event('input'))
+      await nextTick()
+      expect(rowTitles()).toEqual(['María López'])
+      expect(
+        root
+          .querySelector('[data-testid="contactos-desktop-list"]')
+          .getAttribute('data-provisional'),
+      ).toBe('true')
+      expect(
+        root.querySelector('[data-testid="contactos-load-more"]'),
+      ).toBeNull()
+      expect(calls('search')).toHaveLength(1)
+
+      // Advance debounce (120 ms): server search for 'maria' fires.
+      await vi.advanceTimersByTimeAsync(130)
+      expect(calls('search')).toHaveLength(2)
+      expect(calls('search')[1].q).toBe('maria')
+
+      // Keystroke 2 while 'maria' is still in flight: immediately filters locally to Juan.
+      input.value = 'juan'
+      input.dispatchEvent(new Event('input'))
+      await nextTick()
+      expect(rowTitles()).toEqual(['Juan Pérez'])
+      await vi.advanceTimersByTimeAsync(130)
+      expect(calls('search')).toHaveLength(3)
+      expect(calls('search')[2].q).toBe('juan')
+
+      // Older 'maria' server response arrives late: MUST NOT clobber 'juan'.
+      firstSearch.resolve({
+        rows: [sampleRows[0]],
+        has_more: false,
+        next_cursor: null,
+      })
+      await settle()
+      expect(rowTitles()).toEqual(['Juan Pérez'])
+
+      // Newer 'juan' server response arrives: reconciles and clears provisional state.
+      secondSearch.resolve({
+        rows: [
+          sampleRows[1],
+          {
+            source: 'contact',
+            name: 'CONT-9',
+            title: 'Juan Carlos',
+            kind: 'person',
+            fields: { mobile_no: '6672223333' },
+          },
+        ],
+        has_more: false,
+        next_cursor: null,
+      })
+      await settle()
+      expect(rowTitles()).toEqual(['Juan Pérez', 'Juan Carlos'])
+      expect(
+        root
+          .querySelector('[data-testid="contactos-desktop-list"]')
+          .getAttribute('data-provisional'),
+      ).toBeNull()
+    })
+
+    it('fetches the target list only once on mount when boot sets a default segment', async () => {
+      listServer({
+        bootstrap: () => ({ default_segment: 'customers' }),
+      })
+      await mount('/contactos')
+      await settle()
+      const customerSearches = calls('search').filter(
+        (args) => args.filters?.role === 'customer',
+      )
+      expect(customerSearches).toHaveLength(1)
+    })
+
+    it('tracks scroll in memory and persists to sessionStorage only on pagehide/unmount', async () => {
+      listServer()
+      await mount('/contactos')
+      await vi.waitFor(() =>
+        expect(root.querySelectorAll('.c-contact-row')).toHaveLength(3),
+      )
+      const spy = vi.spyOn(sessionStorage, 'setItem')
+      const scroller = root.querySelector('.c-list-scroll')
+      scroller.scrollTop = 240
+      scroller.dispatchEvent(new Event('scroll'))
+      scroller.scrollTop = 320
+      scroller.dispatchEvent(new Event('scroll'))
+      expect(spy).not.toHaveBeenCalled()
+
+      window.dispatchEvent(new Event('pagehide'))
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(
+        loadContactState(sessionStorage, contactScope(), 'list')?.scrollTop,
+      ).toBe(320)
+      spy.mockRestore()
+    })
+
+    it('wires ?create=1 prefill defaults into IdentityEditor and returns via goToReturn on save', async () => {
+      listServer()
+      await mount(
+        '/contactos?create=1&first_name=Mar%C3%ADa&last_name=L%C3%B3pez&phone=5216691000103&party=customer&return_to=%2Fcrm%2Finbox%3Fdeal%3DD-1%26resolve%3D1&return_label=Conversaciones',
+      )
+      await vi.waitFor(() =>
+        expect(root.querySelector('[data-field="first_name"]')?.value).toBe(
+          'María',
+        ),
+      )
+      expect(root.querySelector('[data-field="last_name"]')?.value).toBe(
+        'López',
+      )
+      expect(
+        root.querySelector('[data-testid="contactos-return"]')?.textContent,
+      ).toContain('Volver a Conversaciones')
+      button('Revisar y crear').click()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.fullPath).toBe(
+          '/inbox?deal=D-1&resolve=1',
+        ),
       )
     })
   })

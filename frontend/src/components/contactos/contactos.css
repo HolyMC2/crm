@@ -25,61 +25,6 @@
   --c-danger: var(--ink-red-8);
   --c-warning: var(--ink-amber-8);
 }
-.c-sidebar {
-  width: 204px;
-  flex: none;
-  padding: 22px 12px;
-  border-right: 1px solid var(--c-line);
-  background: var(--c-soft);
-  overflow: auto;
-}
-.c-sidebar-heading {
-  font-size: 1rem;
-  font-weight: 650;
-  padding: 0 12px 15px;
-}
-.c-saved-heading {
-  font-size: 0.75rem;
-  color: var(--c-muted);
-  padding-top: 28px;
-}
-.c-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.c-nav button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 7px;
-  text-align: left;
-}
-.c-nav button span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.c-nav button:hover {
-  background: var(--c-active);
-}
-.c-nav button.active {
-  background: var(--c-active);
-  color: var(--c-accent);
-  font-weight: 650;
-}
-.c-customize {
-  margin: 24px 12px;
-}
-.c-content {
-  min-width: 0;
-  min-height: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
-}
 .c-page-heading {
   display: flex;
   align-items: center;
@@ -112,35 +57,21 @@
 .c-list-chips {
   padding: 0 28px 14px;
 }
-.c-search input {
-  height: 36px;
-}
-.c-mobile-segment {
-  display: none;
-}
-.c-filter-panel {
+.c-desktop-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 12px;
-  padding: 16px 28px;
+  padding: 12px 28px 14px;
   background: var(--c-soft);
   border-top: 1px solid var(--c-line);
   border-bottom: 1px solid var(--c-line);
 }
-.c-filter-panel > div {
-  min-width: 150px;
-}
 .c-filter-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
   padding: 0 28px 12px;
-}
-.c-filter-chips > button {
-  padding: 4px 8px;
-  border: 1px solid var(--c-line);
-  border-radius: 6px;
-  font-size: 0.75rem;
 }
 .c-list-scroll {
   overflow: auto;
@@ -182,9 +113,18 @@
   width: 28px;
   height: 28px;
 }
-.c-contact-row:hover,
-.c-contact-row.selected {
+.c-contact-row:hover {
   background: var(--c-soft);
+}
+.c-contact-row.selected {
+  background: var(--muelle-secondary-container);
+  color: var(--muelle-on-secondary-container);
+}
+.c-contact-row.selected .c-row-roles,
+.c-contact-row.selected .c-row-channel,
+.c-contact-row.selected .c-row-company,
+.c-contact-row.selected .c-row-next {
+  color: inherit;
 }
 .c-contact-row > span {
   min-width: 0;
@@ -281,16 +221,6 @@
   background: var(--c-active);
   color: var(--c-accent);
   border-radius: 3px;
-}
-.c-pagination {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 28px;
-  border-top: 1px solid var(--c-line);
-  color: var(--c-muted);
-  font-size: 0.75rem;
-  gap: 12px;
 }
 .c-actions {
   display: flex;
@@ -734,29 +664,6 @@
   min-height: auto;
   overflow: visible;
 }
-/* One row of tabs that scrolls sideways instead of wrapping into two. */
-.c-provider-tabs {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 5px;
-  padding: 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  background: var(--c-soft);
-  border-bottom: 1px solid var(--c-line);
-}
-.c-provider-tabs button {
-  flex: none;
-  padding: 7px 10px;
-  font-size: 0.75rem;
-  white-space: nowrap;
-  border-radius: 5px;
-}
-.c-provider-tabs button.active {
-  background: var(--c-active);
-  color: var(--c-accent);
-  font-weight: 600;
-}
 .c-provider-recovery {
   margin: 0 28px 24px;
   padding: 14px;
@@ -772,9 +679,6 @@
   outline-offset: 2px;
 }
 @media (max-width: 1000px) {
-  .c-sidebar {
-    width: 180px;
-  }
   .c-record-grid {
     gap: 18px;
   }
@@ -785,12 +689,6 @@
   }
 }
 @media (max-width: 640px) {
-  .c-sidebar {
-    display: none;
-  }
-  .c-content {
-    overflow: auto;
-  }
   .c-page-heading {
     padding: 18px 16px 12px;
   }
@@ -803,52 +701,6 @@
   .c-toolbar {
     padding: 0 16px 12px;
     gap: 6px;
-  }
-  .c-toolbar .c-save-segment {
-    display: none;
-  }
-  /* 16px keeps iOS from zooming the page when the field gets focus */
-  .c-search input {
-    font-size: 1rem;
-  }
-  .c-mobile-segment {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 0 8px 8px 16px;
-  }
-  .c-mobile-segment > :first-child {
-    flex: 0 1 auto;
-    min-width: 0;
-    margin-right: auto;
-  }
-  /* the scope is a text menu, not a boxed field */
-  .c-mobile-segment select,
-  .c-mobile-segment [role='combobox'] {
-    width: auto;
-    max-width: 100%;
-    border-color: transparent;
-    background-color: transparent;
-    padding-left: 0;
-    font-weight: 500;
-  }
-  .c-mobile-segment > button {
-    width: 44px;
-    height: 44px;
-    border-radius: 9999px;
-  }
-  /* pill search (M3 search bar) */
-  .c-search input {
-    height: 44px;
-    border-radius: 9999px;
-    padding-left: 16px;
-  }
-  .c-filter-panel {
-    padding: 14px 16px;
-  }
-  .c-filter-panel > div {
-    width: calc(50% - 6px);
-    min-width: 0;
   }
   .c-filter-chips {
     padding: 0 16px 12px;
@@ -887,14 +739,6 @@
   .c-row-identity small {
     font-size: 0.6875rem;
     max-width: 180px;
-  }
-  .c-pagination {
-    padding: 12px 16px;
-    flex-wrap: wrap;
-    font-size: 0.6875rem;
-  }
-  .c-pagination .c-actions {
-    margin-left: auto;
   }
   .c-recovery {
     margin: 12px 16px;
@@ -942,9 +786,6 @@
   }
   .c-record-title p {
     margin-top: 4px;
-  }
-  .c-record-title > .c-title-edit {
-    display: none;
   }
   /* A phone's contact card: the follow-up spans the row; the quick actions
      are equal tonal pills with the label under them, sharing each row. */
@@ -1008,9 +849,6 @@
   .c-archivos-panel {
     margin: 0 16px 20px;
   }
-  .c-provider-tabs {
-    padding: 8px;
-  }
   .c-provider-recovery {
     margin: 0 16px 20px;
   }
@@ -1027,10 +865,6 @@
   }
 }
 
-.c-mobile-actions-toggle,
-.c-mobile-actions {
-  display: none;
-}
 .c-native-link {
   position: relative;
   min-width: 0;
@@ -1076,16 +910,6 @@
   margin-top: 20px;
 }
 @media (max-width: 640px) {
-  .c-mobile-actions-toggle {
-    display: inline-flex;
-    flex: none;
-  }
-  .c-mobile-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    padding: 0 16px 12px;
-  }
   .c-workspace button,
   .c-editor button,
   .c-workspace select,
@@ -1218,17 +1042,10 @@
   background: var(--c-active);
   font-weight: 600;
 }
-.c-filter-panel > .c-extra-filter {
+.c-extra-filter {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  flex-direction: column;
   gap: 12px;
-  width: 100%;
-}
-.c-extra-filter > div {
-  min-width: 150px;
-  /* Detail and value side by side (FormControl renders selects full width). */
-  flex: 0 1 260px;
 }
 .c-extra-settings {
   display: flex;
@@ -1285,13 +1102,6 @@
   .c-extra-ask,
   .c-extra-kind {
     min-height: 44px;
-  }
-  .c-filter-panel > .c-extra-filter {
-    width: 100%;
-  }
-  .c-extra-filter > div {
-    width: calc(50% - 6px);
-    min-width: 0;
   }
   .dialog-scroll-container:has(.c-sheet) {
     overscroll-behavior: contain;

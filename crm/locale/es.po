@@ -75253,3 +75253,6 @@ msgstr "No se pudieron cargar los mensajes"
 #: frontend/src/pages/WhatsAppQueue.vue
 msgid "1 pending"
 msgstr "1 pendiente"
+#: frontend/src/pages/Contactos.vue
+msgid "Shop country for phone numbers"
+msgstr "País de la tienda para teléfonos"

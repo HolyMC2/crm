@@ -1,9 +1,5 @@
 <template>
-  <ContactosLayout
-    :segment="state.segment"
-    :segments="segments"
-    @select="selectSegment"
-  >
+  <ContactosLayout>
     <!-- A phone's title is the shell bar's «Contactos»; create is the FAB. -->
     <Button
       v-if="isPhone && returnTo"
@@ -14,10 +10,7 @@
       @click="goToReturn(router, returnTo)"
     />
     <header v-if="!isPhone" class="c-page-heading yields">
-      <div>
-        <h1>{{ title }}</h1>
-        <p>Personas, empresas y tu siguiente acción</p>
-      </div>
+      <h1>{{ title }}</h1>
       <!-- Opened from another screen (return_to): the way back, saved or not. -->
       <Button
         v-if="returnTo"
@@ -36,25 +29,23 @@
         @click="newIdentity = true"
       />
     </header>
-    <!-- Phone: the search pill opens the lists, the filters and the contacts
-         opened lately (ui/SearchPanel, as in Tratos); closed, what narrows
-         the list shows as removable chips. -->
+    <!-- Phone: the search pill opens the views, filters and recent contacts
+         (ui/SearchPanel); closed, active filters show as removable chips and
+         the trailing bolt opens the same AccionesMenu sheet as desktop. -->
     <SearchPanel
       v-if="isPhone"
       v-model:open="searchOpen"
       :query="state.q"
-      placeholder="Buscar nombre, teléfono, correo o RFC"
-      label="Buscar contactos"
+      placeholder="Buscar contactos"
+      label="Buscar nombre, teléfono, correo o RFC"
       @update:query="(value) => (state.q = value)"
     >
       <template #trailing>
-        <Button
-          class="c-mobile-actions-toggle size-11 rounded-full"
-          variant="ghost"
-          :icon="LucideEllipsisVertical"
-          aria-label="Más acciones de Contactos"
-          :aria-expanded="mobileActions"
-          @click="mobileActions = !mobileActions"
+        <AccionesMenu
+          phone
+          :groups="listActions"
+          subtitle="Contactos"
+          @pick="onListAction"
         />
       </template>
       <template v-if="phoneChips.length" #active>
@@ -93,37 +84,29 @@
       <template v-if="state.segment !== 'followups'">
         <ChipGroup
           label="Tipo"
-          :options="[
-            { value: 'person', label: 'Personas' },
-            { value: 'company', label: 'Empresas' },
-          ]"
+          :options="KIND_OPTIONS"
           :model-value="state.filters.kind || ''"
+          testid="contactos-kind"
           @update:model-value="(value) => setFilter('kind', value)"
         />
         <ChipGroup
           label="Rol"
-          :options="[
-            { value: 'customer', label: 'Cliente' },
-            { value: 'supplier', label: 'Proveedor' },
-          ]"
+          :options="ROLE_OPTIONS"
           :model-value="state.filters.role || ''"
+          testid="contactos-role"
           @update:model-value="(value) => setFilter('role', value)"
         />
         <ChipGroup
           label="Datos"
           multiple
-          :options="[
-            { value: 'missing_phone', label: 'Sin teléfono' },
-            { value: 'disabled', label: 'Deshabilitados' },
-          ]"
-          :model-value="
-            ['missing_phone', 'disabled'].filter((key) => state.filters[key])
-          "
+          :options="DATA_OPTIONS"
+          :model-value="activeFlags"
+          testid="contactos-data"
           @update:model-value="setFlags"
         />
         <button
           type="button"
-          :class="chipClass(filtersOpen)"
+          :class="chipClass(moreFiltersOpen)"
           data-contactos-more-filters
           @click="openMoreFilters"
         >
@@ -133,32 +116,56 @@
       </template>
     </SearchPanel>
     <div v-if="!isPhone" class="c-toolbar">
-      <FormControl
+      <div
         v-if="state.segment !== 'followups'"
-        ref="searchControl"
-        v-model="state.q"
-        data-list-search
-        class="c-search"
-        type="text"
-        :placeholder="
-          isPhone ? 'Buscar contactos' : 'Buscar nombre, teléfono, correo o RFC'
-        "
-        aria-label="Buscar contactos"
-      />
+        class="ui-focus c-search flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-surface-gray-4 px-3.5 text-[var(--muelle-on-surface-variant)]"
+      >
+        <span
+          v-if="searching || loading"
+          class="lucide-loader-circle size-4 flex-none animate-spin"
+          aria-hidden="true"
+          data-testid="contactos-search-spinner"
+        />
+        <span
+          v-else
+          class="lucide-search size-4 flex-none"
+          aria-hidden="true"
+        />
+        <input
+          ref="searchControl"
+          v-model="state.q"
+          data-list-search
+          type="search"
+          placeholder="Buscar contactos"
+          aria-label="Buscar nombre, teléfono, correo o RFC"
+          class="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-ink-gray-9 placeholder:text-[var(--muelle-on-surface-variant)] focus:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
+        />
+        <button
+          v-if="state.q"
+          type="button"
+          class="press -mr-1.5 flex size-7 flex-none items-center justify-center rounded-full"
+          aria-label="Limpiar búsqueda"
+          @click="state.q = ''"
+        >
+          <span class="lucide-x size-3.5" aria-hidden="true" />
+        </button>
+      </div>
       <Button
-        v-if="state.segment !== 'followups' && !isPhone"
+        v-if="state.segment !== 'followups'"
         label="Filtros"
         :icon-left="LucideFunnel"
+        :data-state="filtersOpen ? 'open' : undefined"
+        data-testid="contactos-filters-toggle"
         @click="filtersOpen = !filtersOpen"
       />
-      <!-- The list's bolt: saved Vistas, «Guardar como vista», Personalizar. -->
+      <!-- The list's bolt: saved Vistas, «Guardar como vista», Personalizar and imports. -->
       <AccionesMenu
-        :groups="desktopActions"
+        :groups="listActions"
         subtitle="Contactos"
-        @pick="onDesktopAction"
+        @pick="onListAction"
       />
     </div>
-    <!-- Wider screens: the lists as chips (no side column). -->
+    <!-- Wider screens: views only as chips (no kinds, no side column). -->
     <ChipGroup
       v-if="!isPhone"
       class="c-list-chips yields"
@@ -172,169 +179,62 @@
         (value) => value !== state.segment && selectSegment(value)
       "
     />
+    <!-- Desktop inline filter groups: the same ChipGroups as the phone search panel. -->
     <ExpandTransition>
-      <div v-if="mobileActions" class="c-mobile-actions">
-        <Button
-          v-if="state.segment !== 'followups'"
-          label="Guardar segmento"
-          :icon-left="LucideBookmark"
-          @click="openFromMobileMenu('segment')"
-        /><Button
-          label="Personalizar"
-          :icon-left="LucideSlidersVertical"
-          @click="openFromMobileMenu('customize')"
-        /><Button
-          v-if="canImport"
-          label="Importar clientes"
-          data-testid="contactos-importar"
-          @click="router.push('/contactos/importar')"
-        >
-          <template #prefix>
-            <span class="lucide-upload size-4" aria-hidden="true" />
-          </template> </Button
-        ><Button
-          v-if="capabilities.manager"
-          label="En los teléfonos"
-          data-testid="contactos-telefonos"
-          @click="router.push('/contactos/telefonos')"
-        >
-          <template #prefix>
-            <span class="lucide-smartphone size-4" aria-hidden="true" />
-          </template> </Button
-        ><Button
-          v-if="capabilities.manager"
-          label="Importar del teléfono"
-          data-testid="contactos-importar-telefono"
-          @click="router.push('/contactos/importar/telefono')"
-        >
-          <template #prefix>
-            <span class="lucide-contact size-4" aria-hidden="true" />
-          </template> </Button
-        ><Button
-          v-if="canImportHistory"
-          label="Importar de Intercom o Freshdesk"
-          data-testid="contactos-importar-historial"
-          @click="router.push('/contactos/importar/historial')"
-        >
-          <template #prefix>
-            <span class="lucide-messages-square size-4" aria-hidden="true" />
-          </template>
-        </Button>
+      <div
+        v-if="!isPhone && filtersOpen && state.segment !== 'followups'"
+        class="c-desktop-filters yields"
+        data-testid="contactos-desktop-filters"
+      >
+        <div class="flex flex-wrap items-start gap-x-6 gap-y-3">
+          <ChipGroup
+            label="Tipo"
+            :options="KIND_OPTIONS"
+            :model-value="state.filters.kind || ''"
+            testid="contactos-kind"
+            @update:model-value="(value) => setFilter('kind', value)"
+          />
+          <ChipGroup
+            label="Rol"
+            :options="ROLE_OPTIONS"
+            :model-value="state.filters.role || ''"
+            testid="contactos-role"
+            @update:model-value="(value) => setFilter('role', value)"
+          />
+          <ChipGroup
+            label="Datos"
+            multiple
+            :options="DATA_OPTIONS"
+            :model-value="activeFlags"
+            testid="contactos-data"
+            @update:model-value="setFlags"
+          />
+        </div>
+        <div class="c-actions">
+          <button
+            type="button"
+            :class="chipClass(moreFiltersOpen)"
+            data-contactos-more-filters
+            @click="moreFiltersOpen = true"
+          >
+            <LucideFunnel class="size-3.5" aria-hidden="true" />
+            Más filtros
+          </button>
+          <Button
+            v-if="activeFilters.length"
+            label="Limpiar filtros"
+            variant="ghost"
+            @click="clearFilters"
+          />
+          <Button
+            v-if="legacyReview"
+            label="Aplicar este alcance revisado"
+            variant="solid"
+            @click="applyLegacyReview"
+          />
+        </div>
       </div>
     </ExpandTransition>
-    <div
-      v-if="filtersOpen && state.segment !== 'followups'"
-      class="c-filter-panel"
-    >
-      <FormControl
-        v-model="state.filters.kind"
-        type="select"
-        label="Tipo"
-        :options="[
-          { label: 'Todos', value: '' },
-          { label: 'Personas', value: 'person' },
-          { label: 'Empresas', value: 'company' },
-        ]"
-      />
-      <FormControl
-        v-model="state.filters.role"
-        type="select"
-        label="Rol"
-        :options="[
-          { label: 'Todos', value: '' },
-          { label: 'Cliente', value: 'customer' },
-          { label: 'Proveedor', value: 'supplier' },
-        ]"
-      />
-      <FormControl v-model="state.filters.tags" label="Etiqueta del origen" />
-      <FormControl
-        v-model="state.filters.missing_phone"
-        type="checkbox"
-        label="Sin teléfono"
-      />
-      <FormControl
-        v-model="state.filters.disabled"
-        type="checkbox"
-        label="Deshabilitados"
-      />
-      <div
-        v-if="extraFilterFields.length"
-        class="c-extra-filter"
-        data-filter="extra"
-      >
-        <FormControl
-          v-model="extraFilter.field"
-          type="select"
-          :label="__('More details')"
-          :options="[
-            { label: __('Choose a detail'), value: '' },
-            ...extraFilterFields.map((field) => ({
-              label: field.label,
-              value: field.fieldname,
-            })),
-          ]"
-          data-input="extra-field"
-        />
-        <template v-if="extraFilterField">
-          <FormControl
-            v-if="extraFilterField.kind === 'list'"
-            v-model="extraFilter.value"
-            type="select"
-            :label="__('Is')"
-            :options="[
-              { label: __('Choose an option'), value: '' },
-              ...extraFilterField.options.map((option) => ({
-                label: option,
-                value: option,
-              })),
-            ]"
-            data-input="extra-value"
-          />
-          <FormControl
-            v-else-if="extraFilterField.kind === 'check'"
-            v-model="extraFilter.value"
-            type="select"
-            :label="__('Is')"
-            :options="[
-              { label: __('Choose'), value: '' },
-              { label: __('Yes'), value: '1' },
-              { label: __('No'), value: '0' },
-            ]"
-            data-input="extra-value"
-          />
-          <FormControl
-            v-else-if="extraFilterField.kind === 'text'"
-            v-model="extraFilter.value"
-            :label="__('Contains')"
-            data-input="extra-value"
-          />
-          <template v-else
-            ><FormControl
-              v-model="extraFilter.from"
-              :type="extraFilterField.kind === 'date' ? 'date' : 'number'"
-              :label="__('From')"
-              data-input="extra-from" /><FormControl
-              v-model="extraFilter.to"
-              :type="extraFilterField.kind === 'date' ? 'date' : 'number'"
-              :label="__('Up to')"
-              data-input="extra-to"
-          /></template>
-          <Button
-            :label="__('Add filter')"
-            :disabled="!extraFilterClauses.length"
-            data-act="add-extra-filter"
-            @click="addExtraFilter"
-          />
-        </template>
-      </div>
-      <Button label="Limpiar filtros" @click="clearFilters" />
-      <Button
-        v-if="legacyReview"
-        label="Aplicar este alcance revisado"
-        variant="solid"
-        @click="applyLegacyReview"
-      />
-    </div>
     <div
       v-if="activeFilters.length && state.segment !== 'followups' && !isPhone"
       class="c-filter-chips yields"
@@ -342,11 +242,16 @@
       <button
         v-for="chip in activeFilters"
         :key="chip.key"
+        type="button"
+        :class="chipClass(true)"
         :data-chip="chip.key"
+        :aria-label="`Quitar filtro ${chip.label}`"
         @click="removeChip(chip)"
       >
-        {{ chip.label }} <span aria-hidden="true">×</span></button
-      ><Button label="Limpiar" variant="ghost" @click="clearFilters" />
+        {{ chip.label }}
+        <span class="lucide-x size-3 flex-none" aria-hidden="true" />
+      </button>
+      <Button label="Limpiar" variant="ghost" @click="clearFilters" />
     </div>
     <div v-if="legacyBlocked" class="c-recovery" role="alert">
       <strong>Esta vista guardada necesita revisión.</strong>
@@ -369,14 +274,14 @@
       @retry="retry"
     />
     <div
-      v-if="loading"
+      v-if="loading || (provisional && !rows.length)"
       class="c-loading"
       :class="{ 'c-loading-over': rows.length || taskRows.length }"
       role="status"
     >
       <span>Buscando…</span>
     </div>
-    <div ref="scroller" class="c-list-scroll" @scroll="remember">
+    <div ref="scroller" class="c-list-scroll" @scroll="onScroll">
       <template v-if="state.segment === 'followups'">
         <article
           v-for="task in taskRows"
@@ -406,8 +311,12 @@
         </article>
       </template>
       <!-- Phone rows: a contacts-app list — initials, the name, one way to
-           reach them; no chip, no ID, no «Sin canal». -->
-      <div v-else-if="isPhone" data-testid="contactos-phone-list">
+           reach them with grouped numbers in tabular figures; no ID. -->
+      <div
+        v-else-if="isPhone"
+        data-testid="contactos-phone-list"
+        :data-provisional="provisional || undefined"
+      >
         <ListRow
           v-for="row in rows"
           :key="row.source + ':' + row.name"
@@ -415,24 +324,22 @@
           :avatar="row.source === 'address' ? undefined : row.title || ''"
           :icon="row.source === 'address' ? 'lucide-map-pin' : undefined"
           :title="row.title || row.name"
-          :subtitle="rowLine(row)"
           :selected="state.selected === row.source + ':' + row.name"
           :data-fresh="live.fresh.value.has(rowKey(row)) || undefined"
           @click="openRow(row)"
-        />
-        <button
-          v-if="hasMore && rows.length"
-          type="button"
-          class="flex min-h-12 w-full items-center justify-center text-base-medium text-ink-gray-8"
-          :disabled="loadingMore"
-          data-testid="contactos-load-more"
-          @click="loadMore"
         >
-          {{ loadingMore ? 'Cargando…' : 'Cargar más' }}
-        </button>
-        <div v-if="rows.length" class="h-20" aria-hidden="true" />
+          <template v-if="rowLine(row).text" #subtitle>
+            <span :class="{ num: rowLine(row).isPhone }">{{
+              rowLine(row).text
+            }}</span>
+          </template>
+        </ListRow>
       </div>
-      <template v-else>
+      <div
+        v-else
+        data-testid="contactos-desktop-list"
+        :data-provisional="provisional || undefined"
+      >
         <div v-if="rows.length" class="c-list-head yields" :style="gridStyle">
           <span>Nombre</span
           ><span v-if="shown.includes('roles')">Tipo / roles</span
@@ -443,6 +350,7 @@
         <button
           v-for="row in rows"
           :key="row.source + ':' + row.name"
+          type="button"
           data-key-row
           :data-row-current="
             state.selected === row.source + ':' + row.name || undefined
@@ -497,17 +405,16 @@
           <span v-if="shown.includes('roles')" class="c-row-roles">{{
             roleLabel(row) || identityTypeLabel(row)
           }}</span>
-          <span v-if="shown.includes('phone')" class="c-row-channel">{{
-            row.fields?.mobile_no ||
-            row.fields?.phone ||
-            row.fields?.email_id ||
-            ''
-          }}</span>
+          <span
+            v-if="shown.includes('phone')"
+            class="c-row-channel"
+            :class="{ num: rowChannel(row).isPhone }"
+            >{{ rowChannel(row).text }}</span
+          >
           <span v-if="shown.includes('company')" class="c-row-company">{{
             row.fields?.company_name || row.fields?.organization || ''
           }}</span>
-          <!-- The follow-up itself: what and when, red only when overdue.
-               «Añadir seguimiento» on every row said nothing. -->
+          <!-- The follow-up itself: what and when, red only when overdue. -->
           <span v-if="shown.includes('next')" class="c-row-next"
             ><template v-if="row.next_followup"
               ><span>{{
@@ -523,8 +430,26 @@
             }}</template></span
           >
         </button>
-      </template>
-      <div v-if="!loading && !shownRows.length && !error" class="c-empty">
+      </div>
+      <button
+        v-if="hasMore && shownRows.length && !provisional"
+        type="button"
+        class="state-layer flex min-h-12 w-full items-center justify-center text-base-medium text-ink-gray-8"
+        :disabled="loadingMore"
+        data-testid="contactos-load-more"
+        @click="loadMore"
+      >
+        {{ loadingMore ? 'Cargando…' : 'Cargar más' }}
+      </button>
+      <div
+        v-if="isPhone && shownRows.length && state.segment !== 'followups'"
+        class="h-20"
+        aria-hidden="true"
+      />
+      <div
+        v-if="!loading && !provisional && !shownRows.length && !error"
+        class="c-empty"
+      >
         <LucideUsers class="h-8 w-8" />
         <h2>
           {{
@@ -552,7 +477,7 @@
             /><Button
               v-if="capabilities.create && !isPhone"
               label="Nuevo contacto"
-              variant="solid"
+              variant="subtle"
               @click="newIdentity = true"
             />
           </div>
@@ -588,148 +513,245 @@
       label="Nuevo contacto"
       @click="newIdentity = true"
     />
-    <footer
-      v-if="!isPhone || state.segment === 'followups'"
-      class="c-pagination yields"
-    >
-      <span
-        >{{ rows.length }} registros en esta página{{
-          partial ? ' · Resultados parciales' : ''
-        }}</span
-      >
-      <div class="c-actions">
-        <Button
-          label="Anterior"
-          :disabled="!state.cursorStack.length || loading"
-          @click="previousPage"
-        /><Button
-          label="Siguiente"
-          :disabled="!hasMore || loading"
-          @click="nextPage"
-        />
-      </div>
-    </footer>
     <IdentityEditor
       v-if="newIdentity"
       v-model="newIdentity"
       :defaults="createDefaults"
       @saved="created"
     />
-    <Dialog v-model="segmentOpen" title="Guardar segmento"
-      ><template #default
-        ><div class="c-editor">
-          <FormControl v-model="segmentTitle" label="Nombre *" /><FormControl
-            v-model="segmentVisibility"
+    <BottomSheet v-model:open="moreFiltersOpen" title="Más filtros">
+      <div class="c-editor">
+        <Field
+          :model-value="state.filters.tags || ''"
+          label="Etiqueta"
+          data-input="filter-tags"
+          @update:model-value="
+            (value) =>
+              setFilter('tags', String(value || '').trim() ? value : '')
+          "
+        />
+        <div
+          v-if="extraFilterFields.length"
+          class="c-extra-filter"
+          data-filter="extra"
+        >
+          <Field
+            v-model="extraFilter.field"
             type="select"
-            label="Visibilidad"
-            :options="
-              capabilities.manager
-                ? [
-                    { label: 'Solo yo', value: 'Private' },
-                    { label: 'Equipo', value: 'Team' },
-                  ]
-                : [{ label: 'Solo yo', value: 'Private' }]
-            "
-          />
-          <p>
-            El segmento conserva la búsqueda y los filtros. Cada persona ve
-            únicamente sus registros autorizados.
-          </p>
-          <RecoveryMessage :error="segmentError" @retry="saveSegment" /><Button
-            label="Guardar segmento"
-            variant="solid"
-            :disabled="!segmentTitle.trim()"
-            @click="saveSegment"
-          /></div></template
-    ></Dialog>
-    <Dialog v-model="customize" title="Personalizar Contactos" size="lg"
-      ><template #default
-        ><div class="c-editor">
-          <h3>Tus preferencias</h3>
-          <FormControl
-            v-model="state.density"
-            type="select"
-            label="Densidad"
+            :label="__('More details')"
             :options="[
-              { label: 'Compacta', value: 'compact' },
-              { label: 'Cómoda', value: 'comfortable' },
+              { label: __('Choose a detail'), value: '' },
+              ...extraFilterFields.map((field) => ({
+                label: field.label,
+                value: field.fieldname,
+              })),
             ]"
-          /><label
+            data-input="extra-field"
+          />
+          <template v-if="extraFilterField">
+            <Field
+              v-if="extraFilterField.kind === 'list'"
+              v-model="extraFilter.value"
+              type="select"
+              :label="__('Is')"
+              :options="[
+                { label: __('Choose an option'), value: '' },
+                ...extraFilterField.options.map((option) => ({
+                  label: option,
+                  value: option,
+                })),
+              ]"
+              data-input="extra-value"
+            />
+            <Field
+              v-else-if="extraFilterField.kind === 'check'"
+              v-model="extraFilter.value"
+              type="select"
+              :label="__('Is')"
+              :options="[
+                { label: __('Choose'), value: '' },
+                { label: __('Yes'), value: '1' },
+                { label: __('No'), value: '0' },
+              ]"
+              data-input="extra-value"
+            />
+            <Field
+              v-else-if="extraFilterField.kind === 'text'"
+              v-model="extraFilter.value"
+              :label="__('Contains')"
+              data-input="extra-value"
+            />
+            <template v-else>
+              <Field
+                v-model="extraFilter.from"
+                :type="extraFilterField.kind === 'date' ? 'date' : 'number'"
+                :label="__('From')"
+                data-input="extra-from"
+              />
+              <Field
+                v-model="extraFilter.to"
+                :type="extraFilterField.kind === 'date' ? 'date' : 'number'"
+                :label="__('Up to')"
+                data-input="extra-to"
+              />
+            </template>
+            <Button
+              :label="__('Add filter')"
+              variant="subtle"
+              :disabled="!extraFilterClauses.length"
+              data-act="add-extra-filter"
+              @click="addExtraFilter"
+            />
+          </template>
+        </div>
+      </div>
+      <template #actions>
+        <Button
+          v-if="activeFilters.length"
+          label="Limpiar filtros"
+          variant="ghost"
+          @click="clearFilters"
+        />
+        <Button
+          v-if="legacyReview"
+          label="Aplicar este alcance revisado"
+          variant="solid"
+          @click="applyLegacyReview"
+        />
+        <Button
+          v-else
+          label="Listo"
+          variant="solid"
+          @click="moreFiltersOpen = false"
+        />
+      </template>
+    </BottomSheet>
+    <BottomSheet
+      v-model:open="segmentOpen"
+      title="Guardar como vista"
+      :dismissible="!segmentTitle.trim()"
+    >
+      <div class="c-editor">
+        <Field
+          v-model="segmentTitle"
+          label="Nombre"
+          required
+          data-input="segment-title"
+        />
+        <ChipGroup
+          v-model="segmentVisibility"
+          label="Visibilidad"
+          :options="visibilityOptions"
+          :allow-empty="false"
+          testid="segment-visibility"
+        />
+        <RecoveryMessage :error="segmentError" @retry="saveSegment" />
+      </div>
+      <template #actions>
+        <Button label="Cancelar" variant="ghost" @click="segmentOpen = false" />
+        <Button
+          label="Guardar vista"
+          variant="solid"
+          :disabled="!segmentTitle.trim()"
+          @click="saveSegment"
+        />
+      </template>
+    </BottomSheet>
+    <BottomSheet v-model:open="customize" title="Personalizar Contactos">
+      <div class="c-editor">
+        <ListGroup>
+          <div class="px-4 py-3">
+            <ChipGroup
+              v-model="state.density"
+              label="Densidad"
+              :options="[
+                { value: 'compact', label: 'Compacta' },
+                { value: 'comfortable', label: 'Cómoda' },
+              ]"
+              :allow-empty="false"
+            />
+          </div>
+          <label
             v-for="column in availableColumns"
             :key="column.value"
-            class="c-candidate"
+            class="c-candidate px-4 py-2.5"
             ><input
               v-model="state.columns"
               type="checkbox"
               :value="column.value"
             />{{ column.label }}</label
           >
-          <template v-if="capabilities.manager"
-            ><h3>Configuración de la tienda</h3>
-            <p>
-              Ordena las secciones disponibles. Los permisos de cada registro se
-              conservan.
-            </p>
-            <NativeLinkField
+        </ListGroup>
+        <ListGroup v-if="capabilities.manager">
+          <div class="px-4 py-3">
+            <Link
               v-model="configurationCountry"
               doctype="Country"
-              label="País de la tienda para teléfonos" />
-            <p>
-              La acción principal prioriza tus pendientes vencidos y próximos.
-              Si no hay pendientes, permite añadir uno.
-            </p>
-            <div
-              v-for="(section, index) in sectionOrder"
-              :key="section"
-              class="c-order-row"
-            >
-              <span>{{ sectionLabels[section] || section }}</span
-              ><Button
-                :icon="LucideArrowUp"
-                :aria-label="`Subir ${sectionLabels[section] || section}`"
-                :disabled="index === 0"
-                @click="moveSection(index, -1)"
-              /><Button
-                :icon="LucideArrowDown"
-                :aria-label="`Bajar ${sectionLabels[section] || section}`"
-                :disabled="index === sectionOrder.length - 1"
-                @click="moveSection(index, 1)"
-              />
-            </div>
-            <RecoveryMessage
-              :error="configError"
-              @retry="saveConfiguration" /><Button
-              label="Guardar configuración de tienda"
-              @click="saveConfiguration" /></template
-          ><ExtraFieldsSettings
-            v-if="capabilities.fields?.define"
-            @changed="reloadBoot"
-          /><template v-else-if="capabilities.manager"
-            ><h3>{{ __('Client fields') }}</h3>
-            <p class="c-muted" data-hint="fields-owner-only">
-              {{
-                capabilities.fields?.reason ||
-                __('Only the owner adds or retires fields.')
-              }}
-              {{
-                __(
-                  'From a cliente, «Add field» sends them the request; from here you can copy it.',
-                )
-              }}
-            </p>
+              :label="__('Shop country for phone numbers')"
+            />
+          </div>
+          <div
+            v-for="(section, index) in sectionOrder"
+            :key="section"
+            class="c-order-row px-4 py-2"
+          >
+            <span>{{ sectionLabels[section] || section }}</span
+            ><Button
+              :icon="LucideArrowUp"
+              variant="ghost"
+              :aria-label="`Subir ${sectionLabels[section] || section}`"
+              :disabled="index === 0"
+              @click="moveSection(index, -1)"
+            /><Button
+              :icon="LucideArrowDown"
+              variant="ghost"
+              :aria-label="`Bajar ${sectionLabels[section] || section}`"
+              :disabled="index === sectionOrder.length - 1"
+              @click="moveSection(index, 1)"
+            />
+          </div>
+          <div v-if="configError" class="px-4 py-3">
+            <RecoveryMessage :error="configError" @retry="saveConfiguration" />
+          </div>
+          <div class="px-4 py-3">
             <Button
-              :label="__('Copy request')"
-              data-act="copy-fields-request"
-              @click="copyFieldsRequest"
-            /><span v-if="fieldsRequestCopied" role="status">{{
-              __('Request copied. Send it to the owner.')
-            }}</span></template
-          ><Button
-            label="Listo"
-            variant="solid"
-            @click="customize = false"
-          /></div></template
-    ></Dialog>
+              label="Guardar configuración de tienda"
+              variant="subtle"
+              @click="saveConfiguration"
+            />
+          </div>
+        </ListGroup>
+        <ExtraFieldsSettings
+          v-if="capabilities.fields?.define"
+          @changed="reloadBoot"
+        />
+        <template v-else-if="capabilities.manager">
+          <h3>{{ __('Client fields') }}</h3>
+          <p class="c-muted" data-hint="fields-owner-only">
+            {{
+              capabilities.fields?.reason ||
+              __('Only the owner adds or retires fields.')
+            }}
+            {{
+              __(
+                'From a cliente, «Add field» sends them the request; from here you can copy it.',
+              )
+            }}
+          </p>
+          <Button
+            :label="__('Copy request')"
+            data-act="copy-fields-request"
+            @click="copyFieldsRequest"
+          />
+          <span v-if="fieldsRequestCopied" role="status">{{
+            __('Request copied. Send it to the owner.')
+          }}</span>
+        </template>
+      </div>
+      <template #actions>
+        <Button label="Listo" variant="solid" @click="customize = false" />
+      </template>
+    </BottomSheet>
   </ContactosLayout>
 </template>
 <script setup>
@@ -746,17 +768,25 @@ import { call } from 'frappe-ui'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useElementSize } from '@vueuse/core'
 import ContactosLayout from '@/components/contactos/ContactosLayout.vue'
-import { ExpandTransition, Fab, ListRow } from '@/components/ui'
-import ChipGroup from '@/components/ui/ChipGroup.vue'
+import {
+  BottomSheet,
+  Button,
+  ChipGroup,
+  ExpandTransition,
+  Fab,
+  Field,
+  ListGroup,
+  ListRow,
+  RecentPicks,
+  SearchPanel,
+  chipClass,
+} from '@/components/ui'
 import AccionesMenu from '@/components/documentos/AccionesMenu.vue'
-import RecentPicks from '@/components/ui/RecentPicks.vue'
-import SearchPanel from '@/components/ui/SearchPanel.vue'
-import { chipClass } from '@/components/ui/chipClass'
+import Link from '@/components/Controls/Link.vue'
 import { useRecentPicks } from '@/composables/useRecentPicks'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { focusSearch, useListKeys } from '@/composables/pageKeys'
 import IdentityEditor from '@/components/contactos/IdentityEditor.vue'
-import NativeLinkField from '@/components/contactos/NativeLinkField.vue'
 import RecoveryMessage from '@/components/contactos/RecoveryMessage.vue'
 import ExtraFieldsSettings from '@/components/contactos/ExtraFieldsSettings.vue'
 import DoneFold from '@/components/contactos/DoneFold.vue'
@@ -791,6 +821,10 @@ import {
   formatDay,
   followupWhen,
   contactColumns,
+  contactRowChannel,
+  contactRowLine,
+  filterLoadedContacts,
+  normalizeContactSegment,
   sourceSlug,
   sourceLabel,
   legacyFilters,
@@ -804,23 +838,35 @@ import { ADDON_APP, hasApp } from '@/utils/crmCapabilities'
 import { goToReturn } from '@/utils/atencion'
 import Icon from '@/components/Icon.vue'
 import { initials } from '@/components/ui/host'
-import LucideSlidersVertical from '~icons/lucide/sliders-vertical'
 import LucideArrowLeft from '~icons/lucide/arrow-left'
 import LucidePlus from '~icons/lucide/plus'
 import LucideFunnel from '~icons/lucide/funnel'
-import LucideBookmark from '~icons/lucide/bookmark'
-import LucideEllipsisVertical from '~icons/lucide/ellipsis-vertical'
 import LucideUsers from '~icons/lucide/users'
 import LucideArrowUp from '~icons/lucide/arrow-up'
 import LucideArrowDown from '~icons/lucide/arrow-down'
+
+const KIND_OPTIONS = [
+  { value: 'person', label: 'Personas' },
+  { value: 'company', label: 'Empresas' },
+]
+const ROLE_OPTIONS = [
+  { value: 'customer', label: 'Cliente' },
+  { value: 'supplier', label: 'Proveedor' },
+]
+const DATA_OPTIONS = [
+  { value: 'missing_phone', label: 'Sin teléfono' },
+  { value: 'disabled', label: 'Deshabilitados' },
+]
+const FILTER_VALUE_LABELS = {
+  kind: { person: 'Personas', company: 'Empresas' },
+  role: { customer: 'Cliente', supplier: 'Proveedor' },
+}
+const SEARCH_DEBOUNCE_MS = 120
+const MAX_LOCAL_POOL = 300
+
 const route = useRoute(),
   router = useRouter(),
   scope = contactScope()
-// Another screen asked for a new contact (?create=1): its name, number and role filled in,
-// and its way back (return_to) once saved.
-const createDefaults = computed(() =>
-  route.query.create ? identityPrefill(route.query) : {},
-)
 const returnTo = computed(() => safeReturn(route.query.return_to))
 const returnLabel = computed(() =>
   typeof route.query.return_label === 'string' && route.query.return_label
@@ -834,24 +880,37 @@ const state = reactive({
   q: '',
   segment: 'all',
   filters: {},
-  cursor: null,
-  cursorStack: [],
   selected: '',
   scrollTop: 0,
   density: 'compact',
   columns: ['roles', 'phone', 'company', 'next'],
   ...saved,
 })
-if (route.query.segment) state.segment = String(route.query.segment)
+const rawSegment = route.query.segment
+  ? String(route.query.segment)
+  : state.segment
+const normalizedInit = normalizeContactSegment(rawSegment, state.filters)
+state.segment = normalizedInit.segment
+state.filters = normalizedInit.filters
 if (route.query.q) state.q = String(route.query.q)
+
+// Another screen asked for a new contact (?create=1): its name, number and role filled in;
+// otherwise filtering by Empresas starts «Nuevo» on Empresa.
+const createDefaults = computed(() => {
+  if (route.query.create) return identityPrefill(route.query)
+  if (state.filters.kind === 'company') return { source: 'organization' }
+  return {}
+})
+
 const legacyBlocked = ref(false),
   legacyReview = ref(false)
-const mobileActions = ref(false)
 const hydratedSegment = ref(null)
 const legacySource =
   route.query.legacy_source ||
   route.query.source ||
-  (state.segment === 'companies' ? 'organization' : 'contact')
+  (rawSegment === 'companies' || state.filters.kind === 'company'
+    ? 'organization'
+    : 'contact')
 if (route.query.filters) {
   const translation = legacyFilters(route.query.filters, legacySource)
   if (translation.unsupported) legacyBlocked.value = true
@@ -872,10 +931,12 @@ const {
 const rows = ref([]),
   error = ref(null),
   loading = ref(false),
+  searching = ref(false),
+  provisional = ref(false),
   hasMore = ref(false),
   nextCursor = ref(null),
-  partial = ref(false),
   filtersOpen = ref(false),
+  moreFiltersOpen = ref(false),
   newIdentity = ref(false),
   customize = ref(false),
   scroller = ref(null),
@@ -949,12 +1010,16 @@ const canImportHistory = computed(
 const segments = computed(
   () => boot.value?.segments?.rows || boot.value?.segments || [],
 )
+const visibilityOptions = computed(() =>
+  capabilities.value?.manager
+    ? [
+        { value: 'Private', label: 'Solo yo' },
+        { value: 'Team', label: 'Equipo' },
+      ]
+    : [{ value: 'Private', label: 'Solo yo' }],
+)
 const names = {
   all: 'Todos los contactos',
-  people: 'Personas',
-  companies: 'Empresas',
-  customers: 'Clientes',
-  suppliers: 'Proveedores',
   followups: 'Mis pendientes',
   addresses: 'Direcciones',
 }
@@ -964,15 +1029,15 @@ const title = computed(
     segments.value.find((s) => s.name === state.segment)?.title ||
     'Contactos',
 )
-// Wider screens: the built-in lists as chips; saved ones are Vistas behind the bolt.
+// Views only: kinds and roles live in the filter ChipGroups.
 const listChips = computed(() => [
   { value: 'all', label: 'Todos' },
-  ...Object.entries(names)
-    .filter(([value]) => value !== 'all')
-    .map(([value, label]) => ({ value, label })),
+  { value: 'followups', label: 'Mis pendientes' },
+  { value: 'addresses', label: 'Direcciones' },
   { value: 'duplicates', label: 'Posibles duplicados' },
 ])
-const desktopActions = computed(() =>
+// One action menu on both phone (sheet) and desktop (popover).
+const listActions = computed(() =>
   [
     segments.value.length && {
       key: 'vistas',
@@ -995,53 +1060,43 @@ const desktopActions = computed(() =>
           key: 'guardar',
           label: 'Guardar como vista',
           icon: 'lucide-bookmark-plus',
-          hint: 'Conserva la búsqueda y los filtros',
           allowed: true,
         },
         {
           key: 'personalizar',
           label: 'Personalizar',
           icon: 'lucide-sliders-vertical',
-          hint: 'Columnas y secciones de la ficha',
           allowed: true,
         },
-        // «Importar clientes» from the owner's sheet (the phone's «⋮» has it too).
         canImport.value && {
           key: 'importar',
           label: 'Importar clientes',
           icon: 'lucide-upload',
-          hint: 'Desde el Excel que ya tienes',
           allowed: true,
         },
-        // «Importar del teléfono»: a phone's contacts that Contactos lacks.
         capabilities.value?.manager && {
           key: 'importar-telefono',
           label: 'Importar del teléfono',
           icon: 'lucide-contact',
-          hint: 'Los contactos guardados en un celular',
           allowed: true,
         },
-        // Customers and conversations from the service the shop used before.
         canImportHistory.value && {
           key: 'importar-historial',
           label: 'Importar de Intercom o Freshdesk',
           icon: 'lucide-messages-square',
-          hint: 'Clientes y lo que se habló con ellos',
           allowed: true,
         },
-        // «Contactos en los teléfonos»: the owner or encargado sets it up.
         capabilities.value?.manager && {
           key: 'telefonos',
           label: 'En los teléfonos',
           icon: 'lucide-smartphone',
-          hint: 'Quién llama, en los teléfonos de la tienda',
           allowed: true,
         },
       ].filter(Boolean),
     },
   ].filter(Boolean),
 )
-function onDesktopAction({ key }) {
+function onListAction({ key }) {
   if (key.startsWith('vista:')) selectSegment(key.slice(6))
   else if (key === 'guardar') segmentOpen.value = true
   else if (key === 'personalizar') customize.value = true
@@ -1053,10 +1108,12 @@ function onDesktopAction({ key }) {
   else if (key === 'telefonos') router.push('/contactos/telefonos')
 }
 const segmentOptions = computed(() => [
-  ...Object.entries(names).map(([value, label]) => ({ value, label })),
-  { value: 'duplicates', label: 'Posibles duplicados' },
+  ...listChips.value,
   ...segments.value.map((s) => ({ value: s.name, label: s.title || s.name })),
 ])
+const activeFlags = computed(() =>
+  ['missing_phone', 'disabled'].filter((key) => state.filters[key]),
+)
 const availableColumns = [
   { value: 'roles', label: 'Tipo / roles' },
   { value: 'phone', label: 'Teléfono / correo' },
@@ -1095,23 +1152,26 @@ const activeFilters = computed(() =>
   Object.entries(state.filters)
     .filter(([, value]) => !!value)
     .flatMap(([key, value]) => {
-      if (key !== 'native_filters')
+      if (key !== 'native_filters') {
+        const mapped = FILTER_VALUE_LABELS[key]?.[value]
         return [
           {
             key,
             label:
               key === 'source'
                 ? `Origen: ${sourceLabel(value)}`
-                : ({
+                : mapped ||
+                  ({
                     kind: 'Tipo',
                     role: 'Rol',
                     tags: 'Etiqueta',
                     missing_phone: 'Sin teléfono',
                     disabled: 'Deshabilitados',
                   }[key] || key) +
-                  (typeof value === 'string' ? `: ${value}` : ''),
+                    (typeof value === 'string' ? `: ${value}` : ''),
           },
         ]
+      }
       // «Más datos» clauses read like the record («Talla: M»), one chip each.
       const clauses = Array.isArray(value) ? value : []
       const others = clauses.filter((clause) => !isExtraClause(clause))
@@ -1137,7 +1197,8 @@ const extraFilter = reactive({ field: '', value: '', from: '', to: '' })
 // Only on lists of clientes (or any list not already scoped to another source),
 // and only fields of a kind the row can filter.
 const extraFilterFields = computed(() =>
-  ['suppliers', 'addresses', 'followups'].includes(state.segment) ||
+  ['addresses', 'followups'].includes(state.segment) ||
+  state.filters.role === 'supplier' ||
   (state.filters.source && state.filters.source !== 'customer')
     ? []
     : (boot.value?.extra_fields || []).filter((field) => field.kind),
@@ -1220,25 +1281,55 @@ async function copyFieldsRequest() {
     fieldsRequestCopied.value = false
   }
 }
+
 let generation = 0,
   debounce
+const rowKey = (row) => `${row.source}:${row.name}`
+const rowChannel = (row) => contactRowChannel(row)
+const rowLine = (row) => contactRowLine(row)
+
+// Local instant filter pool for the current view+filters scope (reset whenever scope changes).
+let poolScope = ''
+const loadedPool = new Map()
+let basePage = null
+function scopeSignature() {
+  return JSON.stringify([state.segment, filters()])
+}
+function resetPool() {
+  poolScope = scopeSignature()
+  loadedPool.clear()
+  basePage = null
+}
+function rememberLoadedRows(list, pageResult = null, isBase = false) {
+  if (state.segment === 'followups') return
+  const currentScope = scopeSignature()
+  if (poolScope !== currentScope) resetPool()
+  for (const row of list || []) {
+    const key = rowKey(row)
+    if (!loadedPool.has(key) && loadedPool.size >= MAX_LOCAL_POOL) continue
+    loadedPool.set(key, row)
+  }
+  if (isBase && pageResult) basePage = pageResult
+}
+
 function filters() {
   const value = Object.fromEntries(
     Object.entries(state.filters).filter(([, v]) => !!v),
   )
-  if (state.segment === 'people') value.kind = 'person'
-  if (state.segment === 'companies') value.kind = 'company'
-  if (state.segment === 'customers') value.role = 'customer'
-  if (state.segment === 'suppliers') value.role = 'supplier'
   if (state.segment === 'addresses') value.source = 'address'
   return value
 }
-async function fetchRows(restore = false) {
+async function fetchRows(
+  restore = false,
+  { keepScroll = false, quiet = false } = {},
+) {
   appended = false
   if (legacyBlocked.value) {
     rows.value = []
     hasMore.value = false
     loading.value = false
+    searching.value = false
+    provisional.value = false
     return
   }
   const own = ++generation
@@ -1247,43 +1338,53 @@ async function fetchRows(restore = false) {
   const [method, args] = listRequest()
   const key = contactosReadKey(method, args)
   // The first page of a list without a search is kept across visits.
-  const kept =
-    args.q || args.cursor ? null : listKey('contactos', [method, args])
+  const kept = args.q ? null : listKey('contactos', [method, args])
   // A page seen before (back from a record, segment switch, the last visit)
   // renders at once; the server answer then replaces its rows without moving
   // the scroll.
   const hit = contactosReads.get(key)?.value || (kept && readCachedList(kept))
-  loading.value = !hit
+  loading.value = !hit && !quiet
+  searching.value = quiet
   try {
-    if (hit) await showRows(hit, restore)
+    if (hit) {
+      rememberLoadedRows(hit.rows, hit, !args.q)
+      await showRows(hit, restore, keepScroll)
+    }
     const result = await contactosReads.load(key, () =>
       contactosApi(method, args),
     )
     if (own !== generation) return
-    await showRows(result, restore && !hit, !!hit)
+    rememberLoadedRows(result.rows, result, !args.q)
+    const stay = keepScroll || !!hit || provisional.value
+    provisional.value = false
+    await showRows(result, restore && !hit, stay)
     if (state.segment === 'followups') {
       taps.painted('open', from)
-      if (!args.cursor) loadDone()
+      loadDone()
     }
     if (kept) writeCachedList(kept, result)
   } catch (e) {
     if (own === generation) {
       rows.value = []
+      provisional.value = false
       error.value = e
     }
   } finally {
-    if (own === generation) loading.value = false
+    if (own === generation) {
+      loading.value = false
+      searching.value = false
+    }
   }
 }
 function listRequest() {
   if (state.segment === 'followups')
-    return ['list_followups', { status: 'Open', cursor: state.cursor }]
+    return ['list_followups', { status: 'Open', cursor: null }]
   return [
     'search',
     {
       q: state.q,
       filters: filters(),
-      cursor: state.cursor,
+      cursor: null,
       segment:
         names[state.segment] || hydratedSegment.value === state.segment
           ? null
@@ -1300,7 +1401,6 @@ async function showRows(result, restore, keepScroll = false) {
   rows.value = result.rows || []
   hasMore.value = !!result.has_more
   nextCursor.value = result.next_cursor
-  partial.value = !!result.partial
   if (keepScroll) return
   await nextTick()
   if (scroller.value) scroller.value.scrollTop = restore ? state.scrollTop : 0
@@ -1313,45 +1413,42 @@ watch(
   },
   { immediate: true },
 )
+// Scroll updates stay in memory; sessionStorage persists only on navigation/leave.
+function onScroll() {
+  if (scroller.value) state.scrollTop = scroller.value.scrollTop
+}
 function remember() {
   if (scroller.value) state.scrollTop = scroller.value.scrollTop
   saveContactState(storage, scope, 'list', state)
 }
 function resetPage() {
-  state.cursor = null
-  state.cursorStack = []
   state.scrollTop = 0
 }
 function selectSegment(value) {
   // Duplicate review is its own page, not a directory filter.
   if (value === 'duplicates') return router.push('/contactos/duplicados')
   const selected = segments.value.find((segment) => segment.name === value)
-  let scope = { q: '', filters: {} }
+  let nextScope = { q: '', filters: {} }
   try {
-    if (!names[value] && selected) scope = segmentScope(selected.filters)
+    if (!names[value] && selected) nextScope = segmentScope(selected.filters)
   } catch (e) {
     error.value = e
     return
   }
-  state.segment = value
-  state.filters = scope.filters
-  state.q = scope.q
-  hydratedSegment.value = names[value] || selected ? value : null
-  if (names[value] || selected) {
+  const normalized = normalizeContactSegment(value, nextScope.filters)
+  state.segment = normalized.segment
+  state.filters = normalized.filters
+  state.q = nextScope.q
+  hydratedSegment.value =
+    names[normalized.segment] || selected ? normalized.segment : null
+  if (names[normalized.segment] || selected) {
     legacyBlocked.value = false
     legacyReview.value = false
   }
   filtersOpen.value = false
+  moreFiltersOpen.value = false
   segmentOpen.value = false
-  mobileActions.value = false
   resetPage()
-}
-// Template handlers stay single calls: Vue only splits inline statements on ';',
-// which Prettier (semi: false) removes.
-function openFromMobileMenu(dialog) {
-  if (dialog === 'segment') segmentOpen.value = true
-  else customize.value = true
-  mobileActions.value = false
 }
 function clearSearch() {
   state.q = ''
@@ -1362,13 +1459,15 @@ function clearFilters() {
   resetPage()
 }
 function reviewLegacy() {
-  filtersOpen.value = true
   legacyReview.value = true
   state.filters = { source: legacySource }
+  if (isPhone.value) moreFiltersOpen.value = true
+  else filtersOpen.value = true
 }
 function applyLegacyReview() {
   legacyReview.value = false
   legacyBlocked.value = false
+  moreFiltersOpen.value = false
   resetPage()
   router.replace({ name: 'Contactos', query: { segment: state.segment } })
   fetchRows()
@@ -1409,13 +1508,11 @@ function setFlags(keys) {
     else delete next[key]
   state.filters = next
 }
-// The rare filters (origin tag, the clientes' extra details) keep their form:
-// the panel closes onto it.
 function openMoreFilters() {
   searchOpen.value = false
-  filtersOpen.value = !filtersOpen.value
+  moreFiltersOpen.value = true
 }
-// Closed phone search: the list (when not the default) and each filter, with ×.
+// Closed phone search: the view (when not the default) and each active filter, with ×.
 const phoneChips = computed(() => [
   ...(state.segment !== 'all'
     ? [
@@ -1452,23 +1549,8 @@ const taskRoute = (task) =>
 function openTask(task) {
   router.push(taskRoute(task))
 }
-// Line 2 of a phone row: how to reach them, else where they work. Never the ID.
-function rowLine(row) {
-  const f = row.fields || {}
-  return (
-    f.mobile_no ||
-    f.phone ||
-    f.email_id ||
-    f.company_name ||
-    f.organization ||
-    row.subtitle ||
-    f.designation ||
-    ''
-  )
-}
 // A teammate's new or changed contact shows without a reload: this page is
-// read again (not a phone list grown by «Cargar más», which would shrink).
-const rowKey = (row) => `${row.source}:${row.name}`
+// read again (not a list grown by «Cargar más», which would shrink).
 let appended = false
 const live = useLiveList(
   ['Contact', 'Customer', 'Supplier', 'Address'],
@@ -1481,10 +1563,10 @@ const live = useLiveList(
   },
 )
 
-// Phones read on instead of paging: the next page is added under the list.
+// Both phone and desktop load more rows cleanly at the end of the list.
 const loadingMore = ref(false)
 async function loadMore() {
-  if (!hasMore.value || loadingMore.value) return
+  if (!hasMore.value || loadingMore.value || provisional.value) return
   const own = generation
   loadingMore.value = true
   try {
@@ -1496,7 +1578,9 @@ async function loadMore() {
     if (own !== generation) return
     if (result.available === false)
       throw new Error(result.reason || 'No se pudo cargar más contactos.')
-    rows.value = [...rows.value, ...(result.rows || [])]
+    const more = result.rows || []
+    rows.value = [...rows.value, ...more]
+    rememberLoadedRows(more)
     appended = true
     hasMore.value = !!result.has_more
     nextCursor.value = result.next_cursor
@@ -1505,15 +1589,6 @@ async function loadMore() {
   } finally {
     loadingMore.value = false
   }
-}
-function nextPage() {
-  state.cursorStack.push(state.cursor)
-  state.cursor = nextCursor.value
-  fetchRows()
-}
-function previousPage() {
-  state.cursor = state.cursorStack.pop() || null
-  fetchRows()
 }
 async function retry() {
   await reloadBoot()
@@ -1531,6 +1606,7 @@ async function created(result) {
 }
 async function saveSegment() {
   if (state.segment === 'followups') return
+  segmentError.value = null
   try {
     const payload = {
       title: segmentTitle.value,
@@ -1539,6 +1615,7 @@ async function saveSegment() {
     }
     await contactosApi('save_segment', { payload, request_id: id(payload) })
     segmentOpen.value = false
+    segmentTitle.value = ''
     await reloadBoot()
   } catch (e) {
     segmentError.value = e
@@ -1603,27 +1680,73 @@ function roleLabel(row) {
 function plainText(value) {
   return String(value || '').replace(/<[^>]*>/g, '')
 }
-// Typing waits for a pause; a segment, filter or status choice loads at once
-// (a page seen before then renders from memory without any wait).
+function watchSignature() {
+  return JSON.stringify([state.q, state.filters, state.segment])
+}
+
+// Each key filters loaded rows immediately with matchTokens while the debounced
+// server search reconciles in order without stale clobbering.
 watch(
   () => [state.q, JSON.stringify(state.filters), state.segment],
-  ([q], [previousQ]) => {
+  ([q, filtersJson, segment], [previousQ, prevFiltersJson, prevSegment]) => {
     resetPage()
     clearTimeout(debounce)
     generation++
-    if (q !== previousQ) debounce = setTimeout(() => fetchRows(), 200)
-    else fetchRows()
+    const scopeChanged =
+      filtersJson !== prevFiltersJson || segment !== prevSegment
+    if (scopeChanged) {
+      resetPool()
+      provisional.value = false
+      searching.value = false
+      fetchRows()
+      return
+    }
+    if (q !== previousQ) {
+      if (state.segment === 'followups' || legacyBlocked.value) {
+        fetchRows()
+        return
+      }
+      const trimmed = String(q || '').trim()
+      const [method, args] = listRequest()
+      const key = contactosReadKey(method, args)
+      const exactHit = contactosReads.get(key)?.value
+      if (exactHit) {
+        rows.value = exactHit.rows || []
+        hasMore.value = !!exactHit.has_more
+        nextCursor.value = exactHit.next_cursor
+        provisional.value = false
+      } else if (!trimmed && basePage) {
+        rows.value = basePage.rows || []
+        hasMore.value = !!basePage.has_more
+        nextCursor.value = basePage.next_cursor
+        provisional.value = false
+      } else if (loadedPool.size) {
+        rows.value = filterLoadedContacts([...loadedPool.values()], q)
+        provisional.value = Boolean(trimmed)
+      }
+      searching.value = true
+      if (!trimmed) {
+        fetchRows(false, { keepScroll: true, quiet: true })
+      } else {
+        debounce = setTimeout(
+          () => fetchRows(false, { keepScroll: true, quiet: true }),
+          SEARCH_DEBOUNCE_MS,
+        )
+      }
+    }
   },
 )
 watch(() => [state.columns, state.density], remember, { deep: true })
 onMounted(async () => {
-  // A built-in segment needs nothing from the boot: its rows load meanwhile.
+  window.addEventListener('pagehide', remember)
+  // A built-in view needs nothing from the boot: its rows load meanwhile.
   const early =
     names[state.segment] && !route.query.view && !legacyBlocked.value
       ? JSON.stringify(listRequest())
       : null
   if (early) fetchRows(true)
   await ensureBoot()
+  const beforeWatch = watchSignature()
   if (route.query.view && route.query.legacy_view) {
     try {
       const legacy = await call('crm.api.contactos.get_legacy_view', {
@@ -1645,19 +1768,25 @@ onMounted(async () => {
     !route.query.segment &&
     !route.query.legacy_view &&
     !legacyBlocked.value
-  )
-    state.segment = boot.value?.default_segment || 'all'
+  ) {
+    const normalized = normalizeContactSegment(
+      boot.value?.default_segment || 'all',
+      state.filters,
+    )
+    state.segment = normalized.segment
+    state.filters = normalized.filters
+  }
   if (!names[state.segment]) {
     const selected = segments.value.find(
       (segment) => segment.name === state.segment,
     )
     if (selected) {
       try {
-        const scope = segmentScope(selected.filters)
+        const nextScope = segmentScope(selected.filters)
         if (!saved || route.query.segment) {
-          state.filters = scope.filters
+          state.filters = nextScope.filters
           state.q =
-            route.query.q !== undefined ? String(route.query.q) : scope.q
+            route.query.q !== undefined ? String(route.query.q) : nextScope.q
         }
         hydratedSegment.value = state.segment
       } catch (e) {
@@ -1674,9 +1803,13 @@ onMounted(async () => {
   )
   // «Ver campos» from a cliente opens Personalizar on its client fields.
   if (route.query.customize === 'fields') customize.value = true
-  if (early !== JSON.stringify(listRequest())) await fetchRows(true)
+  // If boot hydration changed segment/filters/q, the watcher already schedules one fetch.
+  const willWatch = watchSignature() !== beforeWatch
+  if (!willWatch && early !== JSON.stringify(listRequest()))
+    await fetchRows(true)
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', remember)
   clearTimeout(debounce)
   clearTimeout(hoverTimer)
   generation++
