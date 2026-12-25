@@ -44,3 +44,7 @@ reason = "a lead and a deal made on a phone (2026-12-17): it wants a site of its
 [[out]]
 files = ["frontend/scripts/kbd-walk.mjs"]
 reason = "the keyboard walk wants this checkout's build in front of a browser lease (its first lines say how): run by hand."
+
+[[out]]
+files = ["frontend/tests/browser/compartir.mjs"]
+reason = "manual browser walk of «Compartir › Muelle» against the built app and an in-memory server (frontend/tests/browser/server.mjs): run by hand after a build."
