@@ -1,8 +1,8 @@
-// «Por decidir» (/crm/decidir) and the kit's decision card: what a release
-// decides (the 100 ms velocity window, the thresholds, the thread's sideways
-// lock), what each swipe, key or button calls on doco's door, the card's
-// states, the deck deciding the card on top through mesa.decidir, and many
-// cards at once (chosen, previewed, applied as one batch, undone together).
+// Decisions on «Al día» (/crm/decidir) and the kit's decision card: what a
+// release decides (the 100 ms velocity window, the thresholds, the thread's
+// sideways lock), what each key does, the card's states, and many cards at
+// once (chosen, previewed, applied as one batch, undone together). The deck
+// itself: alDia.test.js and alDiaAlToque.test.js.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -15,16 +15,7 @@ import {
 } from '@/components/ui/swipe.js'
 import DecideCard from '@/components/ui/DecideCard.vue'
 import { cardView } from '@/vendor/muelle-shell/contracts'
-import {
-  allCards,
-  allowedOf,
-  chipRows,
-  deckCards,
-  intentOf,
-  keyAction,
-  stateFrom,
-  toQuery,
-} from '@/utils/decidir'
+import { allCards, chipRows, keyAction } from '@/utils/decidir'
 import {
   commonOptions,
   linesOf,
@@ -152,56 +143,8 @@ describe('the gesture (kit swipe.js)', () => {
   })
 })
 
-describe('what a swipe, a key or a button calls on the door', () => {
-  it('right decides the chosen option, left the «No», up edits, down puts off', () => {
-    const view = cardView(row('PC-1'))
-    expect(intentOf('right', view)).toEqual({
-      call: 'decidir',
-      option: 'aplicar',
-    })
-    expect(intentOf('left', view)).toEqual({
-      call: 'decidir',
-      option: 'saltar',
-    })
-    expect(intentOf('up', view)).toEqual({ sheet: 'edit' })
-    expect(intentOf('down', view)).toEqual({ sheet: 'later' })
-    // a product proposal is the shop's own: it can be passed on
-    expect(intentOf('pass', view)).toEqual({ sheet: 'pass' })
-    const reason = cardView(
-      row(
-        'PC-2',
-        {},
-        {
-          options: [
-            { key: 'aprobar', label: 'Aprobar', recommended: true },
-            {
-              key: 'rechazar',
-              label: 'No aprobar',
-              effect: 'read',
-              needs: 'reason',
-            },
-          ],
-        },
-      ),
-    )
-    expect(intentOf('left', reason)).toEqual({
-      sheet: 'reason',
-      option: 'rechazar',
-    })
-    expect(allowedOf(reason)).toMatchObject({ right: 'fly', left: 'open' })
-    // the assistant's own cards never go to someone else; a screen's row decides nothing here
-    expect(
-      intentOf('pass', cardView({ ...row('R'), kind: 'asistente' })),
-    ).toBeNull()
-    expect(allowedOf(cardView(row('PC-3', { act: false })))).toEqual({
-      right: '',
-      left: '',
-      up: '',
-      down: '',
-    })
-  })
-
-  it('keys: → ← ↑ ↓ Space X Z P D N ⌘↵', () => {
+describe('what a key does, the chips and the door’s pages', () => {
+  it('keys: the arrows do what a swipe does; D, N, P and M open their panel; Space, X, Z, E, «.» and ⌘↵', () => {
     const key = (k, extra = {}) => keyAction({ key: k, ...extra })
     expect(
       [
@@ -215,39 +158,30 @@ describe('what a swipe, a key or a button calls on the door', () => {
         'p',
         'd',
         'n',
+        'm',
+        'e',
+        '.',
       ].map((k) => key(k)),
     ).toEqual([
       'yes',
       'no',
-      'edit',
+      'muelle',
       'later',
       'next',
       'no',
       'undo',
-      'pass',
-      'later',
-      'note',
+      'panel:pass',
+      'panel:later',
+      'panel:note',
+      'panel:muelle',
+      'edit',
+      'more',
     ])
     expect(key('Enter', { metaKey: true })).toBe('yes')
     expect(key('x', { ctrlKey: true })).toBeNull()
   })
 
-  it('the URL keeps the filters and the view; chips count areas and kinds; the deck sorts', () => {
-    const state = stateFrom(
-      { area: 'inventario', vista: 'lista', orden: 'nope' },
-      { sort: 'dinero' },
-    )
-    expect(state).toEqual({
-      view: 'lista',
-      sort: 'dinero',
-      area: 'inventario',
-      kind: '',
-    })
-    expect(toQuery(state)).toEqual({
-      area: 'inventario',
-      vista: 'lista',
-      orden: 'dinero',
-    })
+  it('chips count the areas and the kinds of decision', () => {
     const rows = [
       row('A'),
       row('B', {}, { area: 'dinero', amount: 9000 }),
@@ -265,14 +199,6 @@ describe('what a swipe, a key or a button calls on the door', () => {
       ['kind:propuestas', 2],
       ['kind:asistente', 1],
     ])
-    expect(deckCards(rows, { sort: 'dinero' }).map((c) => c.row.name)).toEqual([
-      'B',
-      'A',
-      'C',
-    ])
-    expect(
-      deckCards(rows, { area: 'inventario' }).map((c) => c.row.name),
-    ).toEqual(['A', 'C'])
   })
 
   it('the deck reads every page of the door, each card once', async () => {
@@ -422,112 +348,6 @@ describe('the card (kit DecideCard)', () => {
   })
 })
 
-describe('the deck (/crm/decidir)', () => {
-  afterEach(() => {
-    document.body.replaceChildren()
-    vi.unstubAllGlobals()
-  })
-
-  it('decides the card on top through the door, as shown, and the next one comes up', async () => {
-    const calls = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url, init) => {
-        const method = String(url).split('.').pop()
-        const args = JSON.parse(init.body || '{}')
-        calls.push([method, args])
-        const answer = {
-          lista: {
-            rows: [row('PC-1'), row('PC-2')],
-            kinds: [{ key: 'propuestas', label: 'Productos' }],
-            count: 2,
-          },
-          hoy: { hechas: 4, regla: 1, recibos: [] },
-          decidir: {
-            accion: 'ACC-1',
-            estado: 'Aplicada',
-            recibo: 'Nombre cambiado',
-            deshacer: true,
-          },
-          antes: { rows: [] },
-        }[method]
-        return { ok: true, json: async () => ({ message: answer }) }
-      }),
-    )
-    window.__ = (text, args) =>
-      String(text).replace(/\{(\d+)\}/g, (_, i) => args?.[i] ?? '')
-    // a phone: one card, no record pane beside it
-    window.innerWidth = 412
-    const { default: Decidir } = await import('@/pages/Decidir.vue')
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: '/decidir', name: 'Decidir', component: Decidir },
-        {
-          path: '/:p(.*)*',
-          name: 'Pendientes',
-          component: { render: () => null },
-        },
-      ],
-    })
-    router.push('/decidir')
-    await router.isReady()
-    const el = document.createElement('div')
-    document.body.appendChild(el)
-    const app = createApp({ render: () => h('div', [h(Decidir)]) })
-    app.config.globalProperties.__ = window.__
-    app.use(router)
-    app.mount(el)
-    const settle = async () => {
-      for (let i = 0; i < 6; i++) {
-        await new Promise((r) => setTimeout(r, 0))
-        await nextTick()
-      }
-    }
-    await settle()
-    const top = () =>
-      el.querySelector(
-        '[data-decidir-mazo] article.relative [data-decide-title]',
-      )?.textContent
-    expect(top()).toBe('Funda PC-1')
-    expect(el.querySelector('[data-decidir-posicion]').textContent).toBe(
-      '1 of 2',
-    )
-    expect(el.querySelector('[data-decidir-hecho]').textContent.trim()).toBe(
-      '4',
-    )
-    el.querySelector(
-      '[data-decidir-mazo] article.relative [data-decide="yes"]',
-    ).click()
-    await settle()
-    expect(calls.find(([m]) => m === 'decidir')[1]).toMatchObject({
-      card: 'propuestas:Propuesta Cambio:PC-1',
-      opcion: 'aplicar',
-      huella: 'h-PC-1',
-    })
-    expect(top()).toBe('Funda PC-2')
-    expect(el.querySelector('[data-decidir-hecho]').textContent.trim()).toBe(
-      '5',
-    )
-    expect(el.querySelector('[data-decidir-ultimo]').textContent).toContain(
-      'Nombre cambiado',
-    )
-    // lying down the card is taller than the screen: a finger on it scrolls the page
-    const sideways = () =>
-      el
-        .querySelector('[data-decidir-mazo] article.relative')
-        .classList.contains('ui-decide-lockx')
-    expect(sideways()).toBe(false)
-    const upright = window.innerHeight
-    window.innerHeight = 460
-    window.dispatchEvent(new Event('resize'))
-    await settle()
-    expect(sideways()).toBe(true)
-    window.innerHeight = upright
-    app.unmount()
-  })
-})
-
 describe('«Decidir N»: many cards at once (utils/lote)', () => {
   it('a shift click chooses the range; each line carries its option, note, time or person', () => {
     const views = ['A', 'B', 'C', 'D'].map((id) => cardView(row(id)))
@@ -574,8 +394,10 @@ describe('«Decidir N»: many cards at once (utils/lote)', () => {
     window.__ = (text, args) =>
       String(text).replace(/\{(\d+)\}/g, (_, i) => args?.[i] ?? '')
     window.innerWidth = 412
-    const { default: Decidir } = await import('@/pages/Decidir.vue')
+    const { default: Decidir } = await import('@/pages/AlDia.vue')
     // the sheets load on their first open
+    await import('@/components/decidir/LoteGrid.vue')
+    await import('@/components/decidir/LoteBar.vue')
     await import('@/components/decidir/LoteSheet.vue')
     await import('@/components/decidir/LoteTileSheet.vue')
     const router = createRouter({
@@ -604,7 +426,15 @@ describe('«Decidir N»: many cards at once (utils/lote)', () => {
       }
     }
     await settle()
-    return { app, el, calls, settle }
+    // «⋯» on the head, then one of its rows
+    const more = async (accion) => {
+      await import('@/components/aldia/AlDiaMas.vue')
+      el.querySelector('[data-al-dia-mas-abrir]').click()
+      await settle()
+      document.querySelector(`[data-accion="${accion}"]`).click()
+      await settle()
+    }
+    return { app, el, calls, settle, more }
   }
 
   const lista = {
@@ -628,7 +458,7 @@ describe('«Decidir N»: many cards at once (utils/lote)', () => {
   })
 
   it('chosen cards are previewed with their totals, applied as one batch and undone together', async () => {
-    const { app, el, calls, settle } = await mountDeck({
+    const { app, el, calls, settle, more } = await mountDeck({
       lista,
       hoy: { hechas: 0, regla: 0, recibos: [] },
       antes: { rows: [] },
@@ -662,8 +492,7 @@ describe('«Decidir N»: many cards at once (utils/lote)', () => {
       },
       deshacer_lote: { lote: 'LT-1' },
     })
-    el.querySelector('[data-decidir-varias]').click()
-    await settle()
+    await more('varias')
     const tile = (id) =>
       el.querySelector(
         `[data-lote-tile="propuestas:Propuesta Cambio:${id}"] button`,
@@ -706,7 +535,7 @@ describe('«Decidir N»: many cards at once (utils/lote)', () => {
   })
 
   it('«Aplicar las N sugeridas»: the button, then «Aplicar N»', async () => {
-    const { app, el, calls, settle } = await mountDeck({
+    const { app, calls, settle, more } = await mountDeck({
       lista,
       hoy: { hechas: 0, regla: 0, recibos: [] },
       antes: { rows: [] },
@@ -717,10 +546,7 @@ describe('«Decidir N»: many cards at once (utils/lote)', () => {
       },
       aplicar_lote: { lote: 'LT-2', lineas: [], deshacer_todo: false },
     })
-    const button = el.querySelector('[data-decidir-sugeridas]')
-    expect(button.textContent).toContain('Apply the 2 suggested')
-    button.click()
-    await settle()
+    await more('sugeridas')
     document.querySelector('[data-lote-aplicar]').click()
     await settle()
     expect(calls.find(([m]) => m === 'aplicar_lote')[1].lineas).toEqual([

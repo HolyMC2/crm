@@ -16,6 +16,7 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { isWide } from '@/composables/breakpoint'
+import { alDiaTool } from '@/documentos/acciones'
 import { docApi, errorText } from '@/documentos/api'
 import { useCashConfirm } from '@/documentos/useCashConfirm'
 import { loadProfile } from '@/documentos/profiles'
@@ -102,7 +103,7 @@ export function useRecordKit(
         allowed: true,
       })
     if (Object.keys(PENDIENTES).length)
-      out.push({
+      out.push(alDiaTool(doctype, recordName.value), {
         key: 'pendiente',
         label: 'Nuevo pendiente',
         icon: 'lucide-circle-check',

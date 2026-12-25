@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.9.0 (79217bbcadd2). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- One decision, big and visual (the deck) or compact (a chat card): what
        it is, its picture, the money, what the filled button does, and the
@@ -27,7 +27,7 @@
       aria-hidden="true"
       >{{ hintLabel }}</span
     >
-    <header class="ui-decide-head">
+    <header v-if="size !== 'screen'" class="ui-decide-head">
       <span
         v-if="view.hero && view.hero.kind === 'initials' && view.hero.initials"
         class="ui-decide-disc"
@@ -44,9 +44,10 @@
 
     <slot name="face">
       <div
-        v-if="size === 'full' && bigHero"
+        v-if="size !== 'compact' && bigHero"
         class="ui-decide-hero"
         :data-kind="view.hero.kind"
+        @click="size === 'screen' && $emit('photo', view.hero.images)"
       >
         <img
           v-if="view.hero.kind === 'photo'"
@@ -79,7 +80,9 @@
     <p v-if="view.amount !== null && view.amount !== undefined" class="ui-decide-amount num" data-decide-amount>
       {{ moneyText(view.amount) }}
     </p>
-    <p class="ui-decide-title" data-decide-title>{{ view.title }}</p>
+    <p v-if="view.title" class="ui-decide-title" data-decide-title>{{ view.title }}</p>
+    <!-- who it is about: the person, the last words of their chat -->
+    <slot name="who" />
     <p v-if="reason" class="ui-decide-why" :class="{ 'ui-decide-clamp': !open }" data-decide-why>{{ reason }}</p>
     <button
       v-if="long && !view.moreLines"
@@ -102,7 +105,7 @@
         type="button"
         role="radio"
         class="ui-decide-option press"
-        :aria-checked="o.key === chosen?.key ? 'true' : 'false'"
+        :aria-checked="o.key === lit?.key ? 'true' : 'false'"
         :data-recommended="o.recommended ? '' : undefined"
         @click="choose(o)"
       >
@@ -197,7 +200,7 @@
           </dd>
         </template>
       </dl>
-      <div class="ui-decide-foot">
+      <div v-if="size !== 'screen'" class="ui-decide-foot">
         <button type="button" class="ui-decide-tonal press" data-decide="later" @click="$emit('later')">
           {{ t('Later') }}
         </button>
@@ -222,7 +225,7 @@
     </div>
 
     <!-- the ways out: Después, No, the filled verb with its amount, Pasar -->
-    <div v-else-if="live" class="ui-decide-foot" :data-size="size">
+    <div v-else-if="live && size !== 'screen'" class="ui-decide-foot" :data-size="size">
       <template v-if="view.finding">
         <button
           v-if="view.mute"
@@ -332,7 +335,9 @@ import { t } from './decideWords'
 const props = defineProps({
   /** The card's view: decision.ts `cardView(row)` or `chatView(card)`. */
   view: { type: Object, required: true },
-  /** 'full' (the deck) or 'compact' (a chat card, a list's open row). */
+  /** 'full' (the deck), 'compact' (a chat card, a list's open row) or 'screen':
+   *  what a card that fills the screen says, in a frame of the app's (its head,
+   *  its tint while it is dragged) over a dock that holds its buttons. */
   size: { type: String, default: 'full' },
   /** decision.ts DecisionState: nueva, editada, aplicando, espera, hecha, no,
    *  pospuesta, pasada, firma, cambio, bloqueada, decidida. */
@@ -377,6 +382,7 @@ const emit = defineEmits([
   'guard',
   'mute',
   'discard',
+  'photo',
 ])
 
 const root = ref(null)
@@ -427,6 +433,11 @@ const live = computed(() => ['nueva', 'editada', 'aplicando'].includes(props.sta
 const choices = computed(() => (props.view.options || []).filter((o) => !o.negative))
 const chosen = computed(
   () => choices.value.find((o) => o.key === props.option) || props.view.primary || choices.value[0] || null,
+)
+// On the card that fills the screen the button is far from the options: one that
+// nobody recommended or picked is not shown as picked.
+const lit = computed(() =>
+  props.size !== 'screen' || props.option || chosen.value?.recommended ? chosen.value : null,
 )
 function choose(o) {
   emit('update:option', o.key)
@@ -501,6 +512,60 @@ defineExpose({ root })
   padding: 0.75rem;
   gap: 0.375rem;
   user-select: text;
+}
+/* The card that fills the screen: its app's frame paints the surface; big type
+   first, then what lets the person decide, and the picture takes what is left. */
+.ui-decide[data-size='screen'] {
+  flex: 1 0 auto;
+  gap: 0.75rem;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.ui-decide[data-size='screen'] .ui-decide-amount {
+  /* as large as the person's text asks, never wider than the card */
+  font-size: min(2.875rem, 14vw);
+  line-height: 1;
+  font-weight: 680;
+}
+.ui-decide[data-size='screen'] .ui-decide-title {
+  font-size: min(1.5625rem, 9vw);
+  line-height: 1.16;
+  font-weight: 620;
+  font-stretch: 94%;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.ui-decide[data-size='screen'] .ui-decide-why {
+  font-size: var(--muelle-text-base, 1rem);
+}
+.ui-decide[data-size='screen'] .ui-decide-option {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+}
+.ui-decide[data-size='screen'] .ui-decide-lines {
+  font-size: 0.9375rem;
+}
+.ui-decide[data-size='screen'] .ui-decide-hero {
+  position: relative;
+  order: 9;
+  flex: 1 1 5.75rem;
+  min-height: 5.75rem;
+  aspect-ratio: auto;
+  max-height: none;
+  border-radius: var(--muelle-shape-xl, 20px);
+  pointer-events: auto;
+}
+.ui-decide[data-size='screen'] .ui-decide-hero img {
+  position: absolute;
+  inset: 0;
+  -webkit-user-drag: none;
+}
+.ui-decide[data-size='screen'] .ui-decide-hero[data-kind='collage'] img {
+  position: static;
+  min-height: 0;
 }
 .ui-decide-grab {
   touch-action: none;

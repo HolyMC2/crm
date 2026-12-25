@@ -322,13 +322,13 @@ export function createShellProviders({ boot, modules }) {
           href: '/deals?create=1',
           rank: PALETTE_RANK.specific,
         })
-      // «Por decidir»: every choice that waits for the person, one card at a time.
+      // «Al día»: everything that waits for the person, one card at a time.
       items.push({
         id: 'decidir',
         group: 'acciones',
-        title: __('Decide'),
+        title: 'Al día',
         keywords:
-          'decidir por decidir aprobar mazo tarjetas pendientes aprobaciones propuestas decide approve',
+          'al dia ponerme al dia decidir por decidir aprobar mazo tarjetas pendientes avisos agenda notificaciones aprobaciones propuestas swipe deslizar catch up decide approve',
         icon: 'lucide-layers',
         href: '/decidir',
         rank: PALETTE_RANK.specific,

@@ -20,6 +20,19 @@
           <Button
             v-if="shown.length"
             variant="ghost"
+            class="min-h-11 sm:min-h-8"
+            label="Al día"
+            :title="__('One by one, as cards')"
+            data-al-dia-puerta
+            @click="oneByOne"
+          >
+            <template #prefix>
+              <span class="lucide-layers size-4" aria-hidden="true" />
+            </template>
+          </Button>
+          <Button
+            v-if="shown.length"
+            variant="ghost"
             :icon="LucideCircleCheckBig"
             class="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
             :tooltip="__('Mark all as read')"
@@ -179,6 +192,11 @@ function readAll() {
   actions.readAll(category.value, 'inbox')
 }
 
+// the same avisos as cards, settled one by one (/crm/decidir)
+function oneByOne() {
+  close()
+  router.push('/decidir?ver=aviso')
+}
 function seeAll(query = {}) {
   close()
   router.push({

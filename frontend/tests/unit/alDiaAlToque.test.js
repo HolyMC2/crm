@@ -1,15 +1,16 @@
-// «Por decidir» at the tap: the next card is live while the first one's
-// decision is on its way; decisions queue in tap order, each with its own
-// request id kept across resends; a lost answer is never called a refusal and
-// is read again; a refusal comes back on top with its diff; the sheets close at
-// the tap and come back as chosen when the door refuses; a refused tap gives
-// the line back to the tap before it; «Pasar a» has its people before it
-// opens; «Deshacer» brings the card back without reading the deck, and keeps
-// its button when its own answer is lost.
+// «Al día» at the tap: the next card is live while the last one's write is on
+// its way; decisions queue in tap order, each with its own request id kept
+// across resends; a lost answer is never called a refusal and is read again; a
+// refusal comes back on top with why (and what changed); a sheet closes at the
+// tap and comes back as chosen when the server refuses; a refused tap gives
+// the line back to the one before it; «Deshacer» brings the card back at once
+// and its write is taken back behind it; what reaches someone else waits the
+// time of «Deshacer» before it goes; a slow or failed source holds nobody.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { toast } from 'frappe-ui'
+import { resetAgendaMemoryForTests } from '@/composables/useAgenda'
+import { civil } from '@/utils/alDia'
 
 vi.mock('@/components/ui', async (importOriginal) => {
   const real = await importOriginal()
@@ -66,8 +67,18 @@ const PEOPLE = [
 const READS = {
   lista: { rows: [row('M-1'), row('M-2'), row('M-3')], kinds: [], count: 3 },
   hoy: { hechas: 4, regla: 0, recibos: [] },
-  people: PEOPLE,
+  // the panel's team (pendientes: rows) and the sheet's (documentos: the list itself)
+  people: Object.assign([...PEOPLE], { rows: PEOPLE }),
   antes: { rows: [] },
+  queue: { sections: {} },
+  get_stream: { groups: [] },
+  get_capabilities: { enabled: false },
+  bootstrap: { enabled: false },
+  get_badge: { count: 0 },
+  status: { enabled: true },
+  apartadas: { rows: [] },
+  ficha: {},
+  item: {},
 }
 // a send of the empty deck still in its window
 const EMPTY_DAY = {
@@ -132,15 +143,17 @@ function door(answer) {
   return { calls, flight, of: (m) => calls.filter(([x]) => x === m) }
 }
 
-async function mountDeck() {
+async function mountDeck(path = '/decidir') {
   window.__ = (text, args) =>
     String(text).replace(/\{(\d+)\}/g, (_, i) => args?.[i] ?? '')
   window.innerWidth = 412
-  const { default: Decidir } = await import('@/pages/Decidir.vue')
+  const { default: AlDia } = await import('@/pages/AlDia.vue')
+  await import('@/components/decidir/DecisionSheet.vue')
+  resetAgendaMemoryForTests()
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/decidir', name: 'Decidir', component: Decidir },
+      { path: '/decidir', name: 'Decidir', component: AlDia },
       {
         path: '/:p(.*)*',
         name: 'Pendientes',
@@ -148,11 +161,11 @@ async function mountDeck() {
       },
     ],
   })
-  router.push('/decidir')
+  router.push(path)
   await router.isReady()
   const el = document.createElement('div')
   document.body.appendChild(el)
-  const app = createApp({ render: () => h('div', [h(Decidir)]) })
+  const app = createApp({ render: () => h('div', [h(AlDia)]) })
   app.config.globalProperties.__ = window.__
   app.use(router)
   app.mount(el)
@@ -163,24 +176,29 @@ async function mountDeck() {
     }
   }
   await settle()
-  const TOP = '[data-decidir-mazo] > [data-decide-card]'
   return {
     app,
+    el,
     settle,
-    top: () => el.querySelector(`${TOP} [data-decide-title]`)?.textContent,
-    button: (key) => el.querySelector(`${TOP} [data-decide="${key}"]`),
+    top: () =>
+      el.querySelector('[data-depth="0"] [data-decide-title]')?.textContent,
+    why: () => el.querySelector('[data-depth="0"] [data-al-dia-motivo]'),
+    button: (way) => el.querySelector(`[data-al-dia-dock] [data-way="${way}"]`),
     line: () => el.querySelector('[data-decidir-ultimo]')?.textContent || '',
-    done: () => el.querySelector('[data-decidir-hecho]').textContent.trim(),
+    left: () => el.querySelector('[data-al-dia-quedan]').textContent.trim(),
+    panel: (selector) => el.querySelector(`[data-al-dia-panel] ${selector}`),
     sheet: () => document.querySelector('[data-test-sheet]'),
   }
 }
+const undoButton = () => document.querySelector('[data-decidir-deshacer]')
 
-describe('Decidir at the tap', () => {
+describe('«Al día» at the tap', () => {
   afterEach(() => {
     document.body.replaceChildren()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
     vi.useRealTimers()
+    localStorage.clear()
   })
 
   it('the next card is live while the first one is on its way; a send never reads as sent before the door says so', async () => {
@@ -199,8 +217,8 @@ describe('Decidir at the tap', () => {
     expect(deck.button('yes').disabled).toBe(false)
     expect(deck.button('no').disabled).toBe(false)
     expect(deck.line()).toContain('Sending: Mensaje M-1')
-    expect(deck.line()).not.toContain('Undo')
-    expect(deck.done()).toBe('4')
+    expect(deck.left()).toBe('2 left')
+    await deck.settle()
     expect(of('decidir')[0][1]).toMatchObject({
       card: 'whatsapp:WhatsApp Send Review:M-1',
       opcion: 'enviar',
@@ -212,7 +230,6 @@ describe('Decidir at the tap', () => {
       'It goes out in a moment: Enviar: Mensaje M-1',
     )
     expect(deck.line()).toContain('Undo')
-    expect(deck.done()).toBe('5')
     deck.app.unmount()
   })
 
@@ -247,7 +264,6 @@ describe('Decidir at the tap', () => {
     expect(flight.most).toBe(1)
     // the line is the last tap's: M-2's answer
     expect(deck.line()).toContain('Enviar: Mensaje M-2')
-    expect(deck.done()).toBe('6')
     deck.app.unmount()
   })
 
@@ -336,7 +352,6 @@ describe('Decidir at the tap', () => {
         await refuse.promise
         return refusal('Vuelve a abrir la tarjeta para decidirla.')
       })
-      const toastError = vi.spyOn(toast, 'error')
       const deck = await mountDeck()
       deck.button('yes').click()
       await nextTick()
@@ -354,18 +369,18 @@ describe('Decidir at the tap', () => {
       expect(of('decidir')).toHaveLength(2)
       // B is back on top with why; the line is A's, its «Deshacer» still there
       expect(deck.top()).toBe('Mensaje M-2')
-      expect(toastError).toHaveBeenCalledWith(
+      expect(deck.why().textContent).toContain(
         'Vuelve a abrir la tarjeta para decidirla.',
       )
       expect(deck.line()).toContain(
         'It goes out in a moment: Enviar: Mensaje M-1',
       )
-      expect(document.querySelector('[data-decidir-deshacer]')).not.toBeNull()
+      expect(undoButton()).not.toBeNull()
       deck.app.unmount()
     },
   )
 
-  it('a refused decision with no line before it keeps the line in place: «No se hizo»', async () => {
+  it('a refused decision is back on top with why; nothing is left to undo', async () => {
     door(async (method) => {
       if (method === 'decidir')
         return refusal('Vuelve a abrir la tarjeta para decidirla.')
@@ -377,98 +392,124 @@ describe('Decidir at the tap', () => {
     expect(deck.line()).toContain('Sending: Mensaje M-1')
     await deck.settle()
     expect(deck.top()).toBe('Mensaje M-1')
-    expect(deck.line()).toContain('It was not done: Mensaje M-1')
-    expect(document.querySelector('[data-decidir-deshacer]')).toBeNull()
+    expect(deck.why().textContent).toContain('Vuelve a abrir la tarjeta')
+    expect(deck.line()).toBe('')
+    expect(undoButton()).toBeNull()
     deck.app.unmount()
   })
 
-  it('«Pasar a» has its people before it opens, closes at the tap, and a refusal opens it again as chosen with why in its foot', async () => {
-    const gate = deferred()
-    const { calls, of } = door(async (method) => {
-      if (method === 'pasar_a') {
-        await gate.promise
-        return refusal('Esto no se pide a otra persona; pásalo como tarea.')
-      }
-      return READS[method]
-    })
+  it('«Pasar» is one tap on a face, read before the panel opens; it goes only when «Deshacer» has passed', async () => {
+    const { of } = door(async (method) =>
+      method === 'pasar_a' ? { ok: 1 } : READS[method],
+    )
     const deck = await mountDeck()
-    // the team was read with the deck, before any sheet opened
+    // the team was read with the deck, before the panel opened
     expect(of('people')).toHaveLength(1)
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     deck.button('pass').click()
     await nextTick()
+    await nextTick()
+    deck.panel('[data-person="beto@tienda.mx"]').click()
+    await nextTick()
+    expect(deck.top()).toBe('Mensaje M-2')
+    expect(deck.line()).toContain('You passed it to Beto Ruiz: Mensaje M-1')
+    expect(of('pasar_a')).toHaveLength(0)
+    // taken back in time: nobody ever hears about it
+    undoButton().click()
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(deck.top()).toBe('Mensaje M-1')
+    expect(of('pasar_a')).toHaveLength(0)
+    deck.button('pass').click()
+    await nextTick()
+    await nextTick()
+    deck.panel('[data-person="ana@tienda.mx"]').click()
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(of('pasar_a')).toHaveLength(1)
+    expect(of('pasar_a')[0][1]).toMatchObject({
+      card: 'whatsapp:WhatsApp Send Review:M-1',
+      usuario: 'ana@tienda.mx',
+      modo: 'haga',
+    })
+    deck.app.unmount()
+  })
+
+  it('«Pasar» with a date and a note closes at the tap, and a refusal opens it again as chosen with why in its foot', async () => {
+    const { of } = door(async (method) =>
+      method === 'pasar_a'
+        ? refusal('Esto no se pide a otra persona; pásalo como tarea.')
+        : READS[method],
+    )
+    const deck = await mountDeck()
+    deck.button('pass').click()
+    await nextTick()
+    await nextTick()
+    deck.panel('[data-al-dia-pasar-mas]').click()
+    await deck.settle()
     const names = () => [
       ...deck
         .sheet()
         .querySelectorAll('[data-testid="decidir-people"] [data-ui-list-row]'),
     ]
-    expect(
-      names().map(
-        (n) => n.querySelector('[data-ui-list-row-title]').textContent,
-      ),
-    ).toEqual(['Ana Pérez', 'Beto Ruiz'])
+    await vi.waitFor(() => expect(names()).toHaveLength(2))
     names()[1].click()
     await nextTick()
     deck.sheet().querySelector('textarea').value = 'Tú lo ves'
     deck.sheet().querySelector('textarea').dispatchEvent(new Event('input'))
     await nextTick()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     deck.sheet().querySelector('[data-dialog-submit]').click()
     await nextTick()
-    // closed at the tap, the card gone and the line saying to whom
     expect(deck.sheet()).toBeNull()
     expect(deck.top()).toBe('Mensaje M-2')
-    expect(deck.line()).toContain('Passed to Beto Ruiz: Mensaje M-1')
+    // moving on sends it: the next action does not wait for the clock
+    deck.button('yes').click()
+    await vi.advanceTimersByTimeAsync(50)
+    await deck.settle()
     expect(of('pasar_a')[0][1]).toMatchObject({
-      card: 'whatsapp:WhatsApp Send Review:M-1',
       usuario: 'beto@tienda.mx',
-      modo: 'decida',
       nota: 'Tú lo ves',
     })
-    gate.resolve()
-    await deck.settle()
-    // refused: the card is back on top, the sheet as it was chosen, why in its
-    // foot; the line stays where it was and says it was not done
     expect(deck.top()).toBe('Mensaje M-1')
-    expect(deck.line()).toContain('It was not done: Mensaje M-1')
     expect(names()[1].getAttribute('aria-current')).toBe('true')
     expect(deck.sheet().querySelector('textarea').value).toBe('Tú lo ves')
     expect(
-      deck
-        .sheet()
-        .querySelector('[data-ui-sheet-actions] [data-decision-error]')
-        .textContent,
+      deck.sheet().querySelector('[data-ui-sheet-actions]').textContent,
     ).toContain('Esto no se pide a otra persona')
-    expect(calls.filter(([m]) => m === 'people')).toHaveLength(1)
     deck.app.unmount()
   })
 
-  it('«Después» closes at the tap and the card says it comes back later', async () => {
-    const gate = deferred()
-    const { of } = door(async (method) => {
-      if (method === 'posponer') {
-        await gate.promise
-        return { card: 'x', hasta: '2026-12-20 09:00:00' }
-      }
-      return READS[method]
-    })
+  it('«Después» is one tap on a time; the card is off until then, and «Deshacer» brings it back through the door', async () => {
+    const { of } = door(async (method) =>
+      method === 'posponer'
+        ? { card: 'x', hasta: '2099-12-20 09:00:00' }
+        : READS[method] ?? {},
+    )
     const deck = await mountDeck()
     deck.button('later').click()
     await nextTick()
-    deck.sheet().querySelector('[data-dialog-submit]').click()
     await nextTick()
-    expect(deck.sheet()).toBeNull()
+    deck.panel('[data-time="manana"]').click()
+    await nextTick()
+    expect(deck.button('later').getAttribute('aria-expanded')).toBe('false')
     expect(deck.top()).toBe('Mensaje M-2')
-    expect(deck.line()).toContain('Back later: Mensaje M-1')
+    await deck.settle()
     expect(of('posponer')[0][1]).toMatchObject({
       hasta: 'manana',
       modo: 'recordar',
     })
-    gate.resolve()
     await deck.settle()
     expect(deck.top()).toBe('Mensaje M-2')
+    expect(deck.left()).toBe('2 left')
+    undoButton().click()
+    await deck.settle()
+    expect(of('volver')[0][1]).toEqual({
+      card: 'whatsapp:WhatsApp Send Review:M-1',
+    })
+    expect(deck.top()).toBe('Mensaje M-1')
     deck.app.unmount()
   })
 
-  it('«Deshacer» says so at the tap and brings the card back on top without reading the deck', async () => {
+  it('«Deshacer» brings the card back on top at the tap, without reading the deck', async () => {
     const gate = deferred()
     const { of } = door(async (method) => {
       if (method === 'decidir') return SENT('M-1')
@@ -481,19 +522,17 @@ describe('Decidir at the tap', () => {
     const deck = await mountDeck()
     deck.button('yes').click()
     await deck.settle()
-    expect(deck.done()).toBe('5')
-    document.querySelector('[data-decidir-deshacer]').click()
+    undoButton().click()
     await nextTick()
-    expect(deck.line()).toContain('Undoing: Mensaje M-1')
-    expect(document.querySelector('[data-decidir-deshacer]')).toBeNull()
+    // back before the door answers
+    expect(deck.top()).toBe('Mensaje M-1')
+    await vi.waitFor(() => expect(undoButton()).toBeNull())
     gate.resolve()
     await deck.settle()
     expect(of('cancelar')[0][1]).toEqual({ accion: 'ACC-M-1' })
     expect(deck.top()).toBe('Mensaje M-1')
     expect(deck.line()).toBe('')
-    expect(deck.done()).toBe('4')
     expect(of('lista')).toHaveLength(1)
-    expect(of('hoy')).toHaveLength(1)
     deck.app.unmount()
   })
 
@@ -544,7 +583,7 @@ describe('Decidir at the tap', () => {
   )
 
   it.each([
-    ['cancelar', SENT('M-1'), 'It goes out in a moment: Enviar: Mensaje M-1'],
+    ['cancelar', SENT('M-1')],
     [
       'deshacer',
       {
@@ -553,11 +592,10 @@ describe('Decidir at the tap', () => {
         recibo: 'Mensaje enviado a Ana',
         deshacer: true,
       },
-      'Mensaje enviado a Ana',
     ],
   ])(
     'a «Deshacer» (%s) whose answer is lost keeps «Deshacer» on the line and never says it went out',
-    async (undoMethod, receipt, said) => {
+    async (undoMethod, receipt) => {
       let lost = true
       const { of } = door(async (method) => {
         if (method === 'decidir') return receipt
@@ -573,9 +611,9 @@ describe('Decidir at the tap', () => {
       document.querySelector('[data-decidir-deshacer]').click()
       await deck.settle()
       expect(of(undoMethod)).toHaveLength(1)
-      expect(deck.line()).toContain(said)
+      expect(deck.line()).toContain('It could not be undone: Mensaje M-1')
       expect(deck.line()).not.toContain('It already went out')
-      expect(document.querySelector('[data-decidir-deshacer]')).not.toBeNull()
+      expect(undoButton()).not.toBeNull()
       expect(deck.top()).toBe('Mensaje M-2')
       // the owner taps it again and it goes through
       lost = false
@@ -639,7 +677,6 @@ describe('Decidir at the tap', () => {
     expect(deck.line()).not.toContain('We do not know')
     expect(document.querySelector('[data-decidir-deshacer]')).not.toBeNull()
     expect(deck.top()).toBe('Mensaje M-2')
-    expect(deck.done()).toBe('5')
     deck.app.unmount()
   })
 
@@ -663,7 +700,7 @@ describe('Decidir at the tap', () => {
     await deck.settle()
     expect(of('decidir')).toHaveLength(1)
     expect(deck.top()).toBe('Mensaje M-1')
-    expect(deck.line()).toContain('It was not done: Mensaje M-1')
+    expect(deck.why().textContent).toContain('It was not done: Mensaje M-1')
     expect(deck.line()).not.toContain('We do not know')
     fault = false
     deck.button('yes').click()
@@ -743,15 +780,14 @@ describe('Decidir at the tap', () => {
       if (method === 'cancelar') throw new TypeError('Failed to fetch')
       return READS[method]
     })
-    const toastError = vi.spyOn(toast, 'error')
     const deck = await mountDeck()
     const receipt = () => document.querySelector('[data-decidir-recibos] li')
     receipt().querySelector('button').click()
     await deck.settle()
     expect(of('cancelar')).toHaveLength(1)
-    expect(toastError).toHaveBeenCalledWith(
-      'It could not be undone. Try again.',
-    )
+    expect(
+      document.querySelector('[data-al-dia-fin] [role="alert"]').textContent,
+    ).toContain('It could not be undone. Try again.')
     expect(receipt().textContent).toContain('Enviar: Mensaje M-9')
     expect(receipt().textContent).not.toContain('Undoing')
     expect(receipt().querySelector('button')).not.toBeNull()
@@ -784,18 +820,346 @@ describe('Decidir at the tap', () => {
       }
       return READS[method]
     })
-    const toastError = vi.spyOn(toast, 'error')
     const deck = await mountDeck()
     const receipt = () => document.querySelector('[data-decidir-recibos] li')
     receipt().querySelector('button').click()
     await deck.settle()
     expect(of('hoy')).toHaveLength(2)
-    expect(toastError).toHaveBeenCalledWith(
-      'Ya se hizo: usa «Deshacer» en su recibo.',
-    )
+    expect(
+      document.querySelector('[data-al-dia-fin] [role="alert"]').textContent,
+    ).toContain('Ya se hizo: usa «Deshacer» en su recibo.')
     expect(receipt().textContent).toContain('Mensaje enviado a Ana')
     // the receipt as the door has it now: no «Deshacer» left to tap
     expect(receipt().querySelector('button')).toBeNull()
+    deck.app.unmount()
+  })
+
+  // ── the other four sources ────────────────────────────────────────────────
+  const today = () => civil().date
+  const TASK = (name, extra = {}) => ({
+    doctype: 'ToDo',
+    name,
+    description: `Pendiente ${name}`,
+    date: today(),
+    time: null,
+    status: 'Open',
+    modified: 'v1',
+    steps: [],
+    ...extra,
+  })
+  const MIXED = {
+    ...READS,
+    lista: { rows: [], kinds: [], count: 0 },
+    queue: { sections: { today: { rows: [TASK('T-1'), TASK('T-2')] } } },
+    get_stream: {
+      groups: [
+        {
+          key: 'alerta',
+          kind: 'alerts|x',
+          category: 'alerts',
+          title: 'Vence el certificado',
+          latest: `${today()} 00:01:00`,
+          count: 1,
+          unread: 1,
+          mutable: true,
+          target: {},
+          names: { native: ['N-1'], crm: [] },
+        },
+        {
+          key: 'tarea',
+          category: 'direct',
+          type: 'Assignment',
+          title: 'Ana te asignó «Pendiente T-1»',
+          doctype: 'ToDo',
+          docname: 'T-1',
+          latest: `${today()} 00:01:00`,
+          count: 1,
+          unread: 1,
+          target: {},
+          names: { native: ['N-2'], crm: [] },
+        },
+      ],
+    },
+  }
+
+  it('a pendiente is done at the tap, its aviso read with it; «Deshacer» opens it again with the version it left', async () => {
+    const { of } = door(async (method) => {
+      if (method === 'complete') return { row: { modified: 'v2' } }
+      if (method === 'mark_read') return { native: ['N-2'], crm: [] }
+      return MIXED[method] ?? {}
+    })
+    const deck = await mountDeck()
+    expect(deck.left()).toBe('3 left')
+    expect(deck.top()).toBe('Pendiente T-1')
+    deck.button('yes').click()
+    await nextTick()
+    expect(deck.top()).toBe('Pendiente T-2')
+    await deck.settle()
+    expect(of('complete')[0][1]).toMatchObject({ name: 'T-1', modified: 'v1' })
+    expect(JSON.parse(of('mark_read')[0][1].keys)).toEqual(['tarea'])
+    undoButton().click()
+    await nextTick()
+    expect(deck.top()).toBe('Pendiente T-1')
+    await deck.settle()
+    expect(of('reopen')[0][1]).toMatchObject({ name: 'T-1', modified: 'v2' })
+    expect(JSON.parse(of('mark_unread')[0][1].native)).toEqual(['N-2'])
+    deck.app.unmount()
+  })
+
+  it('a refused pendiente is back with the server’s sentence and can be tapped again', async () => {
+    let no = true
+    const { of } = door(async (method) => {
+      if (method === 'update' && no)
+        return refusal('Solo quien lo pidió puede cambiarlo.')
+      return MIXED[method] ?? {}
+    })
+    const deck = await mountDeck()
+    deck.button('no').click()
+    await deck.settle()
+    expect(deck.top()).toBe('Pendiente T-1')
+    expect(deck.why().textContent).toContain('Solo quien lo pidió')
+    expect(deck.left()).toBe('3 left')
+    no = false
+    deck.button('no').click()
+    await deck.settle()
+    expect(of('update')[1][1].values).toEqual({ state: 'cancelled' })
+    expect(deck.top()).toBe('Pendiente T-2')
+    deck.app.unmount()
+  })
+
+  it('a note stays on the card and the card does not leave; free words go to Muelle with it', async () => {
+    const { of } = door(async (method) => MIXED[method] ?? {})
+    const deck = await mountDeck()
+    const write = async (way, text) => {
+      deck.button(way).click()
+      await nextTick()
+      await nextTick()
+      const field = deck.panel('input')
+      field.value = text
+      field.dispatchEvent(new Event('input'))
+      await nextTick()
+      deck
+        .panel('form')
+        .dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
+      await nextTick()
+    }
+    await write('note', 'Ya no contesta')
+    await deck.settle()
+    expect(deck.top()).toBe('Pendiente T-1')
+    expect(
+      deck.el.querySelector('[data-depth="0"] [data-al-dia-notas]').textContent,
+    ).toContain('Ya no contesta')
+    expect(of('comment')[0][1]).toMatchObject({
+      name: 'T-1',
+      text: 'Ya no contesta',
+    })
+    await write('muelle', 'Márcale en la noche')
+    expect(deck.top()).toBe('Pendiente T-2')
+    expect(of('encargar')).toHaveLength(0)
+    deck.button('yes').click()
+    await deck.settle()
+    expect(of('comment')[1][1].text).toBe('Márcale en la noche')
+    expect(of('encargar')[0][1]).toMatchObject({ name: 'T-1' })
+    deck.app.unmount()
+  })
+
+  it('a slow source holds nobody and never moves the card on screen; a failed one says which, and is read again alone', async () => {
+    const slow = deferred()
+    let down = true
+    const { of } = door(async (method) => {
+      if (method === 'lista') {
+        await slow.promise
+        return READS.lista
+      }
+      if (method === 'get_stream' && down) return refusal('No se pudo leer.')
+      return MIXED[method] ?? {}
+    })
+    const deck = await mountDeck()
+    expect(deck.top()).toBe('Pendiente T-1')
+    slow.resolve()
+    await deck.settle()
+    expect(deck.top()).toBe('Pendiente T-1')
+    expect(deck.left()).toBe('5 left')
+    const failed = () => deck.el.querySelector('[data-al-dia-falla]')
+    expect(failed().textContent).toContain('Avisos')
+    down = false
+    failed().querySelector('button').click()
+    await deck.settle()
+    expect(failed()).toBeNull()
+    expect(deck.left()).toBe('6 left')
+    expect(of('queue')).toHaveLength(1)
+    deck.app.unmount()
+  })
+
+  it('the first card paints from what the device last had, before any source answers', async () => {
+    door(async (method) => MIXED[method] ?? {})
+    const first = await mountDeck()
+    first.app.unmount()
+    document.body.replaceChildren()
+    const never = deferred()
+    door(async () => never.promise)
+    const deck = await mountDeck()
+    expect(deck.top()).toBe('Pendiente T-1')
+    expect(deck.button('yes').disabled).toBe(false)
+    never.resolve({})
+    deck.app.unmount()
+  })
+
+  it('a notice opens on its own card, and a record’s deck holds only what is about it, of any day', async () => {
+    const ABOUT = { reference_type: 'Customer', reference_name: 'C-1' }
+    const { of } = door(async (method) => {
+      if (method === 'queue')
+        return { sections: { today: { rows: [TASK('T-1')] } } }
+      if (method === 'on_record')
+        return {
+          rows: [
+            TASK('T-2', ABOUT),
+            TASK('T-3', { ...ABOUT, date: '2099-01-01' }),
+          ],
+        }
+      if (method === 'ficha') return { persona: 'Rosa Lizárraga' }
+      return READS[method] ?? {}
+    })
+    const card = encodeURIComponent('whatsapp:WhatsApp Send Review:M-3')
+    const notice = await mountDeck(`/decidir?tarjeta=${card}`)
+    expect(notice.top()).toBe('Mensaje M-3')
+    notice.app.unmount()
+    document.body.replaceChildren()
+    const record = await mountDeck('/decidir?registro=Customer%3AC-1')
+    expect(of('on_record')[0][1]).toEqual(ABOUT)
+    expect(record.top()).toBe('Pendiente T-2')
+    expect(record.left()).toBe('2 left')
+    expect(
+      record.el.querySelector('[data-al-dia-filtro]').textContent,
+    ).toContain('Rosa Lizárraga')
+    record.app.unmount()
+  })
+
+  it('several ways to say yes and none recommended: ✓ and → decide nothing until one is chosen', async () => {
+    const { of } = door(async (method) =>
+      method === 'lista'
+        ? {
+            rows: [
+              row('M-1', {
+                options: [
+                  { key: 'a', label: 'Renta' },
+                  { key: 'b', label: 'Otros gastos' },
+                ],
+              }),
+            ],
+          }
+        : READS[method] ?? { accion: 'A', estado: 'Aplicada' },
+    )
+    const deck = await mountDeck()
+    const radios = () => [...deck.el.querySelectorAll('[role="radio"]')]
+    expect(
+      radios().map((r) => r.ariaChecked ?? r.getAttribute('aria-checked')),
+    ).toEqual(['false', 'false'])
+    deck.button('yes').click()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await deck.settle()
+    expect(of('decidir')).toHaveLength(0)
+    radios()[1].click()
+    await deck.settle()
+    expect(deck.button('yes').textContent).toContain('Otros gastos')
+    deck.button('yes').click()
+    await deck.settle()
+    expect(of('decidir')[0][1].opcion).toBe('b')
+    deck.app.unmount()
+  })
+
+  it('a required reason is always asked; every action has its key', async () => {
+    const { of } = door(async (method) =>
+      method === 'lista'
+        ? {
+            rows: ['M-1', 'M-2'].map((id) =>
+              row(id, {
+                options: [
+                  { key: 'si', label: 'Aprobar', recommended: true },
+                  { key: 'rechazar', label: 'Rechazar', needs: 'reason' },
+                ],
+              }),
+            ),
+          }
+        : READS[method] ?? { accion: 'A', estado: 'Aplicada' },
+    )
+    const deck = await mountDeck()
+    const press = async (key) => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key, cancelable: true }),
+      )
+      await deck.settle()
+    }
+    // a note already on the card is the reason half written
+    await press('n')
+    deck.panel('input').value = 'Está duplicado'
+    deck.panel('input').dispatchEvent(new Event('input'))
+    await nextTick()
+    deck
+      .panel('form')
+      .dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }))
+    await deck.settle()
+    await press('ArrowLeft')
+    expect(of('decidir')).toHaveLength(0)
+    expect(deck.sheet().dataset.testSheet).toBe('Rechazar')
+    expect(deck.sheet().querySelector('textarea').value).toBe('Está duplicado')
+    deck.sheet().querySelector('[data-dialog-submit]').click()
+    await deck.settle()
+    expect(of('decidir')[0][1]).toMatchObject({
+      opcion: 'rechazar',
+      nota: 'Está duplicado',
+    })
+    await press('n')
+    expect(deck.panel('input')).not.toBeNull()
+    deck
+      .panel('input')
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      )
+    await deck.settle()
+    await press('ArrowDown')
+    expect(of('posponer')).toHaveLength(1)
+    await press('z')
+    expect(deck.top()).toBe('Mensaje M-2')
+    deck.app.unmount()
+  })
+
+  it('a card its person cannot take yet says why, and its button turns it on; it can be put off, not passed', async () => {
+    let on = false
+    const { of } = door(async (method) => {
+      if (method === 'activar') on = true
+      if (method === 'lista')
+        return {
+          rows: [
+            {
+              ...row('M-1'),
+              act: on,
+              guard: on
+                ? null
+                : {
+                    code: 'no_desk',
+                    message: 'Activa el asistente para decidir aquí.',
+                    actions: [
+                      {
+                        label: 'Activar el asistente',
+                        kind: 'call',
+                        target: 'doco.pendientes.mesa.activar',
+                      },
+                    ],
+                  },
+            },
+          ],
+        }
+      return READS[method] ?? {}
+    })
+    const deck = await mountDeck()
+    expect(deck.button('yes').disabled).toBe(true)
+    expect(deck.button('pass').disabled).toBe(true)
+    expect(deck.button('later').disabled).toBe(false)
+    deck.el.querySelector('[data-decide-guard] button').click()
+    await deck.settle()
+    expect(of('activar')).toHaveLength(1)
+    expect(deck.button('yes').disabled).toBe(false)
     deck.app.unmount()
   })
 })

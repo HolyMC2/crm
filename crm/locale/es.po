@@ -72628,3 +72628,382 @@ msgstr "Preguntar"
 
 msgid "Muelle’s assistant is not connected in this shop."
 msgstr "El asistente de Muelle no está conectado en este negocio."
+
+msgctxt "Al día"
+msgid "1 left"
+msgstr "1 por ver"
+
+msgctxt "Al día"
+msgid "{0} left"
+msgstr "{0} por ver"
+
+msgctxt "Al día"
+msgid "Alert"
+msgstr "Alerta"
+
+msgctxt "Al día"
+msgid "Answer"
+msgstr "Contestar"
+
+msgctxt "Al día"
+msgid "Ask the team"
+msgstr "Pregúntale al equipo"
+
+msgctxt "Al día"
+msgid "Aviso"
+msgstr "Aviso"
+
+msgctxt "Al día"
+msgid "Back"
+msgstr "Volver"
+
+msgctxt "Al día"
+msgid "Back {0}: {1}"
+msgstr "Vuelve {0}: {1}"
+
+msgctxt "Al día"
+msgid "By your rule"
+msgstr "Por tu regla"
+
+msgctxt "Al día"
+msgid "Call"
+msgstr "Llamar"
+
+msgctxt "Al día"
+msgid "Check it again"
+msgstr "Revísalo otra vez"
+
+msgctxt "Al día"
+msgid "Choose one of the options first"
+msgstr "Primero elige una de las opciones"
+
+msgctxt "Al día"
+msgid "Did not happen"
+msgstr "No se hizo"
+
+msgctxt "Al día"
+msgid "Do it"
+msgstr "Hazlo"
+
+msgctxt "Al día"
+msgid "Do not do it"
+msgstr "No lo hagas"
+
+msgctxt "Al día"
+msgid "Do not do it like this again"
+msgstr "No lo vuelvas a hacer así"
+
+msgctxt "Al día"
+msgid "Do not notify me about this kind"
+msgstr "No avisarme más de esto"
+
+msgctxt "Al día"
+msgid "Done"
+msgstr "Hecho"
+
+msgctxt "Al día"
+msgid "Done: {0}"
+msgstr "Hecho: {0}"
+
+msgctxt "Al día"
+msgid "Everything"
+msgstr "Todo"
+
+msgctxt "Al día"
+msgid "Explain why"
+msgstr "Explícame por qué"
+
+msgctxt "Al día"
+msgid "Find another option"
+msgstr "Busca otra opción"
+
+msgctxt "Al día"
+msgid "Find another time"
+msgstr "Busca otro horario"
+
+msgctxt "Al día"
+msgid "Find someone else"
+msgstr "Buscar a alguien más"
+
+msgctxt "Al día"
+msgid "Half an hour before"
+msgstr "Media hora antes"
+
+msgctxt "Al día"
+msgid "High priority"
+msgstr "Prioridad alta"
+
+msgctxt "Al día"
+msgid "How far you are"
+msgstr "Cuánto llevas"
+
+msgctxt "Al día"
+msgid "I cannot"
+msgstr "No puedo"
+
+msgctxt "Al día"
+msgid "I go"
+msgstr "Voy"
+
+msgctxt "Al día"
+msgid "Ignore"
+msgstr "Ignorar"
+
+msgctxt "Al día"
+msgid "Ignored: {0}"
+msgstr "Lo ignoraste: {0}"
+
+msgctxt "Al día"
+msgid "It goes with your decision"
+msgstr "Se va con tu decisión"
+
+msgctxt "Al día"
+msgid "It is fine"
+msgstr "Está bien"
+
+msgctxt "Al día"
+msgid "It is fine: {0}"
+msgstr "Está bien: {0}"
+
+msgctxt "Al día"
+msgid "It was at {0}"
+msgstr "Era a las {0}"
+
+msgctxt "Al día"
+msgid "It was wrong: ask me next time"
+msgstr "Estuvo mal: pregúntame la próxima"
+
+msgctxt "Al día"
+msgid "It will not be done: {0}"
+msgstr "No se hará: {0}"
+
+msgctxt "Al día"
+msgid "Last messages"
+msgstr "Últimos mensajes"
+
+msgctxt "Al día"
+msgid "Look into it and tell me"
+msgstr "Investiga y dime"
+
+msgctxt "Al día"
+msgid "Make it a pendiente"
+msgstr "Hazlo pendiente"
+
+msgctxt "Al día"
+msgid "Muelle asks you"
+msgstr "Muelle te pregunta"
+
+msgctxt "Al día"
+msgid "Muelle did"
+msgstr "Muelle hizo"
+
+msgctxt "Al día"
+msgid "Muelle did it alone"
+msgstr "Muelle lo hizo solo"
+
+msgctxt "Al día"
+msgid "Muelle has it: {0}"
+msgstr "Lo tiene Muelle: {0}"
+
+msgctxt "Al día"
+msgid "Muelle is about to do it"
+msgstr "Muelle está por hacerlo"
+
+msgctxt "Al día"
+msgid "Muelle is doing"
+msgstr "los hace Muelle"
+
+msgctxt "Al día"
+msgid "Not needed"
+msgstr "Ya no va"
+
+msgctxt "Al día"
+msgid "Not needed any more: {0}"
+msgstr "Ya no va: {0}"
+
+msgctxt "Al día"
+msgid "Note saved"
+msgstr "Nota guardada"
+
+msgctxt "Al día"
+msgid "Noted"
+msgstr "Anotado"
+
+msgctxt "Al día"
+msgid "Nothing else here"
+msgstr "Nada más aquí"
+
+msgctxt "Al día"
+msgid "On Monday"
+msgstr "El lunes"
+
+msgctxt "Al día"
+msgid "One by one"
+msgstr "Una por una"
+
+msgctxt "Al día"
+msgid "Or tell it what to do"
+msgstr "O dile qué hacer"
+
+msgctxt "Al día"
+msgid "Overdue {0}"
+msgstr "Venció {0}"
+
+msgctxt "Al día"
+msgid "Pass on"
+msgstr "Pasar"
+
+msgctxt "Al día"
+msgid "Picture"
+msgstr "Foto"
+
+msgctxt "Al día"
+msgid "Prepare the answer"
+msgstr "Prepara la respuesta"
+
+msgctxt "Al día"
+msgid "Prepare what I need"
+msgstr "Prepárame lo que necesito"
+
+msgctxt "Al día"
+msgid "Remind the team"
+msgstr "Recuérdaselo al equipo"
+
+msgctxt "Al día"
+msgid "Save the note"
+msgstr "Guardar la nota"
+
+msgctxt "Al día"
+msgid "See as a list"
+msgstr "Ver como lista"
+
+msgctxt "Al día"
+msgid "See everything"
+msgstr "Ver todo"
+
+msgctxt "Al día"
+msgid "See the cards"
+msgstr "Ver las tarjetas"
+
+msgctxt "Al día"
+msgid "See the picture"
+msgstr "Ver la foto"
+
+msgctxt "Al día"
+msgid "Seen"
+msgstr "Visto"
+
+msgctxt "Al día"
+msgid "Seen: {0}"
+msgstr "Visto: {0}"
+
+msgctxt "Al día"
+msgid "Solve it"
+msgstr "Resuélvelo"
+
+msgctxt "Al día"
+msgid "Sum up the chat for me"
+msgstr "Resúmeme el chat"
+
+msgctxt "Al día"
+msgid "They came"
+msgstr "Llegó"
+
+msgctxt "Al día"
+msgid "This afternoon"
+msgstr "Hoy en la tarde"
+
+msgctxt "Al día"
+msgid "To do"
+msgstr "Por hacer"
+
+msgctxt "Al día"
+msgid "Today, {0}"
+msgstr "Hoy, {0}"
+
+msgctxt "Al día"
+msgid "Tonight"
+msgstr "Hoy en la noche"
+
+msgctxt "Al día"
+msgid "Undo the last one"
+msgstr "Deshacer lo último"
+
+msgctxt "Al día"
+msgid "Undone: {0}"
+msgstr "Deshecho: {0}"
+
+msgctxt "Al día"
+msgid "Use this time"
+msgstr "Usar esta hora"
+
+msgctxt "Al día"
+msgid "We could not read: {0}"
+msgstr "No pudimos leer: {0}"
+
+msgctxt "Al día"
+msgid "When it starts"
+msgstr "Cuando empiece"
+
+msgctxt "Al día"
+msgid "Which decisions"
+msgstr "Qué decisiones"
+
+msgctxt "Al día"
+msgid "With a date and a note"
+msgstr "Con fecha y nota"
+
+msgctxt "Al día"
+msgid "Write a note"
+msgstr "Escribe una nota"
+
+msgctxt "Al día"
+msgid "You passed it to {0}: {1}"
+msgstr "Se lo pasaste a {0}: {1}"
+
+msgctxt "Al día"
+msgid "You will not be notified about this kind"
+msgstr "Ya no te avisaremos de esto"
+
+msgctxt "Al día"
+msgid "Your day"
+msgstr "Tu día"
+
+msgctxt "Al día"
+msgid "dismissed"
+msgstr "descartados"
+
+msgctxt "Al día"
+msgid "for later"
+msgstr "para después"
+
+msgctxt "Al día"
+msgid "settled"
+msgstr "resueltos"
+
+msgctxt "Al día"
+msgid "your team has"
+msgstr "los tiene tu equipo"
+
+msgctxt "Al día"
+msgid "{0} asked you"
+msgstr "Te lo pidió {0}"
+
+msgctxt "Al día"
+msgid "{0} with a note"
+msgstr "{0} con una nota"
+
+msgctxt "Al día"
+msgid "Your decisions today: {0}"
+msgstr "Tus decisiones de hoy: {0}"
+
+msgid "One by one, as cards"
+msgstr "Una por una, en tarjetas"
+
+msgctxt "Al día"
+msgid "Message from {0}"
+msgstr "Mensaje de {0}"
+
+msgctxt "Al día"
+msgid "A customer wrote"
+msgstr "Escribió un cliente"

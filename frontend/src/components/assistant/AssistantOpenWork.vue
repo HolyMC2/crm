@@ -11,7 +11,7 @@
     "
     data-testid="assistant-open-view"
   >
-    <!-- Every choice waiting for the person, the chat's and the rest, in the deck. -->
+    <!-- Everything waiting for the person, the chat's and the rest, in the deck. -->
     <RouterLink
       to="/decidir"
       class="press flex min-h-11 items-center gap-2 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
@@ -19,7 +19,7 @@
       @click="$emit('navigate')"
     >
       <span class="lucide-layers size-4" aria-hidden="true" />
-      {{ __('Decide one by one') }}
+      Al día
     </RouterLink>
     <ul
       v-if="receipts.length"

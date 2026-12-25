@@ -1,15 +1,8 @@
-// «Por decidir» (/crm/decidir): the deck and the list of every choice that
-// waits for the person, over doco's door (doco.pendientes.mesa). Pure
-// helpers shared by the page, the sheets and their tests: what a swipe, a
-// key or a button calls, the deck's filters in the URL, the view and sort
-// each device remembers, the «Después» presets.
-import {
-  cardView,
-  needsSheet,
-  refusalState,
-  sortCards,
-  swipeMap,
-} from '@/vendor/muelle-shell/contracts'
+// Decisions (doco's door, doco.pendientes.mesa), as «Al día» (/crm/decidir),
+// its sheets, the chat and Pendientes use them. Pure helpers: the areas and
+// kinds as chips, what each key does, the sort each device remembers, the
+// «Después» presets, a decision's request and how its refusal reads.
+import { refusalState } from '@/vendor/muelle-shell/contracts'
 import { callError } from '@/utils/contactos'
 import { errorText } from '@/utils/errorText'
 
@@ -30,8 +23,8 @@ export const PERSONAL = Object.freeze([
   'accion',
   'decisiones',
 ])
-const AREA = /^[a-z_]{1,30}$/
-const KIND = /^[a-z][a-z0-9_.-]{0,39}$/
+export const AREA = /^[a-z_]{1,30}$/
+export const KIND = /^[a-z][a-z0-9_.-]{0,39}$/
 
 export function areaLabel(key) {
   return (
@@ -57,36 +50,6 @@ export function sortLabel(sort) {
       viejo: t('Oldest'),
     }[sort] || ''
   )
-}
-
-/** URL is state: the filters (area, kind) and the view; unknown values fall back. */
-export function stateFrom(query = {}, remembered = {}) {
-  const text = (v) => (typeof v === 'string' ? v.trim() : '')
-  const view = VIEWS.includes(text(query.vista))
-    ? text(query.vista)
-    : VIEWS.includes(remembered.view)
-      ? remembered.view
-      : 'mazo'
-  const sort = SORTS.includes(text(query.orden))
-    ? text(query.orden)
-    : SORTS.includes(remembered.sort)
-      ? remembered.sort
-      : 'vence'
-  return {
-    view,
-    sort,
-    area: AREA.test(text(query.area)) ? text(query.area) : '',
-    kind: KIND.test(text(query.kind)) ? text(query.kind) : '',
-  }
-}
-
-export function toQuery(state) {
-  const query = {}
-  if (state.area) query.area = state.area
-  if (state.kind) query.kind = state.kind
-  if (state.view && state.view !== 'mazo') query.vista = state.view
-  if (state.sort && state.sort !== 'vence') query.orden = state.sort
-  return query
 }
 
 // The person's last view and sort, per device (not a tenant setting).
@@ -148,64 +111,6 @@ export function fromChip(value) {
   return { area: what === 'area' ? key : '', kind: what === 'kind' ? key : '' }
 }
 
-/** The deck's cards from the door's rows, filtered and in the person's order. */
-export function deckCards(rows = [], state = {}) {
-  const views = rows
-    .filter((row) => row?.card)
-    .filter((row) => !state.area || row.card.area === state.area)
-    .filter((row) => !state.kind || row.kind === state.kind)
-    .map((row) => ({ ...cardView(row, t), row }))
-  return sortCards(views, state.sort || 'vence')
-}
-
-/** What a direction asks of the card: 'fly' (it leaves, then decides), 'open' (a sheet) or nothing. */
-export function allowedOf(view, { busy = false } = {}) {
-  if (!view || busy) return {}
-  const map = swipeMap(view)
-  return {
-    right: map.right ? (needsSheet(map.right) ? 'open' : 'fly') : '',
-    left: map.left ? (needsSheet(map.left) ? 'open' : 'fly') : '',
-    up: map.up ? 'open' : '',
-    down: map.down ? 'open' : '',
-  }
-}
-
-/** What a swipe, a key or a button calls on the door: { call: 'decidir', option }       decide now { sheet: 'reason', option }       write why first (needs: reason) { open: url }                     the option is decided on its screen (date, person, password) { sheet: 'edit' | 'later' | 'pass' | 'note' } { call: 'undo' }, { next: true }, null */
-export function intentOf(action, view, option = null) {
-  if (!view) return null
-  const map = swipeMap(view)
-  const decide = (o) => {
-    if (!o) return null
-    if (o.needs === 'reason') return { sheet: 'reason', option: o.key }
-    if (o.needs) return view.url ? { open: view.url } : null
-    return { call: 'decidir', option: o.key }
-  }
-  switch (action) {
-    case 'right':
-    case 'yes':
-      return map.right ? decide(option || map.right) : null
-    case 'left':
-    case 'no':
-      return map.left ? decide(map.left) : null
-    case 'up':
-    case 'edit':
-      return map.up ? { sheet: 'edit' } : null
-    case 'down':
-    case 'later':
-      return map.down ? { sheet: 'later' } : null
-    case 'pass':
-      return passable(view) ? { sheet: 'pass' } : null
-    case 'note':
-      return map.right ? { sheet: 'note' } : null
-    case 'undo':
-      return { call: 'undo' }
-    case 'next':
-      return { next: true }
-    default:
-      return null
-  }
-}
-
 /** «Pasar a»: only cards of a record someone else can be asked about. */
 export function passable(view) {
   return Boolean(
@@ -213,18 +118,22 @@ export function passable(view) {
   )
 }
 
-// → ← ↑ ↓ Space X Z P D N ⌘↵: what each key does on the card on top
+// → ← ↑ ↓ Space X Z P D N M E . ⌘↵: what each key does on the card on top.
+// The arrows do what a swipe does; D, N, P and M open their panel.
 const KEYS = {
   ArrowRight: 'yes',
   ArrowLeft: 'no',
-  ArrowUp: 'edit',
+  ArrowUp: 'muelle',
   ArrowDown: 'later',
   ' ': 'next',
   x: 'no',
   z: 'undo',
-  p: 'pass',
-  d: 'later',
-  n: 'note',
+  p: 'panel:pass',
+  d: 'panel:later',
+  n: 'panel:note',
+  m: 'panel:muelle',
+  e: 'edit',
+  '.': 'more',
 }
 export function keyAction(event) {
   if (!event || event.altKey) return null
@@ -285,8 +194,8 @@ export function refusalOf(error) {
   }
 }
 
-/** Same request as frappe-ui's call, keeping the refused card (`tarjeta`) a «Cambió» needs. */
-export async function mesaApi(method, args = {}) {
+/** Same request as frappe-ui's call, keeping the HTTP status and the refused card (`tarjeta`) a «Cambió» needs. */
+export async function postApi(path, args = {}) {
   const headers = {
     Accept: 'application/json',
     'Content-Type': 'application/json; charset=utf-8',
@@ -294,7 +203,6 @@ export async function mesaApi(method, args = {}) {
   }
   if (window.csrf_token && window.csrf_token !== '{{ csrf_token }}')
     headers['X-Frappe-CSRF-Token'] = window.csrf_token
-  const path = `${MESA}.${method}`
   const response = await fetch(`/api/method/${path}`, {
     method: 'POST',
     headers,
@@ -311,6 +219,30 @@ export async function mesaApi(method, args = {}) {
   if (data.tarjeta) error.tarjeta = data.tarjeta
   throw error
 }
+
+export async function getApi(path, args = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(args)) {
+    if (value != null && value !== '') query.set(key, String(value))
+  }
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  const response = await fetch(`/api/method/${path}${suffix}`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      'X-Frappe-Site-Name': window.location.hostname,
+    },
+  })
+  let data
+  try {
+    data = await response.json()
+  } catch {
+    data = {}
+  }
+  if (response.ok) return data.message
+  throw callError(path, response.status, data)
+}
+export const mesaApi = (method, args = {}) => postApi(`${MESA}.${method}`, args)
 
 /** Every card the door has for the person, page by page (it gives at most 100 a call): the first page's answer with the rows of all of them, each card once. */
 export async function allCards(page, { size = 100, pages = 20 } = {}) {

@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.9.0 (79217bbcadd2). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // One history controller for every open BottomSheet, so the phone's back
 // button closes the top sheet and never leaves the page.
 //

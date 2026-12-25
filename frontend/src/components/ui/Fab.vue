@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.9.0 (79217bbcadd2). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one create action of a list (Shell SPEC §2.2.6), on the shop's
        accent wherever it sits, 16 px corners. On a phone it docks at the end of

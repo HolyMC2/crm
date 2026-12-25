@@ -23,7 +23,7 @@
         :modules="railPlaces"
         :hidden="shellLayout.hidden"
         :unavailable="unavailableModules"
-        :active="activeKey"
+        :active="litKey"
         @palette="openPalette('all')"
         @assistant="askMuelle"
       />
@@ -538,6 +538,12 @@ const paletteOpen = ref(false),
   paletteFocus = ref(0),
   moreOpen = ref(false)
 const activeKey = computed(() => moduleKeyFor(route))
+// «Al día» belongs to Pendientes and has a place of its own on the rail.
+const litKey = computed(() =>
+  railPlaces.value.some((place) => place.key === route.meta.place)
+    ? route.meta.place
+    : activeKey.value,
+)
 // One fact in one place: Mi cuenta says it itself, and on Hoy the trial card
 // already asks for «Activar».
 const cuentaNotice = computed(() => {

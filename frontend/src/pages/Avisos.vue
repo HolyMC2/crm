@@ -29,6 +29,16 @@
           </Dropdown>
           <div v-else class="flex items-center gap-2 pr-3">
             <Button
+              label="Al día"
+              :title="__('One by one, as cards')"
+              data-al-dia-puerta
+              @click="router.push('/decidir?ver=aviso')"
+            >
+              <template #prefix>
+                <span class="lucide-layers size-4" aria-hidden="true" />
+              </template>
+            </Button>
+            <Button
               v-if="canReadAll"
               :icon-left="LucideCircleCheckBig"
               :label="__('Mark all as read')"
@@ -211,6 +221,7 @@ import {
 import { createListCache } from '@/utils/listCache'
 import Icon from '@/components/Icon.vue'
 import LucideCircleCheckBig from '~icons/lucide/circle-check-big'
+import LucideLayers from '~icons/lucide/layers'
 import LucideSlidersVertical from '~icons/lucide/sliders-vertical'
 import LucideEllipsisVertical from '~icons/lucide/ellipsis-vertical'
 
@@ -269,7 +280,13 @@ const canReadAll = computed(
   () => state.value.view === 'inbox' && shown.value.length > 0,
 )
 const pageMenu = computed(() => {
-  const items = []
+  const items = [
+    {
+      label: 'Al día',
+      icon: LucideLayers,
+      onClick: () => router.push('/decidir?ver=aviso'),
+    },
+  ]
   if (canReadAll.value)
     items.push({
       label: __('Mark all as read'),

@@ -182,6 +182,7 @@ import {
   arrangeShell,
   barRoom,
   layoutOf,
+  withAlDia,
 } from '@/utils/shellLayout'
 import ArrangeList from './ArrangeList.vue'
 import ShellPreview from './ShellPreview.vue'
@@ -198,7 +199,9 @@ const lit = ref('')
 // Every place the sheet arranges, with its icon and name.
 const places = computed(() => {
   const list = [
-    ...shellModules.value.filter((module) => module.key !== 'avisos'),
+    ...withAlDia(shellModules.value).filter(
+      (module) => module.key !== 'avisos',
+    ),
     ...sortSiblings(installedSiblings()).map((app) => ({ ...app, app: true })),
   ]
   const hasTiendas =
@@ -250,7 +253,7 @@ function fillTeam() {
   fill(
     arrangeShell({
       role: teamState.klass.value,
-      modules: shellModules.value,
+      modules: withAlDia(shellModules.value),
       apps: sortSiblings(installedSiblings()),
       layout: teamState.layouts.value[teamState.klass.value] || null,
       operationTier: shellBoot.value?.operation_tier || null,

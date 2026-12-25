@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.9.0 (79217bbcadd2). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 import { computed, onBeforeUnmount, reactive } from 'vue'
 
 // A card that follows the finger and decides on release: the decision deck
@@ -138,6 +138,47 @@ const cancelFrame = (id) =>
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
 /**
+ * One card on its way by itself: off the deck after a decision, or back on it
+ * after «Deshacer». `draw({ x, y })` puts each frame on its element; `gone(x, y)`
+ * ends it early once it is out of sight. → stop()
+ */
+export function flight({
+  from = { x: 0, y: 0 },
+  to = { x: 0, y: 0 },
+  velocity = { x: 0, y: 0 },
+  spring = SPRINGS.release,
+  draw = () => {},
+  gone = null,
+  done = () => {},
+}) {
+  const start = now()
+  let raf = 0
+  let over = false
+  const end = () => {
+    over = true
+    done()
+  }
+  const step = () => {
+    if (over) return
+    const t = (now() - start) / 1000
+    const x = springAt(t, { from: from.x, to: to.x, velocity: velocity.x, ...spring })
+    const y = springAt(t, { from: from.y, to: to.y, velocity: velocity.y, ...spring })
+    if ((settled(x, to.x) && settled(y, to.y)) || t > 2) {
+      draw(to)
+      return end()
+    }
+    draw({ x: x.value, y: y.value })
+    if (gone?.(x.value, y.value)) return end()
+    raf = frame(step)
+  }
+  raf = frame(step)
+  return () => {
+    over = true
+    cancelFrame(raf)
+  }
+}
+
+/**
  * The gesture of one card on top of a deck (or the newest card of a thread).
  *
  *   const swipe = useSwipeDeck({
@@ -151,9 +192,24 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
  * (it commits and goes back home: an editor or a sheet opens) or falsy (it
  * gives like rubber and comes back). `fly(dir)` does the same from a key or a
  * button. `state.lift` (0..1) is how far the next card has risen.
+ *
+ * A card that fills the screen asks for two more things:
+ *   `paint(state)`  draws each move itself, straight on its elements: the state
+ *                   is then a plain object and no component renders per frame
+ *                   (`style` and `nextStyle` stay at rest);
+ *   `live: true`    a 'fly' direction commits in the frame of the release:
+ *                   `onCommit(dir, { x, y, lift, velocity, width, height })`, and
+ *                   the page sends the card off with `flight()` while the next
+ *                   one already answers.
  */
-export function useSwipeDeck({ allowed = () => ({}), lock = () => '', onCommit = () => {} } = {}) {
-  const state = reactive({
+export function useSwipeDeck({
+  allowed = () => ({}),
+  lock = () => '',
+  onCommit = () => {},
+  paint = null,
+  live = false,
+} = {}) {
+  const start = {
     x: 0,
     y: 0,
     opacity: 1,
@@ -162,7 +218,9 @@ export function useSwipeDeck({ allowed = () => ({}), lock = () => '', onCommit =
     hint: '',
     progress: 0,
     lift: 0,
-  })
+  }
+  const state = paint ? start : reactive(start)
+  const draw = paint ? () => paint(state) : () => {}
   let pointer = null
   let samples = []
   let raf = 0
@@ -205,9 +263,11 @@ export function useSwipeDeck({ allowed = () => ({}), lock = () => '', onCommit =
         if (lift !== null) state.lift = lift
         anim = null
         raf = 0
+        draw()
         run.done?.()
         return
       }
+      draw()
       raf = frame(step)
     }
     raf = frame(step)
@@ -221,6 +281,7 @@ export function useSwipeDeck({ allowed = () => ({}), lock = () => '', onCommit =
     if (reducedMotion()) {
       stop()
       Object.assign(state, { x: 0, y: 0, lift: 0 })
+      draw()
       return
     }
     animate({ to: { x: 0, y: 0 }, velocity, spring: SPRINGS.home, lift: 0 })
@@ -237,6 +298,12 @@ export function useSwipeDeck({ allowed = () => ({}), lock = () => '', onCommit =
     if (how !== 'fly') {
       home(velocity)
       onCommit(dir)
+      return
+    }
+    if (live) {
+      const from = { x: state.x, y: state.y, lift: state.lift, velocity, width, height }
+      rest()
+      onCommit(dir, from)
       return
     }
     state.flying = dir
@@ -266,6 +333,11 @@ export function useSwipeDeck({ allowed = () => ({}), lock = () => '', onCommit =
 
   /** The card on top changed (or must come back): no motion left over. */
   function reset() {
+    rest()
+    draw()
+  }
+
+  function rest() {
     stop()
     Object.assign(state, { x: 0, y: 0, opacity: 1, dragging: false, flying: '', hint: '', progress: 0, lift: 0 })
     pointer = null
@@ -334,7 +406,8 @@ export function useSwipeDeck({ allowed = () => ({}), lock = () => '', onCommit =
     state.y = dy
     state.hint = dir && can[dir] ? dir : ''
     state.progress = state.hint ? dragProgress({ dx, dy, width, height, lock: lock() }) : 0
-    if (state.hint === 'left' || state.hint === 'right') state.lift = state.progress
+    if (state.hint === 'left' || state.hint === 'right' || (live && state.hint)) state.lift = state.progress
+    draw()
     samples.push({ x: dx, y: dy, t: now() })
     if (samples.length > 24) samples.splice(0, samples.length - 24)
   }

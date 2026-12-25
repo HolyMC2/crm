@@ -242,17 +242,22 @@ const routes = [
     },
   },
   {
-    // «Por decidir»: every choice that waits for the person, one card at a
-    // time or as a list (doco pendientes/mesa). Doors: Pendientes «Por
-    // decidir», Hoy, the rail's badge, ⌘K «Decidir», the assistant's «Abierto».
+    // «Al día»: everything that waits for the person, one card at a time
+    // (doco pendientes/mesa and al_dia, avisos, agenda). It keeps the address of
+    // «Por decidir», whose links, notices and mails open here. On a phone the
+    // card takes the screen: its own head, and the dock in the nav's place.
     path: '/decidir',
+    alias: '/al-dia',
     name: 'Decidir',
-    component: () => import('@/pages/Decidir.vue'),
+    component: () => import('@/pages/AlDia.vue'),
     meta: {
       app: 'pendientes',
-      title: 'Por decidir',
+      title: 'Al día',
+      // its own place on the rail and in Más (utils/shellLayout AL_DIA_PLACE)
+      place: 'aldia',
       stableKey: true,
       ownPhoneHeader: true,
+      ownBottomBar: true,
     },
   },
   {

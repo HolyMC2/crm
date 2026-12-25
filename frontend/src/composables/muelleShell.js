@@ -9,7 +9,7 @@ import {
   railModules,
 } from '@/vendor/muelle-shell/contracts'
 import { installedSiblings, sortSiblings } from '@/composables/siblingApps'
-import { arrangeShell } from '@/utils/shellLayout'
+import { arrangeShell, withAlDia } from '@/utils/shellLayout'
 import { hasApp } from '@/utils/crmCapabilities'
 import { ACCOUNT_PAGES, NO_MODULE } from '@/utils/shellRoutes'
 import { sessionBack, sessionEnded, sessionLost } from '@/utils/sessionGuard'
@@ -294,7 +294,7 @@ export const accountantLens = computed(() =>
 export const shellLayout = computed(() =>
   arrangeShell({
     role: shellBoot.value?.user?.nav_role,
-    modules: shellModules.value,
+    modules: withAlDia(shellModules.value),
     apps: sortSiblings(installedSiblings()),
     layout: bootLayout(shellBoot.value),
     operationTier: operationTier.value,

@@ -40,6 +40,17 @@
         :search-label="__('Search pendientes')"
         @update:scope="selectSegment"
       >
+        <template #actions>
+          <RouterLink
+            to="/decidir?ver=pendiente"
+            class="press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-8"
+            aria-label="Al día"
+            title="Al día"
+            data-al-dia-puerta
+          >
+            <span class="lucide-layers size-6" aria-hidden="true" />
+          </RouterLink>
+        </template>
         <!-- Search opens the filters under it (ui/AppBar #search-panel). -->
         <template v-if="!approvals" #search-panel>
           <ChipGroup
@@ -113,6 +124,17 @@
           </p>
         </div>
         <template v-if="!approvals">
+          <Button
+            v-if="!phone"
+            label="Al día"
+            :title="__('One by one, as cards')"
+            data-al-dia-puerta
+            @click="router.push('/decidir?ver=pendiente')"
+          >
+            <template #prefix>
+              <span class="lucide-layers size-4" aria-hidden="true" />
+            </template>
+          </Button>
           <Segmented
             v-if="!phone"
             class="sm:w-56"

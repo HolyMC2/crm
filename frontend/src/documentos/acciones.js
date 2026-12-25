@@ -126,7 +126,23 @@ export function listActionsFor(profile, ctx = {}) {
 
 // The tools of «⋯» that follow a record up rather than handle it: on a record
 // the bolt holds them, under its steps.
-export const FOLLOW_UP = ['pendiente', 'avisame', 'repetir', 'preguntar']
+export const FOLLOW_UP = [
+  'al-dia',
+  'pendiente',
+  'avisame',
+  'repetir',
+  'preguntar',
+]
+/** «Al día» of one record: its pendientes, avisos, decisions and events as a deck (utils/alDia). */
+export function alDiaTool(doctype, name) {
+  return {
+    key: 'al-dia',
+    label: 'Al día',
+    icon: 'lucide-layers',
+    allowed: true,
+    to: { path: '/decidir', query: { registro: `${doctype}:${name}` } },
+  }
+}
 
 /**
  * The bolt's groups for one record: its steps (the profile's next step and the

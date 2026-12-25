@@ -239,6 +239,15 @@
           >
             <LucideScrollText class="h-4 w-4" />
           </button>
+          <button
+            class="press flex size-9 items-center justify-center rounded-full text-ink-gray-8 hover:bg-surface-gray-3"
+            title="Al día"
+            aria-label="Al día"
+            data-al-dia-puerta
+            @click="openAlDia"
+          >
+            <span class="lucide-layers size-4" aria-hidden="true" />
+          </button>
         </div>
         <!-- CadencePicker draws its own trigger: on a phone it is hidden and
              the ⋯ menu opens its dialog -->
@@ -1060,6 +1069,13 @@ const snoozeOptions = computed(() => {
   )
   return o
 })
+/** «Al día» of this conversation's person: what waits about them, as a deck. */
+function openAlDia() {
+  router.push({
+    path: '/decidir',
+    query: { registro: `${activeDealDoctype.value}:${activeDeal.value}` },
+  })
+}
 // Phone ⋮ menu, ordered as WhatsApp's chat menu: the contact, search and
 // media first, then what the desktop header shows as icon buttons.
 const mediaOpen = ref(false)
@@ -1125,6 +1141,11 @@ const mobileMenu = computed(() => [
         label: __('Bitácora'),
         icon: 'lucide-scroll-text',
         onClick: openLedger,
+      },
+      {
+        label: 'Al día',
+        icon: 'lucide-layers',
+        onClick: openAlDia,
       },
     ].filter(Boolean),
   },

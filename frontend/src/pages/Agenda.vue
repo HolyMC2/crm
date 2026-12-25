@@ -66,6 +66,15 @@
         :fallback-color="calendarColors.Event"
         @pick="openFound"
       />
+      <RouterLink
+        to="/decidir?ver=agenda"
+        class="ag-iconbtn"
+        aria-label="Al día"
+        title="Al día"
+        data-al-dia-puerta
+      >
+        <span class="lucide-layers h-5 w-5" aria-hidden="true" />
+      </RouterLink>
       <!-- citas en línea: book one, and the owner's setup -->
       <button
         v-if="citas.available && citas.canBook"

@@ -432,7 +432,7 @@ import {
   safeReturn,
   sanitizeReturnLabel,
 } from '@/vendor/muelle-shell/contracts'
-import { FOLLOW_UP, recordActionsFor } from '@/documentos/acciones'
+import { FOLLOW_UP, alDiaTool, recordActionsFor } from '@/documentos/acciones'
 import { docApi, errorText } from '@/documentos/api'
 import {
   documentOnTheWay,
@@ -704,7 +704,7 @@ const extraTools = computed(() => {
       allowed: true,
     })
   if (recordPendientes)
-    out.push({
+    out.push(alDiaTool(doctype.value, name.value), {
       key: 'pendiente',
       label: 'Nuevo pendiente',
       icon: 'lucide-circle-check',

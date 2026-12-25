@@ -63,8 +63,8 @@ MODULE_KEYS = (
 )
 # Sibling apps a layout may place (contracts SIBLING_APPS); each shows only where installed.
 SIBLING_KEYS = ("scan", "pos", "taller", "clinica", "mercado")
-# Non-module shell places elevated by operational tiers (e.g. Tiendas in multi_branch).
-EXTRA_LAYOUT_KEYS = ("tiendas",)
+# Shell places that are no module: Tiendas (elevated by the operational tier) and «Al día».
+EXTRA_LAYOUT_KEYS = ("tiendas", "aldia")
 # What a layout arranges: every module but Hoy (always first) and Avisos (the bell),
 # then the sibling apps and elevated shell places.
 LAYOUT_KEYS = (

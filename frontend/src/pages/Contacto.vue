@@ -10,6 +10,16 @@
       data-testid="contacto-appbar"
     >
       <template #actions>
+        <RouterLink
+          v-if="alDia"
+          :to="alDia"
+          class="press flex size-11 items-center justify-center rounded-full text-ink-gray-8"
+          aria-label="Al día con esta ficha"
+          title="Al día"
+          data-al-dia-puerta
+        >
+          <span class="lucide-layers size-6" aria-hidden="true" />
+        </RouterLink>
         <button
           v-if="record?.capabilities?.write"
           type="button"
@@ -33,6 +43,14 @@
         sourceLabel(selectedSource?.doctype || record.doctype || record.source)
       }}</span
       ><!-- Phones edit from the top bar, as a contacts app does. -->
+      <RouterLink
+        v-if="alDia"
+        :to="alDia"
+        class="press flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-gray-8"
+        data-al-dia-puerta
+      >
+        <span class="lucide-layers size-4" aria-hidden="true" />Al día
+      </RouterLink>
       <Button
         v-if="record?.capabilities?.write"
         class="c-heading-edit"
@@ -1116,6 +1134,14 @@ const selectedSource = computed(
     refs.value.find((r) => `${r.doctype}:${r.name}` === selectedKey.value) ||
     record.value,
 )
+// «Al día» of this person: their pendientes, avisos and decisions as a deck
+const alDia = computed(() => {
+  const at = selectedSource.value
+  const doctype = at?.doctype || SOURCE_TYPES[sourceRef(at).source]
+  return doctype && at?.name
+    ? { path: '/decidir', query: { registro: `${doctype}:${at.name}` } }
+    : null
+})
 const relatedRefs = computed(() => [
   ...refs.value,
   ...(record.value?.relations || [])

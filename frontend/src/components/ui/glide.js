@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.8.1 (20d0fee7966f). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.9.0 (79217bbcadd2). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // Moves what changed place without laying the page out again: the page takes its
 // final shape at once, and each element that moved is drawn from where it was
 // (`translate`, `clip-path` and `opacity` only) while one of swipe.js's springs

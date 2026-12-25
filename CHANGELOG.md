@@ -2,6 +2,19 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — «Al día»: everything that waits, one card at a time (lane al-dia, with doco and muelle; not deployed)
+
+- **Why:** the owner asked for one swipe tool for all his notices, pendientes, agenda and what Muelle did, with a few actions; the deck of «Por decidir» held only decisions, on a small card under three rows of controls.
+- **The page (`/crm/decidir`, also `/crm/al-dia`):** one card fills the screen between a slim head and a dock at the thumb. Decisions, pendientes (overdue, today, no date), avisos, today's events and what a rule did alone are one deck. ✕ and ✓ carry the card's own words; between them Después, Nota, Pasar and Muelle, each one tap in a small panel. Right settles, left says no, down puts off, up hands it to Muelle. An action a card does not take is not there.
+- **Decide without opening:** the amount or the person first, then the photo, the last messages of the chat, the day around an event, before → after of what Muelle changed, the notes; Llamar, WhatsApp and Contestar at the foot.
+- **At the tap:** the card leaves in that frame and its write follows, one queue per source; a refusal brings it back with the server's sentence on it; «Deshacer» takes the chips' place and brings it back from where it went. What reaches someone else (Pasar, Muelle, an undone rule, an appointment's visit) waits the 4.5 s of «Deshacer» before it goes. A lost answer is sent again as the same request and never read as a refusal.
+- **One thing, one card:** an aviso about a pendiente, a decision or an event that is already a card rides on it and is read with it. Order: what expires or a customer waits for, money, the rest, what Muelle did last.
+- **First paint** from the device's last copy; the sources load side by side and a slow or failed one holds nobody (it says which, with «Reintentar»). The card on screen never moves under the finger.
+- **Kept from the old deck,** behind «⋯», a long press or the card itself: the options, edit, a note with the decision, a required reason, several at once, the suggested ones, the list, the order, areas and kinds, a card that changed, the second signature, today's receipts, a batch the bot left. New keys: M, E and «.»; ↑ is Muelle now and E edits.
+- **Doors:** a tile on Hoy with the count and the first card, the bell's panel, Avisos, Pendientes, Agenda, a place on the rail and in Más (no count of its own), ⌘K, the assistant's «Abierto», a decision's phone notice, and «Al día» of one customer, document or chat from its record (`?registro=<doctype>:<name>`).
+- **Settings:** none; each source keeps its own switches, limits and permissions. **Migration:** none. **Rollback:** revert the three commits together (the kit's 0.9.0 only adds).
+- **Review:** `readDetail` now fetches `doco.docoutils.assistant.herramientas.api.accion` with HTTP `GET` (`getApi`) instead of `POST`, avoiding 403/405 rejections on automatic-action cards.
+- **Tests:** `alDia.test.js`, `alDiaAlToque.test.js`, `decidir.test.js`, `muelleShell.test.js`, `spanishCatalog.test.js`.
 ## 2026-12-24 — The deal's other tabs, as modern as its chat (lane pestanas-del-chat; not deployed)
 
 - **Why:** after the chat, the owner asked the same of Resumen, Actividad, Artículos and Reparación. They were bordered boxes with headings and sentences around small text.

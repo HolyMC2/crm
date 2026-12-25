@@ -195,6 +195,14 @@
         >
           <!-- 1 · Para ahora, and the seller's deals without a next step -->
           <div class="order-1 flex min-w-0 flex-col gap-2">
+            <!-- 0 · Al día: everything that waits, as one deck -->
+            <div
+              v-if="data"
+              :class="alDiaRoom ? 'min-h-[5.75rem]' : ''"
+              data-hoy-al-dia-lugar
+            >
+              <HoyAlDia @empty="alDiaRoom = false" />
+            </div>
             <HoySection
               v-if="!dayEmpty"
               id="ahora"
@@ -1065,6 +1073,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Button, call, toast } from 'frappe-ui'
 import HoySection from '@/components/hoy/HoySection.vue'
 import HoyTask from '@/components/hoy/HoyTask.vue'
+import { listKey, readCachedList } from '@/utils/listCache'
 import HoyLlego from '@/components/hoy/HoyLlego.vue'
 import HoyHechoSolo from '@/components/hoy/HoyHechoSolo.vue'
 import OnboardingHero from '@/components/primeros/OnboardingHero.vue'
@@ -1356,6 +1365,14 @@ function askMuelle() {
 // «Completar» and its form widgets (about a third of this page's closure)
 // load on the first tap that needs them, not with the page; on a cold load,
 // once the whole dictionary is in (its words are not in the first part).
+// The tile loads on its own: where this device's copy of the deck says it will
+// show, its place is kept, so nothing moves when it does.
+const alDiaRoom = ref(
+  (readCachedList(listKey('al-dia', 'cartas'))?.total || 0) > 0,
+)
+const HoyAlDia = defineAsyncComponent(
+  () => import('@/components/hoy/HoyAlDia.vue'),
+)
 const CompleteDialog = defineAsyncComponent(
   afterWholeDictionary(
     () => import('@/components/pendientes/CompleteDialog.vue'),

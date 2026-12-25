@@ -604,7 +604,7 @@ describe('one frame for every route', () => {
     expect(rail).not.toBeNull()
     expect(
       [...rail.querySelectorAll('a')].map((a) => a.getAttribute('aria-label')),
-    ).toEqual(['Contactos', 'Ventas'])
+    ).toEqual(['Contactos', 'Ventas', 'Al día'])
     expect(
       rail.querySelector('[aria-current="page"]').getAttribute('aria-label'),
     ).toBe('Ventas')
@@ -3015,7 +3015,7 @@ describe('Avisos in the shell', () => {
     const rail = root.querySelector('nav[aria-label="Apps"]')
     expect(
       [...rail.querySelectorAll('a')].map((a) => a.getAttribute('aria-label')),
-    ).toEqual(['Contactos', 'Ventas'])
+    ).toEqual(['Contactos', 'Ventas', 'Al día'])
     expect(rail.querySelector('button[aria-label^="Avisos"]')).toBeNull()
     const bar = root.querySelector('[data-testid="shell-topbar"]')
     const bell = await until(() =>
@@ -3161,7 +3161,7 @@ describe('Pendientes in the shell', () => {
     const rail = root.querySelector('nav[aria-label="Apps"]')
     expect(
       [...rail.querySelectorAll('a')].map((a) => a.getAttribute('aria-label')),
-    ).toEqual(['Pendientes'])
+    ).toEqual(['Pendientes', 'Al día'])
   })
 
   it('the recovery screen answers for itself, not for the module it is filed under', async () => {
@@ -4843,6 +4843,7 @@ describe('the bar and Más follow each worker (Personalizar, Barra por puesto)',
       ),
     ).toEqual([
       ['productos', false],
+      ['aldia', false],
       ['contactos', true],
     ])
     expect(
@@ -4855,7 +4856,7 @@ describe('the bar and Más follow each worker (Personalizar, Barra por puesto)',
     expect(saved).toEqual([
       {
         dock: ['inventario', 'compras', 'pendientes'],
-        order: ['productos', 'contactos'],
+        order: ['productos', 'aldia', 'contactos'],
         hidden: ['contactos'],
       },
     ])
@@ -5247,7 +5248,14 @@ describe('the bar and Más follow each worker (Personalizar, Barra por puesto)',
     const rail = root.querySelector('nav[aria-label="Apps"]')
     expect(
       [...rail.querySelectorAll('[data-module]')].map((a) => a.dataset.module),
-    ).toEqual(['hoy', 'productos', 'pendientes', 'contactos', 'inventario'])
+    ).toEqual([
+      'hoy',
+      'productos',
+      'pendientes',
+      'contactos',
+      'aldia',
+      'inventario',
+    ])
     rail.querySelector('[data-testid="rail-more"]').click()
     await settle()
     const menu = document.querySelector('[data-testid="rail-more-menu"]')

@@ -87,6 +87,26 @@ export const TIENDAS_PLACE = Object.freeze({
   to: '/tiendas',
 })
 
+/** «Al día» (/crm/decidir): everything that waits for the person as one deck. A place, not a module: it reads Pendientes, Avisos and Agenda, so it shows where one of the first two is on, and carries no count of its own (theirs say it). */
+export const AL_DIA_PLACE = Object.freeze({
+  key: 'aldia',
+  label: 'Al día',
+  icon: 'lucide-layers',
+  to: '/decidir',
+})
+/** The worker's modules with «Al día» after Hoy. */
+export function withAlDia(modules) {
+  const on = modules.some(({ key }) => ['pendientes', 'avisos'].includes(key))
+  if (!on) return modules
+  const at = modules[0]?.key === 'hoy' ? 1 : 0
+  return [...modules.slice(0, at), { ...AL_DIA_PLACE }, ...modules.slice(at)]
+}
+// An order saved (or written) before «Al día» was a place leads with it.
+const leads = (order) =>
+  order?.length && !order.includes(AL_DIA_PLACE.key)
+    ? [AL_DIA_PLACE.key, ...order]
+    : order
+
 /**
  * Full Contabilidad / Bancos power tools surfaced by `accountantLens` (on any tier) or `controller`.
  * The one list of these doors: Más, the rail's menu and the Bancos bar read it, and the
@@ -409,11 +429,13 @@ export function arrangeShell({
   const barKeys = mobileSlots(role, shownKeys, dockOverride)
   for (const key of barKeys) hiddenKeys.delete(key)
 
-  const order = hasCustomOrder
-    ? layout.order
-    : tier || effectiveAccountantLens
-      ? tierOrderFor(tier, effectiveAccountantLens)
-      : layout?.order
+  const order = leads(
+    hasCustomOrder
+      ? layout.order
+      : tier || effectiveAccountantLens
+        ? tierOrderFor(tier, effectiveAccountantLens)
+        : layout?.order,
+  )
 
   const rest = inSavedOrder(
     places.filter((place) => !barKeys.includes(place.key)),
