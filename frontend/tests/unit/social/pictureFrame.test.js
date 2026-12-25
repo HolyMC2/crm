@@ -62,8 +62,9 @@ const settle = async (n = 25) => {
   }
 }
 const until = async (find) => {
-  for (let i = 0; i < 80 && !find(); i++)
-    await new Promise((done) => setTimeout(done, 10))
+  await vi.waitFor(() => {
+    if (!find()) throw new Error('waiting')
+  })
   await settle()
   return find()
 }
