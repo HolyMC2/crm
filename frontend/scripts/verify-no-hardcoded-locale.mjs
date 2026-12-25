@@ -134,12 +134,19 @@ export function stripComments(text) {
 
 /** [{ line, text }] for every line of `text` where `pattern` matches outside a comment (a match may span lines: it counts on the line it starts). */
 export function scan(text, pattern = BANNED) {
-  const original = text.split('\n')
+  if (pattern === BANNED && !BANNED.test(text)) return []
+  if (
+    pattern === PHONE_LOCALE &&
+    (!text.includes('Intl.') || !text.includes('undefined'))
+  )
+    return []
   const code = stripComments(text)
   const every = new RegExp(pattern.source, 'g')
   const lines = new Set()
   for (const match of code.matchAll(every))
     lines.add(code.slice(0, match.index).split('\n').length)
+  if (!lines.size) return []
+  const original = text.split('\n')
   return [...lines].map((line) => ({ line, text: original[line - 1].trim() }))
 }
 

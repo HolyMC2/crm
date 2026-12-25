@@ -50,6 +50,12 @@ function files(dir) {
   })
 }
 
+const textCache = new Map()
+const readText = (path) => {
+  if (!textCache.has(path)) textCache.set(path, readFileSync(path, 'utf8'))
+  return textCache.get(path)
+}
+
 function loader(from) {
   return (specifier) => {
     const base = specifier.startsWith('@/')
@@ -64,8 +70,7 @@ function loader(from) {
       `${base}.ts`,
       join(base, 'index.js'),
     ])
-      if (existsSync(path) && statSync(path).isFile())
-        return readFileSync(path, 'utf8')
+      if (existsSync(path) && statSync(path).isFile()) return readText(path)
     return null
   }
 }
@@ -113,13 +118,19 @@ export function hardCodedTextIn(path, src) {
 
 /** `file → "msgid" [context]` for each English string without a msgstr. */
 export function untranslatedIn(path, src) {
-  const imported = importedConstants(src, loader(path))
-  const trContext = trDefaultContext(src)
+  const calls = translationCalls(src)
+  if (!calls.length) return []
+  let imported = null
+  const trContext = calls.some((call) => call.fn === 'tr' && !call.context)
+    ? trDefaultContext(src)
+    : ''
   const missing = []
-  for (const call of translationCalls(src)) {
+  for (const call of calls) {
     let { context } = call
-    if (context.startsWith('?') && context.slice(1) in imported)
-      context = imported[context.slice(1)]
+    if (context.startsWith('?')) {
+      imported ??= importedConstants(src, loader(path))
+      if (context.slice(1) in imported) context = imported[context.slice(1)]
+    }
     if (call.fn === 'tr' && !context) context = trContext
     if (call.template || !looksEnglish(call.msgid)) continue
     const ok =
@@ -136,6 +147,7 @@ export function untranslatedIn(path, src) {
 
 describe('the whole /crm SPA speaks Spanish', () => {
   const sources = files(SRC)
+  const vueSources = sources.filter((path) => path.endsWith('.vue'))
 
   it('scans the app, not only the daily routes', () => {
     expect(sources.length).toBeGreaterThan(500)
@@ -143,7 +155,7 @@ describe('the whole /crm SPA speaks Spanish', () => {
 
   it('has an es-MX msgstr for every English string it translates', () => {
     const missing = sources.flatMap((path) =>
-      untranslatedIn(path, readFileSync(path, 'utf8')),
+      untranslatedIn(path, readText(path)),
     )
     expect(
       missing,
@@ -153,11 +165,9 @@ describe('the whole /crm SPA speaks Spanish', () => {
 
   it('passes no English as a static attribute', () => {
     // src/framework-ui (frappe's @framework/ui as vendored) is checked too.
-    const hardCoded = sources
-      .filter((path) => path.endsWith('.vue'))
-      .flatMap((path) =>
-        hardCodedAttributesIn(path, readFileSync(path, 'utf8')),
-      )
+    const hardCoded = vueSources.flatMap((path) =>
+      hardCodedAttributesIn(path, readText(path)),
+    )
     expect(
       hardCoded,
       "bind these attributes to __('…') with an es-MX msgstr in crm/locale/es.po",
@@ -171,9 +181,9 @@ describe('the whole /crm SPA speaks Spanish', () => {
   })
 
   it('writes no English text in a template', () => {
-    const hardCoded = sources
-      .filter((path) => path.endsWith('.vue'))
-      .flatMap((path) => hardCodedTextIn(path, readFileSync(path, 'utf8')))
+    const hardCoded = vueSources.flatMap((path) =>
+      hardCodedTextIn(path, readText(path)),
+    )
     expect(
       hardCoded,
       "wrap this text in {{ __('…') }} with an es-MX msgstr in crm/locale/es.po",

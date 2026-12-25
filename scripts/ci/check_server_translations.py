@@ -52,28 +52,6 @@ def _is_translate(func):
 	return isinstance(func, ast.Attribute) and func.attr == "_" and ast.unparse(func.value) == "frappe"
 
 
-def literals(root):
-	"""(path, line, msgctxt, msgid) of every `_()` / `frappe._()` call whose message is a literal."""
-	found = []
-	for relative, path in _sources(root):
-		tree = ast.parse(path.read_text(encoding="utf-8"), filename=relative)
-		for node in ast.walk(tree):
-			if not (isinstance(node, ast.Call) and _is_translate(node.func)):
-				continue
-			if not node.args or not isinstance(node.args[0], ast.Constant):
-				continue
-			msgid = node.args[0].value
-			if not isinstance(msgid, str) or not msgid:
-				continue
-			context = node.args[2] if len(node.args) > 2 else None
-			for keyword in node.keywords:
-				if keyword.arg == "context":
-					context = keyword.value
-			context = context.value if isinstance(context, ast.Constant) else None
-			found.append((relative, node.lineno, context, msgid))
-	return found
-
-
 def _is_user_notice(func):
 	return (
 		isinstance(func, ast.Attribute)
@@ -82,61 +60,76 @@ def _is_user_notice(func):
 	)
 
 
-def fstring_translations(root):
-	"""(path, line) of every `_()` / `frappe._()` called with an f-string."""
-	found = []
+def _scan(root):
+	"""Parse each source once and collect (literals, fstring_translations, unwrapped_throws)."""
+	lits, fstrings, throws = [], [], []
 	for relative, path in _sources(root):
 		tree = ast.parse(path.read_text(encoding="utf-8"), filename=relative)
 		for node in ast.walk(tree):
-			if (
-				isinstance(node, ast.Call)
-				and _is_translate(node.func)
-				and node.args
-				and isinstance(node.args[0], ast.JoinedStr)
-			):
-				found.append((relative, node.lineno))
-	return found
+			if not isinstance(node, ast.Call):
+				continue
+			if _is_translate(node.func) and node.args:
+				first = node.args[0]
+				if isinstance(first, ast.Constant) and isinstance(first.value, str) and first.value:
+					context = node.args[2] if len(node.args) > 2 else None
+					for keyword in node.keywords:
+						if keyword.arg == "context":
+							context = keyword.value
+					context = context.value if isinstance(context, ast.Constant) else None
+					lits.append((relative, node.lineno, context, first.value))
+				elif isinstance(first, ast.JoinedStr):
+					fstrings.append((relative, node.lineno))
+			elif _is_user_notice(node.func):
+				name = f"frappe.{node.func.attr}"
+				if node.args and (
+					(
+						isinstance(node.args[0], ast.Constant)
+						and isinstance(node.args[0].value, str)
+						and node.args[0].value
+					)
+					or isinstance(node.args[0], ast.JoinedStr)
+				):
+					throws.append((relative, node.lineno, name))
+				for kw in node.keywords:
+					if kw.arg in ("msg", "title") and (
+						(
+							isinstance(kw.value, ast.Constant)
+							and isinstance(kw.value.value, str)
+							and kw.value.value
+						)
+						or isinstance(kw.value, ast.JoinedStr)
+					):
+						throws.append((relative, node.lineno, f"{name}({kw.arg}=)"))
+	return lits, fstrings, throws
+
+
+def literals(root):
+	"""(path, line, msgctxt, msgid) of every `_()` / `frappe._()` call whose message is a literal."""
+	return _scan(root)[0]
+
+
+def fstring_translations(root):
+	"""(path, line) of every `_()` / `frappe._()` called with an f-string."""
+	return _scan(root)[1]
 
 
 def unwrapped_throws(root):
 	"""(path, line, call_name) of frappe.throw/msgprint given a raw string or f-string."""
-	found = []
-	for relative, path in _sources(root):
-		tree = ast.parse(path.read_text(encoding="utf-8"), filename=relative)
-		for node in ast.walk(tree):
-			if not (isinstance(node, ast.Call) and _is_user_notice(node.func)):
-				continue
-			name = f"frappe.{node.func.attr}"
-			if node.args and (
-				(
-					isinstance(node.args[0], ast.Constant)
-					and isinstance(node.args[0].value, str)
-					and node.args[0].value
-				)
-				or isinstance(node.args[0], ast.JoinedStr)
-			):
-				found.append((relative, node.lineno, name))
-			for kw in node.keywords:
-				if kw.arg in ("msg", "title") and (
-					(
-						isinstance(kw.value, ast.Constant)
-						and isinstance(kw.value.value, str)
-						and kw.value.value
-					)
-					or isinstance(kw.value, ast.JoinedStr)
-				):
-					found.append((relative, node.lineno, f"{name}({kw.arg}=)"))
-	return found
+	return _scan(root)[2]
 
 
-def untranslated(root, messages):
-	"""{(msgctxt, msgid): first (path, line)} of the literals without a msgstr."""
+def _untranslated_from(found_literals, messages):
 	missing = {}
-	for relative, line, context, msgid in literals(root):
+	for relative, line, context, msgid in found_literals:
 		key = (context, msgid)
 		if not (messages.get(key) or messages.get((None, msgid))):
 			missing.setdefault(key, (relative, line))
 	return missing
+
+
+def untranslated(root, messages):
+	"""{(msgctxt, msgid): first (path, line)} of the literals without a msgstr."""
+	return _untranslated_from(literals(root), messages)
 
 
 def load_baseline(path):
@@ -150,12 +143,11 @@ def write_baseline(path, keys):
 
 
 def main(argv, root=ROOT, catalog_path=CATALOG, baseline_path=BASELINE):
-	missing = untranslated(root, catalog(catalog_path))
+	found_literals, fstrings, raw_throws = _scan(root)
+	missing = _untranslated_from(found_literals, catalog(catalog_path))
 	baseline = load_baseline(baseline_path)
 	new = {key: where for key, where in missing.items() if key not in baseline}
 	stale = baseline - set(missing)
-	fstrings = fstring_translations(root)
-	raw_throws = unwrapped_throws(root)
 	if "--prune" in argv:
 		write_baseline(baseline_path, baseline - stale)
 		print(f"{baseline_path.name}: dropped {len(stale)} translated message(s)")

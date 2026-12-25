@@ -1711,6 +1711,7 @@ describe('labelContrastGuard', () => {
       const rel = path.relative(root, file)
       const lines = fs.readFileSync(file, 'utf8').split('\n')
       for (const [i, line] of lines.entries()) {
+        if (!line.includes('text-')) continue
         for (const [segment] of line.matchAll(SEGMENT)) {
           const fills = [...segment.matchAll(FILL)].map((m) => m[1])
           const texts = [...segment.matchAll(TEXT)].map((m) => m[1])

@@ -34,30 +34,25 @@ import {
 } from '@/composables/keyboard'
 import { useStubs } from './helpers/mockSwitch.js'
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
-    {
-      routeHomes: async (importOriginal) => ({
-        ...(await importOriginal()),
-        call: vi.fn(async () => null),
-      }),
-      routerSession: async (importOriginal) => ({
-        ...(await importOriginal()),
-        call: (...args) => state.call(...args),
-      }),
-      routerBeforeUsers: async (importOriginal) => ({
-        ...(await importOriginal()),
-        call: (...args) => state.call(...args),
-      }),
-      visited: () => ({ call: vi.fn(), toast: {} }),
-      routerAutomations: async (importOriginal) => ({
-        ...(await importOriginal()),
-        call: (...args) => state.call(...args),
-      }),
-    },
-    importOriginal,
-  ),
-)
+vi.mock('frappe-ui', async () => {
+  const { createResource } = await import(
+    '../../node_modules/frappe-ui/src/resources/index.ts'
+  )
+  const base = { createResource, toast: {} }
+  return (await import('./helpers/mockSwitch.js')).switchable({
+    routeHomes: () => ({ ...base, call: vi.fn(async () => null) }),
+    routerSession: () => ({ ...base, call: (...args) => state.call(...args) }),
+    routerBeforeUsers: () => ({
+      ...base,
+      call: (...args) => state.call(...args),
+    }),
+    visited: () => ({ call: vi.fn(), toast: {} }),
+    routerAutomations: () => ({
+      ...base,
+      call: (...args) => state.call(...args),
+    }),
+  })
+})
 
 const state = vi.hoisted(() => ({
   call: vi.fn(),
@@ -120,6 +115,16 @@ vi.mock('@/pages/Forms.vue', () => ({ default: { render: () => null } }))
 vi.mock('@/pages/AutomationWorkspace.vue', () => ({
   default: { render: () => null },
 }))
+
+vi.mock('@/pages/TuDinero.vue', () => ({ default: { render: () => null } }))
+
+vi.mock('@/pages/Gastos.vue', () => ({ default: { render: () => null } }))
+
+vi.mock('@/pages/Asistencia.vue', () => ({ default: { render: () => null } }))
+
+vi.mock('@/pages/Disparadores.vue', () => ({ default: { render: () => null } }))
+
+vi.mock('@/pages/Bancos.vue', () => ({ default: { render: () => null } }))
 
 vi.mock('@/composables/breakpoint', () => ({ isMobile: ref(true) }))
 

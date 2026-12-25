@@ -107,6 +107,16 @@ const qz = vi.hoisted(() => ({
   print: vi.fn(async () => {}),
 }))
 
+vi.mock('frappe-ui', async () => {
+  const { getConfig, setConfig } = await import(
+    '../../node_modules/frappe-ui/src/utils/config.ts'
+  )
+  const { dayjs, dayjsLocal } = await import(
+    '../../node_modules/frappe-ui/src/utils/dayjs.ts'
+  )
+  return { getConfig, setConfig, dayjs, dayjsLocal, call: vi.fn(), toast: {} }
+})
+
 vi.mock('qz-tray', () => ({ default: qz }))
 
 vi.mock('@/composables/useTimelinePreferences', () => ({

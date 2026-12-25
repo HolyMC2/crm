@@ -59,13 +59,13 @@ repos:
             name: server messages have an es-MX msgstr
             entry: python3 scripts/ci/check_server_translations.py
             language: system
-            always_run: true
+            files: ^(crm/.*\.py|crm/locale/es\.po|scripts/ci/(check_server_translations\.py|server_translations_baseline\.json))$
             pass_filenames: false
           - id: whitelist-permissions
             name: whitelisted methods check permission or say why not
             entry: python3 scripts/ci/check_whitelist_permissions.py
             language: system
-            always_run: true
+            files: ^(crm/.*\.py|scripts/ci/(check_whitelist_permissions\.py|whitelist_permissions\.json))$
             pass_filenames: false
           - id: no-hardcoded-locale
             name: no hardcoded currency or locale in the SPA
@@ -75,10 +75,11 @@ repos:
             pass_filenames: false
           - id: eslint
             name: eslint
-            entry: bash -c 'cd frontend && eslint --fix src/**/*.{js,ts,vue}'
+            entry: bash -c 'cd frontend && exec eslint --no-warn-ignored --fix "${@/#frontend\//}"' --
             language: node
-            files: ^frontend/.*\.(js|ts|vue)$
-            pass_filenames: false
+            files: ^frontend/src/.*\.(js|ts|vue)$
+            exclude: ^frontend/src/vendor/muelle-shell/
+            pass_filenames: true
             additional_dependencies:
                 - "eslint@^10.0.2"
                 - "@eslint/js@^10.0.1"

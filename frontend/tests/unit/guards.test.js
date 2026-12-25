@@ -186,10 +186,17 @@ describe('colour utilities', () => {
     for (const file of ALL.filter(
       (f) => /\.(vue|js|ts|css)$/.test(f.name) && !isSpec(f),
     ))
-      for (const [i, line] of textOf(file).split('\n').entries())
+      for (const [i, line] of textOf(file).split('\n').entries()) {
+        if (
+          !line.includes('-surface-') &&
+          !line.includes('-ink-') &&
+          !line.includes('-outline-')
+        )
+          continue
         for (const [utility, category, name] of line.matchAll(UTILITY))
           if (!defined[category].has(name))
             unknown.push(`${file.rel}:${i + 1} ${utility}`)
+      }
     expect(unknown).toEqual([])
   })
 })
