@@ -2,24 +2,31 @@
   <!-- «Pregúntale a Muelle»: one surface for every door (shell-program/design/
        ASSISTANT.md). On a phone it is a modal bottom sheet over the screen the
        worker is on (ui/BottomSheet: back, swipe down, Esc and the scrim
-       close it); on a desktop of 1280px or more it docks as a right panel
-       and the page reflows beside it. Never a floating bubble. Full screen
-       on a phone is the same sheet grown to the screen; on the desktop the
-       dock's maximize opens the workspace (AssistantWorkspace: conversations,
-       the chat, side panels). -->
+       close it); on a desktop of 1280px or more it docks as a 400px right panel
+       while #muelle-content keeps at least 760px, and otherwise opens as a
+       400px side sheet over the page's right edge (shadow-md, no scrim) so the
+       page does not reflow. Never a floating bubble. Full screen on a phone is
+       the same sheet grown to the screen; on the desktop the panel's maximize
+       opens the workspace (AssistantWorkspace: conversations, the chat, side
+       panels). -->
   <aside
-    v-if="docked && assistant.open && !assistant.full"
+    v-if="desktop && assistant.open && !assistant.full"
     ref="panel"
-    class="flex h-full w-[400px] flex-none flex-col border-l border-outline-gray-1 bg-surface-base"
+    class="flex h-full w-[400px] max-w-full flex-col border-l border-outline-gray-1 bg-surface-base"
+    :class="
+      inlineDock ? 'flex-none' : 'absolute inset-y-0 right-0 z-30 shadow-md'
+    "
     data-shell-layer="assistant"
     data-testid="assistant-dock"
+    :data-assistant-docked="inlineDock ? '' : undefined"
+    :data-assistant-overlay="sideSheet ? '' : undefined"
     :aria-label="__('Ask Muelle')"
   >
     <AssistantPanel docked @close="closeAssistant" @navigate="onNavigate" />
   </aside>
-  <AssistantWorkspace v-else-if="docked && assistant.full && assistant.open" />
+  <AssistantWorkspace v-else-if="desktop && assistant.full && assistant.open" />
   <BottomSheet
-    v-else-if="!docked"
+    v-else-if="!desktop"
     v-model:fullscreen="assistant.full"
     :open="assistant.open"
     :aria-label="__('Ask Muelle')"
@@ -100,8 +107,17 @@ const AssistantWorkspace = defineAsyncComponent(
 )
 const AssistantBtw = defineAsyncComponent(() => import('./AssistantBtw.vue'))
 
-// The dock width the contract names (ASSISTANT.md «wider than 1280px»).
-const docked = useMediaQuery('(min-width: 1280px)')
+const props = defineProps({
+  /** Whether #muelle-content keeps enough width (>= 760 px) to dock beside it. */
+  canDock: { type: Boolean, default: true },
+})
+
+// The desktop panel width the contract names (ASSISTANT.md «wider than 1280px»).
+// When #muelle-content would drop below 760 px (measured by MuelleShell), the
+// same 400 px panel opens over the page's right edge with no scrim instead.
+const desktop = useMediaQuery('(min-width: 1280px)')
+const inlineDock = computed(() => desktop.value && props.canDock)
+const sideSheet = computed(() => desktop.value && !props.canDock)
 const route = useRoute()
 const panel = ref(null)
 
@@ -125,19 +141,19 @@ watch(
 )
 
 // ⌘J / Ctrl+J is the shell's (shellKeyboard.js shellAssistant, set by
-// MuelleShell). Esc closes the dock when the focus is in it.
+// MuelleShell). Esc closes the dock or side sheet when the focus is in it.
 registerPageKeys({
   root: panel,
   keys: () =>
-    assistant.open && docked.value && !assistant.full
+    assistant.open && desktop.value && !assistant.full
       ? { close: closeAssistant }
       : {},
 })
 
 // On a phone the record opens full screen; the conversation waits. On a
-// desktop the full screen goes back to the dock, beside the record.
+// desktop the full screen goes back to the panel beside/over the record.
 function onNavigate() {
-  if (!docked.value) closeAssistant()
+  if (!desktop.value) closeAssistant()
   else assistant.full = false
 }
 

@@ -969,6 +969,40 @@ describe('assistant', () => {
       app.unmount()
       window.matchMedia = matchMedia
     })
+
+    it('renders as a right-edge side sheet without scrim when canDock is false on desktop, and still maximizes', async () => {
+      const matchMedia = window.matchMedia
+      window.matchMedia = (media) => ({
+        media,
+        matches: media === '(min-width: 1280px)',
+        addEventListener() {},
+        removeEventListener() {},
+      })
+      const { el, app } = mount(AssistantSheet, { canDock: false })
+      await openAssistant()
+      await nextTick()
+      const panel = document.querySelector('[data-testid="assistant-dock"]')
+      expect(panel).not.toBeNull()
+      expect(panel.hasAttribute('data-assistant-overlay')).toBe(true)
+      expect(panel.hasAttribute('data-assistant-docked')).toBe(false)
+      expect(panel.className).toContain('shadow-md')
+      expect(panel.className).toContain('absolute')
+      expect(panel.className).toContain('right-0')
+      expect(el.querySelector('[data-testid="sheet-frame"]')).toBeNull()
+
+      document.querySelector('[data-testid="assistant-fullscreen"]').click()
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[data-testid="assistant-workspace"]'),
+        ).not.toBeNull(),
+      )
+      document.querySelector('[data-testid="assistant-minimize"]').click()
+      await nextTick()
+      const back = document.querySelector('[data-testid="assistant-dock"]')
+      expect(back?.hasAttribute('data-assistant-overlay')).toBe(true)
+      app.unmount()
+      window.matchMedia = matchMedia
+    })
   })
 
   describe('cards and suggestions', () => {

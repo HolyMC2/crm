@@ -17,7 +17,7 @@
       :ventas="ventasEnabled"
       :active="activeKey"
     />
-    <div class="flex min-h-0 min-w-0 flex-1">
+    <div ref="shellRow" class="relative flex min-h-0 min-w-0 flex-1">
       <ShellRail
         v-if="!phone"
         :modules="railPlaces"
@@ -181,6 +181,7 @@
           v-else
           v-show="!appShown"
           id="muelle-content"
+          ref="contentPane"
           class="relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
           @scroll.capture.passive="onContentScroll"
         >
@@ -349,9 +350,13 @@
         />
       </div>
       <!-- «Pregúntale a Muelle» (SHELL-S2): a sheet on phone, a docked panel
-         beside the page on a wide desktop. Staff only; it loads when a door
-         first opens it (assistantDoor.js). -->
-      <AssistantSheet v-if="shellBoot && assistantWanted" />
+         beside the page on a desktop where `#muelle-content` keeps 760 px, or
+         a right-edge side sheet with no scrim when the page would be narrower.
+         Staff only; it loads when a door first opens it (assistantDoor.js). -->
+      <AssistantSheet
+        v-if="shellBoot && assistantWanted"
+        :can-dock="assistantCanDock"
+      />
       <VoiceNoteBar v-if="voice.state" />
       <CameraSheet v-if="camera.wanted" />
       <ScanSheet v-if="scan.wanted" />
@@ -421,6 +426,7 @@ import { useDialogKeys } from '@/composables/dialogKeys'
 import { useLetterHints } from '@/composables/letterHints'
 import { usePresence } from '@/composables/presence'
 import {
+  canDockAssistant,
   scanPickHref,
   siblingHref,
   toggleRail,
@@ -525,6 +531,39 @@ watch(phone, (value) => (primaryDock.value = Boolean(value)), {
   immediate: true,
 })
 onBeforeUnmount(() => (primaryDock.value = false))
+const shellRow = ref(null)
+const contentPane = ref(null)
+const assistantCanDock = ref(true)
+let stopContentSize = null
+watch(
+  contentPane,
+  (el) => {
+    stopContentSize?.()
+    stopContentSize = null
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = (entries) => {
+      const width =
+        entries?.[0]?.contentRect?.width ??
+        el.getBoundingClientRect?.().width ??
+        el.clientWidth ??
+        0
+      if (!width) return
+      const docked = Boolean(
+        shellRow.value?.querySelector('[data-assistant-docked]'),
+      )
+      assistantCanDock.value = canDockAssistant({
+        contentWidth: width,
+        docked,
+      })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    measure()
+    stopContentSize = () => observer.disconnect()
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => stopContentSize?.())
 const commandBar = ref(null)
 let stopDockRoom = null
 watch(
@@ -881,6 +920,12 @@ watch(keyboardCramps, async (cramped) => {
 })
 </script>
 <style>
+/* Pages lay out on their own width (e.g. Hoy's two columns) rather than the
+   viewport's, so the rail or a docked assistant never crushes them. */
+#muelle-content {
+  container-type: inline-size;
+  container-name: page;
+}
 /* doco injects a floating «Ayuda» launcher (support_workflow.js). The shell
    has its own doors: the bug at the foot of the desktop rail and «Ayuda» in
    the phone's Más sheet, so the pill never floats over a page. */

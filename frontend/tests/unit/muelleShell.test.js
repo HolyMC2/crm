@@ -147,7 +147,10 @@ import InvalidPage from '@/pages/InvalidPage.vue'
 import { NO_MODULE } from '@/utils/shellRoutes'
 import { showSettings } from '@/composables/settings'
 import {
+  ASSISTANT_DOCK_WIDTH,
+  ASSISTANT_MIN_PAGE_WIDTH,
   RAIL_SAVE_DELAY_MS,
+  canDockAssistant,
   railState,
   resetRailCountsForTests,
   resetRailForTests,
@@ -5886,5 +5889,138 @@ describe('doors that need another app', () => {
       'contador',
     )
     capabilities.apps = []
+  })
+})
+
+describe('assistant dock room and page size container', () => {
+  it('docks beside #muelle-content only while the page keeps at least 760 px', () => {
+    expect(ASSISTANT_DOCK_WIDTH).toBe(400)
+    expect(ASSISTANT_MIN_PAGE_WIDTH).toBe(760)
+    // Unmeasured (0): defaults to docked.
+    expect(canDockAssistant({ contentWidth: 0, docked: false })).toBe(true)
+    // 1280 px with 216 px expanded rail → 1064 px content; docking leaves 664 px (< 760).
+    expect(canDockAssistant({ contentWidth: 1064, docked: false })).toBe(false)
+    expect(canDockAssistant({ contentWidth: 1159, docked: false })).toBe(false)
+    expect(canDockAssistant({ contentWidth: 1160, docked: false })).toBe(true)
+    // 1280 px with 56 px icons rail, or 1440 px with expanded rail → 1224 px content; docking leaves 824 px.
+    expect(canDockAssistant({ contentWidth: 1224, docked: false })).toBe(true)
+    // Once docked, #muelle-content already has the 400 px subtracted: no oscillation.
+    expect(canDockAssistant({ contentWidth: 824, docked: true })).toBe(true)
+    expect(canDockAssistant({ contentWidth: 760, docked: true })).toBe(true)
+    expect(canDockAssistant({ contentWidth: 759, docked: true })).toBe(false)
+  })
+
+  it('opens the 400 px assistant as a right-edge side sheet with no scrim when #muelle-content would drop below 760 px, and docks when room grows', async () => {
+    const { assistant, _resetAssistant } = await import(
+      '@/components/assistant/useAssistant'
+    )
+    _resetAssistant()
+    state.mobile.value = false
+    const matchMedia = window.matchMedia
+    window.matchMedia = (media) => ({
+      media,
+      matches: media === '(min-width: 1280px)',
+      addEventListener() {},
+      removeEventListener() {},
+    })
+    const NativeResizeObserver = globalThis.ResizeObserver
+    const observers = []
+    globalThis.ResizeObserver = class {
+      constructor(cb) {
+        this.cb = cb
+        this.targets = new Set()
+        observers.push(this)
+      }
+      observe(el) {
+        this.targets.add(el)
+      }
+      disconnect() {
+        this.targets.clear()
+      }
+    }
+    const resizeContent = async (width) => {
+      const main = root.querySelector('#muelle-content')
+      expect(main).not.toBeNull()
+      for (const observer of observers) {
+        if (observer.targets.has(main))
+          observer.cb([{ target: main, contentRect: { width } }])
+      }
+      await nextTick()
+    }
+
+    try {
+      state.call.mockImplementation(async (method) => {
+        if (method === 'crm.api.shell.boot')
+          return boot({
+            modules: {
+              ...boot().modules,
+              hoy: { key: 'hoy', enabled: true, capabilities: { read: true } },
+            },
+          })
+        if (method.endsWith('shell_api.status')) return { enabled: true }
+        if (method.endsWith('shell_api.history')) return []
+        return {}
+      })
+      await mount('/hoy')
+      await until(() => root.querySelector('[data-testid="rail-assistant"]'))
+
+      // 1280 px with expanded rail: #muelle-content is 1064 px (1064 - 400 = 664 < 760).
+      await resizeContent(1064)
+      root.querySelector('[data-testid="rail-assistant"]').click()
+      await until(() => root.querySelector('[data-testid="assistant-dock"]'))
+
+      const panel = () => root.querySelector('[data-testid="assistant-dock"]')
+      expect(panel().hasAttribute('data-assistant-overlay')).toBe(true)
+      expect(panel().hasAttribute('data-assistant-docked')).toBe(false)
+      expect(panel().className).toContain('absolute')
+      expect(panel().className).toContain('right-0')
+      expect(panel().className).toContain('shadow-md')
+      // No scrim overlay: page underneath stays readable and clickable.
+      expect(root.querySelector('[data-ui-scrim]')).toBeNull()
+
+      // Rail collapses or window widens → #muelle-content is 1224 px (1224 - 400 = 824 >= 760) → docks beside page.
+      await resizeContent(1224)
+      expect(panel().hasAttribute('data-assistant-docked')).toBe(true)
+      expect(panel().hasAttribute('data-assistant-overlay')).toBe(false)
+      expect(panel().className).toContain('flex-none')
+      expect(panel().className).not.toContain('absolute')
+      expect(panel().className).not.toContain('shadow-md')
+
+      // After docking, #muelle-content shrinks to 824 px → stays docked (no oscillation).
+      await resizeContent(824)
+      expect(panel().hasAttribute('data-assistant-docked')).toBe(true)
+
+      // Rail expands while docked → #muelle-content drops to 664 px (< 760) → returns to side sheet.
+      await resizeContent(664)
+      expect(panel().hasAttribute('data-assistant-overlay')).toBe(true)
+      expect(panel().hasAttribute('data-assistant-docked')).toBe(false)
+
+      // Hidden #muelle-content (width 0, e.g. app iframe shown) does not flip the mode back.
+      await resizeContent(0)
+      expect(panel().hasAttribute('data-assistant-overlay')).toBe(true)
+
+      expect(assistant.open).toBe(true)
+    } finally {
+      _resetAssistant()
+      window.matchMedia = matchMedia
+      globalThis.ResizeObserver = NativeResizeObserver
+    }
+  })
+
+  it('marks #muelle-content as the page size container and switches Hoy columns on @container page instead of viewport lg:', () => {
+    const shellSource = readFileSync(
+      resolve(__dirname, '../../src/components/shell/MuelleShell.vue'),
+      'utf8',
+    )
+    expect(shellSource).toMatch(
+      /#muelle-content\s*\{[^}]*container-type:\s*inline-size;[^}]*container-name:\s*page;/s,
+    )
+
+    const hoySource = readFileSync(
+      resolve(__dirname, '../../src/pages/Hoy.vue'),
+      'utf8',
+    )
+    expect(hoySource).toContain('@container page (min-width: 56rem)')
+    expect(hoySource).not.toMatch(/\b(?:max-)?lg:/)
   })
 })

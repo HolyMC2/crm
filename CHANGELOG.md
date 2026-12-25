@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-25 — Desktop assistant docks only when the page keeps 760 px; Hoy lays out on `#muelle-content` width (lane `asistente-al-lado`; not deployed)
+
+- **Why:** at 1280 px with the expanded rail, docking the 400 px «Pregúntale a Muelle» panel left `#muelle-content` 664 px while `Hoy` kept its viewport `lg:` two-column grid, squeezing «Para ahora» to ~200 px where task titles wrapped one word per line and «Reprogramar» collided with «Vencido».
+- **Change:**
+  - `MuelleShell.vue` & `composables/shellRail.js`: added `canDockAssistant` (`ASSISTANT_DOCK_WIDTH = 400`, `ASSISTANT_MIN_PAGE_WIDTH = 760`) and measured `#muelle-content` with a `ResizeObserver`, passing `:can-dock` to `AssistantSheet` without oscillation; marked `#muelle-content` as a `page` inline-size container (`container-type: inline-size; container-name: page`).
+  - `AssistantSheet.vue`: docks beside `#muelle-content` only while the page keeps at least 760 px; when narrower on desktop, opens the same 400 px `AssistantPanel` as a right-edge side sheet (`shadow-md`, no scrim) so the page stays untouched and usable beside it.
+  - `Hoy.vue`: switched the two-column grid, collapsed-agenda order, and shortcuts column count from viewport `lg:` / `max-lg:` utilities to `@container page (min-width: 56rem)` so `Hoy` adapts cleanly to `#muelle-content`'s own width.
+- **Tests:** `muelleShell.test.js`, `assistant.test.js`, `assistantWorkspace.test.js`, `hoy.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`. **Settings:** none. **Migration:** none. **Rollback:** revert.
+
 ## 2026-12-24 — Bancos › Por explicar: «¿Qué fue?» muestra la cuenta elegida junto al botón (lane que-fue-a-la-vista; not deployed)
 
 - **Why:** in the «¿Qué fue?» sheet, a preselected account could sit off screen (or past the 40-row cap) while «Explicar N movimientos» was already enabled and the «Al guardar» preview sat below an inner scroller, risking blind pólizas.

@@ -28,6 +28,25 @@ export const RAIL_STATES = Object.freeze(['expanded', 'collapsed'])
 const STORAGE_BASE = 'muelle.rail'
 export const RAIL_WIDTH = Object.freeze({ collapsed: 56, expanded: 216 })
 
+/** The docked desktop assistant panel's width (AssistantSheet `w-[400px]`). */
+export const ASSISTANT_DOCK_WIDTH = 400
+/** The narrowest page width a docked assistant leaves (same threshold as useTableWidth's TABLE_MIN_WIDTH). */
+export const ASSISTANT_MIN_PAGE_WIDTH = 760
+
+/**
+ * Whether the desktop assistant can dock beside `#muelle-content` while keeping
+ * at least `ASSISTANT_MIN_PAGE_WIDTH` for the page. When `docked` is true, the
+ * 400 px panel is already sharing the row with `#muelle-content`, so
+ * `contentWidth` IS the page's width; otherwise `#muelle-content` owns the full
+ * width and needs room for both itself and the panel. Unmeasured (`0`) allows
+ * docking (before first layout and in unit tests without layout).
+ */
+export function canDockAssistant({ contentWidth, docked = false }) {
+  if (!contentWidth) return true
+  const pageWidth = docked ? contentWidth : contentWidth - ASSISTANT_DOCK_WIDTH
+  return pageWidth >= ASSISTANT_MIN_PAGE_WIDTH
+}
+
 function readLocal() {
   try {
     const value = localStorage.getItem(userScopedKey(STORAGE_BASE))

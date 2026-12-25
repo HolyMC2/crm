@@ -182,17 +182,15 @@
         />
         {{ __('All clear: nothing overdue, due today or on your agenda.') }}
       </p>
-      <!-- Two columns from lg, each flowing on its own: the work on the left,
-           the agenda, avisos and accesos on the right, so they are on the first
-           desktop screen. On a phone both columns step aside (contents) and
-           `order` shows the agenda second; the DOM (a screen reader, j/k)
-           still reaches Continuar first, the price of independent columns. -->
-      <div
-        class="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start"
-      >
-        <div
-          class="contents min-w-0 gap-2 lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col"
-        >
+      <!-- Two columns when #muelle-content itself is at least 56rem (896px),
+           each flowing on its own: the work on the left, the agenda, avisos
+           and accesos on the right, so they are on the first desktop screen.
+           When narrower (phone, tablet, or beside a docked assistant) both
+           columns step aside (contents) and `order` shows the agenda second;
+           the DOM (a screen reader, j/k) still reaches Continuar first, the
+           price of independent columns. -->
+      <div class="hoy-grid grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-2">
+        <div class="hoy-col-main contents min-w-0 gap-2">
           <!-- 1 · Para ahora, and the seller's deals without a next step -->
           <div class="order-1 flex min-w-0 flex-col gap-2">
             <!-- 0 · Al día: everything that waits, as one deck -->
@@ -797,14 +795,12 @@
           </HoySection>
         </div>
 
-        <div
-          class="contents min-w-0 gap-2 lg:col-start-2 lg:row-start-1 lg:flex lg:flex-col"
-        >
+        <div class="hoy-col-side contents min-w-0 gap-2">
           <!-- 2 · Agenda de hoy -->
           <HoySection
             v-if="!dayEmpty"
             id="agenda"
-            :class="agendaCollapsed ? 'order-2 max-lg:order-last' : 'order-2'"
+            :class="agendaCollapsed ? 'hoy-agenda-empty' : 'order-2'"
             :title="__('Today’s agenda')"
             icon="lucide-calendar-days"
             :count="plan.total ? String(plan.total) : ''"
@@ -935,7 +931,7 @@
             "
           >
             <div
-              class="grid grid-cols-2 gap-2 px-4 pb-2 pt-1 sm:grid-cols-3 sm:px-5 lg:grid-cols-2"
+              class="hoy-shortcuts grid grid-cols-2 gap-2 px-4 pb-2 pt-1 sm:grid-cols-3 sm:px-5"
             >
               <button
                 v-if="data?.resumen?.available"
@@ -2176,3 +2172,35 @@ function undoAviso() {
   return avisoActions.undo()
 }
 </script>
+<style scoped>
+/* Two columns switch on #muelle-content's own width (container-name: page,
+   56rem = 896px), not the viewport's, so a docked assistant or expanded rail
+   drops Hoy cleanly to one column instead of crushing «Para ahora». */
+.hoy-agenda-empty {
+  order: 9999;
+}
+@container page (min-width: 56rem) {
+  .hoy-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    align-items: start;
+  }
+  .hoy-col-main {
+    grid-column-start: 1;
+    grid-row-start: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .hoy-col-side {
+    grid-column-start: 2;
+    grid-row-start: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .hoy-agenda-empty {
+    order: 2;
+  }
+  .hoy-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>
