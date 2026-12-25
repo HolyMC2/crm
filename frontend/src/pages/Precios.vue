@@ -31,6 +31,17 @@
       @clear-selection="seleccion.clear()"
     >
       <template #actions>
+        <button
+          v-if="ready"
+          type="button"
+          class="press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7"
+          aria-label="Precios por tandas"
+          title="Precios por tandas"
+          data-precios-tandas-puerta
+          @click="verTandas"
+        >
+          <span class="lucide-layers size-6" aria-hidden="true" />
+        </button>
         <AccionesMenu
           v-if="ready"
           phone
@@ -107,6 +118,13 @@
         >
           {{ desktopTitle }}
         </h1>
+        <Button
+          v-if="ready"
+          label="Por tandas"
+          icon-left="lucide-layers"
+          data-precios-tandas-puerta
+          @click="verTandas"
+        />
         <AccionesMenu
           v-if="ready"
           :groups="actionGroups"
@@ -541,7 +559,7 @@ import {
 } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useDebounceFn } from '@vueuse/core'
-import { toast } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import {
   AppBar,
   EmptyState,
@@ -659,6 +677,12 @@ const bootState = computed(() => {
 const mode = ref({ kind: 'view' })
 const sourceInfo = ref(null)
 const returnTarget = computed(() => safeReturn(route.query.return_to))
+// «Tandas», one tap away, on the same document or products.
+function verTandas() {
+  const query = { ...route.query }
+  delete query.vista
+  router.push({ name: 'Precios', query })
+}
 const backTarget = computed(() => {
   const target = returnTarget.value
   if (target?.startsWith('/crm/')) return { to: target.slice('/crm'.length) }
@@ -1030,7 +1054,12 @@ const LIVE_CODES = 300
 useLiveList(
   () => (activeList.value ? ['Item Price', 'Item'] : ''),
   async () => {
-    if (route.name !== 'Precios' || drafts.size || keep.size || writes.queued)
+    if (
+      route.name !== 'PreciosTabla' ||
+      drafts.size ||
+      keep.size ||
+      writes.queued
+    )
       return
     loadCounts()
     if (rowCodes.value.length <= LIVE_PAGE) return load({ quiet: true })

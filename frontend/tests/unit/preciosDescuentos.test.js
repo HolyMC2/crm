@@ -93,7 +93,7 @@ describe('one home for prices', () => {
     const to = router.resolve('/ventas/precios?lista=Mayoreo')
     const record = to.matched.at(-1)
     expect(record.redirect(to)).toEqual({
-      name: 'Precios',
+      name: 'PreciosTabla',
       query: { vista: 'reglas', lista: 'Mayoreo' },
     })
     expect(router.resolve({ name: 'Precios' }).path).toBe('/productos/precios')

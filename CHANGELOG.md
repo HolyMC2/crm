@@ -15,6 +15,17 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Settings:** none; each source keeps its own switches, limits and permissions. **Migration:** none. **Rollback:** revert the three commits together (the kit's 0.9.0 only adds).
 - **Review:** `readDetail` now fetches `doco.docoutils.assistant.herramientas.api.accion` with HTTP `GET` (`getApi`) instead of `POST`, avoiding 403/405 rejections on automatic-action cards.
 - **Tests:** `alDia.test.js`, `alDiaAlToque.test.js`, `decidir.test.js`, `muelleShell.test.js`, `spanishCatalog.test.js`.
+## 2026-12-24 — Productos › Precios opens as batches to accept (lane precios-por-tandas, with doco; not deployed)
+
+- **Why:** hundreds of products had no price or an old one, and the page took them one by one.
+- **The page (`/productos/precios`, `pages/PreciosTandas.vue`):** one batch per card, with why that price, a big one with − and +, what it leaves, four likely ones and its products, each with its own. Accept, skip and undo with a button, a swipe or a key. What does not fit goes on top in amber with its own price.
+- **One field** takes requests and questions («sube 8 % las fundas, termina en 9»). What it understood shows as chips that can be changed.
+- **The pace:** what the batches add a month, prices done, a bar per decision while the pace holds, the time and the best day at the end.
+- **The table** is one tap away at `/productos/precios/tabla`, whole, on the same document or products. A link with `vista` goes to it. An order opens as its own batches.
+- **A desk** has the queue at the left and the batch as a table; Enter accepts, the arrows move the price, 1 to 4 pick, digits type it, Z undoes, / asks.
+- Saves run behind, in order (`composables/useTandas.js`); what the server refuses comes back alone with the reason.
+- **Needs** doco's `workspaces/precios_tandas.py` and the kit 0.9.0. **Migration:** none. **Rollback:** revert.
+
 ## 2026-12-24 — The deal's other tabs, as modern as its chat (lane pestanas-del-chat; not deployed)
 
 - **Why:** after the chat, the owner asked the same of Resumen, Actividad, Artículos and Reparación. They were bordered boxes with headings and sentences around small text.

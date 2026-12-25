@@ -600,10 +600,28 @@ const routes = [
     },
   },
   {
-    // Precios: many products' prices against their cost, standalone or from
-    // a purchase, a material request or a stock movement. Before `:item`.
+    // Precios: what each product should cost, in batches to accept or ask for;
+    // alone or from a purchase, a request or a movement (`desde`), or some
+    // products (`codigos`). A link to one of the table's views goes to the
+    // table. On a phone the card takes the screen. Before `:item`.
     path: '/productos/precios',
     name: 'Precios',
+    component: () => import('@/pages/PreciosTandas.vue'),
+    beforeEnter: (to) =>
+      to.query.vista ? { name: 'PreciosTabla', query: to.query } : true,
+    meta: {
+      app: 'productos',
+      title: 'Precios',
+      listParent: 'Productos',
+      ownPhoneHeader: true,
+      ownBottomBar: true,
+    },
+  },
+  {
+    // The same prices as a table: its views, filters, rules, quotes, history
+    // and spreadsheet.
+    path: '/productos/precios/tabla',
+    name: 'PreciosTabla',
     component: () => import('@/pages/Precios.vue'),
     meta: {
       app: 'productos',
@@ -1997,7 +2015,7 @@ const routes = [
     // Prices have one home, Productos › Precios; the discounts are a view of it.
     path: '/ventas/precios',
     redirect: (to) => ({
-      name: 'Precios',
+      name: 'PreciosTabla',
       query: { vista: 'reglas', ...to.query },
     }),
   },

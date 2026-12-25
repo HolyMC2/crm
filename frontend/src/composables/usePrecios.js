@@ -28,6 +28,10 @@ const API = 'doco.workspaces.precios'
 export const preciosApi = (method, args = {}) =>
   productosApi(`${API}.${method}`, args)
 
+// Precios por tandas: the same prices, in batches (doco.workspaces.precios_tandas).
+export const preciosTandasApi = (method, args = {}) =>
+  productosApi(`doco.workspaces.precios_tandas.${method}`, args)
+
 export const RULES_VIEW = 'reglas'
 export const VIEWS = Object.freeze([
   { value: 'todos', label: 'Todos', hint: 'Todos los productos' },
