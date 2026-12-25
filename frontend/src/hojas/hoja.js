@@ -2,7 +2,16 @@
 // together. doco owns the sheet (doco.hojas.api) and runs the bot's changes
 // through Univer's engine; the page runs the same Univer (./univer.js). This
 // file keeps what the page decides pure so tests share it.
-import { comprasApi } from '@/composables/useCompras'
+import { problemOf as baseProblemOf } from '@/utils/errorText'
+import { postMethod } from '@/utils/frappeApi'
+
+function tr(message, replace, context = null) {
+  if (typeof window !== 'undefined' && typeof window.__ === 'function')
+    return window.__(message, replace, context)
+  return message.replace(/{(\d+)}/g, (match, n) =>
+    replace?.[n] !== undefined ? replace[n] : match,
+  )
+}
 
 const SERVICE = 'doco.hojas.api'
 export const HOME = '/hojas'
@@ -63,8 +72,15 @@ export function loadEditor() {
 }
 
 /** POST to the Hojas API; a refusal keeps the server's message and type. */
-export function hojasApi(method, args = {}) {
-  return comprasApi(`${SERVICE}.${method}`, args)
+export function hojasApi(method, args = {}, options = {}) {
+  return postMethod(`${SERVICE}.${method}`, args, options)
+}
+
+/** Plain, actionable es-MX recovery for a failed sheet call. */
+export function problemOf(error) {
+  return baseProblemOf(error, {
+    conflictTitle: tr('Someone else changed this sheet'),
+  })
 }
 
 /** The .xlsx download of a sheet (a GET the browser follows). */

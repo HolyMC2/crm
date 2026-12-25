@@ -1,4 +1,4 @@
-import { errorText } from '@/utils/errorText'
+import { problemOf as baseProblemOf } from '@/utils/errorText'
 import { callError, errorKind, formatDay } from '@/utils/contactos'
 import {
   comprasApi,
@@ -356,23 +356,11 @@ export function nextCustomer(rows, current) {
 
 /** Plain, actionable es-MX recovery for a failed call. */
 export function problemOf(error) {
-  const kind = errorKind(error)
-  const detail = errorText(error, tr('Something went wrong.'))
-  if (outcomeUnknown(error))
-    return {
-      kind: 'offline',
-      title: tr('No connection', null, CTX),
-      detail,
-    }
-  if (kind === 'conflict')
-    return {
-      kind,
-      title: tr('Someone else is working on this invoice'),
-      detail,
-    }
-  if (kind === 'permission')
-    return { kind, title: tr('Not allowed', null, CTX), detail }
-  return { kind: 'error', title: tr('Could not finish'), detail }
+  return baseProblemOf(error, {
+    conflictTitle: tr('Someone else is working on this invoice'),
+    context: CTX,
+    kind: errorKind(error),
+  })
 }
 
 /** English source strings; the catalog translates them. */

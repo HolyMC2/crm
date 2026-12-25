@@ -136,8 +136,11 @@ import { AppBar, EmptyState, StatusChip } from '@/components/ui'
 import FichaView from '@/components/inmobiliaria/FichaView.vue'
 import { boltGroupsFor, onStepAnswered } from '@/components/inmobiliaria/pasos'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
-import { safeReturn } from '@/composables/useCompras'
-import { sanitizeReturnLabel } from '@/vendor/muelle-shell/contracts'
+import {
+  RETURN_PREFIXES_WITH_DESK,
+  safeReturn,
+  sanitizeReturnLabel,
+} from '@/vendor/muelle-shell/contracts'
 import {
   TIPOS,
   inmobiliariaApi,
@@ -163,7 +166,9 @@ const boltGroups = computed(() => (data.value ? boltGroupsFor(data.value) : []))
 const loading = ref(false)
 const problem = ref('')
 
-const returnTo = computed(() => safeReturn(route.query.return_to))
+const returnTo = computed(() =>
+  safeReturn(route.query.return_to, RETURN_PREFIXES_WITH_DESK),
+)
 const backLabel = computed(() =>
   returnTo.value
     ? `Volver a ${sanitizeReturnLabel(route.query.return_label) || 'Muelle'}`

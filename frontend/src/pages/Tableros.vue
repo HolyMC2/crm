@@ -101,9 +101,8 @@ import { Button, toast } from 'frappe-ui'
 import { AppBar, EmptyState, Fab, ListRow } from '@/components/ui'
 import { openAssistant } from '@/components/assistant/useAssistant'
 import { isMobile as phone } from '@/composables/breakpoint'
-import { problemOf } from '@/composables/useCobranza'
 import { formatDate } from '@/utils/display'
-import { HOME, tablerosApi } from '@/tableros/board'
+import { HOME, problemOf, tablerosApi } from '@/tableros/board'
 
 const router = useRouter()
 const rows = ref([])

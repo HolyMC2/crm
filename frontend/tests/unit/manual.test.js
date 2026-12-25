@@ -16,18 +16,25 @@ import {
   isDirty,
   listQuery,
   listState,
+  locale as manualLocale,
   lugarOf,
   memoryBackend,
   metaLine,
   newArticleCompany,
   placeActionUrl,
   placeAvailability,
+  problemOf as manualProblemOf,
   resolveLugar,
   savedNotice,
   saveLabel,
   statusBadge,
   vistasFor,
 } from '../../src/composables/useManual.js'
+import { problemOf as baseProblemOf } from '../../src/utils/errorText.js'
+import { problemOf as comprasProblemOf } from '../../src/composables/useCompras.js'
+import { problemOf as cobranzaProblemOf } from '../../src/composables/useCobranza.js'
+import { problemOf as boardProblemOf } from '../../src/tableros/board.js'
+import { problemOf as sheetProblemOf } from '../../src/hojas/hoja.js'
 import { createManualProvider } from '../../src/utils/manualPalette.js'
 import { recoveryModule } from '../../src/utils/shellRoutes.js'
 import {
@@ -767,14 +774,25 @@ describe('manualReading', () => {
 
   let answers
 
+  let failures
+
   let calls
 
   beforeEach(() => {
     calls = []
+    failures = {}
     answers = { 'doco.manual.api.get_article': article() }
     globalThis.fetch = vi.fn(async (url, init) => {
       const method = String(url).replace('/api/method/', '')
       calls.push({ method, args: JSON.parse(init?.body || '{}') })
+      if (failures[method]) {
+        const fail = failures[method]
+        return {
+          ok: false,
+          status: fail.status || 409,
+          json: async () => fail.body || {},
+        }
+      }
       return {
         ok: true,
         status: 200,
@@ -952,6 +970,63 @@ describe('manualReading', () => {
       await flush()
       expect(find('manual-history-list')).not.toBeNull()
       expect(find('manual-restore')).toBeNull()
+    })
+  })
+
+  describe('conflict wording on publish', () => {
+    it('a 409 on «Publicar» says the article changed, not a purchase', async () => {
+      answers['doco.manual.api.get_article'] = article({ status: 'Borrador' })
+      failures['doco.manual.api.publish'] = {
+        status: 409,
+        body: {
+          exc_type: 'TimestampMismatchError',
+          _server_messages: JSON.stringify([
+            JSON.stringify({
+              message: 'El artículo cambió en otra ventana.',
+            }),
+          ]),
+        },
+      }
+      await mountArticle()
+      find('manual-publish').click()
+      await flush()
+      const alert = root.querySelector('[role="alert"]')
+      expect(alert).not.toBeNull()
+      expect(alert.textContent).toContain('Someone else changed this article')
+      expect(alert.textContent).not.toContain('purchase')
+    })
+
+    it('each module names its own record on conflict and manual locale follows the shop', () => {
+      const conflict = { status: 409, exc_type: 'TimestampMismatchError' }
+      expect(baseProblemOf(conflict).title).toBe(
+        'Someone else changed this record',
+      )
+      expect(manualProblemOf(conflict).title).toBe(
+        'Someone else changed this article',
+      )
+      expect(boardProblemOf(conflict).title).toBe(
+        'Someone else changed this board',
+      )
+      expect(sheetProblemOf(conflict).title).toBe(
+        'Someone else changed this sheet',
+      )
+      expect(comprasProblemOf(conflict).title).toBe(
+        'Someone else changed this purchase',
+      )
+      expect(cobranzaProblemOf(conflict).title).toBe(
+        'Someone else is working on this invoice',
+      )
+
+      const prevCountry = window.country_code
+      const prevLang = document.documentElement.lang
+      try {
+        window.country_code = 'MX'
+        document.documentElement.lang = 'en-US'
+        expect(manualLocale()).toBe('es-MX')
+      } finally {
+        window.country_code = prevCountry
+        document.documentElement.lang = prevLang
+      }
     })
   })
 })

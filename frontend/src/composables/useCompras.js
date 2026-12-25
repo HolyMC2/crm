@@ -1,5 +1,6 @@
-import { errorText } from '@/utils/errorText'
-import { callError, errorKind } from '@/utils/contactos'
+import { outcomeUnknown, problemOf as baseProblemOf } from '@/utils/errorText'
+import { errorKind } from '@/utils/contactos'
+import { postMethod, requestId } from '@/utils/frappeApi'
 import { listKeys, pathWithQuery, textParam } from '@/utils/powerList'
 import {
   RETURN_PREFIXES as SHELL_RETURN_PREFIXES,
@@ -27,42 +28,12 @@ const SERVICE = 'doco.workspaces.purchasing'
 export const CTX = 'Compras'
 
 /** POST to the Compras service; a refusal keeps the server's message and type. */
-export async function comprasApi(method, args = {}, { keepalive } = {}) {
-  const path = method.includes('.') ? method : `${SERVICE}.${method}`
-  const headers = {
-    Accept: 'application/json',
-    'Content-Type': 'application/json; charset=utf-8',
-    'X-Frappe-Site-Name': window.location.hostname,
-  }
-  if (window.csrf_token && window.csrf_token !== '{{ csrf_token }}')
-    headers['X-Frappe-CSRF-Token'] = window.csrf_token
-  let response
-  try {
-    response = await fetch(`/api/method/${path}`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(args),
-      // a write sent as the page goes away outlives it
-      ...(keepalive && { keepalive: true }),
-    })
-  } catch {
-    const error = new Error(path)
-    error.offline = true
-    error.messages = [
-      tr(
-        'No connection. Your changes stay on screen; reconnect and check the result.',
-      ),
-    ]
-    throw error
-  }
-  let data
-  try {
-    data = await response.json()
-  } catch {
-    data = {}
-  }
-  if (response.ok) return data.message
-  throw callError(path, response.status, data)
+export function comprasApi(method, args = {}, options = {}) {
+  return postMethod(
+    method.includes('.') ? method : `${SERVICE}.${method}`,
+    args,
+    options,
+  )
 }
 
 const comprasBootCache = createModuleBoot('compras', () =>
@@ -92,12 +63,7 @@ export function normalizeSegment(value) {
   return SEGMENTS.some((s) => s.value === value) ? value : 'por-comprar'
 }
 
-/** A stable id per user action: retries of the SAME action reuse it. */
-export function requestId() {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID)
-    return crypto.randomUUID()
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
+export { outcomeUnknown, requestId }
 
 const RECORD_ROUTES = Object.freeze({
   solicitud: 'CompraSolicitud',
@@ -343,39 +309,14 @@ export function billRoute(bill, returnTo) {
   }
 }
 
-/** The request may have committed without us hearing back: no connection, a gateway timeout, or the same request still being saved. */
-export function outcomeUnknown(error) {
-  return Boolean(
-    error?.offline || [429, 502, 503, 504].includes(Number(error?.status)),
-  )
-}
-
 /** Plain, actionable es-MX recovery for a failed call. */
 export function problemOf(error) {
-  const kind = errorKind(error)
-  const detail = errorText(error, tr('Something went wrong.'))
-  if (outcomeUnknown(error))
-    return {
-      kind: 'offline',
-      title: tr('No connection', null, CTX),
-      detail,
-      action: tr('Check result'),
-    }
-  if (kind === 'conflict')
-    return {
-      kind,
-      title: tr('Someone else changed this purchase'),
-      detail,
-      action: tr('Refresh and compare'),
-    }
-  if (kind === 'permission')
-    return {
-      kind,
-      title: tr('Not allowed', null, CTX),
-      detail,
-      action: tr('Ask for help'),
-    }
-  return { kind: 'error', title: tr('Could not finish'), detail, action: null }
+  return baseProblemOf(error, {
+    conflictTitle: tr('Someone else changed this purchase'),
+    context: CTX,
+    actions: true,
+    kind: errorKind(error),
+  })
 }
 
 const given = (value) => value !== '' && value !== null && value !== undefined

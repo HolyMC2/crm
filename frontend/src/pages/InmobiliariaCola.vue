@@ -218,11 +218,11 @@ import { AppBar, EmptyState, ListRow, StatusChip } from '@/components/ui'
 import FichaView from '@/components/inmobiliaria/FichaView.vue'
 import { onStepAnswered } from '@/components/inmobiliaria/pasos'
 import { shellBoot } from '@/composables/muelleShell'
-import { safeReturn } from '@/composables/useCompras'
 import {
   DESK_PREFIXES,
+  RETURN_PREFIXES_WITH_DESK,
   can,
-  safeReturn as safePath,
+  safeReturn,
   sanitizeReturnLabel,
 } from '@/vendor/muelle-shell/contracts'
 import {
@@ -269,7 +269,9 @@ const carry = computed(() => ({
 }))
 // Who opened the queue (Hoy carries return_to); without one, the home it
 // belongs to. `salida` names that place on the way-out buttons.
-const opener = computed(() => safeReturn(route.query.return_to))
+const opener = computed(() =>
+  safeReturn(route.query.return_to, RETURN_PREFIXES_WITH_DESK),
+)
 const destino = computed(
   () =>
     opener.value ||
@@ -283,7 +285,7 @@ const salida = computed(() => {
 // The Desk list is an administrator's escape, never routine work.
 const deskLink = computed(() =>
   can(shellBoot.value, 'inmobiliaria', 'admin')
-    ? safePath(data.value?.desk, DESK_PREFIXES)
+    ? safeReturn(data.value?.desk, DESK_PREFIXES)
     : null,
 )
 

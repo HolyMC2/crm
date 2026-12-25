@@ -142,10 +142,15 @@ import { AppBar, EmptyState, Fab, ListRow } from '@/components/ui'
 import { openAssistant } from '@/components/assistant/useAssistant'
 import { uploadSheet } from '@/components/importar/importar'
 import { isMobile as phone } from '@/composables/breakpoint'
-import { problemOf } from '@/composables/useCobranza'
 import { formatDate } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
-import { HOME, askPrompt, hojasApi, prefetchEditor } from '@/hojas/hoja'
+import {
+  HOME,
+  askPrompt,
+  hojasApi,
+  prefetchEditor,
+  problemOf,
+} from '@/hojas/hoja'
 
 const router = useRouter()
 const rows = ref([])

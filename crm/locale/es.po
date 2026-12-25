@@ -74767,3 +74767,18 @@ msgstr "En el turno de cada quien. Si no tiene:"
 msgctxt "Avisos del equipo"
 msgid "{0} of {1} get it."
 msgstr "Lo reciben {0} de {1}."
+#: frontend/src/utils/errorText.js
+msgid "Not allowed"
+msgstr "No permitido"
+
+#: frontend/src/utils/errorText.js
+msgid "Someone else changed this record"
+msgstr "Alguien más cambió este registro"
+
+#: frontend/src/tableros/board.js
+msgid "Someone else changed this board"
+msgstr "Alguien más cambió este tablero"
+
+#: frontend/src/hojas/hoja.js
+msgid "Someone else changed this sheet"
+msgstr "Alguien más cambió esta hoja"

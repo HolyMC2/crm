@@ -1,5 +1,5 @@
-import { comprasApi } from '@/composables/useCompras'
-import { shellBoot } from '@/composables/muelleShell'
+import { outcomeUnknown, problemOf as baseProblemOf } from '@/utils/errorText'
+import { postMethod, requestId } from '@/utils/frappeApi'
 import {
   SHELL_MODULES,
   can,
@@ -16,7 +16,14 @@ import { tenantLocale } from '@/utils/tenantFormat'
 // is the record; doco.manual owns every read and write (and re-checks the
 // person each time). Pure helpers live here so pages and tests share them.
 
-export { outcomeUnknown, problemOf, requestId } from '@/composables/useCompras'
+export { outcomeUnknown, requestId }
+
+export function problemOf(error) {
+  return baseProblemOf(error, {
+    conflictTitle: tr('Someone else changed this article'),
+    actions: true,
+  })
+}
 
 function tr(message, replace, context = null) {
   if (typeof window !== 'undefined' && typeof window.__ === 'function')
@@ -33,10 +40,11 @@ export const CTX = 'Manual'
 export const TITLE = 'Manual de la tienda'
 
 /** POST to the manual service; a refusal keeps the server's message and type. */
-export function manualApi(method, args = {}) {
-  return comprasApi(
+export function manualApi(method, args = {}, options = {}) {
+  return postMethod(
     method.includes('.') ? method : `${SERVICE}.${method}`,
     args,
+    options,
   )
 }
 
@@ -90,10 +98,6 @@ export const parse = (value) =>
   value ? Date.parse(String(value).replace(' ', 'T').slice(0, 19)) : NaN
 
 export function locale() {
-  const boot = shellBoot.value?.locale
-  if (boot) return String(boot).replace('_', '-')
-  if (typeof document !== 'undefined' && document.documentElement?.lang)
-    return document.documentElement.lang
   return tenantLocale()
 }
 
@@ -112,8 +116,8 @@ export function backTarget(query = {}) {
   return module ? { ...back, label: module.label } : back
 }
 
-/** «hace 3 días», in the person's language. */
-export function ago(value, now = Date.now(), lang = locale()) {
+/** «hace 3 días», in the shop's locale. */
+export function ago(value, now = Date.now(), lang = tenantLocale()) {
   const at = parse(value)
   if (Number.isNaN(at)) return ''
   // Never «dentro de…»: a clock a little ahead still reads as just now.
@@ -147,7 +151,7 @@ export function statusBadge(row, canWrite, now = Date.now()) {
   return null
 }
 
-export function updatedLine(article, lang = locale()) {
+export function updatedLine(article, lang = tenantLocale()) {
   const at = parse(article?.modified)
   if (Number.isNaN(at)) return ''
   const day = new Intl.DateTimeFormat(lang, {

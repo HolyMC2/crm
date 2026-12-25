@@ -79,3 +79,81 @@ export function lost(error) {
     (status >= 520 && status <= 530)
   )
 }
+
+function tr(message, replace, context = null) {
+  if (typeof window !== 'undefined' && typeof window.__ === 'function')
+    return window.__(message, replace, context)
+  return message.replace(/{(\d+)}/g, (match, n) =>
+    replace?.[n] !== undefined ? replace[n] : match,
+  )
+}
+
+const CONFLICT_CODES = new Set([
+  'conflict',
+  'version_conflict',
+  'timestamp_mismatch',
+  'baseline_required',
+  'channel_set_required',
+])
+
+function guardCode(error) {
+  return String(error?.guard?.code || '').toLowerCase()
+}
+
+function isConflict(error) {
+  return (
+    CONFLICT_CODES.has(guardCode(error)) ||
+    error?.exc_type === 'TimestampMismatchError' ||
+    httpStatus(error) === 409
+  )
+}
+
+/** The request may have committed without us hearing back: no connection, a gateway timeout, or the same request still being saved. */
+export function outcomeUnknown(error) {
+  return Boolean(
+    error?.offline || [429, 502, 503, 504].includes(Number(error?.status)),
+  )
+}
+
+/** Plain, actionable es-MX recovery for a failed call. Callers pass their own `conflictTitle` (e.g. «Someone else changed this article»). */
+export function problemOf(
+  error,
+  { conflictTitle, context = null, actions = false, kind } = {},
+) {
+  const resolved =
+    kind !== undefined
+      ? kind
+      : isConflict(error)
+        ? 'conflict'
+        : guardCode(error) === 'permission' || isDenied(error)
+          ? 'permission'
+          : null
+  const detail = errorText(error, tr('Something went wrong.'))
+  if (outcomeUnknown(error))
+    return {
+      kind: 'offline',
+      title: tr('No connection', null, context),
+      detail,
+      ...(actions ? { action: tr('Check result') } : {}),
+    }
+  if (resolved === 'conflict')
+    return {
+      kind: 'conflict',
+      title: conflictTitle || tr('Someone else changed this record'),
+      detail,
+      ...(actions ? { action: tr('Refresh and compare') } : {}),
+    }
+  if (resolved === 'permission')
+    return {
+      kind: 'permission',
+      title: tr('Not allowed', null, context),
+      detail,
+      ...(actions ? { action: tr('Ask for help') } : {}),
+    }
+  return {
+    kind: 'error',
+    title: tr('Could not finish'),
+    detail,
+    ...(actions ? { action: null } : {}),
+  }
+}

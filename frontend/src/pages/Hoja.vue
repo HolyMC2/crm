@@ -230,7 +230,6 @@ import {
   useAssistantContext,
 } from '@/components/assistant/useAssistant'
 import { isMobile as phone } from '@/composables/breakpoint'
-import { problemOf } from '@/composables/useCobranza'
 import { useShellTheme } from '@/composables/shellTheme'
 import { formatDateTime } from '@/utils/display'
 import {
@@ -245,6 +244,7 @@ import {
   botNote,
   liveStep,
   presenceRows,
+  problemOf,
   sheetContext,
 } from '@/hojas/hoja'
 import { movesCells } from '@/hojas/moves'

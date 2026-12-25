@@ -305,7 +305,6 @@ import {
   useAssistantContext,
 } from '@/components/assistant/useAssistant'
 import { isMobile as phone } from '@/composables/breakpoint'
-import { problemOf } from '@/composables/useCobranza'
 import { shellBoot } from '@/composables/muelleShell'
 import {
   HOME,
@@ -313,6 +312,7 @@ import {
   PERIODOS_CORTOS,
   askPrompt,
   periodoLabel,
+  problemOf,
   tablerosApi,
 } from '@/tableros/board'
 import { useBoard } from '@/tableros/useBoard'

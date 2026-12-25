@@ -11,13 +11,13 @@ import {
   ref,
 } from 'vue'
 import { toast } from 'frappe-ui'
-import { problemOf } from '@/composables/useCobranza'
 import {
   editOps,
   fitRows,
   gridOf,
   moveOps,
   newWidget,
+  problemOf,
   readingOrder,
   tablerosApi,
 } from '@/tableros/board'

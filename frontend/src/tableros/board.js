@@ -3,7 +3,16 @@
 // widget's data for the viewer; this file keeps what the page decides pure so
 // tests share it: the grid, the colours, the operations a gesture becomes and
 // the locked box a custom widget runs in.
-import { comprasApi } from '@/composables/useCompras'
+import { problemOf as baseProblemOf } from '@/utils/errorText'
+import { postMethod } from '@/utils/frappeApi'
+
+function tr(message, replace, context = null) {
+  if (typeof window !== 'undefined' && typeof window.__ === 'function')
+    return window.__(message, replace, context)
+  return message.replace(/{(\d+)}/g, (match, n) =>
+    replace?.[n] !== undefined ? replace[n] : match,
+  )
+}
 
 const SERVICE = 'doco.tableros.api'
 export const HOME = '/tableros'
@@ -12,8 +21,15 @@ export const COLS = 20
 export const ROW_PX = 30
 
 /** POST to the Tableros API; a refusal keeps the server's message and type. */
-export function tablerosApi(method, args = {}) {
-  return comprasApi(`${SERVICE}.${method}`, args)
+export function tablerosApi(method, args = {}, options = {}) {
+  return postMethod(`${SERVICE}.${method}`, args, options)
+}
+
+/** Plain, actionable es-MX recovery for a failed board call. */
+export function problemOf(error) {
+  return baseProblemOf(error, {
+    conflictTitle: tr('Someone else changed this board'),
+  })
 }
 
 export const PERIODOS = Object.freeze([
