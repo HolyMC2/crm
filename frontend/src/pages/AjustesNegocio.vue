@@ -658,6 +658,18 @@ const OTHER_CONFIG_AREAS = computed(() => [
     visible: (boot) => canManageBusiness(boot),
   },
   {
+    key: 'cobros',
+    label: __('Collections', null, 'Ajustes del negocio'),
+    help: __(
+      'OXXO and SPEI references, gateways and transfer cards',
+      null,
+      'Ajustes del negocio',
+    ),
+    icon: 'lucide-wallet',
+    to: '/negocio/cobros',
+    visible: (boot) => canManageBusiness(boot),
+  },
+  {
     key: 'envios',
     label: __('Shipping', null, 'Ajustes del negocio'),
     help: __('Locations, boxes and carriers for parcels', null, 'Envios'),

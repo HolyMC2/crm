@@ -75096,3 +75096,212 @@ msgstr "Se guardaron los ajustes de tu tienda."
 msgctxt "Cuenta"
 msgid "Save"
 msgstr "Guardar"
+#: frontend/src/pages/AjustesNegocio.vue
+msgctxt "Ajustes del negocio"
+msgid "Collections"
+msgstr "Cobros"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgctxt "Ajustes del negocio"
+msgid "OXXO and SPEI references, gateways and transfer cards"
+msgstr "Referencias OXXO y SPEI, pasarelas y tarjetas para transferencias"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Loading collection settings…"
+msgstr "Cargando ajustes de cobros…"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Bank notices"
+msgstr "Avisos del banco"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "View bank notices"
+msgstr "Ver avisos del banco"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Remote references by gateway"
+msgstr "Referencias a distancia por pasarela"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "{0} active"
+msgstr "{0} activos"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "All off"
+msgstr "Todos apagados"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Turn on only the methods your account supports. All start off."
+msgstr "Activa solo los métodos que admite tu cuenta. Todos empiezan apagados."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "When a payment arrives after expiring"
+msgstr "Si un pago llega después de vencer"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Late payment policy"
+msgstr "Política para pagos vencidos"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Always review"
+msgstr "Revisar siempre"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Book if still open"
+msgstr "Aplicar si sigue abierto"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "If the document still has that balance open, the payment is booked automatically."
+msgstr "Si el documento sigue con ese saldo abierto, el pago se aplica automáticamente."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "The payment stays for review so nobody books a closed charge by mistake."
+msgstr "El pago queda para revisión para que nadie aplique un cobro cerrado por error."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Accounts and cards that receive transfers"
+msgstr "Cuentas y tarjetas que reciben transferencias"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Add the debit cards customers transfer to so Muelle checks those deposits too."
+msgstr "Agrega las tarjetas de débito a las que te transfieren tus clientes para que Muelle también revise esos depósitos."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Card {0}"
+msgstr "Tarjeta {0}"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Remove card {0}"
+msgstr "Quitar la tarjeta {0}"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Remove"
+msgstr "Quitar"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Card"
+msgstr "Tarjeta"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "16 digits"
+msgstr "16 dígitos"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Card number"
+msgstr "Número de tarjeta"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Save card"
+msgstr "Guardar tarjeta"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "No receiving bank account has a CLABE yet. Add one in Banks › Transfers."
+msgstr "Todavía no hay una cuenta receptora con CLABE. Agrégala en Bancos › Transferencias."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Reading notices on {0} account(s) with {1} card(s) registered."
+msgstr "Leyendo avisos en {0} cuenta(s) con {1} tarjeta(s) registrada(s)."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "{0} receiving account(s) ready; turn on bank notices to match deposits as they arrive."
+msgstr "{0} cuenta(s) receptora(s) lista(s); activa los avisos del banco para conciliar depósitos al instante."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Connect a receiving account and bank notices so deposits match automatically."
+msgstr "Conecta una cuenta receptora y avisos del banco para que los depósitos se concilien automáticamente."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Not installed"
+msgstr "Sin instalar"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Not connected"
+msgstr "Sin conectar"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Active"
+msgstr "Activo"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Off"
+msgstr "Apagado"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "{0} · {1} digits left"
+msgstr "{0} · faltan {1}"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "A card has 16 digits."
+msgstr "Una tarjeta tiene 16 dígitos."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "{0} · valid"
+msgstr "{0} · correcta"
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "The last digit does not match: check the card number."
+msgstr "El último dígito no cuadra: revisa la tarjeta."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Only the owner can open collection settings."
+msgstr "Solo el dueño puede abrir los ajustes de cobros."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "Collection settings could not be loaded. Try again."
+msgstr "No se pudieron cargar los ajustes de cobros. Intenta de nuevo."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "That collection method could not be updated. Try again."
+msgstr "No se pudo actualizar ese método de cobro. Intenta de nuevo."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "That rule could not be saved. Try again."
+msgstr "No se pudo guardar esa regla. Intenta de nuevo."
+
+#: frontend/src/pages/CobrosAjustes.vue
+msgctxt "Cobros"
+msgid "The card could not be saved. Try again."
+msgstr "No se pudo guardar la tarjeta. Intenta de nuevo."

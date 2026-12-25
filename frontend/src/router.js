@@ -1698,6 +1698,17 @@ const routes = [
     },
   },
   {
+    path: '/negocio/cobros',
+    name: 'NegocioCobros',
+    component: () => import('@/pages/CobrosAjustes.vue'),
+    meta: {
+      app: 'negocio',
+      title: 'Cobros',
+      ownPhoneHeader: true,
+      listParent: 'AjustesNegocio',
+    },
+  },
+  {
     path: '/negocio/envios',
     name: 'NegocioEnvios',
     component: () => import('@/pages/EnviosAjustes.vue'),

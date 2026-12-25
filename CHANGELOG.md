@@ -34,6 +34,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `components/cuenta/api.js` & `components/cuenta/tiendaEnLinea.js`: added `storefrontProfileSettings`, `saveStorefrontProfileSettings` (`doco.docoutils.storefront_profile_settings.{state,save}`), and pure `profileSettingsView`.
   - `components/cuenta/PerfilTiendaEnLinea.vue` & `TiendaEnLinea.vue`: added the home shelf source/category selector and optional 280-char checkout reassurance note editor with save/read-only/hidden states and `es-MX` copy in `crm/locale/es.po`.
 - **Tests:** `cuentaTiendaEnLinea.test.js`, `guards.test.js`, `muelleUi.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `check_slop.py`, `jargon_guard.py`, `check_test_runs.py`. **Settings:** under Mi cuenta › Tienda (`TiendaEnLinea.vue`). **Migration:** none (requires `doco` landed first). **Rollback:** revert.
+## 2026-12-25 — Ajustes › Cobros (`/crm/negocio/cobros`): per-rail remote method switches and transfer-to cards (lane `cobros-referencias`, with `doco` and `posawesome`; not deployed)
+
+- **Why:** shop owners had no `/crm` settings page to inspect bank-feed notice readiness, switch OXXO and SPEI remote references on or off per rail (default OFF), set the late-payment review policy, and manage the debit cards customers transfer to in one place.
+- **Change:**
+  - Added `/negocio/cobros` (`NegocioCobros` in `frontend/src/router.js`), its door in `AjustesNegocio.vue`, pure helpers in `frontend/src/components/dinero/cobrosAjustes.js`, and the `CobrosAjustes.vue` page composing Muelle kit atoms (`AppBar`, `EmptyState`, `StatusChip`, `AjustesSwitch`, `Segmented`, `Button`) over `doco.docoutils.cobro.api.*` and reusing the `3df125b54` transfer-to-card seams (`transferenciasApi('guardar_tarjetas')`, `tarjetaValida`, `tarjetaEnGrupos`, `bancoCorto`).
+  - Added plain es-MX translations in `crm/locale/es.po` under `Ajustes del negocio` and `Cobros` contexts with zero hardcoded tenant, locale, or currency strings.
+- **Tests:** `cobrosAjustes.test.js`, `spanishCatalog.test.js`, `guards.test.js`, `muelleUi.test.js`, `wave2CuentaNegocio.test.js`, `nav.test.js`, `translationCollisions.test.js`. **Settings:** `/crm/negocio/cobros`, all remote methods OFF by default. **Migration:** none. **Rollback:** revert with `doco` and `posawesome`.
 
 ## 2026-12-25 — Desktop assistant docks only when the page keeps 760 px; Hoy lays out on `#muelle-content` width (lane `asistente-al-lado`; not deployed)
 
