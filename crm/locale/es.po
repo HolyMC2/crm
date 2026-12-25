@@ -18368,6 +18368,10 @@ msgid "A new quotation with this product"
 msgstr "Una cotización nueva con este producto"
 
 #: frontend/src/pages/Producto.vue
+msgid "You do not see it"
+msgstr "No lo ves"
+
+#: frontend/src/pages/Producto.vue
 msgctxt "Productos"
 msgid "You do not see it"
 msgstr "No la ves"

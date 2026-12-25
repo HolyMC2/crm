@@ -1,43 +1,27 @@
 <template>
-  <!-- «Cómo se vende» (Shell D4.2, DD9): what neither Producto nor Mercado's
-       card showed. How much sold in 30 and 90 days, when it runs out and when
-       to order it, the last sale and the last purchase, how long each store's
-       stock lasts at that pace (with «Reordenar» where it is short), the
-       margin by month for who may see cost, and the channels the product is
-       offered on. -->
-  <section
+  <!-- «Cómo se vende»: velocity, forecast, last sale and purchase, days of
+       cover per store, margin by month for cost readers, and channels. -->
+  <ProductSection
     id="ventas-ritmo"
-    class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
+    :title="__('How it sells', null, CTX)"
     data-producto-insights
   >
-    <header
-      class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-    >
-      <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-        {{ __('How it sells', null, CTX) }}
-      </h2>
-    </header>
     <!-- Two columns on a narrow phone (the pace takes the full row), three from sm. -->
-    <div
-      class="grid grid-cols-2 gap-px bg-outline-gray-1 sm:grid-cols-3"
-      data-insights-kpis
-    >
+    <div class="grid grid-cols-2 gap-2 py-2 sm:grid-cols-3" data-insights-kpis>
       <div
         v-for="tile in tiles"
         :key="tile.key"
-        class="bg-surface-base px-3 py-3 sm:px-4"
+        class="rounded-6 bg-surface-gray-1 px-3 py-3 sm:px-4"
         :class="tile.key === 'day' ? 'col-span-2 sm:col-span-1' : ''"
         :data-insights-kpi="tile.key"
       >
         <p class="text-sm leading-snug text-ink-gray-6">{{ tile.label }}</p>
-        <p
-          class="mt-0.5 break-words text-lg font-semibold tabular-nums text-ink-gray-9"
-        >
+        <p class="num mt-0.5 break-words text-lg font-semibold text-ink-gray-9">
           {{ tile.value }}
         </p>
       </div>
     </div>
-    <ul class="divide-y divide-outline-gray-1 border-t border-outline-gray-1">
+    <ul class="divide-y divide-outline-gray-1">
       <!-- When it runs out and when to order: the shop's one stock model,
            the words the round, the assistant and Por comprar use. -->
       <li v-if="forecast" data-insights-pronostico>
@@ -66,7 +50,7 @@
 
     <template v-if="insights.cover?.length">
       <h3
-        class="border-t border-outline-gray-1 px-4 pb-1 pt-3 text-sm font-semibold text-ink-gray-8"
+        class="border-t border-outline-gray-1 pb-1 pt-3 text-sm font-semibold text-ink-gray-8"
       >
         {{ __('Days of stock per store', null, CTX) }}
       </h3>
@@ -74,7 +58,7 @@
         <li
           v-for="row in coverRows"
           :key="row.warehouse"
-          class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+          class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-2"
         >
           <span class="min-w-0 flex-1">
             <span class="block break-words text-base text-ink-gray-9">{{
@@ -103,13 +87,13 @@
 
     <template v-if="trend.length">
       <h3
-        class="flex items-center gap-2 border-t border-outline-gray-1 px-4 pb-1 pt-3 text-sm font-semibold text-ink-gray-8"
+        class="flex items-center gap-2 border-t border-outline-gray-1 pb-1 pt-3 text-sm font-semibold text-ink-gray-8"
       >
         <span class="lucide-lock size-4 text-ink-gray-5" aria-hidden="true" />
         {{ __('Margin by month', null, CTX) }}
       </h3>
       <ol
-        class="flex items-end gap-2 px-4 pb-3 pt-2"
+        class="flex items-end gap-2 pb-3 pt-2"
         :aria-label="__('Margin by month', null, CTX)"
         data-insights-trend
       >
@@ -134,7 +118,7 @@
 
     <div
       v-if="insights.channels?.length"
-      class="flex flex-wrap items-center gap-2 border-t border-outline-gray-1 px-4 py-3"
+      class="flex flex-wrap items-center gap-2 border-t border-outline-gray-1 py-3"
       data-insights-channels
     >
       <span class="text-sm text-ink-gray-6">{{
@@ -160,12 +144,13 @@
         }}</span>
       </span>
     </div>
-  </section>
+  </ProductSection>
 </template>
 <script setup>
 import { computed } from 'vue'
 import { Button } from 'frappe-ui'
 import { ListRow } from '@/components/ui'
+import ProductSection from '@/components/productos/ProductSection.vue'
 import { voucherLink } from '@/components/inventario/kardex'
 import { minimumActions } from '@/composables/useProductos'
 import { formatDate, formatMoney, formatQty } from '@/utils/display'

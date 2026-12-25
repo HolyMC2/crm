@@ -10,6 +10,7 @@ import {
 import { createApp, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import Producto from '@/pages/Producto.vue'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { openOnTheWay } from '@/components/productos/enCamino'
 import { productosBoot } from '@/composables/useProductos'
 import { shellBoot } from '@/composables/muelleShell'
@@ -151,6 +152,11 @@ const sent = vi.hoisted(() => ({ post: null, toast: null }))
 vi.mock('@/utils/catalogUpload', () => ({
   postPicture: (...args) => sent.post(...args),
 }))
+
+vi.mock('@/utils/scrollWithin', async (importOriginal) => {
+  const real = await importOriginal()
+  return { ...real, scrollWithin: vi.fn(real.scrollWithin) }
+})
 
 // Cutting a picture to size needs a canvas; here it travels as picked.
 vi.mock('@/components/ui/imageFiles', async (original) => ({
@@ -399,16 +405,26 @@ describe('productoRecord', () => {
     vi.unstubAllGlobals()
   })
 
+  const openBolt = async () => {
+    root.querySelector('[data-testid="documentos-acciones"]').click()
+    await flush()
+    return root.querySelector('[data-testid="acciones"]')
+  }
+
   describe('Producto', () => {
-    it('a service: group path, kind, prices with status and no stock to count', async () => {
+    it('a service: open hero, details with group path, prices with status and no stock to count', async () => {
       await mountAt('/productos/ABIBMEX000130')
       const text = root.textContent
       expect(text).toContain('Recarga ABIB $130')
-      expect(text).toContain('Recargas y Tiempo Aire')
-      const crumb = [...root.querySelectorAll('nav a')].find(
-        (a) => a.textContent === 'Recargas',
-      )
-      expect(crumb.getAttribute('href')).toBe('/crm/productos?grupo=Recargas')
+      expect(text).toContain('Recargas y Tiempo Aire › Recargas')
+      // The hero drops the duplicate group breadcrumb, kind chip and photo buttons.
+      expect(root.querySelector('[data-group-path]')).toBeNull()
+      expect(
+        root.querySelector('[data-testid="producto-elegir-foto"]'),
+      ).toBeNull()
+      expect(
+        root.querySelector('[data-testid="producto-tomar-foto"]'),
+      ).not.toBeNull()
       expect(text).toContain('Service, no stock')
       expect(text).toContain('Service item: it carries no stock.')
       expect(text).not.toContain('No stock in your stores')
@@ -418,6 +434,11 @@ describe('productoRecord', () => {
       expect(text).toContain('since 29 may')
       expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/)
       expect(text).toContain('Add photo')
+      // «Listas de precios» drops the repeated age chip and uses a pencil icon button.
+      expect(root.querySelector('[data-price-age]')).toBeNull()
+      const editPrice = root.querySelector('[data-precios-editar]')
+      expect(editPrice.getAttribute('aria-label')).toBe('Cambiar precio')
+      expect(editPrice.getAttribute('title')).toBe('Cambiar precio')
       // «Print label» prints here; the shell's Etiquetas (templates, several
       // products, the print history) stays one link away with this product on it.
       const label = [...root.querySelectorAll('button')].find((b) =>
@@ -437,7 +458,7 @@ describe('productoRecord', () => {
       expect(text).not.toContain('Cost and margin')
     })
 
-    it('on a phone: no in-page back link, one group line, actions as pills', async () => {
+    it('on a phone: no in-page back link, tonal bar without rule/shadow, at most four hero pills', async () => {
       const width = window.innerWidth
       const setWidth = (value) => {
         Object.defineProperty(window, 'innerWidth', {
@@ -456,16 +477,7 @@ describe('productoRecord', () => {
             b.textContent.includes('Productos'),
           ),
         ).toBe(false)
-        const path = root.querySelector('[data-group-path]')
-        expect(path.className).not.toMatch(/uppercase/)
-        expect(
-          [...path.querySelectorAll('a')].map((a) => a.textContent),
-        ).toEqual(['Recargas y Tiempo Aire', 'Recargas'])
-        // The group line follows the name.
-        const h1 = root.querySelector('h1')
-        expect(
-          h1.compareDocumentPosition(path) & Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy()
+        expect(root.querySelector('[data-group-path]')).toBeNull()
         const pills = [
           ...root.querySelectorAll('[data-hero-pills] [data-action]'),
         ].map((el) => el.dataset.action)
@@ -483,19 +495,232 @@ describe('productoRecord', () => {
           () => expect(root.querySelector('[data-producto-bar]')).toBeTruthy(),
           { timeout: 5000 },
         )
-        const bar = [...root.querySelectorAll('[data-producto-bar] button')]
+        const barEl = root.querySelector('[data-producto-bar]')
+        expect(barEl.className).toContain(
+          'bg-[var(--muelle-surface-container)]',
+        )
+        expect(barEl.className).not.toContain('border-t')
+        expect(barEl.className).not.toContain('shadow-lg')
+        const bar = [...barEl.querySelectorAll('button')]
         expect(
           bar.map((b) => [b.dataset.action, b.textContent.trim()]),
         ).toEqual([
           ['labels', 'Etiqueta'],
           ['price', 'Precios'],
         ])
-        // «Precios» is the solid one, as in Mercado's item card.
+        // «Precios» is the solid pill; «Etiqueta» is tonal.
         expect(bar[1].className).toMatch(/bg-surface-gray-10/)
-        expect(bar[0].className).not.toMatch(/bg-surface-gray-10/)
+        expect(bar[1].className).toContain('rounded-full')
+        expect(bar[0].className).toContain(
+          'bg-[var(--muelle-secondary-container)]',
+        )
+        expect(bar[0].className).toContain('rounded-full')
       } finally {
         setWidth(width)
       }
+    })
+
+    it('template quotes «from» its cheapest variant instead of «No price», with variant count', async () => {
+      record.item.is_stock_item = 1
+      record.variants = { count: 4, attributes: [] }
+      record.prices = {
+        readable: true,
+        default_price_list: 'Standard Selling',
+        from: {
+          rate: 450,
+          from: true,
+          price_list: 'Standard Selling',
+          currency: 'MXN',
+        },
+        rows: [
+          {
+            price_list: 'Standard Selling',
+            rate: null,
+            currency: 'MXN',
+            uom: 'Nos',
+            stock_uom: 'Nos',
+            can_write: true,
+            status: 'sin-precio',
+          },
+        ],
+      }
+      record.actions = [
+        {
+          key: 'variants',
+          label: 'Ver variantes',
+          enabled: true,
+          primary: true,
+        },
+        {
+          key: 'price',
+          label: 'Cambiar precio',
+          enabled: true,
+          primary: false,
+        },
+        { key: 'edit', label: 'Editar datos', enabled: true, primary: false },
+      ]
+      await mountAt('/productos/ABIBMEX000130')
+      const priceTile = root.querySelector('[data-hero-price]')
+      expect(priceTile.textContent).toContain('from $450.00')
+      expect(priceTile.textContent).not.toContain('No price')
+      expect(priceTile.querySelector('.num')).not.toBeNull()
+      expect(
+        priceTile
+          .querySelector('[data-hero-price-variants]')
+          .textContent.trim(),
+      ).toBe('4 variants')
+
+      // Foreign currency uses tenant currency formatting instead of hardcoded symbols.
+      record.prices.from.currency = 'USD'
+      app.unmount()
+      root.remove()
+      await mountAt('/productos/ABIBMEX000130')
+      expect(root.querySelector('[data-hero-price]').textContent).toContain(
+        'from USD 450.00',
+      )
+
+      // When no variant has a price, «No price» appears.
+      delete record.prices.from
+      app.unmount()
+      root.remove()
+      await mountAt('/productos/ABIBMEX000130')
+      expect(root.querySelector('[data-hero-price]').textContent).toContain(
+        'No price',
+      )
+    })
+
+    it('desktop hero shows one lit step plus at most three tonal pills; overflow and disallowed steps live in the bolt', async () => {
+      record.item.is_stock_item = 1
+      record.stock = {
+        readable: true,
+        hidden: 0,
+        total: 4,
+        service: false,
+        rows: [
+          {
+            warehouse: 'Centro - D',
+            label: 'Centro',
+            actual_qty: 4,
+            reserved_qty: 0,
+            projected_qty: 4,
+            ordered_qty: 0,
+            reorder_level: null,
+            state: 'ok',
+            cajones: [],
+            last_counted: null,
+            counts_pending: [],
+            can_request_count: true,
+            negative: false,
+          },
+        ],
+      }
+      shellBoot.value = {
+        modules: {
+          documentos: {
+            enabled: true,
+            capabilities: { doctypes: ['Quotation'], create: ['Quotation'] },
+          },
+        },
+      }
+      record.actions = [
+        {
+          key: 'price',
+          label: 'Cambiar precio',
+          enabled: true,
+          primary: false,
+        },
+        { key: 'edit', label: 'Editar datos', enabled: true, primary: false },
+        {
+          key: 'purchase',
+          label: 'Pedir',
+          enabled: true,
+          primary: false,
+        },
+        {
+          key: 'count',
+          label: 'Pedir conteo',
+          enabled: true,
+          primary: false,
+        },
+        {
+          key: 'merma',
+          label: 'Registrar merma',
+          enabled: false,
+          reason: 'Las mermas las registra quien lleva el inventario.',
+          primary: false,
+        },
+        {
+          key: 'equipo',
+          label: 'Usar en la tienda',
+          enabled: true,
+          primary: false,
+        },
+        {
+          key: 'scanner',
+          label: 'Ver en Escáner',
+          enabled: true,
+          primary: false,
+        },
+      ]
+      await mountAt('/productos/ABIBMEX000130')
+      const heroButtons = [
+        ...root.querySelectorAll('[data-hero-actions] [data-action]'),
+      ]
+      expect(heroButtons.map((b) => b.dataset.action)).toEqual([
+        'price',
+        'labels',
+        'count',
+        'purchase',
+      ])
+      expect(heroButtons[0].className).toContain('bg-surface-gray-10')
+      for (const tonal of heroButtons.slice(1))
+        expect(tonal.className).toContain(
+          'bg-[var(--muelle-secondary-container)]',
+        )
+      // No faded pills in the hero, and no href="#…" anchors.
+      expect(root.querySelector('header a[href^="#"]')).toBeNull()
+      expect(root.querySelector('[data-hero-actions] .opacity-60')).toBeNull()
+
+      const bolt = await openBolt()
+      const boltItems = [...bolt.querySelectorAll('[data-accion]')]
+      const labels = boltItems.map((el) => el.textContent)
+      expect(labels.some((t) => t.includes('Editar datos'))).toBe(true)
+      expect(labels.some((t) => t.includes('Quote'))).toBe(true)
+      expect(labels.some((t) => t.includes('Avísame cuando baje'))).toBe(true)
+      expect(labels.some((t) => t.includes('Usar en la tienda'))).toBe(true)
+      expect(labels.some((t) => t.includes('Ver en Escáner'))).toBe(true)
+      // The hero's four steps are not repeated in the bolt.
+      expect(labels.some((t) => t.includes('Cambiar precio'))).toBe(false)
+      expect(labels.some((t) => t.includes('Print label'))).toBe(false)
+      // A disallowed step sits in the bolt with aria-disabled and its reason.
+      const mermaRow = boltItems.find((el) =>
+        el.textContent.includes('Registrar merma'),
+      )
+      expect(mermaRow.getAttribute('aria-disabled')).toBe('true')
+      expect(mermaRow.textContent).toContain(
+        'Las mermas las registra quien lleva el inventario.',
+      )
+    })
+
+    it('hero tiles scroll within the container via scrollWithin instead of hash anchors', async () => {
+      scrollWithin.mockClear()
+      await mountAt('/productos/ABIBMEX000130')
+      const priceTile = root.querySelector('[data-hero-price]')
+      const stockTile = root.querySelector('[data-hero-stock]')
+      expect(priceTile.tagName).toBe('BUTTON')
+      expect(stockTile.tagName).toBe('BUTTON')
+      expect(priceTile.className).not.toContain('ring-1')
+      expect(stockTile.className).not.toContain('ring-1')
+      priceTile.click()
+      expect(scrollWithin).toHaveBeenCalledWith(
+        root.querySelector('#precios'),
+        { block: 'start' },
+      )
+      stockTile.click()
+      expect(scrollWithin).toHaveBeenCalledWith(
+        root.querySelector('#existencias'),
+        { block: 'start' },
+      )
     })
 
     it('«Cotizar» opens a new cotización with the product, only for who may create one', async () => {
@@ -560,7 +785,7 @@ describe('productoRecord', () => {
       root.remove()
       await mountAt('/productos/ABIBMEX000130')
       const tile = root.querySelector('[data-price-unassigned]')
-      expect(tile?.textContent.trim()).toBe('No lo ves')
+      expect(tile?.textContent.trim()).toBe('You do not see it')
     })
 
     it('movements name who moved them and «See all» opens the kardex', async () => {
@@ -691,12 +916,13 @@ describe('productoRecord', () => {
         channels: [{ key: 'web', label: 'Tienda en línea', on: true }],
       }
       const router = await mountAt('/productos/ABIBMEX000130')
-      // A stocked item offers «Avísame cuando baje» (Shell D5); a service does not.
-      expect(
+      // A stocked item offers «Avísame cuando baje» (in hero or bolt); a service does not.
+      const hasAvisame =
         [...root.querySelectorAll('button')].some((b) =>
           b.textContent.includes('Avísame cuando baje'),
-        ),
-      ).toBe(true)
+        ) ||
+        Boolean((await openBolt())?.textContent.includes('Avísame cuando baje'))
+      expect(hasAvisame).toBe(true)
       const box = root.querySelector('[data-producto-insights]')
       expect(box.textContent).toContain('Sold in 30 days')
       expect(box.textContent).toContain('9 pzas')
@@ -977,15 +1203,17 @@ describe('productoRecord', () => {
       record.actions.push(merma)
       const heroButton = () => root.querySelector('[data-action="merma"]')
       const storeButton = () => root.querySelector('[data-producto-merma]')
-      // Who cannot: the action keeps its place and says why; no button on the store.
+      // Who cannot: the disallowed step leaves the hero and sits in the bolt with its reason; no button on the store.
       await mountAt('/productos/ABIBMEX000130')
-      expect(heroButton().textContent).toContain('Registrar merma')
-      expect(heroButton().title).toBe(merma.reason)
+      expect(heroButton()).toBeNull()
       expect(storeButton()).toBeNull()
-      heroButton().click()
-      await flush()
-      expect(document.querySelector('[data-merma-sheet]')).toBeNull()
-      expect(root.textContent).toContain(merma.reason)
+      const bolt = await openBolt()
+      const mermaBolt = [...bolt.querySelectorAll('[data-accion]')].find((el) =>
+        el.textContent.includes('Registrar merma'),
+      )
+      expect(mermaBolt).not.toBeNull()
+      expect(mermaBolt.getAttribute('aria-disabled')).toBe('true')
+      expect(mermaBolt.textContent).toContain(merma.reason)
       app.unmount()
       root.remove()
 
@@ -1020,9 +1248,8 @@ describe('productoRecord', () => {
         name: 'Entrada',
         component: { render: () => null },
       })
-      expect(heroButton().title).toBe(
-        'Piezas dañadas, caducadas o perdidas salen del inventario',
-      )
+      // When enabled, «Registrar merma» is available via the store button and bolt.
+      expect(storeButton()).not.toBeNull()
       storeButton().click()
       // The sheet loads on first open.
       await vi.waitFor(() =>
@@ -1070,10 +1297,12 @@ describe('productoRecord', () => {
       expect(text).not.toContain('Margin over')
       expect(text).not.toContain('No margin')
       expect(text).not.toContain('Unit: Nos')
-      // With the figures last, the card still clips them to its round corners.
-      expect(
-        root.querySelector('section[aria-label="Cost and margin"]').classList,
-      ).toContain('overflow-hidden')
+      // Open section split by a hairline rule, no outer card border.
+      const costSection = root.querySelector(
+        'section[aria-label="Cost and margin"]',
+      )
+      expect(costSection.classList).toContain('border-outline-gray-1')
+      expect(costSection.classList).not.toContain('border-outline-gray-2')
     })
 
     it('a margin without its cost says why it reads «—»', async () => {
@@ -1833,18 +2062,16 @@ describe('productoRecord', () => {
       root.remove()
       document.body.innerHTML = ''
 
-      const scrolled = []
-      Element.prototype.scrollIntoView = function () {
-        scrolled.push(this.id)
-      }
+      scrollWithin.mockClear()
       stocked()
       serve()
       await mountAt('/productos/ABIBMEX000130?creado=1')
       root.querySelector('[data-notice-action]').click()
       await flush()
-      expect(scrolled).toContain('existencias')
+      expect(scrollWithin.mock.calls.map(([el]) => el.id)).toContain(
+        'existencias',
+      )
       expect(sheet()).toBeNull()
-      delete Element.prototype.scrollIntoView
       app.unmount()
       root.remove()
 
@@ -2090,8 +2317,9 @@ describe('productoRecord', () => {
         },
       })
       await mountAt('/productos/ABIBMEX000130')
-      ;[...root.querySelectorAll('button')]
-        .find((b) => b.textContent.includes('Avísame cuando baje'))
+      const bolt = await openBolt()
+      ;[...bolt.querySelectorAll('[data-accion]')]
+        .find((el) => el.textContent.includes('Avísame cuando baje'))
         .click()
       await vi.waitFor(
         () =>
@@ -2148,8 +2376,9 @@ describe('productoRecord', () => {
       stocked({ canEdit: false })
       serve({ mis_avisos: [] })
       await mountAt('/productos/ABIBMEX000130')
-      ;[...root.querySelectorAll('button')]
-        .find((b) => b.textContent.includes('Avísame cuando baje'))
+      const bolt = await openBolt()
+      ;[...bolt.querySelectorAll('[data-accion]')]
+        .find((el) => el.textContent.includes('Avísame cuando baje'))
         .click()
       await vi.waitFor(
         () =>
@@ -2233,8 +2462,8 @@ describe('productoRecord', () => {
       expect(
         saving(root.querySelector('[data-producto-prices]')),
       ).not.toBeNull()
-      // The hero's spinner sits in its card's corner, never in the price line.
-      const hero = root.querySelector('a[href="#precios"]')
+      // The hero's spinner sits in its tile's corner, never in the price line.
+      const hero = root.querySelector('[data-hero-price]')
       expect(hero.textContent).toContain('$140.00')
       expect(saving(hero)?.parentElement).toBe(hero)
       await vi.waitFor(() => expect(dialog()).toBeNull())
@@ -2710,9 +2939,7 @@ describe('productoRecord', () => {
         .querySelector('#existencias ul > li')
         .textContent.replace(/\s+/g, ' ')
     const hero = () =>
-      root
-        .querySelector('a[href="#existencias"]')
-        .textContent.replace(/\s+/g, ' ')
+      root.querySelector('[data-hero-stock]').textContent.replace(/\s+/g, ' ')
     const registering = () => root.querySelector('[data-registrando]')
     async function mermaOf(qty = 1) {
       root.querySelector('[data-producto-merma]').click()
@@ -2769,9 +2996,7 @@ describe('productoRecord', () => {
       expect(sheetOpen('merma')).toBeNull()
       expect(store()).toContain('2 pza')
       expect(registering().textContent).toBe('Registering…')
-      expect(
-        saving(root.querySelector('a[href="#existencias"]')),
-      ).not.toBeNull()
+      expect(saving(root.querySelector('[data-hero-stock]'))).not.toBeNull()
       expect(hero()).toContain('2')
       const [, sent] = calls.find(([method]) => method === 'register')
       expect(sent).toMatchObject({ warehouse: W, qty: 2, reason: 'danado' })
@@ -2912,7 +3137,10 @@ describe('productoRecord', () => {
       const calls = serveAll({ register: () => answer.promise })
       await mountAt('/productos/ABIBMEX000130')
       const reads = recordReads(calls)
-      root.querySelector('[data-action="equipo"]').click()
+      const bolt = await openBolt()
+      ;[...bolt.querySelectorAll('[data-accion]')]
+        .find((el) => el.textContent.includes('Usar en la tienda'))
+        .click()
       await vi.waitFor(() => expect(sheetOpen('equipo')).not.toBeNull())
       document.querySelector('[data-equipo-guardar]').click()
       await nextTick()
@@ -3211,9 +3439,15 @@ describe('productoRecord', () => {
       const tile = root.querySelector('[data-places]')
       expect(tile.querySelectorAll('[data-place-bin]')).toHaveLength(4)
       expect(tile.querySelector('[data-place-unfiled]')).toBeNull()
+      scrollWithin.mockClear()
       const more = tile.querySelector('[data-places-more]')
+      expect(more.tagName).toBe('BUTTON')
       expect(words(more)).toBe('2 more')
-      expect(more.getAttribute('href')).toBe('#existencias')
+      more.click()
+      expect(scrollWithin).toHaveBeenCalledWith(
+        root.querySelector('#existencias'),
+        { block: 'start' },
+      )
     })
 
     it('no tile on a site without cajones, nor for a product held nowhere', async () => {

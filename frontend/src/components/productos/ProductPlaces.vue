@@ -2,7 +2,7 @@
   <!-- «Dónde está»: the cajón to walk to, under the shelf it sits on, so a
        worker finds the product without scrolling to the stock by store. -->
   <div
-    class="col-span-2 rounded-6 bg-surface-gray-1 px-4 py-3 ring-1 ring-outline-gray-1 xl:col-span-1"
+    class="col-span-2 rounded-6 bg-surface-gray-1 px-4 py-3 lg:col-span-1"
     data-places
   >
     <dt class="text-xs text-ink-gray-6">
@@ -23,7 +23,7 @@
             :is="binHref ? 'a' : 'span'"
             :href="binHref ? binHref(cajon.ubicacion) : undefined"
             class="-mx-2 flex min-h-11 items-center gap-2 rounded-5 px-2 sm:min-h-9"
-            :class="binHref ? 'press hover:bg-surface-gray-2' : ''"
+            :class="binHref ? 'press' : ''"
             data-place-bin
           >
             <span
@@ -66,12 +66,14 @@
       </p>
     </dd>
     <dd v-if="cut.hidden > 0">
-      <a
-        href="#existencias"
-        class="press mt-1 inline-flex min-h-11 items-center text-sm font-medium text-ink-gray-8 underline underline-offset-2 sm:min-h-8"
+      <button
+        type="button"
+        class="press mt-1 inline-flex min-h-11 items-center rounded-5 text-sm font-medium text-ink-gray-8 underline underline-offset-2 sm:min-h-8"
         data-places-more
-        >{{ __('{0} more', [cut.hidden]) }}</a
+        @click="emit('more')"
       >
+        {{ __('{0} more', [cut.hidden]) }}
+      </button>
     </dd>
   </div>
 </template>
@@ -91,6 +93,7 @@ const props = defineProps({
   binHref: { type: Function, default: null },
   assignHref: { type: Function, default: null },
 })
+const emit = defineEmits(['more'])
 
 // Stores in order, as many cajones as still fit; a store with none takes
 // one line («Sin cajón en esta tienda»).

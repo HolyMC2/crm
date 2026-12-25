@@ -163,6 +163,9 @@ export function recordActionsFor({ steps = [], canEdit = false, tools = [] }) {
       key: `paso:${i}`,
       label: s.label,
       icon: s.icon || 'lucide-check',
+      ...(s.allowed === false
+        ? { allowed: false, reason: s.reason || '' }
+        : {}),
       ...(s.href && !s.external ? { href: s.href } : {}),
     }),
   )

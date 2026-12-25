@@ -1,36 +1,29 @@
 <template>
-  <section
+  <ProductSection
     id="fotos"
-    class="relative scroll-mt-4 rounded-7 border bg-surface-base"
-    :class="
-      dropping
-        ? 'border-[var(--muelle-accent)] ring-1 ring-[var(--muelle-accent)]'
-        : 'border-outline-gray-2'
-    "
+    :title="__('Photos', null, CTX)"
+    class="relative"
+    :class="dropping ? 'rounded-7 ring-2 ring-[var(--muelle-accent)]' : ''"
     data-testid="producto-fotos"
     @dragenter="onDragOver"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <header
-      class="flex flex-wrap items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-    >
-      <h2
-        class="flex flex-1 items-baseline gap-2 text-base font-semibold text-ink-gray-9"
+    <template v-if="photos.storeOn.value && inStoreCount" #meta>
+      <span
+        class="num text-sm font-normal text-ink-gray-6"
+        data-testid="fotos-en-tienda"
+        >{{ __('{0} in the store', [inStoreCount], CTX) }}</span
       >
-        {{ __('Photos', null, CTX) }}
-        <span
-          v-if="photos.storeOn.value && inStoreCount"
-          class="num text-sm font-normal text-ink-gray-6"
-          data-testid="fotos-en-tienda"
-          >{{ __('{0} in the store', [inStoreCount], CTX) }}</span
-        >
-      </h2>
+    </template>
+    <template
+      v-if="photos.data.value?.can_share && photos.principal.value"
+      #actions
+    >
       <button
-        v-if="photos.data.value?.can_share && photos.principal.value"
         type="button"
-        class="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-2 sm:min-h-9"
+        class="press inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-ink-gray-8 sm:min-h-9"
         :disabled="sharing"
         :title="
           __('A ready-to-post image with photo, name and price', null, CTX)
@@ -47,25 +40,25 @@
         />
         {{ __('Story image', null, CTX) }}
       </button>
-    </header>
+    </template>
 
     <p
       v-if="photos.problem.value"
       role="alert"
-      class="mx-4 mt-3 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
+      class="mt-2 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
     >
       {{ photos.problem.value }}
     </p>
     <p
       v-if="photos.data.value && !canManage && photos.data.value.reason"
-      class="mx-4 mt-3 text-sm text-ink-gray-6"
+      class="mt-2 text-sm text-ink-gray-6"
     >
       {{ photos.data.value.reason }}
     </p>
 
     <div
       v-if="!photos.data.value"
-      class="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 p-4"
+      class="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 py-2"
       aria-hidden="true"
     >
       <span
@@ -77,7 +70,7 @@
     <template v-else>
       <p
         v-if="!tiles.length && !canManage"
-        class="px-4 py-4 text-sm text-ink-gray-6"
+        class="py-3 text-sm text-ink-gray-6"
       >
         {{ __('No photos yet.', null, CTX) }}
       </p>
@@ -87,7 +80,7 @@
       <ul
         v-else
         ref="grid"
-        class="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 p-4 md:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]"
+        class="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 py-2 md:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]"
         data-testid="fotos-grid"
         data-reorder-list="tienda"
       >
@@ -273,7 +266,7 @@
           </button>
         </li>
       </ul>
-      <p v-if="canManage && isPhone" class="px-4 pb-4 text-sm">
+      <p v-if="canManage && isPhone" class="pb-2 text-sm">
         <button
           type="button"
           class="press min-h-11 font-medium text-ink-gray-8 underline underline-offset-2"
@@ -406,7 +399,7 @@
         />
       </template>
     </MediaViewer>
-  </section>
+  </ProductSection>
 </template>
 <script setup>
 import {
@@ -418,6 +411,7 @@ import {
   watch,
 } from 'vue'
 import { toast } from 'frappe-ui'
+import ProductSection from '@/components/productos/ProductSection.vue'
 import { mediaKind } from '@/components/ui/imageFiles'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { loadCameraSheet, openCamera } from '@/components/captura/cameraDoor'

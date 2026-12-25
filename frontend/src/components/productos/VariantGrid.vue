@@ -1,17 +1,9 @@
 <template>
-  <section
-    id="variantes"
-    class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
-  >
-    <header
-      class="flex flex-wrap items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-    >
-      <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-        {{ __('Variants', null, 'Productos') }}
-      </h2>
-      <span class="text-sm tabular-nums text-ink-gray-6">{{ countLabel }}</span>
-    </header>
-    <div class="flex flex-wrap items-end gap-2 px-4 pb-3 pt-3">
+  <ProductSection id="variantes" :title="__('Variants', null, 'Productos')">
+    <template #actions>
+      <span class="num text-sm text-ink-gray-6">{{ countLabel }}</span>
+    </template>
+    <div class="flex flex-wrap items-end gap-2 pb-3 pt-1">
       <label class="flex min-w-[12rem] flex-1 flex-col gap-1 text-xs">
         <span class="text-ink-gray-6">{{
           __('Search variants', null, 'Productos')
@@ -54,7 +46,7 @@
     <p
       v-if="problem"
       role="alert"
-      class="mx-4 mb-3 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
+      class="mb-3 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
     >
       {{ problem }}
       <Button
@@ -65,7 +57,7 @@
     </p>
     <p
       v-else-if="!loading && !rows.length"
-      class="px-4 pb-4 text-sm text-ink-gray-6"
+      class="pb-4 text-sm text-ink-gray-6"
     >
       {{
         filtered
@@ -76,7 +68,7 @@
     <!-- Phone: flat rows (name, model, stock and price), no code line. -->
     <ul
       v-else-if="isPhone"
-      class="divide-y divide-outline-gray-1 border-t border-outline-gray-1"
+      class="-mx-4 divide-y divide-outline-gray-1 border-t border-outline-gray-1"
       :aria-busy="loading ? 'true' : 'false'"
       data-variant-rows
     >
@@ -92,7 +84,7 @@
     </ul>
     <ul
       v-else
-      class="grid gap-3 px-4 pb-4 sm:grid-cols-2 xl:grid-cols-3"
+      class="grid gap-3 pb-4 sm:grid-cols-2 xl:grid-cols-3"
       :aria-busy="loading ? 'true' : 'false'"
     >
       <li v-for="(row, index) in rows" :key="row.name" class="min-w-0">
@@ -105,7 +97,7 @@
         />
       </li>
     </ul>
-    <div v-if="hasMore" class="flex justify-center px-4 pb-4">
+    <div v-if="hasMore" class="flex justify-center pb-4">
       <Button
         class="min-h-11 sm:min-h-8"
         :loading="loading"
@@ -113,12 +105,13 @@
         @click="load({ more: true })"
       />
     </div>
-  </section>
+  </ProductSection>
 </template>
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
 import CatalogItem from '@/components/productos/CatalogItem.vue'
+import ProductSection from '@/components/productos/ProductSection.vue'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import {
   problemOf,

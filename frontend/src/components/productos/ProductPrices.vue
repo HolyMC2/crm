@@ -1,13 +1,12 @@
 <template>
-  <!-- «Listas de precios» as rows (Shell D4.2, DD9; Mercado's Vigencia): the
-       list, its unit (and its currency when not the shop's), since when it
-       holds and until when, the next scheduled price, how fresh it is; the
-       price and its status at the end. No sideways scroll at 305px. -->
+  <!-- «Listas de precios» as open rows: the list, its unit (and its currency
+       when not the shop's), validity and next scheduled price; the price and
+       its status at the end. No sideways scroll at 305px. -->
   <ul class="divide-y divide-outline-gray-1" data-producto-prices>
     <li
       v-for="row in rows"
       :key="row.price_list"
-      class="flex items-start gap-3 px-4 py-3"
+      class="flex items-start gap-3 py-3"
       data-price-row
     >
       <span class="min-w-0 flex-1">
@@ -15,18 +14,6 @@
           priceListLabel(row.price_list)
         }}</span>
         <span class="block text-sm text-ink-gray-6">{{ facts(row) }}</span>
-        <!-- Freshness as a chip (Mercado's item drawer): a dot and the age. -->
-        <span
-          v-if="age(row).text"
-          class="mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium"
-          :class="AGE_CHIP[age(row).tone] || AGE_CHIP.recent"
-          :title="__('Updated {0}', [midSentence(age(row).text)], CTX)"
-          data-price-age
-          ><span
-            class="size-1.5 rounded-full bg-current"
-            aria-hidden="true"
-          />{{ __('Updated {0}', [midSentence(age(row).text)], CTX) }}</span
-        >
         <span
           v-for="next in row.scheduled || []"
           :key="next.name"
@@ -47,7 +34,7 @@
       </span>
       <span class="flex flex-none flex-col items-end gap-1 text-right">
         <span
-          class="flex items-center gap-1.5 whitespace-nowrap text-base font-semibold tabular-nums"
+          class="num flex items-center gap-1.5 whitespace-nowrap text-base font-semibold"
           :class="hasRate(row) ? 'text-ink-gray-9' : 'text-ink-gray-5'"
           ><Guardando v-if="saving.includes(row.price_list)" />{{
             hasRate(row)
@@ -67,37 +54,19 @@
 <script setup>
 import { Badge } from 'frappe-ui'
 import Guardando from '@/components/productos/Guardando.vue'
-import {
-  money,
-  plain,
-  priceStatus,
-  relativeAge,
-} from '@/composables/useProductos'
+import { money, plain, priceStatus } from '@/composables/useProductos'
 import { priceListLabel } from '@/utils/priceList'
 import { formatDate, unitLabel } from '@/utils/display'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
 const CTX = 'Productos'
-const props = defineProps({
+defineProps({
   rows: { type: Array, default: () => [] },
-  today: { type: String, default: '' },
   // The lists whose new price is still on its way to the server.
   saving: { type: Array, default: () => [] },
 })
 
-// The age's tone as a chip: green fresh, grey recent, amber old, red stale.
-const AGE_CHIP = Object.freeze({
-  fresh: 'bg-surface-green-2 text-ink-green-8',
-  recent: 'bg-surface-gray-2 text-ink-gray-7',
-  old: 'bg-surface-amber-2 text-ink-amber-8',
-  stale: 'bg-surface-red-2 text-ink-red-8',
-  never: 'bg-surface-gray-2 text-ink-gray-6',
-})
 const hasRate = (row) => row && row.rate !== null && row.rate !== undefined
-const age = (row) => relativeAge(row?.updated, props.today)
-// «Actualizado hace 2 años»: the age reads inside the sentence.
-const midSentence = (text) =>
-  text ? text.charAt(0).toLowerCase() + text.slice(1) : text
 
 /** «pza · desde 29 may hasta 31 dic»; a list in another currency leads with it («USD · pza»). */
 function facts(row) {

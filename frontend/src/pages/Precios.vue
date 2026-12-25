@@ -602,6 +602,7 @@ import {
   viewLabel,
 } from '@/composables/usePrecios'
 import { priceListLabel } from '@/utils/priceList'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
 const ReglasPrecio = defineAsyncComponent(
@@ -1798,9 +1799,10 @@ async function showFailed() {
   if (!rowCodes.value.includes(first.item))
     rowCodes.value = [first.item, ...rowCodes.value]
   await nextTick()
-  scroller.value
-    ?.querySelector(`[data-precio-row="${CSS.escape(first.item)}"]`)
-    ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  const row = scroller.value?.querySelector(
+    `[data-precio-row="${CSS.escape(first.item)}"]`,
+  )
+  if (row) scrollWithin(row, { block: 'start', behavior: 'smooth' })
 }
 
 const scroller = ref(null)

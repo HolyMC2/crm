@@ -162,6 +162,7 @@
 import { ref } from 'vue'
 import { Button } from 'frappe-ui'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
+import { scrollWithin } from '@/utils/scrollWithin'
 import {
   MAX_COPIES,
   rowKey,
@@ -191,11 +192,11 @@ function reveal(key, { scroller = null, recheck = false } = {}) {
   const row = [...(list.value?.children || [])].find(
     (el) => el.dataset?.etqKey === key,
   )
-  if (!row?.scrollIntoView) return
+  if (!row) return
   const hidden = scroller ? outOfSight(row, scroller) : null
   if (hidden === false || (hidden === null && recheck)) return
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  row.scrollIntoView({ block: 'end', behavior: still ? 'auto' : 'smooth' })
+  scrollWithin(row, { block: 'end', behavior: still ? 'auto' : 'smooth' })
 }
 function outOfSight(row, scroller) {
   const style = getComputedStyle(scroller)

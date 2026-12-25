@@ -4,7 +4,7 @@
        keeps the photo, where it lives and price and stock at a glance; the
        phone keeps Etiqueta · Conteo · Precios at the thumb. -->
   <div
-    class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-surface-gray-1"
+    class="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-surface-base"
   >
     <AppBar
       island
@@ -75,10 +75,10 @@
           :aria-label="__('Loading product…')"
           class="space-y-4"
         >
-          <div
-            class="flex gap-5 rounded-7 border border-outline-gray-2 bg-surface-base p-5"
-          >
-            <div class="h-32 w-32 animate-pulse rounded-7 bg-surface-gray-2" />
+          <div class="flex gap-5 py-2">
+            <div
+              class="h-28 w-28 animate-pulse rounded-7 bg-surface-gray-2 sm:h-32 sm:w-32"
+            />
             <div class="flex-1 space-y-3 pt-2">
               <div class="h-3 w-40 animate-pulse rounded-4 bg-surface-gray-2" />
               <div class="h-6 w-72 animate-pulse rounded-4 bg-surface-gray-2" />
@@ -92,17 +92,17 @@
         </div>
 
         <template v-else-if="data">
-          <!-- Hero: photo, where it lives, what it is, what to do next. -->
+          <!-- Hero on the page surface: photo, price/stock/place tiles and one row of steps. -->
           <header
-            class="grid gap-4 rounded-7 border border-outline-gray-2 bg-surface-base p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-5 sm:p-5 xl:grid-cols-[auto_minmax(0,1fr)_auto]"
+            class="grid gap-3 pb-2 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start sm:gap-5"
           >
-            <div class="flex flex-col items-center gap-2 sm:items-start">
+            <div class="flex justify-center sm:justify-start">
               <!-- The photo is the door to all of them: a tap opens it full
                  screen, where the star, the edit and the bin sit at the thumb. -->
               <button
                 v-if="heroPhoto"
                 type="button"
-                class="press relative block overflow-hidden rounded-7 ring-1 ring-outline-gray-2"
+                class="press relative block overflow-hidden rounded-7 bg-surface-gray-1"
                 :aria-label="__('See the photos')"
                 :title="__('See the photos')"
                 data-testid="producto-ver-fotos"
@@ -111,7 +111,7 @@
                 <img
                   :src="heroPhoto"
                   :alt="product.item_name || product.name"
-                  class="h-36 w-36 object-cover sm:h-40 sm:w-40"
+                  class="h-28 w-28 object-cover sm:h-32 sm:w-32"
                   @error="photoBroken = true"
                 />
                 <span
@@ -128,115 +128,47 @@
                   {{ photos.media.value.length }}
                 </span>
               </button>
+              <button
+                v-else-if="data.can_edit"
+                type="button"
+                class="press flex h-28 w-28 flex-col items-center justify-center gap-1.5 rounded-7 bg-surface-gray-1 px-2 text-center text-xs font-medium text-ink-gray-7 sm:h-32 sm:w-32"
+                :aria-label="isPhone ? __('Take photo') : __('Add photo')"
+                data-testid="producto-tomar-foto"
+                @pointerenter="isPhone && loadCameraSheet()"
+                @focus="isPhone && loadCameraSheet()"
+                @click="
+                  isPhone
+                    ? gallery?.shoot({ principal: true })
+                    : gallery?.pick({ principal: true })
+                "
+              >
+                <span
+                  class="lucide-camera size-6 text-ink-gray-6"
+                  aria-hidden="true"
+                />
+                <span>{{ isPhone ? __('Take photo') : __('Add photo') }}</span>
+              </button>
               <div
                 v-else
-                class="flex h-36 w-36 flex-col items-center justify-center gap-1 rounded-7 border border-dashed border-outline-gray-3 bg-surface-gray-1 text-center sm:h-40 sm:w-40"
+                class="flex h-28 w-28 flex-col items-center justify-center gap-1 rounded-7 bg-surface-gray-1 text-center sm:h-32 sm:w-32"
               >
                 <LucideImage
-                  class="h-7 w-7 text-ink-gray-4"
+                  class="h-6 w-6 text-ink-gray-4"
                   aria-hidden="true"
                 />
                 <span class="px-2 text-xs text-ink-gray-6">{{
                   __('No photo yet')
                 }}</span>
               </div>
-              <div
-                v-if="data.can_edit"
-                class="flex flex-wrap justify-center gap-2 sm:justify-start"
-              >
-                <!-- One or several: the first becomes the product's photo. -->
-                <button
-                  type="button"
-                  :class="['press', BTN.tonal]"
-                  data-testid="producto-elegir-foto"
-                  @click="gallery?.pick({ principal: true })"
-                >
-                  <span class="lucide-image-plus size-5" aria-hidden="true" />
-                  {{ product.image ? __('Change photo') : __('Add photo') }}
-                </button>
-                <!-- Shell D7: the shell's camera, one photo as shot (no page crop). -->
-                <button
-                  type="button"
-                  :class="['press', BTN.tonal]"
-                  data-testid="producto-tomar-foto"
-                  @pointerenter="loadCameraSheet"
-                  @focus="loadCameraSheet"
-                  @click="gallery?.shoot({ principal: true })"
-                >
-                  <span class="lucide-camera size-5" aria-hidden="true" />
-                  {{ __('Take photo') }}
-                </button>
-              </div>
             </div>
 
-            <div class="min-w-0">
+            <div class="min-w-0 space-y-3">
               <h1 class="sr-only">
                 {{ product.item_name || product.name }}
               </h1>
-              <!-- Where it lives: one line under the name, in the group's own
-                 case; the parents shorten first, the nearest group stays. -->
-              <nav
-                v-if="groupPath.length"
-                :aria-label="__('Product group')"
-                class="mt-1 flex min-w-0 items-center gap-x-1 whitespace-nowrap text-sm text-ink-gray-6"
-                data-group-path
-              >
-                <template v-for="(group, index) in groupPath" :key="group">
-                  <span v-if="index" class="shrink-0" aria-hidden="true"
-                    >›</span
-                  >
-                  <RouterLink
-                    :to="groupRoute(group)"
-                    class="min-w-0 truncate rounded-4 hover:text-ink-gray-8 hover:underline"
-                    :class="
-                      index === groupPath.length - 1
-                        ? 'shrink-0 max-w-full'
-                        : ''
-                    "
-                    :title="__('See the products of {0}', [group])"
-                    >{{ group }}</RouterLink
-                  >
-                </template>
-              </nav>
-              <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                <span
-                  v-if="kind"
-                  class="inline-flex min-h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium"
-                  :class="
-                    kind.kind === 'service'
-                      ? 'bg-surface-gray-2 text-ink-gray-8'
-                      : 'bg-surface-blue-2 text-ink-blue-8'
-                  "
-                >
-                  <Icon
-                    :icon="kind.kind === 'service' ? 'briefcase' : 'package'"
-                    class="h-3.5 w-3.5"
-                    aria-hidden="true"
-                  />
-                  {{ kind.text }}
-                </span>
-                <a
-                  v-if="isTemplate"
-                  href="#variantes"
-                  class="inline-flex min-h-6 items-center gap-1.5 rounded-full bg-surface-blue-2 px-2.5 text-xs font-medium text-ink-blue-8 hover:underline"
-                >
-                  <LucideLayers class="h-3.5 w-3.5" aria-hidden="true" />
-                  {{ variantsLabel({ count: data.variants.count }) }}
-                </a>
-                <StatusChip
-                  v-if="product.disabled"
-                  tone="danger"
-                  :label="__('Disabled', null, 'Productos')"
-                />
-                <StatusChip
-                  v-if="!product.is_sales_item"
-                  tone="neutral"
-                  :label="__('Not for sale')"
-                />
-              </div>
               <p
                 v-if="product.variant_of"
-                class="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-ink-gray-6"
+                class="flex flex-wrap items-center gap-1.5 text-sm text-ink-gray-6"
               >
                 <span>{{ __('Variant of', null, 'Productos') }}</span>
                 <RouterLink
@@ -252,28 +184,180 @@
                   >{{ entry.value }}</span
                 >
               </p>
-              <p
-                class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-gray-6"
+
+              <!-- What a worker opens the product for: price, stock and where it is. -->
+              <dl
+                class="grid grid-cols-2 gap-3 large-text:grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))]"
+                :class="places.length ? 'lg:grid-cols-3' : ''"
               >
-                <span class="font-mono text-ink-gray-8">{{
-                  product.name
-                }}</span>
-                <span>{{
-                  __('Unit: {0}', [unitName(product.stock_uom)])
-                }}</span>
-                <span v-if="product.brand">{{
-                  __('Brand: {0}', [product.brand])
-                }}</span>
-              </p>
-              <!-- Phone (Records 3): the actions are equal tonal pills with the
-                 label under each, sharing the row. -->
+                <button
+                  type="button"
+                  class="state-layer relative rounded-6 bg-surface-gray-1 px-4 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
+                  data-hero-price
+                  @click="scrollToSection('precios')"
+                >
+                  <!-- In the tile's corner, so the price line is never wider while it saves. -->
+                  <Guardando
+                    v-if="pricesSaving.includes(defaultPrice?.price_list)"
+                    class="absolute right-3 top-3"
+                  />
+                  <span class="block text-xs text-ink-gray-6">
+                    {{
+                      priceListLabel(heroPrice?.price_list) ||
+                      __('Price', null, 'Productos')
+                    }}
+                  </span>
+                  <!-- No shop, no shop list: the price is unseen, not missing. -->
+                  <span
+                    v-if="!hasRate(heroPrice) && data.stock.unassigned"
+                    class="mt-0.5 block text-base font-semibold text-ink-gray-8"
+                    data-price-unassigned
+                  >
+                    {{ __('You do not see it') }}
+                  </span>
+                  <span
+                    v-else
+                    class="num mt-0.5 block text-2xl font-semibold"
+                    :class="
+                      hasRate(heroPrice) ? 'text-ink-gray-9' : 'text-ink-gray-5'
+                    "
+                  >
+                    {{
+                      hasRate(heroPrice)
+                        ? heroPrice.from
+                          ? __(
+                              'from {0}',
+                              [money(heroPrice.rate, heroPrice.currency)],
+                              'Productos',
+                            )
+                          : money(heroPrice.rate, heroPrice.currency)
+                        : __('No price', null, 'Productos')
+                    }}
+                  </span>
+                  <span
+                    v-if="heroPrice?.from"
+                    class="block text-xs text-ink-gray-6"
+                    data-hero-price-variants
+                  >
+                    {{ variantsLabel({ count: data.variants.count }) }}
+                  </span>
+                  <span
+                    v-else-if="hasRate(heroPrice)"
+                    class="block text-xs text-ink-gray-6"
+                  >
+                    {{
+                      __('per {0}', [
+                        unitName(heroPrice.uom || product.stock_uom),
+                      ])
+                    }}
+                    <template v-if="defaultAge.text">
+                      ·
+                      {{
+                        __('updated {0}', [defaultAge.text.toLocaleLowerCase()])
+                      }}</template
+                    >
+                  </span>
+                </button>
+                <button
+                  v-if="isTemplate"
+                  type="button"
+                  class="state-layer rounded-6 bg-surface-gray-1 px-4 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
+                  data-hero-variants
+                  @click="scrollToSection('variantes')"
+                >
+                  <span class="block text-xs text-ink-gray-6">
+                    {{ __('Variants', null, 'Productos') }}
+                  </span>
+                  <span
+                    class="num mt-0.5 block text-2xl font-semibold text-ink-gray-9"
+                  >
+                    {{ qty(data.variants.count) }}
+                  </span>
+                  <span class="block text-xs text-ink-gray-6">
+                    {{ __('Stock and price per variant', null, 'Productos') }}
+                  </span>
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="state-layer relative rounded-6 bg-surface-gray-1 px-4 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
+                  data-hero-stock
+                  @click="scrollToSection('existencias')"
+                >
+                  <Guardando
+                    v-if="stockSaving"
+                    class="absolute right-3 top-3"
+                  />
+                  <span class="block text-xs text-ink-gray-6">
+                    {{ __('On hand', null, 'Productos') }}
+                  </span>
+                  <template v-if="data.stock.service">
+                    <span
+                      class="mt-0.5 block text-base font-semibold text-ink-gray-8"
+                    >
+                      {{ __('Service') }}
+                    </span>
+                    <span class="block text-xs text-ink-gray-6">
+                      {{ __('Carries no stock') }}
+                    </span>
+                  </template>
+                  <!-- No store assigned (Mercado scope): the read is empty, which
+                     is not «0» nor «agotado»; say what is missing instead. -->
+                  <template v-else-if="data.stock.unassigned">
+                    <span
+                      class="mt-0.5 block text-base font-semibold text-ink-gray-8"
+                    >
+                      {{ __('You do not see it', null, 'Productos') }}
+                    </span>
+                    <span
+                      class="block text-xs text-ink-gray-6"
+                      data-stock-unassigned
+                    >
+                      {{ __('Ask your manager to assign you a store') }}
+                    </span>
+                  </template>
+                  <template v-else-if="data.stock.readable">
+                    <span
+                      class="num mt-0.5 block text-2xl font-semibold"
+                      :class="
+                        data.stock.total > 0
+                          ? 'text-ink-gray-9'
+                          : 'text-ink-red-7'
+                      "
+                    >
+                      {{ qty(data.stock.total) }}
+                      <span class="text-sm font-medium text-ink-gray-6">{{
+                        unitName(product.stock_uom)
+                      }}</span>
+                    </span>
+                    <span class="block text-xs text-ink-gray-6">
+                      {{
+                        data.stock.total > 0
+                          ? __('in {0} store(s)', [storesWithStock])
+                          : __('Sold out in your stores')
+                      }}
+                    </span>
+                  </template>
+                  <span v-else class="mt-0.5 block text-sm text-ink-gray-6"
+                    >—</span
+                  >
+                </button>
+                <ProductPlaces
+                  v-if="places.length"
+                  :places="places"
+                  :unit="unitName(product.stock_uom)"
+                  :bin-href="scannerWorker ? binUrl : null"
+                  :assign-href="scannerWorker ? assignUrl : null"
+                  @more="scrollToSection('existencias')"
+                />
+              </dl>
+
+              <!-- Phone: one row of at most four equal tonal pills, minus the bar's three. -->
               <div
-                v-if="isPhone"
-                class="mt-4 flex flex-wrap gap-x-2 gap-y-3"
+                v-if="isPhone && phonePills.length"
+                class="flex gap-2 large-text:flex-wrap"
                 data-hero-pills
               >
-                <!-- Native tags: a dynamic «button» would resolve to the
-                   globally registered frappe-ui Button. -->
                 <template v-for="entry in phonePills" :key="entry.key">
                   <a
                     v-if="entry.href"
@@ -290,7 +374,7 @@
                   <button
                     v-else
                     type="button"
-                    :class="[PILL, entry.enabled ? '' : 'opacity-60']"
+                    :class="PILL"
                     :title="entry.title || entry.reason || undefined"
                     :data-action="entry.key"
                     :data-shortcut="HERO_KEYS[entry.key]"
@@ -304,8 +388,13 @@
                   </button>
                 </template>
               </div>
-              <div v-else class="mt-4 flex flex-wrap gap-2">
-                <template v-for="entry in heroActions" :key="entry.key">
+              <!-- Desktop: one filled step, then at most three tonal pills in one row. -->
+              <div
+                v-else-if="!isPhone && desktopActions.length"
+                class="flex flex-wrap gap-2"
+                data-hero-actions
+              >
+                <template v-for="entry in desktopActions" :key="entry.key">
                   <a
                     v-if="entry.href"
                     :href="entry.href"
@@ -323,11 +412,7 @@
                   <button
                     v-else
                     type="button"
-                    :class="[
-                      'press',
-                      entry.primary ? BTN.filled : BTN.tonal,
-                      entry.enabled ? '' : 'opacity-60',
-                    ]"
+                    :class="['press', entry.lit ? BTN.filled : BTN.tonal]"
                     :title="entry.title || entry.reason || undefined"
                     :data-action="entry.key"
                     :data-shortcut="HERO_KEYS[entry.key]"
@@ -344,139 +429,6 @@
                 </template>
               </div>
             </div>
-
-            <!-- What a worker opens the product for: price and stock. -->
-            <dl
-              class="grid grid-cols-2 gap-3 large-text:grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] sm:col-span-2 xl:col-span-1 xl:w-64 xl:grid-cols-1"
-            >
-              <a
-                href="#precios"
-                class="relative rounded-6 bg-surface-gray-1 px-4 py-3 ring-1 ring-outline-gray-1 hover:bg-surface-gray-2"
-              >
-                <!-- In the card's corner, so the price line is never wider
-                     while it saves. -->
-                <Guardando
-                  v-if="pricesSaving.includes(defaultPrice?.price_list)"
-                  class="absolute right-3 top-3"
-                />
-                <dt class="text-xs text-ink-gray-6">
-                  {{
-                    priceListLabel(defaultPrice?.price_list) ||
-                    __('Price', null, 'Productos')
-                  }}
-                </dt>
-                <!-- No shop, no shop list: the price is unseen, not missing. -->
-                <dd
-                  v-if="!hasRate(defaultPrice) && data.stock.unassigned"
-                  class="mt-0.5 text-base font-semibold text-ink-gray-8"
-                  data-price-unassigned
-                >
-                  No lo ves
-                </dd>
-                <dd
-                  v-else
-                  class="mt-0.5 text-2xl font-semibold tabular-nums text-ink-gray-9"
-                  :class="hasRate(defaultPrice) ? '' : 'text-ink-gray-5'"
-                >
-                  {{
-                    hasRate(defaultPrice)
-                      ? money(defaultPrice.rate, defaultPrice.currency)
-                      : __('No price', null, 'Productos')
-                  }}
-                </dd>
-                <dd
-                  v-if="hasRate(defaultPrice)"
-                  class="text-xs text-ink-gray-6"
-                >
-                  {{
-                    __('per {0}', [
-                      unitName(defaultPrice.uom || product.stock_uom),
-                    ])
-                  }}
-                  <template v-if="defaultAge.text">
-                    ·
-                    {{
-                      __('updated {0}', [defaultAge.text.toLocaleLowerCase()])
-                    }}</template
-                  >
-                </dd>
-              </a>
-              <a
-                v-if="isTemplate"
-                href="#variantes"
-                class="rounded-6 bg-surface-gray-1 px-4 py-3 ring-1 ring-outline-gray-1 hover:bg-surface-gray-2"
-              >
-                <dt class="text-xs text-ink-gray-6">
-                  {{ __('Variants', null, 'Productos') }}
-                </dt>
-                <dd
-                  class="mt-0.5 text-2xl font-semibold tabular-nums text-ink-gray-9"
-                >
-                  {{ qty(data.variants.count) }}
-                </dd>
-                <dd class="text-xs text-ink-gray-6">
-                  {{ __('Stock and price per variant', null, 'Productos') }}
-                </dd>
-              </a>
-              <a
-                v-else
-                href="#existencias"
-                class="relative rounded-6 bg-surface-gray-1 px-4 py-3 ring-1 ring-outline-gray-1 hover:bg-surface-gray-2"
-              >
-                <Guardando v-if="stockSaving" class="absolute right-3 top-3" />
-                <dt class="text-xs text-ink-gray-6">
-                  {{ __('On hand', null, 'Productos') }}
-                </dt>
-                <template v-if="data.stock.service">
-                  <dd class="mt-0.5 text-base font-semibold text-ink-gray-8">
-                    {{ __('Service') }}
-                  </dd>
-                  <dd class="text-xs text-ink-gray-6">
-                    {{ __('Carries no stock') }}
-                  </dd>
-                </template>
-                <!-- No store assigned (Mercado scope): the read is empty, which
-                   is not «0» nor «agotado»; say what is missing instead. -->
-                <template v-else-if="data.stock.unassigned">
-                  <dd class="mt-0.5 text-base font-semibold text-ink-gray-8">
-                    {{ __('You do not see it', null, 'Productos') }}
-                  </dd>
-                  <dd class="text-xs text-ink-gray-6" data-stock-unassigned>
-                    {{ __('Ask your manager to assign you a store') }}
-                  </dd>
-                </template>
-                <template v-else-if="data.stock.readable">
-                  <dd
-                    class="mt-0.5 text-2xl font-semibold tabular-nums"
-                    :class="
-                      data.stock.total > 0
-                        ? 'text-ink-gray-9'
-                        : 'text-ink-red-7'
-                    "
-                  >
-                    {{ qty(data.stock.total) }}
-                    <span class="text-sm font-medium text-ink-gray-6">{{
-                      unitName(product.stock_uom)
-                    }}</span>
-                  </dd>
-                  <dd class="text-xs text-ink-gray-6">
-                    {{
-                      data.stock.total > 0
-                        ? __('in {0} store(s)', [storesWithStock])
-                        : __('Sold out in your stores')
-                    }}
-                  </dd>
-                </template>
-                <dd v-else class="mt-0.5 text-sm text-ink-gray-6">—</dd>
-              </a>
-              <ProductPlaces
-                v-if="places.length"
-                :places="places"
-                :unit="unitName(product.stock_uom)"
-                :bin-href="scannerWorker ? binUrl : null"
-                :assign-href="scannerWorker ? assignUrl : null"
-              />
-            </dl>
           </header>
 
           <div
@@ -557,46 +509,32 @@
                 :initial-search="variantSearch"
                 :list="variantListPath"
               />
-              <section
+              <ProductSection
                 id="precios"
-                class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
+                :title="__('Price lists')"
+                :count="data.prices.rows.length || null"
               >
-                <!-- The title keeps its width; a long action («Pedir cambio de
-                     precio» at 305 px) goes under it instead of squeezing it. -->
-                <header
-                  class="flex flex-wrap items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-                >
-                  <h2
-                    class="shrink-0 grow text-base font-semibold text-ink-gray-9"
-                  >
-                    {{ __('Price lists') }}
-                    <span
-                      v-if="data.prices.rows.length"
-                      class="ml-1 text-sm font-normal text-ink-gray-5"
-                      >{{ data.prices.rows.length }}</span
-                    >
-                  </h2>
-                  <Button
-                    v-if="action('price')"
-                    class="min-h-11 sm:min-h-7"
-                    variant="ghost"
-                    :label="action('price').label"
+                <template v-if="action('price')" #actions>
+                  <button
+                    type="button"
+                    class="press inline-flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7 sm:size-9"
+                    :aria-label="action('price').label"
+                    :title="action('price').label"
+                    data-precios-editar
                     @click="run(action('price'))"
                   >
-                    <template #prefix>
-                      <span class="lucide-pencil h-4 w-4" aria-hidden="true" />
-                    </template>
-                  </Button>
-                </header>
+                    <span class="lucide-pencil size-4" aria-hidden="true" />
+                  </button>
+                </template>
                 <p
                   v-if="data.prices.setup"
-                  class="mx-4 mt-3 rounded-6 bg-surface-amber-1 p-3 text-sm text-ink-amber-7"
+                  class="mt-2 rounded-6 bg-surface-amber-1 p-3 text-sm text-ink-amber-7"
                 >
                   {{ data.prices.setup.reason }}
                 </p>
                 <p
                   v-if="!data.prices.readable"
-                  class="px-4 py-4 text-sm text-ink-gray-6"
+                  class="py-3 text-sm text-ink-gray-6"
                 >
                   {{
                     __('You cannot see prices. Ask your manager for access.')
@@ -604,13 +542,13 @@
                 </p>
                 <p
                   v-else-if="data.prices.reason"
-                  class="px-4 py-4 text-sm text-ink-gray-6"
+                  class="py-3 text-sm text-ink-gray-6"
                 >
                   {{ plain(data.prices.reason) }}
                 </p>
                 <div
                   v-else-if="!data.prices.rows.length"
-                  class="flex flex-wrap items-center gap-3 px-4 py-4 text-sm text-ink-gray-6"
+                  class="flex flex-wrap items-center gap-3 py-3 text-sm text-ink-gray-6"
                 >
                   <LucideTag
                     class="h-5 w-5 text-ink-gray-4"
@@ -623,10 +561,9 @@
                 <ProductPrices
                   v-else
                   :rows="data.prices.rows"
-                  :today="boot?.today || ''"
                   :saving="pricesSaving"
                 />
-              </section>
+              </ProductSection>
 
               <PhotoGallery
                 ref="gallery"
@@ -634,43 +571,33 @@
                 :item="product.name"
                 :title="product.item_name || product.name"
               />
-              <section
+              <ProductSection
                 v-if="!isTemplate"
                 id="existencias"
-                class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
+                :title="
+                  minimos
+                    ? __('Minimums by store', null, 'Productos')
+                    : __('Stock by store')
+                "
               >
-                <!-- «Mínimos por tienda» (Shell SPEC §6 DD9) when the record
-                   brings them: each store's row also holds its minimum. -->
-                <header
-                  class="flex flex-wrap items-start gap-2 border-b border-outline-gray-1 px-4 py-3"
+                <template
+                  v-if="
+                    data.stock.readable &&
+                    !data.stock.service &&
+                    !data.stock.unassigned
+                  "
+                  #actions
                 >
-                  <h2
-                    class="min-w-0 flex-1 text-base font-semibold text-ink-gray-9"
-                  >
-                    {{
-                      minimos
-                        ? __('Minimums by store', null, 'Productos')
-                        : __('Stock by store')
-                    }}
-                  </h2>
-                  <span
-                    v-if="
-                      data.stock.readable &&
-                      !data.stock.service &&
-                      !data.stock.unassigned
-                    "
-                    class="text-sm tabular-nums text-ink-gray-6"
-                    >{{
-                      __('Total {0} {1}', [
-                        qty(data.stock.total),
-                        unitName(product.stock_uom),
-                      ])
-                    }}</span
-                  >
-                </header>
+                  <span class="num text-sm text-ink-gray-6">{{
+                    __('Total {0} {1}', [
+                      qty(data.stock.total),
+                      unitName(product.stock_uom),
+                    ])
+                  }}</span>
+                </template>
                 <div
                   v-if="data.stock.service"
-                  class="m-4 flex items-start gap-3 rounded-6 border border-outline-gray-2 bg-surface-gray-1 p-3 text-sm text-ink-gray-7"
+                  class="my-2 flex items-start gap-3 rounded-6 bg-surface-gray-1 p-3 text-sm text-ink-gray-7"
                 >
                   <LucideBriefcase
                     class="mt-0.5 h-5 w-5 shrink-0 text-ink-gray-5"
@@ -687,14 +614,14 @@
                    can change or clear one. -->
                 <p
                   v-else-if="!data.stock.readable"
-                  class="px-4 py-4 text-sm text-ink-gray-6"
+                  class="py-3 text-sm text-ink-gray-6"
                   data-stock-unreadable
                 >
                   {{ __('You cannot see stock. Ask your manager for access.') }}
                 </p>
                 <p
                   v-else-if="data.stock.unassigned"
-                  class="px-4 py-4 text-sm text-ink-gray-6"
+                  class="py-3 text-sm text-ink-gray-6"
                   data-stock-unassigned
                 >
                   {{
@@ -705,7 +632,7 @@
                 </p>
                 <div
                   v-if="stockSeen && !loudStores.length"
-                  class="m-4 flex flex-wrap items-center gap-3 rounded-6 border border-dashed border-outline-gray-3 p-3 text-sm text-ink-gray-7"
+                  class="my-2 flex flex-wrap items-center gap-3 rounded-6 bg-surface-gray-1 p-3 text-sm text-ink-gray-7"
                 >
                   <span
                     class="lucide-package-open h-5 w-5 shrink-0 text-ink-gray-5"
@@ -738,7 +665,7 @@
                   <li
                     v-for="row in listedStores"
                     :key="row.warehouse"
-                    class="flex flex-wrap items-start gap-3 px-4 py-3"
+                    class="flex flex-wrap items-start gap-3 py-3"
                     :data-minimos-store="
                       row.minimum ? row.warehouse : undefined
                     "
@@ -1198,7 +1125,7 @@
                 <button
                   v-if="quietStores.length"
                   type="button"
-                  class="press flex min-h-11 w-full items-center gap-2 border-t border-outline-gray-1 px-4 text-left text-sm text-ink-gray-7 hover:bg-surface-gray-1"
+                  class="press flex min-h-11 w-full items-center gap-2 border-t border-outline-gray-1 text-left text-sm text-ink-gray-7"
                   :aria-expanded="quietOpen ? 'true' : 'false'"
                   data-quiet-stores
                   @click="quietOpen = !quietOpen"
@@ -1230,7 +1157,7 @@
                 </button>
                 <p
                   v-if="data.stock.hidden"
-                  class="border-t border-outline-gray-1 px-4 py-2 text-sm text-ink-gray-6"
+                  class="border-t border-outline-gray-1 py-2 text-sm text-ink-gray-6"
                 >
                   {{
                     __(
@@ -1245,7 +1172,7 @@
                     data.inventory?.scanner &&
                     !data.inventory.scanner_user
                   "
-                  class="border-t border-outline-gray-1 px-4 py-2 text-sm text-ink-gray-6"
+                  class="border-t border-outline-gray-1 py-2 text-sm text-ink-gray-6"
                 >
                   {{
                     __(
@@ -1258,7 +1185,7 @@
                     @click="copyScannerRequest"
                   />
                 </p>
-              </section>
+              </ProductSection>
 
               <ProductInsights
                 v-if="!isTemplate && data.insights?.readable"
@@ -1270,21 +1197,14 @@
                 @reorder="reorder"
               />
 
-              <section
+              <ProductSection
                 v-if="!isTemplate"
                 id="movimientos"
-                class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
+                :title="__('Recent stock movements')"
               >
-                <header
-                  class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-                >
-                  <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-                    {{ __('Recent stock movements') }}
-                  </h2>
-                </header>
                 <p
                   v-if="!data.ledger.rows.length"
-                  class="flex items-start gap-3 px-4 py-4 text-sm text-ink-gray-6"
+                  class="flex items-start gap-3 py-3 text-sm text-ink-gray-6"
                 >
                   <LucideRepeat
                     class="mt-0.5 h-4 w-4 shrink-0 text-ink-gray-4"
@@ -1308,7 +1228,7 @@
                   <!-- The newest five in the kardex's words (who, verb, signed
                      quantity, balance); «Ver todo» opens the kardex on this product. -->
                   <ul
-                    class="divide-y divide-outline-gray-1"
+                    class="-mx-4 divide-y divide-outline-gray-1"
                     data-producto-movements
                   >
                     <li
@@ -1328,38 +1248,30 @@
                       name: 'InventarioMovimientos',
                       query: { articulo: product.name },
                     }"
-                    class="flex min-h-12 items-center justify-center border-t border-outline-gray-1 px-4 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-1"
+                    class="flex min-h-12 items-center justify-center border-t border-outline-gray-1 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-1"
                     data-producto-movements-all
                     >{{
                       __('See all movements', null, 'Productos')
                     }}</RouterLink
                   >
                 </template>
-              </section>
+              </ProductSection>
 
               <!-- Who follows up on this product, by when (Shell D8). -->
               <RecordPendientes
                 v-if="!isTemplate && product.name"
-                class="rounded-7 border border-outline-gray-2 bg-surface-base p-4"
+                class="border-t border-outline-gray-1 pt-4"
                 reference-type="Item"
                 :reference-name="product.name"
                 :reference-label="product.item_name || product.name"
                 :return-label="__('Product', null, 'Productos')"
               />
 
-              <section
-                id="historial"
-                class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
-              >
-                <header
-                  class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-                >
-                  <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-                    {{ __('Price changes') }}
-                  </h2>
+              <ProductSection id="historial" :title="__('Price changes')">
+                <template #actions>
                   <button
                     type="button"
-                    class="press inline-flex min-h-11 items-center gap-1.5 rounded-6 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-2 sm:min-h-8"
+                    class="press inline-flex min-h-11 items-center gap-1.5 rounded-6 px-3 text-sm font-medium text-ink-gray-8 sm:min-h-8"
                     title="Lo que costó cada compra y el precio en el tiempo"
                     data-producto-grafica
                     @click="openPriceHistory"
@@ -1370,16 +1282,16 @@
                     />
                     Gráfica
                   </button>
-                </header>
+                </template>
                 <p
                   v-if="!history.readable"
-                  class="px-4 py-4 text-sm text-ink-gray-6"
+                  class="py-3 text-sm text-ink-gray-6"
                 >
                   {{ __('Price changes are seen by whoever manages prices.') }}
                 </p>
                 <p
                   v-else-if="!history.rows.length"
-                  class="flex items-start gap-3 px-4 py-4 text-sm text-ink-gray-6"
+                  class="flex items-start gap-3 py-3 text-sm text-ink-gray-6"
                 >
                   <span
                     class="lucide-history mt-0.5 h-4 w-4 shrink-0 text-ink-gray-4"
@@ -1395,7 +1307,7 @@
                   <li
                     v-for="(row, index) in shownHistory"
                     :key="index"
-                    class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm"
+                    class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm"
                   >
                     <span class="min-w-0 flex-1">
                       <span class="block font-medium text-ink-gray-9"
@@ -1421,7 +1333,7 @@
                         · {{ formatDateTime(row.at) }}</span
                       >
                     </span>
-                    <span class="flex items-baseline gap-2 tabular-nums">
+                    <span class="num flex items-baseline gap-2">
                       <span
                         v-if="
                           row.old_rate !== null && row.old_rate !== undefined
@@ -1456,7 +1368,7 @@
                 <button
                   v-if="history.rows.length > 6"
                   type="button"
-                  class="min-h-11 w-full border-t border-outline-gray-1 px-4 py-2 text-left text-sm font-medium text-ink-gray-7 hover:bg-surface-gray-1 sm:min-h-9"
+                  class="min-h-11 w-full border-t border-outline-gray-1 py-2 text-left text-sm font-medium text-ink-gray-7 hover:text-ink-gray-9 sm:min-h-9"
                   @click="historyAll = !historyAll"
                 >
                   {{
@@ -1465,13 +1377,13 @@
                       : __('See all {0} changes', [history.rows.length])
                   }}
                 </button>
-              </section>
+              </ProductSection>
 
               <!-- Actividad y comentarios: notes for the team, who is on it,
                  tags, shares, emails and every change (crm.api.documentos). -->
               <RecordKit
                 v-if="product.name"
-                class="rounded-7 border border-outline-gray-2 bg-surface-base"
+                class="border-t border-outline-gray-1"
                 :kit="kit"
                 :title="product.item_name || product.name"
                 :cadena="false"
@@ -1480,56 +1392,45 @@
 
             <!-- ── side panel ─────────────────────────────────────────── -->
             <aside class="min-w-0 space-y-4 lg:space-y-5">
-              <section
+              <ProductSection
                 v-if="data.cost"
-                class="overflow-hidden rounded-7 border border-outline-gray-2 bg-surface-base"
+                :title="__('Cost and margin')"
                 :aria-label="__('Cost and margin')"
               >
-                <header
-                  class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-                >
+                <template #leading>
                   <span
                     class="lucide-lock h-4 w-4 text-ink-gray-5"
                     aria-hidden="true"
                   />
-                  <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-                    {{ __('Cost and margin') }}
-                  </h2>
+                </template>
+                <template #actions>
                   <span class="text-xs text-ink-gray-5">{{
                     __('managers only')
                   }}</span>
-                </header>
-                <dl class="grid grid-cols-2 gap-px bg-surface-gray-2">
+                </template>
+                <dl class="grid grid-cols-2 gap-2">
                   <div
                     v-for="figure in costFigures"
                     :key="figure.label"
-                    class="bg-surface-base px-4 py-3"
+                    class="rounded-6 bg-surface-gray-1 px-4 py-3"
                   >
                     <dt class="text-xs text-ink-gray-6">{{ figure.label }}</dt>
                     <dd
-                      class="mt-0.5 text-lg font-semibold tabular-nums"
+                      class="num mt-0.5 text-lg font-semibold"
                       :class="figure.tone || 'text-ink-gray-9'"
                     >
                       {{ figure.value }}
                     </dd>
                   </div>
                 </dl>
-                <p v-if="costBasis" class="px-4 py-2 text-xs text-ink-gray-6">
+                <p v-if="costBasis" class="pt-2 text-xs text-ink-gray-6">
                   {{ costBasis }}
                 </p>
-              </section>
+              </ProductSection>
 
-              <section
-                class="rounded-7 border border-outline-gray-2 bg-surface-base"
-              >
-                <header
-                  class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-                >
-                  <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-                    {{ __('Description', null, 'Productos') }}
-                  </h2>
+              <ProductSection :title="__('Description', null, 'Productos')">
+                <template v-if="action('edit')" #actions>
                   <Button
-                    v-if="action('edit')"
                     variant="ghost"
                     class="min-h-11 sm:min-h-7"
                     :label="
@@ -1537,14 +1438,14 @@
                     "
                     @click="run(action('edit'))"
                   />
-                </header>
+                </template>
                 <p
                   v-if="product.description"
-                  class="whitespace-pre-line break-words px-4 py-3 text-sm leading-relaxed text-ink-gray-8"
+                  class="whitespace-pre-line break-words py-2 text-sm leading-relaxed text-ink-gray-8"
                 >
                   {{ product.description }}
                 </p>
-                <p v-else class="px-4 py-3 text-sm text-ink-gray-6">
+                <p v-else class="py-2 text-sm text-ink-gray-6">
                   {{
                     action('edit')?.enabled
                       ? __(
@@ -1553,30 +1454,20 @@
                       : __('No description yet.')
                   }}
                 </p>
-              </section>
+              </ProductSection>
 
-              <section
-                class="rounded-7 border border-outline-gray-2 bg-surface-base"
+              <ProductSection
+                :title="__('Barcodes')"
+                :count="product.barcodes?.length || null"
               >
-                <header
-                  class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-                >
-                  <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-                    {{ __('Barcodes') }}
-                    <span
-                      v-if="product.barcodes?.length"
-                      class="ml-1 text-sm font-normal text-ink-gray-5"
-                      >{{ product.barcodes.length }}</span
-                    >
-                  </h2>
+                <template v-if="action('edit')?.enabled" #actions>
                   <Button
-                    v-if="action('edit')?.enabled"
                     variant="ghost"
                     class="min-h-11 sm:min-h-7"
                     :label="product.barcodes?.length ? __('Edit') : __('Add')"
                     @click="run(action('edit'))"
                   />
-                </header>
+                </template>
                 <ul
                   v-if="product.barcodes?.length"
                   class="divide-y divide-outline-gray-1"
@@ -1584,7 +1475,7 @@
                   <li
                     v-for="code in product.barcodes"
                     :key="code.barcode"
-                    class="flex items-center gap-2 px-4 py-2 text-sm"
+                    class="flex items-center gap-2 py-2 text-sm"
                   >
                     <LucideHash
                       class="h-4 w-4 text-ink-gray-5"
@@ -1601,7 +1492,7 @@
                     >
                   </li>
                 </ul>
-                <p v-else class="px-4 py-3 text-sm text-ink-gray-6">
+                <p v-else class="py-2 text-sm text-ink-gray-6">
                   {{
                     action('edit')?.enabled
                       ? __(
@@ -1610,21 +1501,14 @@
                       : __('No barcodes yet.')
                   }}
                 </p>
-              </section>
+              </ProductSection>
 
-              <section
-                class="rounded-7 border border-outline-gray-2 bg-surface-base"
-              >
-                <header class="border-b border-outline-gray-1 px-4 py-3">
-                  <h2 class="text-base font-semibold text-ink-gray-9">
-                    {{ __('Details') }}
-                  </h2>
-                </header>
+              <ProductSection :title="__('Details')">
                 <dl class="divide-y divide-outline-gray-1 text-sm">
                   <div
                     v-for="fact in facts"
                     :key="fact.label"
-                    class="flex gap-3 px-4 py-2"
+                    class="flex gap-3 py-2"
                   >
                     <dt class="w-28 shrink-0 text-ink-gray-6">
                       {{ fact.label }}
@@ -1640,7 +1524,7 @@
                     name: 'ProductoAjustes',
                     params: { item: props.item },
                   }"
-                  class="flex min-h-12 items-center gap-3 border-t border-outline-gray-1 px-4 py-2 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-2"
+                  class="-mx-2 flex min-h-12 items-center gap-3 rounded-6 border-t border-outline-gray-1 px-2 py-2 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-1"
                   data-producto-ajustes
                 >
                   <span
@@ -1653,31 +1537,19 @@
                     aria-hidden="true"
                   />
                 </RouterLink>
-              </section>
+              </ProductSection>
 
-              <section
+              <ProductSection
                 v-if="data.units"
                 id="unidades"
-                class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
+                :title="
+                  data.units.serials
+                    ? __('Serial numbers on hand', null, 'Productos')
+                    : __('Batches on hand', null, 'Productos')
+                "
+                :count="qty(unitList.length)"
               >
-                <header
-                  class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-                >
-                  <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-                    {{
-                      data.units.serials
-                        ? __('Serial numbers on hand', null, 'Productos')
-                        : __('Batches on hand', null, 'Productos')
-                    }}
-                  </h2>
-                  <span class="text-sm tabular-nums text-ink-gray-6">{{
-                    qty(unitList.length)
-                  }}</span>
-                </header>
-                <p
-                  v-if="!unitReadable"
-                  class="px-4 py-3 text-sm text-ink-gray-6"
-                >
+                <p v-if="!unitReadable" class="py-2 text-sm text-ink-gray-6">
                   {{
                     __(
                       'You cannot see serial numbers or batches.',
@@ -1688,7 +1560,7 @@
                 </p>
                 <p
                   v-else-if="!unitList.length"
-                  class="px-4 py-3 text-sm text-ink-gray-6"
+                  class="py-2 text-sm text-ink-gray-6"
                 >
                   {{ __('Nothing on hand in your stores.', null, 'Productos') }}
                 </p>
@@ -1696,13 +1568,13 @@
                   <li
                     v-for="row in visibleRows(unitList, unitsAll, 8)"
                     :key="`${row.serial || row.batch}|${row.warehouse}`"
-                    class="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2"
+                    class="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2"
                   >
                     <span
                       class="min-w-0 flex-1 truncate font-mono text-ink-gray-9"
                       >{{ row.serial || row.batch }}</span
                     >
-                    <span v-if="row.batch" class="tabular-nums text-ink-gray-7"
+                    <span v-if="row.batch" class="num text-ink-gray-7"
                       >{{ qty(row.qty) }}
                       {{ unitName(product.stock_uom) }}</span
                     >
@@ -1727,7 +1599,7 @@
                 </ul>
                 <div
                   v-if="unitList.length > 8"
-                  class="border-t border-outline-gray-1 px-4 py-2"
+                  class="border-t border-outline-gray-1 py-2"
                 >
                   <button
                     type="button"
@@ -1742,29 +1614,20 @@
                     }}
                   </button>
                 </div>
-              </section>
+              </ProductSection>
 
-              <section
-                id="compras"
-                class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
-              >
-                <header
-                  class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-                >
-                  <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-                    {{ __('Open purchases') }}
-                  </h2>
+              <ProductSection id="compras" :title="__('Open purchases')">
+                <template v-if="action('purchase')?.enabled" #actions>
                   <Button
-                    v-if="action('purchase')?.enabled"
                     variant="ghost"
                     class="min-h-11 sm:min-h-7"
                     :label="action('purchase').label"
                     @click="run(action('purchase'))"
                   />
-                </header>
+                </template>
                 <p
                   v-if="!data.purchases.rows.length"
-                  class="px-4 py-3 text-sm text-ink-gray-6"
+                  class="py-2 text-sm text-ink-gray-6"
                 >
                   {{
                     data.purchases.readable
@@ -1776,7 +1639,7 @@
                   <li v-for="row in data.purchases.rows" :key="row.name">
                     <RouterLink
                       :to="purchaseRecord(row)"
-                      class="flex min-h-11 flex-wrap items-start gap-3 px-4 py-2 text-sm hover:bg-surface-gray-1"
+                      class="-mx-2 flex min-h-11 flex-wrap items-start gap-3 rounded-6 px-2 py-2 text-sm hover:bg-surface-gray-1"
                     >
                       <span class="min-w-0 flex-1">
                         <span class="block font-medium">{{
@@ -1796,7 +1659,7 @@
                       </span>
                       <span
                         v-if="row.per_received !== undefined"
-                        class="tabular-nums text-ink-gray-6"
+                        class="num text-ink-gray-6"
                         >{{
                           __('{0}% received', [qty(row.per_received)])
                         }}</span
@@ -1804,41 +1667,24 @@
                     </RouterLink>
                   </li>
                 </ul>
-              </section>
+              </ProductSection>
 
               <!-- What the business told the assistant about this product (doco
                    memorias_api): the assistant reads it in every turn about it. -->
-              <section
+              <ProductSection
                 v-if="hasApp('doco')"
                 id="memoria"
-                class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
+                :title="__('Memory', null, 'Productos')"
               >
-                <header
-                  class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-                >
-                  <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-                    {{ __('Memory', null, 'Productos') }}
-                  </h2>
-                </header>
-                <div class="px-4 py-3">
+                <div class="py-2">
                   <RecordMemoria doctype="Item" :name="props.item" />
                 </div>
-              </section>
+              </ProductSection>
 
-              <section
-                id="ventas"
-                class="scroll-mt-4 rounded-7 border border-outline-gray-2 bg-surface-base"
-              >
-                <header
-                  class="flex items-center gap-2 border-b border-outline-gray-1 px-4 py-3"
-                >
-                  <h2 class="flex-1 text-base font-semibold text-ink-gray-9">
-                    {{ __('Recent sales') }}
-                  </h2>
-                </header>
+              <ProductSection id="ventas" :title="__('Recent sales')">
                 <p
                   v-if="!data.sales.rows.length"
-                  class="px-4 py-3 text-sm text-ink-gray-6"
+                  class="py-2 text-sm text-ink-gray-6"
                 >
                   {{
                     data.sales.readable
@@ -1854,7 +1700,7 @@
                     <component
                       :is="documentTag('Sales Invoice', row.name)"
                       v-bind="documentProps('Sales Invoice', row.name)"
-                      class="flex min-h-14 items-start gap-3 px-4 py-2 text-sm"
+                      class="flex min-h-14 items-start gap-3 py-2 text-sm"
                       data-producto-sale
                     >
                       <span class="min-w-0 flex-1">
@@ -1877,14 +1723,14 @@
                           ></span
                         >
                       </span>
-                      <span class="tabular-nums">{{
+                      <span class="num">{{
                         money(row.grand_total, row.currency)
                       }}</span>
                     </component>
                   </li>
                 </ul>
                 <ShowAll v-model="salesAll" :total="data.sales.rows.length" />
-              </section>
+              </ProductSection>
             </aside>
           </div>
         </template>
@@ -2114,6 +1960,7 @@ import ProductInsights from '@/components/productos/ProductInsights.vue'
 import Guardando from '@/components/productos/Guardando.vue'
 import ProductPrices from '@/components/productos/ProductPrices.vue'
 import ProductPlaces from '@/components/productos/ProductPlaces.vue'
+import ProductSection from '@/components/productos/ProductSection.vue'
 import {
   avisameStock,
   conditionInSentence,
@@ -2132,7 +1979,6 @@ import {
   documentLink,
   countDay,
   escanerDone,
-  groupRoute,
   isRootGroup,
   lastCountedLabel,
   loadProductosBoot,
@@ -2173,11 +2019,11 @@ import {
 } from '@/composables/useProductos'
 import Icon from '@/components/Icon.vue'
 import LucideImage from '~icons/lucide/image'
-import LucideLayers from '~icons/lucide/layers'
 import LucideTag from '~icons/lucide/tag'
 import LucideBriefcase from '~icons/lucide/briefcase'
 import LucideRepeat from '~icons/lucide/repeat'
 import LucideHash from '~icons/lucide/hash'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { tenantCurrency } from '@/utils/tenantFormat'
 
 // The product's pendientes (Shell D8), loaded only when the page shows them.
@@ -2293,7 +2139,7 @@ function documentProps(doctype, name) {
 // «See all (12)» / «Show fewer» under a list cut at five rows.
 function ShowAll(props, { emit }) {
   if (props.total <= 5) return null
-  return h('div', { class: 'border-t border-outline-gray-1 px-4 py-2' }, [
+  return h('div', { class: 'border-t border-outline-gray-1 py-2' }, [
     h(
       'button',
       {
@@ -2665,6 +2511,14 @@ const defaultPrice = computed(() => {
     prices.rows[0]
   )
 })
+// For a template without its own default rate, quote its cheapest variant («desde $450.00»).
+const heroPrice = computed(() => {
+  if (isTemplate.value && !hasRate(defaultPrice.value)) {
+    const lowest = data.value?.prices?.from
+    if (hasRate(lowest)) return lowest
+  }
+  return defaultPrice.value
+})
 const age = (row) => relativeAge(row?.updated, boot.value?.today)
 const defaultAge = computed(() => age(defaultPrice.value))
 const storesWithStock = computed(
@@ -2690,12 +2544,30 @@ const ACTION_ICONS = {
   merma: 'package-x',
   equipo: 'store',
 }
-// The record's actions, primary first, and «Imprimir etiqueta» in Mercado.
-// Phone quick actions (Records 3): equal tonal pills, the label under each.
+// Phone quick actions: one row of at most four equal tonal pills, label under each.
 const PILL =
-  'flex min-w-0 flex-[1_1_64px] flex-col items-center gap-1.5 rounded-6 text-center text-xs leading-tight text-ink-gray-8 [text-wrap:balance] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link'
+  'press flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-6 text-center text-xs leading-tight text-ink-gray-8 [text-wrap:balance] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link'
 const PILL_ICON =
-  'flex h-11 w-full items-center justify-center rounded-full bg-surface-gray-2 text-ink-gray-9 active:bg-surface-gray-3'
+  'flex h-11 w-full items-center justify-center rounded-full bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+const HERO_ORDER = Object.freeze([
+  'variants',
+  'price',
+  'labels',
+  'count',
+  'purchase',
+  'edit',
+  'quote',
+  'avisame',
+  'merma',
+  'equipo',
+  'scanner',
+])
+const heroRank = (key) => {
+  const index = HERO_ORDER.indexOf(key)
+  return index >= 0 ? index : HERO_ORDER.length
+}
+const DESKTOP_HERO_LIMIT = 4
+const PHONE_HERO_LIMIT = 4
 // «Cotizar» (D2 Ventas): a new cotización with this product as its first row
 // (documentos/README.md «Opening /nuevo from elsewhere»), for whoever may create
 // a Quotation; never on a template, a disabled product or one not for sale.
@@ -2748,23 +2620,39 @@ const heroActions = computed(() => {
       icon: ACTION_ICONS.avisame,
       title: 'Te aviso cuando una tienda baje de su mínimo',
     })
-  return list
+  return list.sort(
+    (a, b) =>
+      Number(Boolean(b.primary)) - Number(Boolean(a.primary)) ||
+      heroRank(a.key) - heroRank(b.key),
+  )
 })
-// Phone bottom bar (Shell D4e, Mercado's item card): Etiqueta · Conteo ·
-// Precios. They leave the hero pills, so each action shows once. «Precios»
-// changes a price, or (without that right) goes to the price lists.
+const usable = (entry) =>
+  !!entry && (entry.enabled || entry.resolve?.kind === 'request')
+// Desktop hero: one filled step (the primary, or «Cambiar precio» by default),
+// then at most three tonal pills in one row. Disallowed steps stay in the bolt.
+const desktopActions = computed(() => {
+  const top = heroActions.value.filter(usable).slice(0, DESKTOP_HERO_LIMIT)
+  const litKey =
+    top.find((entry) => entry.primary)?.key ||
+    top.find((entry) => entry.key === 'price')?.key ||
+    top[0]?.key ||
+    ''
+  return top.map((entry) => ({ ...entry, lit: entry.key === litKey }))
+})
+// Phone bottom bar: Etiqueta · Conteo · Precios. They leave the hero pills, so
+// each action shows once. «Precios» changes a price, or goes to the price lists.
 const barActions = computed(() => {
   const find = (key) => heroActions.value.find((entry) => entry.key === key)
   const out = []
   const labels = find('labels')
-  if (labels) out.push({ ...labels, label: 'Etiqueta', primary: false })
+  if (labels && usable(labels))
+    out.push({ ...labels, label: 'Etiqueta', primary: false })
   const count = find('count')
-  if (count)
+  if (count && usable(count))
     out.push({ ...count, label: 'Conteo', icon: 'box', primary: false })
   const price = find('price')
-  const canPrice = price && (price.enabled || price.resolve?.kind === 'request')
   out.push(
-    canPrice
+    usable(price)
       ? { ...price, label: 'Precios', primary: true }
       : {
           key: 'precios',
@@ -2779,7 +2667,9 @@ const barActions = computed(() => {
 })
 const phonePills = computed(() => {
   const inBar = new Set(barActions.value.map((entry) => entry.key))
-  return heroActions.value.filter((entry) => !inBar.has(entry.key))
+  return heroActions.value
+    .filter((entry) => usable(entry) && !inBar.has(entry.key))
+    .slice(0, PHONE_HERO_LIMIT)
 })
 // The engine's «⋯» tools, Conexiones and Actividad of the Item.
 const kit = useRecordKit('Item', {
@@ -2833,31 +2723,45 @@ const BOLT_ICONS = {
   merma: 'lucide-package-x',
   equipo: 'lucide-store',
 }
-const boltSteps = computed(() =>
-  heroActions.value.map((entry) => ({
-    ...entry,
-    icon: BOLT_ICONS[entry.key] || 'lucide-arrow-right',
-  })),
-)
+const boltSteps = computed(() => {
+  const shown = new Set(
+    isPhone.value
+      ? [
+          ...barActions.value.map((entry) => entry.key),
+          ...phonePills.value.map((entry) => entry.key),
+        ]
+      : desktopActions.value.map((entry) => entry.key),
+  )
+  return heroActions.value
+    .filter((entry) => !shown.has(entry.key))
+    .map((entry) => ({
+      ...entry,
+      icon: BOLT_ICONS[entry.key] || 'lucide-arrow-right',
+      allowed: usable(entry),
+      reason: entry.reason || '',
+    }))
+})
 const boltGroups = computed(() =>
   recordActionsFor({ steps: boltSteps.value, tools: kit.tools.value }),
 )
 function onBolt({ key }) {
   if (copy.value) return
   if (!key.startsWith('paso:')) return kit.onTool(key)
-  const entry = heroActions.value[Number(key.slice(5))]
+  const entry = boltSteps.value[Number(key.slice(5))]
   if (entry) run(entry)
 }
 function onBack(event) {
   event?.preventDefault?.()
   goBack()
 }
+function scrollToSection(id) {
+  const target = document.getElementById(id)
+  if (target) scrollWithin(target, { block: 'start' })
+}
 
 function runBar(entry) {
   if (entry.key !== 'precios') return run(entry)
-  document
-    .getElementById('precios')
-    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  scrollToSection('precios')
 }
 // «Mínimos por tienda» (Shell SPEC §6 DD9): the record's `reorder` block,
 // every store the worker reads with ERPNext's minimum there, its state, what
@@ -2998,9 +2902,7 @@ function reorderStore(store) {
   reorder({ warehouse: store.warehouse, qty: store.suggested_qty })
 }
 function scrollToStores() {
-  document
-    .getElementById('existencias')
-    ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  scrollToSection('existencias')
 }
 /** That store's minimum: the editor for who keeps the catalog, else who sets it. */
 async function openMinimum(warehouse, { avisame = false } = {}) {
@@ -3537,11 +3439,7 @@ async function run(entry) {
   else if (entry.key === 'avisame') openAvisame()
   else if (entry.key === 'variants')
     // The grid mounts with the record: on an `accion` it is not painted yet.
-    nextTick(() =>
-      document
-        .getElementById('variantes')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-    )
+    nextTick(() => scrollToSection('variantes'))
   else if (entry.key === 'scanner')
     leaveTo(scannerItemUrl(product.value.name, { back: recordBack.value }))
 }
@@ -3762,8 +3660,6 @@ const HERO_KEYS = Object.freeze({ edit: 'e', price: 'p' })
 // ── keys: e edits, p changes a price, Esc goes back to the list. Over a
 // dialog or sheet they wait: its own Esc closes it, never the record.
 const heroAction = (key) => heroActions.value.find((entry) => entry.key === key)
-const usable = (entry) =>
-  !!entry && (entry.enabled || entry.resolve?.kind === 'request')
 const overLayer = () => !!document.querySelector(OPEN_LAYER)
 useFormKeys({
   page: 'producto',

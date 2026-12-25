@@ -19,7 +19,13 @@ vi.mock('@/services/doco/qzTray', () => qzClient)
 
 import * as etq from '@/composables/useEtiquetas'
 import { chooseLabelPrinter } from '@/composables/etiquetasDirecto'
+import { scrollWithin } from '@/utils/scrollWithin'
 import Etiquetas from '@/pages/Etiquetas.vue'
+
+vi.mock('@/utils/scrollWithin', async (importOriginal) => {
+  const real = await importOriginal()
+  return { ...real, scrollWithin: vi.fn(real.scrollWithin) }
+})
 import EtiquetasTrabajo from '@/pages/EtiquetasTrabajo.vue'
 import TagSheet from '@/components/documentos/TagSheet.vue'
 
@@ -1295,17 +1301,13 @@ describe('Etiquetas › the label and its design', () => {
 })
 
 describe('Etiquetas › on a phone', () => {
-  let scrolled
+  const scrolled = () => scrollWithin.mock.calls
   beforeEach(() => {
     window.innerWidth = 412
     window.dispatchEvent(new Event('resize'))
-    scrolled = []
-    Element.prototype.scrollIntoView = function (options) {
-      scrolled.push([this, options])
-    }
+    scrollWithin.mockClear()
   })
   afterEach(() => {
-    delete Element.prototype.scrollIntoView
     window.innerWidth = 1024
     window.dispatchEvent(new Event('resize'))
   })
@@ -1327,7 +1329,7 @@ describe('Etiquetas › on a phone', () => {
     await settle()
     const scroller = root.querySelector('[data-etiquetas]')
     const before = scroller.scrollTop
-    scrolled.length = 0
+    scrollWithin.mockClear()
     search().dispatchEvent(new Event('focus'))
     await flush()
     // Focus alone neither hides the label nor scrolls anything: the field
@@ -1343,7 +1345,7 @@ describe('Etiquetas › on a phone', () => {
     await vi.advanceTimersByTimeAsync(300)
     await flush()
     expect(preview().style.display).not.toBe('none')
-    expect(scrolled).toEqual([])
+    expect(scrolled()).toEqual([])
     expect(scroller.scrollTop).toBe(before)
     button('Cargador rápido', root.querySelector('[data-etq-results]')).click()
     await flush()
@@ -1354,7 +1356,9 @@ describe('Etiquetas › on a phone', () => {
     await mountAt('/productos/etiquetas?codigos=A,B')
     await settle()
     expect(root.querySelectorAll('[data-etq-row]').length).toBe(2)
-    expect(scrolled.filter(([el]) => el.matches('[data-etq-row]'))).toEqual([])
+    expect(scrolled().filter(([el]) => el.matches('[data-etq-row]'))).toEqual(
+      [],
+    )
     expect(root.querySelector('[data-etiquetas]').scrollTop).toBe(0)
   })
 
@@ -1383,8 +1387,8 @@ describe('Etiquetas › on a phone', () => {
       scroller.style.getPropertyValue('--etq-head'),
     )
     await settle()
-    expect(scrolled.map(([el]) => el)).toContain(row)
-    expect(scrolled.find(([el]) => el === row)[1].block).toBe('end')
+    expect(scrolled().map(([el]) => el)).toContain(row)
+    expect(scrolled().find(([el]) => el === row)[1].block).toBe('end')
   })
 
   it('a pick moves the page once, as it lands: the drawing does not move it', async () => {
@@ -1407,7 +1411,7 @@ describe('Etiquetas › on a phone', () => {
     // Asked for the drawing, not answered: the row is already in sight.
     expect(drawing.length).toBe(1)
     const rowsScrolled = () =>
-      scrolled.filter(([el]) => el.matches('[data-etq-row]'))
+      scrolled().filter(([el]) => el.matches('[data-etq-row]'))
     expect(rowsScrolled().length).toBe(1)
     expect(rowsScrolled()[0][0].dataset.etqKey).toBe(etq.rowKey(ROWS.B))
     // The drawing lands: nothing it brings pushed the row away, so the page
@@ -1435,7 +1439,7 @@ describe('Etiquetas › on a phone', () => {
       await settle()
     }
     const rowsScrolled = () =>
-      scrolled.filter(([el]) => el.matches('[data-etq-row]'))
+      scrolled().filter(([el]) => el.matches('[data-etq-row]'))
     const proto = Element.prototype.getBoundingClientRect
     try {
       Element.prototype.getBoundingClientRect = rect(300, 360)
@@ -1538,29 +1542,26 @@ describe('Etiquetas › on a phone', () => {
     })
     await mountAt('/productos/etiquetas?desde=Purchase%20Receipt:PR-1')
     expect(root.querySelectorAll('[data-etq-row]').length).toBe(2)
-    expect(scrolled.filter(([el]) => el.matches('[data-etq-row]'))).toEqual([])
+    expect(scrolled().filter(([el]) => el.matches('[data-etq-row]'))).toEqual(
+      [],
+    )
   })
 })
 
 describe('Etiquetas › on a computer (unchanged)', () => {
   it('the label stays in place while searching and nothing scrolls', async () => {
-    const calls = []
-    Element.prototype.scrollIntoView = function () {
-      calls.push(this)
-    }
-    try {
-      await mountAt('/productos/etiquetas?codigos=A')
-      const search = root.querySelector('[data-etq-search]')
-      search.dispatchEvent(new Event('focus'))
-      await flush()
-      expect(root.querySelector('[data-etq-preview]').style.display).not.toBe(
-        'none',
-      )
-      expect(root.querySelector('[data-etq-layout]')).toBeNull()
-      expect(calls.filter((el) => el.matches('[data-etq-search]'))).toEqual([])
-    } finally {
-      delete Element.prototype.scrollIntoView
-    }
+    scrollWithin.mockClear()
+    await mountAt('/productos/etiquetas?codigos=A')
+    const search = root.querySelector('[data-etq-search]')
+    search.dispatchEvent(new Event('focus'))
+    await flush()
+    expect(root.querySelector('[data-etq-preview]').style.display).not.toBe(
+      'none',
+    )
+    expect(root.querySelector('[data-etq-layout]')).toBeNull()
+    expect(
+      scrollWithin.mock.calls.filter(([el]) => el.matches('[data-etq-search]')),
+    ).toEqual([])
   })
 })
 

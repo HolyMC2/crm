@@ -1,9 +1,8 @@
 <template>
-  <!-- Phone: Etiqueta · Conteo · Precios at the thumb (Mercado's item card,
-       design/refs/wave-d/item-card). The route's meta.ownBottomBar gives it the
-       nav's place; the AppBar's back arrow leads out. -->
+  <!-- Phone: Etiqueta · Conteo · Precios at the thumb on the container tone,
+       no border or shadow. Two tonal pills and one filled primary. -->
   <div
-    class="sticky bottom-0 z-20 mt-auto border-t border-outline-gray-2 bg-surface-base px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 shadow-lg"
+    class="sticky bottom-0 z-20 mt-auto bg-[var(--muelle-surface-container)] px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2"
     data-producto-bar
   >
     <div class="flex gap-2">
@@ -11,13 +10,12 @@
         v-for="entry in actions"
         :key="entry.key"
         type="button"
-        class="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-6 border px-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
-        :class="[
+        class="press flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
+        :class="
           entry.primary
-            ? 'border-transparent bg-surface-gray-10 text-ink-base'
-            : 'border-outline-gray-3 bg-surface-base text-ink-gray-8 active:bg-surface-gray-2',
-          entry.enabled === false && !entry.resolve ? 'opacity-60' : '',
-        ]"
+            ? 'bg-surface-gray-10 text-ink-base'
+            : 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+        "
         :title="entry.title || entry.reason || undefined"
         :data-action="entry.key"
         @click="emit('run', entry)"

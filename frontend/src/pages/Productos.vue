@@ -1136,6 +1136,7 @@ import {
   withoutDone,
 } from '@/composables/useProductos'
 import Icon from '@/components/Icon.vue'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { formatNumber } from '@/utils/tenantFormat'
 import LucideLayers from '~icons/lucide/layers'
 
@@ -2174,7 +2175,7 @@ function scrollToFocus(block = 'nearest') {
       ? CSS.escape(focusKey.value)
       : focusKey.value.replace(/["\\]/g, '\\$&')
   const element = scroller.value?.querySelector(`[data-key="${key}"]`)
-  element?.scrollIntoView?.({ block })
+  if (element) scrollWithin(element, { block, behavior: 'auto' })
 }
 
 registerPageShortcuts(null, () => [
