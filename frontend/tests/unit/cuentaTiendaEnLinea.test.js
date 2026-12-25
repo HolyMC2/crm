@@ -2060,6 +2060,13 @@ describe('cuentaTiendaEnLinea', () => {
       featured_source: 'featured',
       featured_group: '',
       checkout_note: '',
+      campaign_theme: '',
+      categories_title: '',
+      featured_categories: [],
+      restrict_public_prices: false,
+      retail_price_groups: [],
+      quote_only_groups: [],
+      hide_public_discounts: false,
       groups: ['Accesorios', 'Audio', 'Hogar'],
       can_change: true,
     }
@@ -2071,6 +2078,13 @@ describe('cuentaTiendaEnLinea', () => {
         source: 'featured',
         group: '',
         note: '',
+        campaignTheme: '',
+        categoriesTitle: '',
+        featuredCategories: [],
+        restrictPublicPrices: false,
+        retailPriceGroups: [],
+        quoteOnlyGroups: [],
+        hidePublicDiscounts: false,
         groups: ['Accesorios', 'Audio', 'Hogar'],
         canChange: true,
       })
@@ -2080,18 +2094,32 @@ describe('cuentaTiendaEnLinea', () => {
           featured_source: 'item_group',
           featured_group: ' Audio ',
           checkout_note: ' Empaque discreto ',
+          campaign_theme: 'azul',
+          categories_title: ' Encuentra lo tuyo. ',
+          featured_categories: ['Celulares', 'Audio', 'Celulares'],
+          restrict_public_prices: true,
+          retail_price_groups: ['Accesorios', 'Celulares'],
+          quote_only_groups: ['Refacciones'],
+          hide_public_discounts: true,
           can_change: false,
         }),
       ).toEqual({
         source: 'item_group',
         group: 'Audio',
         note: 'Empaque discreto',
+        campaignTheme: 'azul',
+        categoriesTitle: 'Encuentra lo tuyo.',
+        featuredCategories: ['Celulares', 'Audio'],
+        restrictPublicPrices: true,
+        retailPriceGroups: ['Accesorios', 'Celulares'],
+        quoteOnlyGroups: ['Refacciones'],
+        hidePublicDiscounts: true,
         groups: ['Accesorios', 'Audio', 'Hogar'],
         canChange: false,
       })
     })
 
-    it('lets the owner pick a category shelf and save a checkout reassurance note', async () => {
+    it('lets the owner configure shelf, checkout note, campaign style, home categories, and price policy', async () => {
       state2.readiness.mockResolvedValue(READY)
       state2.coupons.mockResolvedValue({
         profile: 'Tienda',
@@ -2104,6 +2132,13 @@ describe('cuentaTiendaEnLinea', () => {
         featured_source: 'item_group',
         featured_group: 'Audio',
         checkout_note: 'Empaque 100% discreto',
+        campaign_theme: 'azul',
+        categories_title: 'Encuentra lo tuyo.',
+        featured_categories: ['Celulares', 'Audio'],
+        restrict_public_prices: true,
+        retail_price_groups: ['Accesorios', 'Celulares'],
+        quote_only_groups: ['Refacciones'],
+        hide_public_discounts: true,
       })
       mount(TiendaEnLinea)
       await flush()
@@ -2119,6 +2154,40 @@ describe('cuentaTiendaEnLinea', () => {
       )
       noteInput.value = 'Empaque 100% discreto'
       noteInput.dispatchEvent(new Event('input'))
+      const themeSelect = document.querySelector(
+        '[data-testid="tienda-estilo-campana"]',
+      )
+      themeSelect.value = 'azul'
+      themeSelect.dispatchEvent(new Event('change'))
+      const titleInput = document.querySelector(
+        '[data-testid="tienda-titulo-categorias"]',
+      )
+      titleInput.value = 'Encuentra lo tuyo.'
+      titleInput.dispatchEvent(new Event('input'))
+      const featInput = document.querySelector(
+        '[data-testid="tienda-categorias-inicio"]',
+      )
+      featInput.value = 'Celulares\nAudio'
+      featInput.dispatchEvent(new Event('input'))
+      const restrictBox = document.querySelector(
+        '[data-testid="tienda-precios-restringidos"]',
+      )
+      restrictBox.checked = true
+      restrictBox.dispatchEvent(new Event('change'))
+      await flush()
+      const retailInput = await find('[data-testid="tienda-categorias-precio"]')
+      retailInput.value = 'Accesorios\nCelulares'
+      retailInput.dispatchEvent(new Event('input'))
+      const quoteInput = document.querySelector(
+        '[data-testid="tienda-categorias-cotizacion"]',
+      )
+      quoteInput.value = 'Refacciones'
+      quoteInput.dispatchEvent(new Event('input'))
+      const listOnlyBox = document.querySelector(
+        '[data-testid="tienda-solo-precio-lista"]',
+      )
+      listOnlyBox.checked = true
+      listOnlyBox.dispatchEvent(new Event('change'))
       await flush()
       const saveBtn = document.querySelector(
         '[data-testid="tienda-perfil-guardar"]',
@@ -2130,6 +2199,13 @@ describe('cuentaTiendaEnLinea', () => {
         featured_source: 'item_group',
         featured_group: 'Audio',
         checkout_note: 'Empaque 100% discreto',
+        campaign_theme: 'azul',
+        categories_title: 'Encuentra lo tuyo.',
+        featured_categories: ['Celulares', 'Audio'],
+        restrict_public_prices: 1,
+        retail_price_groups: ['Accesorios', 'Celulares'],
+        quote_only_groups: ['Refacciones'],
+        hide_public_discounts: 1,
       })
       expect(state2.toast).toHaveBeenCalledWith('Store settings saved.')
     })

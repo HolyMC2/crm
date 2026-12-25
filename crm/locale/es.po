@@ -76292,3 +76292,82 @@ msgstr "Sí"
 msgctxt "ListasAHojas"
 msgid "No"
 msgstr "No"
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Campaign style"
+msgstr "Estilo de campaña"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Optional visual look for your home page and storefront."
+msgstr "Estilo visual opcional para la portada y tu tienda en línea."
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Standard"
+msgstr "Estándar"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Blue campaign"
+msgstr "Campaña azul"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Home categories heading"
+msgstr "Título de categorías en el inicio"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Optional title above the category grid on your home page."
+msgstr "Encabezado opcional arriba de las categorías en tu página de inicio."
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Shop by category"
+msgstr "Compra por categoría"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Featured home categories"
+msgstr "Categorías destacadas en el inicio"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Categories shown first on your home page, one per line (up to 8). Leave empty for automatic order."
+msgstr "Categorías que aparecen primero en el inicio, una por renglón (hasta 8). Vacío = orden automático."
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Show prices only in selected categories"
+msgstr "Mostrar precios solo en categorías elegidas"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Only chosen categories show prices and allow online checkout; everything else asks for a WhatsApp quote."
+msgstr "Solo las categorías elegidas muestran precio y se compran en línea; lo demás pide cotización por WhatsApp."
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Categories with public prices"
+msgstr "Categorías con precio público"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "One category per line"
+msgstr "Una categoría por renglón"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Quote-only categories"
+msgstr "Categorías solo por cotización"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Show list prices only online"
+msgstr "Mostrar solo precios de lista en la tienda"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Hides automatic discounts and crossed-out prices in your online store."
+msgstr "Oculta descuentos automáticos y precios tachados en tu tienda en línea."

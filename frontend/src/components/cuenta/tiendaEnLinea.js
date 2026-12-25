@@ -205,7 +205,26 @@ export function couponsView(answer) {
   return { on: answer.on !== false, canChange: answer.can_change === true }
 }
 
-/** Home shelf source and checkout reassurance note from doco's answer: null without a shop. */
+/** Parse newline- or comma-separated category names into a unique trimmed list. */
+export function parseCategoryLines(raw, limit = 50) {
+  const source = Array.isArray(raw)
+    ? raw
+    : String(raw ?? '')
+        .replace(/,/g, '\n')
+        .split(/\r?\n/)
+  const out = []
+  for (const part of source) {
+    const item = String(part ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 140)
+    if (item && !out.includes(item)) out.push(item)
+    if (out.length >= limit) break
+  }
+  return out
+}
+
+/** Storefront profile settings from doco's answer: null without a shop. */
 export function profileSettingsView(answer) {
   if (!answer || typeof answer !== 'object' || !answer.profile) return null
   const source =
@@ -218,6 +237,16 @@ export function profileSettingsView(answer) {
     typeof answer.checkout_note === 'string'
       ? answer.checkout_note.trim().slice(0, 280)
       : ''
+  const campaignTheme = answer.campaign_theme === 'azul' ? 'azul' : ''
+  const categoriesTitle =
+    typeof answer.categories_title === 'string'
+      ? answer.categories_title.trim().slice(0, 80)
+      : ''
+  const featuredCategories = parseCategoryLines(answer.featured_categories, 8)
+  const restrictPublicPrices = answer.restrict_public_prices === true
+  const retailPriceGroups = parseCategoryLines(answer.retail_price_groups, 50)
+  const quoteOnlyGroups = parseCategoryLines(answer.quote_only_groups, 50)
+  const hidePublicDiscounts = answer.hide_public_discounts === true
   const groups = Array.isArray(answer.groups)
     ? answer.groups
         .map((item) => (typeof item === 'string' ? item.trim() : ''))
@@ -227,6 +256,13 @@ export function profileSettingsView(answer) {
     source,
     group,
     note,
+    campaignTheme,
+    categoriesTitle,
+    featuredCategories,
+    restrictPublicPrices,
+    retailPriceGroups,
+    quoteOnlyGroups,
+    hidePublicDiscounts,
     groups,
     canChange: answer.can_change === true,
   }
