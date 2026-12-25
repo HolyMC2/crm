@@ -552,6 +552,52 @@ export function recordLink(doctype, name) {
 
 export const searchPeople = (q) => call('crm.api.agenda.search_people', { q })
 
+export const SEARCH_PAST_DAYS = 42
+export const SEARCH_FUTURE_DAYS = 84
+
+/** UTC window around `date` in `timeZone` for unified Agenda search. */
+export function searchWindow(date, timeZone) {
+  const anchor = DAY.test(date || '') ? date : today(timeZone)
+  return {
+    start: dayBounds(shiftCalendarDate(anchor, -SEARCH_PAST_DAYS), timeZone)
+      .start,
+    end: dayBounds(shiftCalendarDate(anchor, SEARCH_FUTURE_DAYS), timeZone).end,
+  }
+}
+
+export function searchAgenda(q, { start, end, limit = 20 } = {}) {
+  const params = { q, limit }
+  if (start) params.start = start
+  if (end) params.end = end
+  return call('crm.api.agenda.search', params)
+}
+
+/** Format a search result date in the site time zone. */
+export function formatSearchDate(row, timeZone, locale) {
+  const raw = row?.start || row?.starts_on
+  if (!raw) return ''
+  const text = String(raw)
+  const zone = timeZone || row?.timeZone || ''
+  const value =
+    text.includes('T') && /[zZ]|[+-]\d{2}:?\d{2}$/.test(text)
+      ? new Date(text)
+      : /^\d{4}-\d{2}-\d{2}/.test(text) && zone
+        ? new Date(
+            wallToInstant(
+              text.slice(0, 10),
+              /^\d{2}:\d{2}/.test(text.slice(11, 16))
+                ? text.slice(11, 16)
+                : '00:00',
+              zone,
+            ),
+          )
+        : new Date(text.replace(' ', 'T'))
+  if (Number.isNaN(value.getTime())) return ''
+  const options = { day: 'numeric', month: 'short', year: 'numeric' }
+  if (zone) options.timeZone = zone
+  return new Intl.DateTimeFormat(locale, options).format(value)
+}
+
 // A calendar is what the worker shows, hides and colors. Sources map to calendars one to
 // one, except citas (Event rows of kind «cita») and pendientes (tasks from Pendientes).
 export const TASKS = 'tasks'

@@ -12,6 +12,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import '@/uiHost'
 import Agenda from '@/pages/Agenda.vue'
+import { searchDock } from '@/components/ui/toolDock'
 import { resetAgendaPrefsForTests } from '@/composables/useAgendaPrefs'
 import { pageShortcuts, useShellKeyboard } from '@/composables/shellKeyboard'
 import { readFileSync } from 'node:fs'
@@ -1332,34 +1333,104 @@ describe('agendaPage', () => {
     it('finds an event by title on any date and opens it on its day', async () => {
       const base = handler
       handler = (method, args) => {
-        if (method === 'frappe.client.get_list')
-          return [
-            {
-              name: 'EV-9',
-              subject: 'Congreso dental',
-              starts_on: '2026-11-20 09:00:00',
-              color: '#8e24aa',
-            },
-          ]
+        if (method === 'crm.api.agenda.search')
+          return {
+            timeZone: TZ,
+            results: [
+              {
+                id: 'EV-9',
+                source: 'Event',
+                kind: 'event',
+                title: 'Congreso dental',
+                start: '2026-11-20T15:00:00Z',
+                end: '2026-11-20T16:00:00Z',
+                timeZone: TZ,
+                color: '#8e24aa',
+                resourceIds: [],
+              },
+            ],
+          }
         return base(method, args)
       }
       const router = await mountAt('/agenda?view=week&date=2026-10-07')
-      root.querySelector('button[aria-label="Search events"]').click()
+      root.querySelector('button[aria-label="Search in the agenda"]').click()
       await flush()
-      const input = root.querySelector('input[aria-label="Search events"]')
+      const input = root.querySelector(
+        'input[aria-label="Search in the agenda"]',
+      )
       input.value = 'congreso'
       input.dispatchEvent(new Event('input', { bubbles: true }))
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      await flush()
-      expect(last('get_list')).toMatchObject({
-        doctype: 'Event',
-        filters: [['subject', 'like', '%congreso%']],
+      await vi.waitFor(() => {
+        expect(root.querySelectorAll('.ag-search__row')).toHaveLength(1)
+      })
+      expect(last('search')).toMatchObject({
+        q: 'congreso',
       })
       ;[...root.querySelectorAll('.ag-search__row')][0].click()
       await flush()
       expect(router.currentRoute.value.query).toMatchObject({
         date: '2026-11-20',
         event: 'Event:EV-9',
+      })
+    })
+
+    it('on a phone removes the top-bar magnifier and docks search into the command bar', async () => {
+      const panel = document.createElement('div')
+      panel.id = 'shell-page-panel'
+      const bar = document.createElement('div')
+      const tools = document.createElement('div')
+      tools.id = 'shell-page-tools'
+      bar.appendChild(tools)
+      document.body.appendChild(panel)
+      document.body.appendChild(bar)
+      searchDock.value = true
+      onTestFinished(() => {
+        searchDock.value = false
+        panel.remove()
+        bar.remove()
+      })
+
+      window.innerWidth = 390
+      window.dispatchEvent(new Event('resize'))
+      const base = handler
+      handler = (method, args) => {
+        if (method === 'crm.api.agenda.search')
+          return {
+            timeZone: TZ,
+            results: [
+              {
+                id: 'RO-0042',
+                source: 'Taller',
+                kind: 'taller',
+                title: 'RO-0042 · iPhone 13 · María López',
+                start: '2026-11-20T03:00:00Z',
+                end: '2026-11-20T03:30:00Z',
+                timeZone: TZ,
+                resourceIds: ['tec@example.com'],
+              },
+            ],
+          }
+        return base(method, args)
+      }
+
+      const router = await mountAt('/agenda?view=list&date=2026-10-07')
+      const ptop = root.querySelector('.ag-ptop')
+      expect(ptop).not.toBeNull()
+      expect(ptop.querySelector('.lucide-search')).toBeNull()
+      const input = tools.querySelector('input[data-agenda-search-input]')
+      expect(input).not.toBeNull()
+      input.dispatchEvent(new Event('focus'))
+      input.value = 'lopez maria'
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await vi.waitFor(() => {
+        expect(panel.querySelectorAll('.ag-search__row')).toHaveLength(1)
+      })
+      panel.querySelector('.ag-search__row').click()
+      await flush()
+      // 03:00Z is 21:00 on the previous civil day in America/Mexico_City.
+      expect(router.currentRoute.value.query).toMatchObject({
+        date: '2026-11-19',
+        event: 'Taller:RO-0042',
       })
     })
 

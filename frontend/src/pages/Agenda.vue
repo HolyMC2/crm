@@ -63,6 +63,9 @@
       <AgendaSearch
         class="ml-auto"
         :locale="locale"
+        :time-zone="timeZone"
+        :window="searchRange"
+        :color-of="colorOf"
         :fallback-color="calendarColors.Event"
         @pick="openFound"
       />
@@ -163,7 +166,7 @@
         </div>
       </div>
     </header>
-    <!-- phone app bar: ☰ · month ▾ ……… search · today -->
+    <!-- phone app bar: ☰ · month ▾ ……… bell · today -->
     <header v-else class="ag-ptop">
       <component
         :is="returnRoute ? RouterLink : 'a'"
@@ -204,25 +207,31 @@
         role="status"
         :aria-label="__('Loading')"
       />
-      <AgendaSearch
-        class="ml-auto"
-        :locale="locale"
-        :fallback-color="calendarColors.Event"
-        @pick="openFound"
-      />
       <!-- The shared bell, as in every shell bar (62 unread was missing here). -->
-      <AvisosBell />
-      <button
-        type="button"
-        class="ag-todaybtn"
-        :aria-label="__('Today')"
-        :title="todayLong"
-        @click="goToday"
-      >
-        <span class="lucide-calendar h-6 w-6" aria-hidden="true" />
-        <span class="ag-todaybtn__num">{{ Number(todayDate.slice(8)) }}</span>
-      </button>
+      <div class="ml-auto flex shrink-0 items-center">
+        <AvisosBell />
+        <button
+          type="button"
+          class="ag-todaybtn"
+          :aria-label="__('Today')"
+          :title="todayLong"
+          @click="goToday"
+        >
+          <span class="lucide-calendar h-6 w-6" aria-hidden="true" />
+          <span class="ag-todaybtn__num">{{ Number(todayDate.slice(8)) }}</span>
+        </button>
+      </div>
     </header>
+    <AgendaSearch
+      v-if="phone"
+      dock
+      :locale="locale"
+      :time-zone="timeZone"
+      :window="searchRange"
+      :color-of="colorOf"
+      :fallback-color="calendarColors.Event"
+      @pick="openFound"
+    />
     <ExpandTransition>
       <div v-if="phone && picker" class="ag-picker" data-no-swipe>
         <AgendaMonthStrip
@@ -905,6 +914,7 @@ import {
   requestChange,
   requestId,
   safeReturn,
+  searchWindow,
   setStatus,
   shareLink,
   sourcesFor,
@@ -1026,6 +1036,9 @@ const state = computed(() =>
 const todayDate = computed(() => today(timeZone.value))
 const range = computed(() =>
   rangeFor(state.value, timeZone.value, firstWeekday.value, listDays.value),
+)
+const searchRange = computed(() =>
+  searchWindow(state.value.date, timeZone.value),
 )
 const gridView = computed(() =>
   ['day', '3day', '4day', 'week'].includes(state.value.view),
@@ -2291,16 +2304,32 @@ function runCitaAction(id) {
     }
   })
 }
-// A search result: jump to its day and open its card.
+// A search result from any Agenda source: unhide its calendar if needed, jump to its day in the site zone, and open its card.
 function openFound(row) {
-  const date = String(row.starts_on || '').slice(0, 10)
-  const occurrence = row.repeat_this_event ? `@${date}` : ''
-  anchorRect.value = null
-  setState({
+  const key = calendarKey(row)
+  const cal = calendars.value.find((entry) => entry.key === key)
+  if (cal && !cal.visible && !cal.blocked) {
+    const changes = [[key, false]]
+    if (cal.parent) changes.push([cal.parent, false])
+    setHidden(changes)
+  }
+  const date = row.start
+    ? wallParts(row.start, timeZone.value).date
+    : String(row.starts_on || '').slice(0, 10)
+  const next = {
     ...(date ? { date } : {}),
     view: state.value.view === 'list' ? 'list' : state.value.view,
-    event: `Event:${row.name}${occurrence}`,
-  })
+    event: row.source ? eventKey(row) : `Event:${row.name}`,
+  }
+  if (
+    state.value.calendars &&
+    !state.value.calendars.includes(key) &&
+    !(cal?.parent && state.value.calendars.includes(cal.parent))
+  ) {
+    next.calendars = [...state.value.calendars, key]
+  }
+  anchorRect.value = null
+  setState(next)
 }
 async function copyLink() {
   const link = shareLink(state.value, selectedEvent.value)
@@ -3813,15 +3842,6 @@ onBeforeUnmount(() => {
 .is-phone .ag-iconbtn {
   width: 44px;
   height: 44px;
-}
-/* Search opens over the whole app bar, as on a native calendar. */
-.ag-ptop .ag-search.is-open {
-  position: absolute;
-  inset: 6px 8px;
-  z-index: 20;
-  width: auto;
-  height: auto;
-  background: var(--surface-gray-2);
 }
 .ag-ptitle {
   display: inline-flex;

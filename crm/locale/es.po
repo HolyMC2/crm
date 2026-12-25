@@ -75305,3 +75305,19 @@ msgstr "1 artículo"
 msgctxt "Compras"
 msgid "{0} items"
 msgstr "{0} artículos"
+
+#: frontend/src/components/agenda/AgendaSearch.vue
+msgid "Search in the agenda"
+msgstr "Buscar en la agenda"
+
+#: frontend/src/components/agenda/AgendaSearch.vue
+msgid "No results in the agenda"
+msgstr "Sin resultados en la agenda"
+
+#: crm/api/agenda.py
+msgid "Choose a valid date range."
+msgstr "Elige un rango de fechas válido."
+
+#: crm/api/agenda.py
+msgid "We could not search the agenda. Try again."
+msgstr "No se pudo buscar en la agenda. Inténtalo de nuevo."
