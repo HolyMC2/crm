@@ -1,12 +1,19 @@
-// Desktop inbox panes: queue | conversation | data (Datos del trato, or the
-// capture form of an unknown number). The data pane sits beside the thread only
-// while the thread keeps a reading width there; without that room it folds to a
-// strip, and opening it folds the queue instead, so the thread never shrinks to
-// a column of a few words.
+// Desktop three-pane split: queue | reading (conversation or decision deck) |
+// panel (Datos del trato / capture form, or Al día's record aside). The right
+// panel sits beside the middle pane only while every pane keeps its minimum
+// width; without that room the panel folds to a strip, and opening it folds
+// the queue instead, so neither the middle pane nor the record shrinks to a
+// narrow column.
 export const QUEUE_W = 360
 export const PANEL_W = 320
 export const READING_W = 560
 export const ROOM_W = QUEUE_W + PANEL_W + READING_W
+
+export const DECIDIR_QUEUE_W = 288
+export const DECIDIR_DECK_W = 432
+// 320 px readable content inside AlDiaRegistro plus its 40 px horizontal padding
+export const DECIDIR_PANEL_W = PANEL_W + 40
+export const DECIDIR_ROOM_W = DECIDIR_QUEUE_W + DECIDIR_DECK_W + DECIDIR_PANEL_W
 
 /**
  * @param {object} p

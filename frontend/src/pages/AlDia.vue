@@ -8,21 +8,34 @@
        «⋯», a long press, or in the card. On a desk, the queue at the left and
        the record at the right. -->
   <div
+    ref="paneRow"
     class="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-surface-base"
     data-decidir
   >
-    <AlDiaCola
-      v-if="wide && deckShown"
-      :cards="dia.cards.value"
-      :current="top?.id || ''"
-      :money="money"
-      @pick="dia.bringUp"
-    />
+    <template v-if="wide && deckShown">
+      <AlDiaCola
+        v-if="panes.queue"
+        :cards="dia.cards.value"
+        :current="top?.id || ''"
+        :money="money"
+        @pick="dia.bringUp"
+      />
+      <PaneFold
+        v-else
+        side="left"
+        :open="false"
+        :label="di('Waiting')"
+        data-decidir-lista-fold
+        @click="showQueue"
+      />
+    </template>
     <section
       class="relative flex min-h-0 min-w-0 flex-col"
       :class="
         deckShown
-          ? 'mx-auto w-full max-w-[30rem] flex-none max-sm:max-w-none lg:mx-0 lg:w-[27rem]'
+          ? wide && top && panes.panel
+            ? 'w-full flex-none lg:mx-0 lg:w-[27rem]'
+            : 'mx-auto w-full max-w-[30rem] flex-none max-sm:max-w-none lg:w-[27rem]'
           : 'flex-1'
       "
     >
@@ -266,11 +279,21 @@
         />
       </template>
     </section>
-    <AlDiaRegistro
-      v-if="wide && deckShown && top"
-      :card="top"
-      :door="doorOf(top, router)"
-    />
+    <template v-if="wide && deckShown && top">
+      <PaneFold
+        v-if="panes.fold"
+        side="right"
+        :open="panes.panel"
+        :label="panes.panel ? di('Hide record') : di('Record')"
+        data-decidir-registro-fold
+        @click="panelChoice = !panes.panel"
+      />
+      <AlDiaRegistro
+        v-if="panes.panel"
+        :card="top"
+        :door="doorOf(top, router)"
+      />
+    </template>
 
     <AlDiaMas
       v-if="moreSeen"
@@ -364,8 +387,10 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useElementSize } from '@vueuse/core'
 import { Button, toast } from 'frappe-ui'
 import { FilterChips, chipClass } from '@/components/ui'
+import PaneFold from '@/components/doco/inbox/PaneFold.vue'
 import AlDiaMazo from '@/components/aldia/AlDiaMazo.vue'
 import AlDiaDock from '@/components/aldia/AlDiaDock.vue'
 import AlDiaPanel from '@/components/aldia/AlDiaPanel.vue'
@@ -405,6 +430,7 @@ import {
 import { API as AUTONOMIA } from '@/components/autonomia/autonomia'
 import { formatMoney, kindLabel } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
+import { DECIDIR_ROOM_W, inboxPanes } from '@/utils/inboxPanes'
 import { formatNumber } from '@/utils/tenantFormat'
 
 const AlDiaCola = defineAsyncComponent(
@@ -458,6 +484,13 @@ watch(
 )
 
 const sources = () => deckSources(shellBoot.value)
+const paneRow = ref(null)
+const { width: paneRowWidth } = useElementSize(paneRow)
+const paneRoom = computed(
+  () => !paneRowWidth.value || paneRowWidth.value >= DECIDIR_ROOM_W,
+)
+const queueFolded = ref(false)
+const panelChoice = ref(null)
 const mazo = ref(null)
 const deckBox = ref(null)
 const dia = useAlDia({
@@ -468,6 +501,17 @@ const dia = useAlDia({
   onBack: (id, way) => mazo.value?.bring(id, way),
 })
 const { top, line } = dia
+const panes = computed(() =>
+  inboxPanes({
+    room: paneRoom.value,
+    queueFolded: queueFolded.value,
+    panelChoice: top.value ? panelChoice.value : false,
+  }),
+)
+function showQueue() {
+  queueFolded.value = false
+  if (!paneRoom.value) panelChoice.value = false
+}
 const deckShown = computed(() => state.view !== 'lista' && !lotes.pick.value)
 const leftText = computed(() => {
   const n = dia.cards.value.length

@@ -60,26 +60,24 @@
             {{ view.amount !== null ? money(view.amount, view.currency) : '' }}
           </td>
           <td class="px-2 py-1">
-            <select
-              class="h-9 w-full rounded-4 border border-outline-gray-2 bg-surface-base px-2 text-sm text-ink-gray-8"
-              :value="tiles[view.id]?.opcion || ''"
+            <Field
+              type="select"
+              :model-value="tiles[view.id]?.opcion || ''"
+              :options="optionChoices(view)"
               :aria-label="__('Option')"
               :disabled="!view.act || Boolean(results[view.id])"
-              @change="$emit('set', view.id, { opcion: $event.target.value })"
-            >
-              <option v-for="o in view.options" :key="o.key" :value="o.key">
-                {{ o.label }}
-              </option>
-            </select>
+              @update:model-value="
+                (opcion) => $emit('set', view.id, { opcion })
+              "
+            />
           </td>
           <td class="px-2 py-1">
-            <input
-              class="h-9 w-full rounded-4 border border-outline-gray-2 bg-surface-base px-2 text-sm text-ink-gray-8"
-              :value="tiles[view.id]?.nota || ''"
+            <Field
+              :model-value="tiles[view.id]?.nota || ''"
               :aria-label="__('Note')"
               maxlength="1000"
               :disabled="Boolean(results[view.id])"
-              @change="$emit('set', view.id, { nota: $event.target.value })"
+              @update:model-value="(nota) => $emit('set', view.id, { nota })"
             />
           </td>
           <td class="rounded-r-5 px-2 py-1">
@@ -155,6 +153,7 @@
   </div>
 </template>
 <script setup>
+import { Field } from '@/components/ui'
 import { resultState, tileLabel } from '@/utils/lote'
 
 const props = defineProps({
@@ -169,6 +168,10 @@ const props = defineProps({
   money: { type: Function, required: true },
 })
 defineEmits(['pick', 'set', 'more'])
+
+function optionChoices(view) {
+  return (view.options || []).map((o) => ({ value: o.key, label: o.label }))
+}
 
 function whoOrWhen(view) {
   const tile = props.tiles[view.id]

@@ -4,7 +4,14 @@
 // «Aplicar N» decides them; «Aplicar las N sugeridas» takes the ones the door
 // recommends; a batch the bot left opens chosen. Only decisions: the other
 // cards of the deck go one by one.
-import { computed, nextTick, reactive, ref } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  nextTick,
+  onBeforeUnmount,
+  reactive,
+  ref,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { mesaApi, passable, refusalOf, requestId } from '@/utils/decidir'
@@ -21,6 +28,8 @@ import {
 } from '@/utils/lote'
 import { masivoApi } from '@/components/masivo/masivo.js'
 import { errorText } from '@/utils/errorText'
+
+const FOLLOW_MS = [1500, 3000, 6000]
 
 /**
  * views      ref of the decisions on the deck, in order (decision.ts cardView with `row`)
@@ -347,6 +356,36 @@ export function useLote({
       lote.busy = false
     }
   }
+  let stopped = false
+  let followTimer = 0
+  let followWake = null
+
+  function stopFollow() {
+    stopped = true
+    if (followTimer) {
+      clearTimeout(followTimer)
+      followTimer = 0
+    }
+    if (followWake) {
+      const wake = followWake
+      followWake = null
+      wake()
+    }
+  }
+  if (getCurrentInstance()) onBeforeUnmount(stopFollow)
+
+  function waitFollow(ms) {
+    return new Promise((resolve) => {
+      if (stopped) return resolve()
+      followWake = resolve
+      followTimer = setTimeout(() => {
+        followTimer = 0
+        followWake = null
+        resolve()
+      }, ms)
+    })
+  }
+
   async function applyLote() {
     if (lote.busy) return
     lote.busy = true
@@ -357,25 +396,34 @@ export function useLote({
         request_id: lote.rid,
         de_lote: batchName.value,
       })
+      if (stopped) return
       if (result?.en_fondo) {
         lote.progress = result
         result = await follow(result.lote)
+        if (stopped || !result) return
       }
       finishLote(result)
     } catch (e) {
+      if (stopped) return
       lote.progress = null
-      lote.error = errorText(e)
+      lote.error = errorText(e, __('Could not check how it went. Try again.'))
     } finally {
       lote.busy = false
     }
   }
   async function follow(name) {
-    for (;;) {
-      await new Promise((resolve) => setTimeout(resolve, 1500))
+    for (let step = 0; !stopped; step++) {
+      const delay = FOLLOW_MS[Math.min(step, FOLLOW_MS.length - 1)]
+      await waitFollow(delay)
+      if (stopped) return null
       const now = await mesaApi('estado_lote', { lote: name })
-      if (now?.fin) return now
+      if (stopped) return null
+      if (!now || typeof now !== 'object' || !Object.keys(now).length)
+        throw new Error(__('Could not check how it went. Try again.'))
+      if (now.fin) return now
       lote.progress = now
     }
+    return null
   }
   function finishLote(result) {
     lote.progress = null

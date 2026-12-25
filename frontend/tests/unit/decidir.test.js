@@ -4,7 +4,7 @@
 // once (chosen, previewed, applied as one batch, undone together). The deck
 // itself: alDia.test.js and alDiaAlToque.test.js.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   releaseDirection,
@@ -14,8 +14,10 @@ import {
   useSwipeDeck,
 } from '@/components/ui/swipe.js'
 import DecideCard from '@/components/ui/DecideCard.vue'
+import LoteGrid from '@/components/decidir/LoteGrid.vue'
 import { cardView } from '@/vendor/muelle-shell/contracts'
 import { allCards, chipRows, keyAction } from '@/utils/decidir'
+import { DECIDIR_ROOM_W } from '@/utils/inboxPanes'
 import {
   commonOptions,
   linesOf,
@@ -26,6 +28,24 @@ import {
   tileFor,
   toggle,
 } from '@/utils/lote'
+
+const env = vi.hoisted(() => ({ paneWidth: null, windowWidth: null }))
+
+vi.mock('@vueuse/core', async (importOriginal) => {
+  const actual = await importOriginal()
+  const { ref: mkRef } = await import('vue')
+  return {
+    ...actual,
+    useElementSize: () => ({ width: env.paneWidth || mkRef(0) }),
+    useWindowSize: () => ({
+      width: env.windowWidth || mkRef(412),
+      height: mkRef(800),
+    }),
+  }
+})
+
+env.paneWidth = ref(0)
+env.windowWidth = ref(412)
 
 const row = (id, extra = {}, card = {}) => ({
   id: `propuestas:Propuesta Cambio:${id}`,
@@ -349,6 +369,14 @@ describe('the card (kit DecideCard)', () => {
 })
 
 describe('«Decidir N»: many cards at once (utils/lote)', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    env.paneWidth.value = 0
+    env.windowWidth.value = 412
+  })
+
   it('a shift click chooses the range; each line carries its option, note, time or person', () => {
     const views = ['A', 'B', 'C', 'D'].map((id) => cardView(row(id)))
     const ids = views.map((v) => v.id)
@@ -380,22 +408,29 @@ describe('«Decidir N»: many cards at once (utils/lote)', () => {
     expect(suggestedCount({ propuestas: 3 }, { kind: 'propuestas' })).toBe(3)
   })
 
-  async function mountDeck(answers) {
+  async function mountDeck(answers, { windowWidth = 412, paneWidth = 0 } = {}) {
     const calls = []
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url, init) => {
         const method = String(url).split('.').pop()
-        const args = JSON.parse(init.body || '{}')
+        const args = JSON.parse(init?.body || '{}')
         calls.push([method, args])
-        return { ok: true, json: async () => ({ message: answers[method] }) }
+        const handler = answers[method]
+        const message =
+          typeof handler === 'function' ? await handler(args) : handler
+        return { ok: true, json: async () => ({ message }) }
       }),
     )
     window.__ = (text, args) =>
       String(text).replace(/\{(\d+)\}/g, (_, i) => args?.[i] ?? '')
-    window.innerWidth = 412
+    window.innerWidth = windowWidth
+    env.windowWidth.value = windowWidth
+    env.paneWidth.value = paneWidth
     const { default: Decidir } = await import('@/pages/AlDia.vue')
     // the sheets load on their first open
+    await import('@/components/aldia/AlDiaCola.vue')
+    await import('@/components/aldia/AlDiaRegistro.vue')
     await import('@/components/decidir/LoteGrid.vue')
     await import('@/components/decidir/LoteBar.vue')
     await import('@/components/decidir/LoteSheet.vue')
@@ -421,7 +456,7 @@ describe('«Decidir N»: many cards at once (utils/lote)', () => {
     app.mount(el)
     const settle = async () => {
       for (let i = 0; i < 10; i++) {
-        await new Promise((r) => setTimeout(r, 0))
+        await Promise.resolve()
         await nextTick()
       }
     }
@@ -561,6 +596,257 @@ describe('«Decidir N»: many cards at once (utils/lote)', () => {
         huella: 'h-PC-3',
       },
     ])
+    app.unmount()
+  })
+
+  it('a background batch polls with 1.5 -> 3 -> 6 s backoff and finishes when fin is true', async () => {
+    vi.useFakeTimers()
+    const states = [
+      { lote: 'LT-BG', hechas: 1, total: 3, fin: false },
+      { lote: 'LT-BG', hechas: 2, total: 3, fin: false },
+      { lote: 'LT-BG', hechas: 2, total: 3, fin: false },
+      {
+        lote: 'LT-BG',
+        fin: true,
+        deshacer_todo: true,
+        lineas: [
+          {
+            card: 'propuestas:Propuesta Cambio:PC-1',
+            titulo: 'Funda PC-1',
+            estado: 'Aplicada',
+            recibo: 'Aplicada',
+          },
+        ],
+      },
+    ]
+    let pollIdx = 0
+    const { app, calls, settle, more } = await mountDeck({
+      lista,
+      hoy: { hechas: 0, regla: 0, recibos: [] },
+      antes: { rows: [] },
+      sugeridas: {
+        lineas: [verdict('PC-1', 'lista')],
+        totales: [],
+        grupos: [],
+      },
+      aplicar_lote: { lote: 'LT-BG', en_fondo: true, hechas: 0, total: 3 },
+      estado_lote: () => states[pollIdx++],
+    })
+    const polls = () => calls.filter(([m]) => m === 'estado_lote')
+    await more('sugeridas')
+    document.querySelector('[data-lote-aplicar]').click()
+    await settle()
+    expect(
+      document.querySelector('[data-lote-progreso]').textContent,
+    ).toContain('0 of 3')
+    expect(polls()).toHaveLength(0)
+
+    // 1.5 s first poll
+    await vi.advanceTimersByTimeAsync(1500)
+    await settle()
+    expect(polls()).toHaveLength(1)
+    expect(
+      document.querySelector('[data-lote-progreso]').textContent,
+    ).toContain('1 of 3')
+
+    // 3 s second poll (nothing at +1.5 s)
+    await vi.advanceTimersByTimeAsync(1500)
+    await settle()
+    expect(polls()).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1500)
+    await settle()
+    expect(polls()).toHaveLength(2)
+
+    // 6 s third poll (nothing at +3 s)
+    await vi.advanceTimersByTimeAsync(3000)
+    await settle()
+    expect(polls()).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(3000)
+    await settle()
+    expect(polls()).toHaveLength(3)
+
+    // capped at 6 s for the fourth poll -> finishes
+    await vi.advanceTimersByTimeAsync(6000)
+    await settle()
+    expect(polls()).toHaveLength(4)
+    expect(document.querySelector('[data-lote-progreso]')).toBeNull()
+    expect(document.querySelector('[data-lote-resumen]').textContent).toBe(
+      '1 done',
+    )
+    app.unmount()
+  })
+
+  it.each([
+    ['null', null],
+    ['empty object', {}],
+  ])(
+    'a background batch whose estado_lote answers %s stops polling and shows an error',
+    async (_, answer) => {
+      vi.useFakeTimers()
+      const { app, calls, settle, more } = await mountDeck({
+        lista,
+        hoy: { hechas: 0, regla: 0, recibos: [] },
+        antes: { rows: [] },
+        sugeridas: {
+          lineas: [verdict('PC-1', 'lista')],
+          totales: [],
+          grupos: [],
+        },
+        aplicar_lote: { lote: 'LT-ERR', en_fondo: true, hechas: 0, total: 2 },
+        estado_lote: () => answer,
+      })
+      const polls = () => calls.filter(([m]) => m === 'estado_lote')
+      await more('sugeridas')
+      document.querySelector('[data-lote-aplicar]').click()
+      await settle()
+      await vi.advanceTimersByTimeAsync(1500)
+      await settle()
+      expect(polls()).toHaveLength(1)
+      expect(document.querySelector('[data-lote-progreso]')).toBeNull()
+      expect(document.querySelector('[role="alert"]').textContent).toContain(
+        'Could not check how it went. Try again.',
+      )
+      // does not keep polling afterwards
+      await vi.advanceTimersByTimeAsync(30000)
+      await settle()
+      expect(polls()).toHaveLength(1)
+      app.unmount()
+    },
+  )
+
+  it('unmounting mid-batch stops polling estado_lote cleanly', async () => {
+    vi.useFakeTimers()
+    const { app, calls, settle, more } = await mountDeck({
+      lista,
+      hoy: { hechas: 0, regla: 0, recibos: [] },
+      antes: { rows: [] },
+      sugeridas: {
+        lineas: [verdict('PC-1', 'lista')],
+        totales: [],
+        grupos: [],
+      },
+      aplicar_lote: { lote: 'LT-LEAVE', en_fondo: true, hechas: 0, total: 2 },
+      estado_lote: () => ({
+        lote: 'LT-LEAVE',
+        hechas: 1,
+        total: 2,
+        fin: false,
+      }),
+    })
+    const polls = () => calls.filter(([m]) => m === 'estado_lote')
+    await more('sugeridas')
+    document.querySelector('[data-lote-aplicar]').click()
+    await settle()
+    await vi.advanceTimersByTimeAsync(1500)
+    await settle()
+    expect(polls()).toHaveLength(1)
+
+    app.unmount()
+    await vi.advanceTimersByTimeAsync(30000)
+    await settle()
+    expect(polls()).toHaveLength(1)
+  })
+
+  it('desktop panes fold the record on a 1280 laptop with expanded rail and fold the list when opened', async () => {
+    // 1280 px viewport minus 216 px expanded rail = 1064 px (< DECIDIR_ROOM_W)
+    const { app, el, settle } = await mountDeck(
+      {
+        lista,
+        hoy: { hechas: 0, regla: 0, recibos: [] },
+        antes: { rows: [] },
+      },
+      { windowWidth: 1280, paneWidth: 1064 },
+    )
+    expect(el.querySelector('[data-decidir-lista]')).not.toBeNull()
+    expect(el.querySelector('[data-decidir-registro]')).toBeNull()
+    const recordFold = el.querySelector('[data-decidir-registro-fold]')
+    expect(recordFold).not.toBeNull()
+    expect(recordFold.getAttribute('aria-label')).toBe('Record')
+    expect(recordFold.getAttribute('aria-expanded')).toBe('false')
+
+    // opening the record folds the list to its left strip
+    recordFold.click()
+    await settle()
+    expect(el.querySelector('[data-decidir-lista]')).toBeNull()
+    expect(el.querySelector('[data-decidir-registro]')).not.toBeNull()
+    expect(recordFold.getAttribute('aria-label')).toBe('Hide record')
+    expect(recordFold.getAttribute('aria-expanded')).toBe('true')
+    const listFold = el.querySelector('[data-decidir-lista-fold]')
+    expect(listFold).not.toBeNull()
+    expect(listFold.getAttribute('aria-label')).toBe('Waiting')
+
+    // clicking the list strip brings the list back and folds the record
+    listFold.click()
+    await settle()
+    expect(el.querySelector('[data-decidir-lista]')).not.toBeNull()
+    expect(el.querySelector('[data-decidir-registro]')).toBeNull()
+
+    // with enough room (>= DECIDIR_ROOM_W), all three panes sit side by side
+    env.paneWidth.value = DECIDIR_ROOM_W
+    await settle()
+    expect(el.querySelector('[data-decidir-lista]')).not.toBeNull()
+    expect(el.querySelector('[data-decidir-registro]')).not.toBeNull()
+    expect(el.querySelector('[data-decidir-registro-fold]')).toBeNull()
+    expect(el.querySelector('[data-decidir-lista-fold]')).toBeNull()
+    app.unmount()
+  })
+
+  it('LoteGrid desktop table renders kit Field controls for option and note', async () => {
+    window.__ = (text) => text
+    const view = cardView(row('PC-1'))
+    const sets = []
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const app = createApp({
+      render: () =>
+        h(LoteGrid, {
+          views: [view],
+          tiles: { [view.id]: tileFor(view) },
+          selected: new Set([view.id]),
+          results: {},
+          wide: true,
+          money: (n) => `$${n}`,
+          onSet: (id, patch) => sets.push([id, patch]),
+        }),
+    })
+    app.config.globalProperties.__ = window.__
+    app.mount(el)
+    await nextTick()
+    const fields = el.querySelectorAll('[data-lote-tabla] [data-kit-field]')
+    expect(fields).toHaveLength(2)
+    const select = fields[0].querySelector('select')
+    select.value = 'saltar'
+    select.dispatchEvent(new Event('change'))
+    const input = fields[1].querySelector('input')
+    input.value = 'revisado'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(sets).toEqual([
+      [view.id, { opcion: 'saltar' }],
+      [view.id, { nota: 'revisado' }],
+    ])
+    app.unmount()
+  })
+
+  it('on a phone (305 px) renders no desktop panes and keeps the card action dock live', async () => {
+    const { app, el } = await mountDeck(
+      {
+        lista,
+        hoy: { hechas: 0, regla: 0, recibos: [] },
+        antes: { rows: [] },
+      },
+      { windowWidth: 305, paneWidth: 305 },
+    )
+    expect(el.querySelector('[data-decidir-lista]')).toBeNull()
+    expect(el.querySelector('[data-decidir-registro]')).toBeNull()
+    expect(el.querySelector('[data-decidir-lista-fold]')).toBeNull()
+    expect(el.querySelector('[data-decidir-registro-fold]')).toBeNull()
+    expect(el.querySelector('[data-al-dia-quedan]').textContent.trim()).toBe(
+      '3 left',
+    )
+    expect(
+      el.querySelector('[data-al-dia-dock] [data-way="yes"]').textContent,
+    ).toContain('Aplicar')
     app.unmount()
   })
 })

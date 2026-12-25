@@ -10,6 +10,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `AssistantSheet.vue`: docks beside `#muelle-content` only while the page keeps at least 760 px; when narrower on desktop, opens the same 400 px `AssistantPanel` as a right-edge side sheet (`shadow-md`, no scrim) so the page stays untouched and usable beside it.
   - `Hoy.vue`: switched the two-column grid, collapsed-agenda order, and shortcuts column count from viewport `lg:` / `max-lg:` utilities to `@container page (min-width: 56rem)` so `Hoy` adapts cleanly to `#muelle-content`'s own width.
 - **Tests:** `muelleShell.test.js`, `assistant.test.js`, `assistantWorkspace.test.js`, `hoy.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`. **Settings:** none. **Migration:** none. **Rollback:** revert.
+## 2026-12-25 — Al día (`/crm/decidir`): three-pane desktop fold, kit batch fields, and clean background batch teardown (lane `decidir-paneles`; not deployed)
+
+- **Why:** on narrower desktop viewports (such as a 1280 px laptop with the expanded rail or side-by-side panels), rendering the waiting list, card deck, and record aside unconditionally squeezed the record pane below readable width; `LoteGrid`'s desktop table used raw bordered `<select>` / `<input>` controls instead of the kit `Field`; and background batch polling (`useLote.follow`) polled `estado_lote` forever on a fixed 1.5 s loop even after unmounting or receiving an empty response.
+- **Change:**
+  - `utils/inboxPanes.js` & `pages/AlDia.vue`: measure the desktop panes' row via `useElementSize` and apply `inboxPanes` (`DECIDIR_ROOM_W = 1080`) with `PaneFold` strips so the record aside stays beside the card only while it keeps 320 px of readable content, folding to a right edge strip otherwise and folding the left waiting list when opened (~576 px record at 1280 px with expanded rail; ~504 px side-by-side with collapsed rail). (The slim phone header ~120 px above the card with the action dock on screen at 305 px is already in place on `AlDia.vue`.)
+  - `components/decidir/LoteGrid.vue`: replaced the desktop table's bordered `<select>` and `<input>` with kit `Field` controls.
+  - `composables/useLote.js`: added `onBeforeUnmount` teardown (`stopped` flag + active timer cancellation), `1.5 → 3 → 6 s` capped backoff, and clean termination with `lote.error` via `errorText` when `estado_lote` returns null or empty.
+  - `crm/locale/es.po`: added es-MX translations for `Hide record` (`Al día`) and `Could not check how it went. Try again.`.
+- **Tests:** `decidir.test.js`, `inboxPanes.test.js`, `alDia.test.js`, `alDiaAlToque.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`. **Settings / Migration:** none. **Rollback:** revert.
 
 ## 2026-12-24 — Bancos › Por explicar: «¿Qué fue?» muestra la cuenta elegida junto al botón (lane que-fue-a-la-vista; not deployed)
 

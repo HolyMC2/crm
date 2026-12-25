@@ -74885,3 +74885,12 @@ msgstr "Ya tiene estos permisos; solo se actualiza el puesto."
 msgctxt "Equipo"
 msgid "Nobody has this position yet; new people will get it."
 msgstr "Nadie tiene este puesto todavía; quienes entren después los tendrán."
+
+#: frontend/src/pages/AlDia.vue
+msgctxt "Al día"
+msgid "Hide record"
+msgstr "Ocultar ficha"
+
+#: frontend/src/composables/useLote.js
+msgid "Could not check how it went. Try again."
+msgstr "No se pudo revisar cómo quedó. Inténtalo otra vez."
