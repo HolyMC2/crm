@@ -62,16 +62,16 @@
           v-for="tile in heroTiles"
           :key="tile.key"
           type="button"
-          class="press flex min-h-16 flex-col items-center justify-center gap-1 rounded-[14px] border border-outline-gray-2 text-[0.8125rem] text-ink-gray-8 hover:bg-surface-gray-2 disabled:opacity-50"
+          class="press flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-surface-gray-2 px-2.5 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3 disabled:opacity-50"
           :disabled="tile.disabled"
           @click="tile.run"
         >
           <component
             :is="tile.icon"
-            class="size-5 text-ink-gray-7"
+            class="size-4 flex-none text-ink-gray-7"
             aria-hidden="true"
           />
-          {{ tile.label }}
+          <span class="truncate">{{ tile.label }}</span>
         </button>
       </div>
     </div>
@@ -92,34 +92,32 @@
     <!-- 🎓 notas de coaching (spec 7.4) — managers only; self-hides for everyone else -->
     <!-- Coaching is secondary to the worker's record and contact details. -->
 
-    <!-- acciones -->
-    <div class="flex-none border-b border-outline-gray-1 p-3.5">
-      <div class="mb-2.5 flex items-center justify-between">
-        <span class="text-sm font-medium text-ink-gray-7">{{
-          __('Acciones')
-        }}</span>
-        <!-- on the 360° page → jump to the inbox conversation; in the inbox → open 360° -->
-        <button
-          v-if="onDeal360"
-          class="text-[0.6875rem] text-ink-blue-link"
-          @click="$router.push({ path: '/inbox', query: { deal: activeDeal } })"
-        >
-          {{ __('Abrir en Bandeja') }} →
-        </button>
-        <button
-          v-else
-          class="text-[0.6875rem] text-ink-blue-link"
-          @click="
-            $router.push(
-              isDeal
-                ? { name: 'Deal 360', params: { dealId: activeDeal } }
-                : `/leads/${activeDeal}`,
-            )
-          "
-        >
-          {{ isDeal ? __('Abrir 360°') : __('Open lead') }} →
-        </button>
-      </div>
+    <!-- Abrir el registro completo (o volver a Bandeja desde 360°) -->
+    <ListRow
+      v-if="activeDeal"
+      class="flex-none border-b border-outline-gray-1"
+      :title="
+        onDeal360
+          ? __('Abrir en Bandeja')
+          : isDeal
+            ? __('Abrir 360°')
+            : __('Open lead')
+      "
+      data-testid="context-open-record"
+      @click="openRecord"
+    >
+      <template #trailing>
+        <span
+          class="lucide-chevron-right mt-1 size-4 text-ink-gray-5"
+          aria-hidden="true"
+        />
+      </template>
+    </ListRow>
+
+    <div
+      v-if="isDeal || (!isMobile && row.mobile_no)"
+      class="flex-none border-b border-outline-gray-1 p-3.5"
+    >
       <button
         v-if="!isMobile && row.mobile_no"
         type="button"
@@ -235,19 +233,19 @@
               class="rounded-5 px-2 py-1.5 text-left text-[0.71875rem] font-medium text-ink-green-8 hover:bg-surface-green-2"
               @click="macroListo"
             >
-              → {{ __('Listo para entregar') }}
+              {{ __('Listo para entregar') }}
             </button>
             <button
               class="rounded-5 px-2 py-1.5 text-left text-[0.71875rem] font-medium text-ink-gray-7 hover:bg-surface-gray-2"
               @click="macroCompletado"
             >
-              → {{ __('Marcar completado') }}
+              {{ __('Marcar completado') }}
             </button>
             <button
               class="rounded-5 px-2 py-1.5 text-left text-[0.71875rem] font-medium text-ink-amber-9 hover:bg-surface-amber-1"
               @click="macroPago"
             >
-              → {{ __('Recordatorio de pago')
+              {{ __('Recordatorio de pago')
               }}<span v-if="dealSummary.balance" class="text-ink-gray-5">
                 · {{ dealSummary.balance }}</span
               >
@@ -257,8 +255,8 @@
       </template>
     </div>
 
-    <!-- compact contact card (name/phone/email + edit popup) -->
-    <ContactCardEditable />
+    <!-- compact contact card (name/phone/email + edit popup); hero already shows identity on mobile -->
+    <ContactCardEditable :hide-identity="isMobile" />
 
     <!-- «Cliente»: their deals and prospects, group, card, points, monedero,
          coupons and referral code; the register is one tap away. -->
@@ -388,78 +386,24 @@
       :name="activeDeal"
     />
 
-    <!-- score (doco-specific; not in the upstream sidepanel) -->
-    <div v-if="grade" class="flex-none border-b border-outline-gray-1 p-3.5">
-      <div class="mb-2.5 text-sm font-medium text-ink-gray-7">
-        {{ __('Score') }} · {{ name }}
-      </div>
-      <div
-        class="flex items-center gap-2.5 rounded-[9px] border border-outline-gray-2 bg-surface-gray-2 p-2.5"
-      >
-        <div class="relative h-11 w-11 flex-none">
-          <svg
-            viewBox="0 0 44 44"
-            width="44"
-            height="44"
-            style="transform: rotate(-90deg)"
-          >
-            <circle
-              cx="22"
-              cy="22"
-              r="18"
-              fill="none"
-              style="stroke: var(--outline-gray-2)"
-              stroke-width="4"
-            />
-            <circle
-              cx="22"
-              cy="22"
-              r="18"
-              fill="none"
-              :stroke="gradeColor"
-              stroke-width="4"
-              stroke-linecap="round"
-              stroke-dasharray="113.1"
-              :stroke-dashoffset="dashOffset"
-            />
-          </svg>
-          <div
-            class="absolute inset-0 flex items-center justify-center text-[0.75rem] font-extrabold"
-            :style="`color:${gradeColor}`"
-          >
-            {{ score }}
-          </div>
-        </div>
-        <div>
-          <div class="flex items-center gap-1.5">
-            <span
-              class="text-[1.0625rem] font-extrabold"
-              :style="`color:${gradeColor}`"
-              >{{ grade }}</span
-            >
-            <span
-              class="rounded-4 px-1.5 py-px text-[0.625rem] font-semibold text-ink-green-8 bg-surface-green-2"
-              >{{ gradeWord }}</span
-            >
-          </div>
-          <div
-            v-if="probability"
-            class="mt-0.5 text-[0.625rem] text-ink-gray-5"
-          >
-            {{ probability }}% {{ __('prob. conversión') }}
-          </div>
-        </div>
-      </div>
-      <div class="mt-2.5 text-[0.6875rem]">
-        <button
-          type="button"
-          class="text-ink-blue-link hover:underline"
-          @click="$router.push('/score-rules')"
+    <!-- score: one row opening score rules, grade in state ink -->
+    <ListRow
+      v-if="grade"
+      class="flex-none border-b border-outline-gray-1"
+      :title="__('Puntuación')"
+      data-testid="context-score"
+      @click="$router.push('/score-rules')"
+    >
+      <template #trailing>
+        <span
+          class="num inline-flex items-center gap-1 pt-0.5 text-md font-semibold"
         >
-          {{ __('Reglas de score') }} →
-        </button>
-      </div>
-    </div>
+          <span :class="gradeInk">{{ grade }}</span>
+          <span class="text-ink-gray-4" aria-hidden="true">·</span>
+          <span class="text-ink-gray-9">{{ score }}</span>
+        </span>
+      </template>
+    </ListRow>
 
     <!-- contacts (upstream SidePanelLayout only renders contacts_section via a
          parent slot, which this panel doesn't pass — render it standalone here
@@ -470,8 +414,14 @@
       :hide-primary="true"
     />
 
-    <details v-if="isManager()" class="border-b border-outline-gray-1">
-      <summary class="cursor-pointer px-3.5 py-3 text-sm text-ink-gray-6">
+    <details v-if="isManager()" class="group border-b border-outline-gray-1">
+      <summary
+        class="fold-summary press flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-medium text-ink-gray-7"
+      >
+        <span
+          class="lucide-chevron-right size-4 transition-transform group-open:rotate-90"
+          aria-hidden="true"
+        />
         {{ __('Notas de coaching') }}
       </summary>
       <CoachingPanel :doctype="activeDealDoctype" :name="activeDeal" />
@@ -517,7 +467,8 @@
 import { errorText } from '@/utils/errorText'
 import PipelineSelector from '@/components/Pipeline/PipelineSelector.vue'
 import { defineAsyncComponent, computed, ref, watch, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { ListRow } from '@/components/ui'
 import {
   createResource,
   call as frappeCall,
@@ -584,7 +535,6 @@ import {
   contactCard,
   convoTemplateOpen,
   queue,
-  GRADE_COLORS,
   setStage,
   setStageSilent,
   requestStage,
@@ -609,9 +559,20 @@ const { isManager } = userStore
 const { makeCall } = globalStore()
 
 const route = useRoute()
+const router = useRouter()
 // On the standalone Deal 360° page (/ventas/deal/:id) the top action opens the
 // inbox conversation instead of re-opening 360°.
 const onDeal360 = computed(() => route.name === 'Deal 360')
+
+function openRecord() {
+  router.push(
+    onDeal360.value
+      ? { path: '/inbox', query: { deal: activeDeal.value } }
+      : isDeal.value
+        ? { name: 'Deal 360', params: { dealId: activeDeal.value } }
+        : `/leads/${activeDeal.value}`,
+  )
+}
 
 const isDeal = computed(() => activeDealDoctype.value === 'CRM Deal')
 const clientContact = computed(() => contactCard.data?.contact || '')
@@ -738,15 +699,14 @@ watch(dealSaved, (saved) => {
 const name = computed(() => row.value.contact_name || row.value.mobile_no || '')
 const grade = computed(() => row.value.score_grade)
 const score = computed(() => row.value.lead_score ?? 0)
-const gradeColor = computed(() => GRADE_COLORS[grade.value]?.[0] || '#9aa2ae')
-const gradeWord = computed(
+const gradeInk = computed(
   () =>
-    ({ A: __('Top tier'), B: __('Bueno'), C: __('Medio'), D: __('Bajo') })[
-      grade.value
-    ] || '',
-)
-const dashOffset = computed(
-  () => (113.1 * (100 - Math.min(100, Number(score.value) || 0))) / 100,
+    ({
+      A: 'text-ink-green-7',
+      B: 'text-ink-green-7',
+      C: 'text-ink-amber-9',
+      D: 'text-ink-red-7',
+    })[grade.value] || 'text-ink-gray-7',
 )
 
 // upstream side-panel field layout (all record fields, editable), per doctype
@@ -762,9 +722,6 @@ watch(activeDealDoctype, (dt) => dt && sections.submit({ doctype: dt }), {
 const dealSections = computed(() =>
   (sections.data || []).filter((s) => s.name !== 'contacts_section'),
 )
-
-// conversion probability for the Score card (from the deal fetch above)
-const probability = computed(() => dealRes.data?.probability)
 
 const showAllFields = ref(false)
 
@@ -1110,3 +1067,9 @@ function macroPago() {
   toast.info(__('Elige la plantilla de recordatorio de pago.'))
 }
 </script>
+
+<style scoped>
+.fold-summary::-webkit-details-marker {
+  display: none;
+}
+</style>

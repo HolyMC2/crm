@@ -5,25 +5,26 @@
        Hidden for someone who may not record lost sales. -->
   <section
     v-if="allowed"
-    class="flex-none border-b border-outline-gray-1 p-3.5"
+    class="flex-none border-b border-outline-gray-1"
     :aria-label="__('Lost sales', null, 'VentasPerdidas')"
     data-testid="inbox-lost-sales"
   >
-    <div class="flex items-center gap-2">
-      <h3 class="min-w-0 flex-1 text-sm font-semibold text-ink-gray-8">
+    <div class="flex min-h-12 items-center gap-3 px-4 py-2">
+      <span class="min-w-0 flex-1 text-md font-medium text-ink-gray-9">
         {{ __('Lost sales', null, 'VentasPerdidas') }}
-      </h3>
-      <Button
-        size="sm"
-        :label="__('We did not have it', null, 'VentasPerdidas')"
-        class="min-h-11 flex-none sm:min-h-8"
+      </span>
+      <button
+        type="button"
+        class="press inline-flex min-h-9 flex-none items-center rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3"
         @click="sheetOpen = true"
-      />
+      >
+        {{ __('We did not have it', null, 'VentasPerdidas') }}
+      </button>
     </div>
-    <p v-if="problem" role="alert" class="mt-2 text-sm text-ink-red-7">
+    <p v-if="problem" role="alert" class="px-4 pb-2 text-sm text-ink-red-7">
       {{ problem }}
     </p>
-    <ul v-if="shown.length" class="mt-2 space-y-2">
+    <ul v-if="shown.length" class="space-y-2 px-4 pb-3">
       <li
         v-for="row in shown"
         :key="row.name"

@@ -13,6 +13,7 @@
 -->
 <template>
   <section
+    v-if="showPanel"
     class="flex-none border-b border-outline-gray-1 p-3.5"
     :aria-label="__('Client')"
     data-testid="cliente-panel"
@@ -41,19 +42,8 @@
         {{ __('Retry') }}
       </button>
     </p>
-    <p
-      v-else-if="data && !data.contact"
-      class="text-sm text-ink-gray-6"
-      data-testid="cliente-sin-ficha"
-    >
-      {{
-        __(
-          'This prospect has no contact record yet. Its history, points and coupons show here once it becomes a deal or is linked to a contact.',
-        )
-      }}
-    </p>
 
-    <template v-else-if="data">
+    <template v-else-if="data?.contact">
       <p
         v-if="data.contact.first_seen"
         class="mb-3 text-sm text-ink-gray-6"
@@ -570,6 +560,11 @@ function openPoints(row) {
 }
 const loading = ref(false)
 const failed = ref(false)
+const showPanel = computed(() =>
+  Boolean(
+    data.value?.contact || (props.contact && (loading.value || failed.value)),
+  ),
+)
 const busy = ref(false)
 const all = ref(false)
 const message = reactive({})

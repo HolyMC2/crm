@@ -23,7 +23,7 @@
       data-testid="summary-toggle"
       @click="toggle"
     >
-      <span class="lucide-align-left size-4.5" aria-hidden="true" />
+      <span class="lucide-list size-4.5" aria-hidden="true" />
     </button>
 
     <div
@@ -36,7 +36,7 @@
         <div
           class="inline-flex items-center gap-1.5 text-[0.78125rem] font-semibold text-ink-gray-8"
         >
-          <span class="lucide-align-left size-3.5" aria-hidden="true" />
+          <span class="lucide-list size-3.5" aria-hidden="true" />
           {{ __('Resumen del chat') }}
         </div>
         <div class="flex items-center gap-1">

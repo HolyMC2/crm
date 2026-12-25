@@ -91,37 +91,49 @@
 
       <!-- Archive = "cerrar sin trato pero conservar". Leaves "Sin asignar"; the thread
            stays here in Archivados and a nuevo mensaje la reaparece sola. -->
-      <template v-if="!moving">
+      <div v-if="!moving" class="ml-auto flex flex-none items-center gap-1.5">
         <!-- phone: the next step for this number, up here so the chat keeps its foot -->
         <button
           v-if="isMobile"
           type="button"
-          class="press ml-auto flex h-9 flex-none items-center rounded-full bg-[var(--muelle-accent)] px-3.5 text-sm font-medium text-[var(--muelle-accent-ink)]"
+          class="press flex h-9 flex-none items-center rounded-full bg-[var(--muelle-accent)] px-3.5 text-sm font-medium text-[var(--muelle-accent-ink)]"
           data-testid="orphan-capture"
           @click="captureOpen = true"
         >
           {{ boundContact ? __('Crear Trato') : __('Capturar') }}
         </button>
         <button
+          v-else-if="!panes.panel"
+          type="button"
+          class="press flex h-9 flex-none items-center rounded-full bg-[var(--muelle-accent)] px-3.5 text-sm font-medium text-[var(--muelle-accent-ink)]"
+          data-testid="orphan-capture"
+          @click="panelChoice = true"
+        >
+          {{ boundContact ? __('Crear Trato') : __('Capturar y convertir') }}
+        </button>
+        <button
           v-if="!isArchived"
-          class="flex flex-none sm:ml-auto items-center gap-1 rounded-5 border border-outline-gray-2 px-2 py-1.5 text-[0.71875rem] font-semibold text-ink-gray-6 hover:bg-surface-gray-2"
+          type="button"
+          class="press flex size-9 flex-none items-center justify-center rounded-full text-ink-gray-7 hover:bg-surface-gray-2 hover:text-ink-gray-9"
           :aria-label="__('Archivar')"
-          :title="__('Archivar sin crear prospecto/trato — seguirá disponible')"
+          :title="__('Archivar')"
+          data-testid="orphan-archive"
           @click="onArchive"
         >
-          <LucideArchive class="h-3.5 w-3.5" />
-          <span class="hidden sm:inline">{{ __('Archivar') }}</span>
+          <LucideArchive class="size-4" aria-hidden="true" />
         </button>
         <button
           v-else
-          class="flex flex-none items-center gap-1 rounded-5 border border-outline-blue-4 sm:ml-auto bg-surface-blue-1 px-2 py-1.5 text-[0.71875rem] font-semibold text-ink-blue-9 hover:bg-surface-blue-2"
+          type="button"
+          class="press flex size-9 flex-none items-center justify-center rounded-full bg-surface-blue-1 text-ink-blue-9 hover:bg-surface-blue-2"
           :aria-label="__('Desarchivar')"
+          :title="__('Desarchivar')"
+          data-testid="orphan-unarchive"
           @click="onUnarchive"
         >
-          <LucideArchiveRestore class="h-3.5 w-3.5" />
-          <span class="hidden sm:inline">{{ __('Desarchivar') }}</span>
+          <LucideArchiveRestore class="size-4" aria-hidden="true" />
         </button>
-      </template>
+      </div>
     </div>
 
     <div class="flex min-h-0 flex-1" :class="isMobile ? 'flex-col' : ''">
@@ -810,7 +822,7 @@ function docLabel(dt) {
     ? __('Contacto')
     : dt === 'CRM Deal'
       ? __('Trato')
-      : 'Lead'
+      : __('Lead')
 }
 function docBadge(dt) {
   // frappe-ui semantic tokens — auto dark-safe (was fixed light-mode hex)
@@ -1005,7 +1017,7 @@ const waNotice = computed(() => {
     return {
       tone: 'amber',
       text: __(
-        'Pasaron más de 24 h desde su último mensaje: WhatsApp solo deja enviarle una plantilla aprobada. Crea el lead o el trato para enviársela.',
+        'Pasaron 24 h desde su último mensaje: WhatsApp solo deja mandar una plantilla. Captura al cliente para mandársela.',
       ),
     }
   return windowNotice(win, waNow.value)

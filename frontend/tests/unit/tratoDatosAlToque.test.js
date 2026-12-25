@@ -745,6 +745,50 @@ describe('tratoDatosAlToque', () => {
       )
       answer({ status: 'Listo para Entregar' })
     })
+
+    it('renders score as one row without «Bajo» or «Reglas de score →», drops «Acciones» and «→», and uses tonal hero pills on mobile', async () => {
+      const { isMobile } = await import('@/composables/breakpoint')
+      isMobile.value = true
+      try {
+        const ui = await mountPane({
+          lead_name: 'Sofía Castro',
+          mobile_no: '5216691234567',
+          lead_score: 0,
+          score_grade: 'D',
+        })
+        expect(ui.el.textContent).not.toContain('Acciones')
+        expect(ui.el.textContent).not.toContain('→')
+        const openRow = ui.el.querySelector(
+          '[data-testid="context-open-record"]',
+        )
+        expect(openRow?.textContent.trim()).toBe('Abrir en Bandeja')
+        const heroButtons = [
+          ...ui.el.querySelectorAll('[data-testid="context-hero"] button'),
+        ]
+        expect(heroButtons).toHaveLength(3)
+        expect(
+          heroButtons.every(
+            (b) =>
+              b.className.includes('rounded-full') &&
+              b.className.includes('bg-surface-gray-2') &&
+              !b.className.includes('border-outline-gray-2'),
+          ),
+        ).toBe(true)
+        const scoreRow = ui.el.querySelector('[data-testid="context-score"]')
+        expect(
+          scoreRow?.querySelector('[data-ui-list-row-title]')?.textContent,
+        ).toBe('Puntuación')
+        expect(scoreRow?.querySelector('.text-ink-red-7')?.textContent).toBe(
+          'D',
+        )
+        expect(scoreRow?.textContent).toContain('·')
+        expect(scoreRow?.textContent).toContain('0')
+        expect(ui.el.textContent).not.toContain('Bajo')
+        expect(ui.el.textContent).not.toContain('Reglas de score')
+      } finally {
+        isMobile.value = false
+      }
+    })
   })
 
   describe('a lead’s next task in the header (DealHeader)', () => {
@@ -907,6 +951,34 @@ describe('tratoDatosAlToque', () => {
       expect(current()).toBe('Cotizado')
       expect(inbox.stageShown.size).toBe(0)
       expect(queueRes().submit).not.toHaveBeenCalled()
+    })
+
+    it('drops the score chip from the conversation header and gives Resumir its own icon', async () => {
+      state.answers['frappe.client.get_value'] = {
+        status: 'Negociación',
+        lead_name: 'Prueba',
+        lead_score: 12,
+        score_grade: 'D',
+      }
+      const ui = await mountHeader({ doctype: 'CRM Lead' })
+      expect(ui.el.textContent).not.toContain('D · 12')
+
+      inbox.features.data = { enable_ai: true }
+      const { default: ThreadSummary } = await import(
+        '@/components/doco/inbox/ThreadSummary.vue'
+      )
+      const root = document.createElement('div')
+      document.body.appendChild(root)
+      const app = createApp({ render: () => h(ThreadSummary) })
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(root)
+      await nextTick()
+      expect(
+        root.querySelector('[data-testid="summary-toggle"] .lucide-list'),
+      ).not.toBeNull()
+      expect(root.querySelector('.lucide-sparkles')).toBeNull()
+      app.unmount()
+      root.remove()
     })
   })
 })

@@ -359,6 +359,56 @@ describe('sinAsignarAlToque', () => {
       root.remove()
     })
 
+    it('on narrow desktop the header shows filled «Capturar y convertir», «Archivar» is an icon button, and the 24 h guard drops «lead»', async () => {
+      inbox.paneRoom.value = false
+      inbox.panelChoice.value = null
+      res[URL.thread].answer = {
+        messages: [
+          {
+            name: 'WA-OLD',
+            type: 'Incoming',
+            creation: '2026-01-01 10:00:00',
+          },
+        ],
+      }
+      inbox.selectUnassigned(ANA, 'whatsapp')
+      await Promise.resolve()
+      const { default: Workspace } = await import(
+        '@/components/doco/inbox/UnassignedWorkspace.vue'
+      )
+      const root = document.createElement('div')
+      document.body.appendChild(root)
+      const app = createApp(Workspace)
+      app.config.globalProperties.__ = globalThis.__
+      app.mount(root)
+      await nextTick()
+
+      const capture = root.querySelector('[data-testid="orphan-capture"]')
+      expect(capture?.textContent.trim()).toBe('Capturar y convertir')
+      expect(capture.className).toContain('bg-[var(--muelle-accent)]')
+
+      const archive = root.querySelector('[data-testid="orphan-archive"]')
+      expect(archive?.getAttribute('aria-label')).toBe('Archivar')
+      expect(archive?.getAttribute('title')).toBe('Archivar')
+      expect(archive?.textContent.trim()).toBe('')
+
+      expect(root.querySelector('[data-testid="wa-window"]')?.textContent).toBe(
+        'Pasaron 24 h desde su último mensaje: WhatsApp solo deja mandar una plantilla. Captura al cliente para mandársela.',
+      )
+
+      capture.click()
+      await nextTick()
+      expect(inbox.panelChoice.value).toBe(true)
+      expect(inbox.panes.value).toEqual({
+        queue: false,
+        panel: true,
+        fold: true,
+      })
+
+      app.unmount()
+      root.remove()
+    })
+
     it('a refused conversion brings the chat back to «Sin asignar», and its sheet the fields and the reason', async () => {
       state.behavior = async (method) => {
         if (method.endsWith('.assign_unassigned'))

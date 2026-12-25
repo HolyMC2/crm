@@ -44,14 +44,6 @@
             data-testid="deal-header-name"
             >{{ name }}</span
           >
-          <ScoreExplainPopover
-            v-if="grade"
-            :doctype="activeDealDoctype"
-            :name="activeDeal"
-            :score="score"
-            :grade="grade"
-            variant="header"
-          />
         </div>
         <!-- meta row wraps on narrow screens (was clipping the WA/saldo chips) -->
         <div
@@ -508,7 +500,6 @@ import {
 } from '@/utils/atencion'
 import StageStepper from '@/components/doco/StageStepper.vue'
 import ChannelComposer from '@/components/doco/channel/ChannelComposer.vue'
-import ScoreExplainPopover from '@/components/doco/ScoreExplainPopover.vue'
 import { globalStore } from '@/stores/global'
 import { statusesStore } from '@/stores/statuses'
 import { usersStore } from '@/stores/users'
@@ -753,8 +744,6 @@ const responsible = computed(() => {
   if (!u) return null
   return { user: u, name: getUser(u)?.full_name || u }
 })
-const grade = computed(() => row.value.score_grade)
-const score = computed(() => row.value.lead_score ?? '')
 
 // 💰 saldo chip (ERP_INTEGRATION_SPEC P1.3): shares the commercial panel's resource —
 // one fetch per deal feeds panel + chip. Deal-only; flag can resolve after mount.

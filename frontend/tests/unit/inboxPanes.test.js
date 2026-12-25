@@ -229,6 +229,9 @@ describe('inboxPanes', () => {
       expect(
         inboxPanes({ room: false, queueFolded: false, panelChoice: true }),
       ).toEqual({ queue: false, panel: true, fold: true })
+      expect(
+        inboxPanes({ room: false, queueFolded: false, panelChoice: false }),
+      ).toEqual({ queue: true, panel: false, fold: true })
     })
   })
 

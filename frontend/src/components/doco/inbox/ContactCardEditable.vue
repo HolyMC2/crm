@@ -1,14 +1,14 @@
 <template>
   <section v-if="card" class="border-b border-outline-gray-1 p-4">
-    <div class="flex items-start gap-3">
+    <div v-if="!hideIdentity" class="flex items-start gap-3">
       <Avatar
         :label="card.contact_full_name || card.name_display"
         :image="card.contact_image"
         size="lg"
       />
       <div class="min-w-0 flex-1">
-        <h3 class="truncate text-sm font-semibold">
-          {{ card.contact_full_name || card.name_display || 'Sin nombre' }}
+        <h3 class="truncate text-sm font-semibold text-ink-gray-9">
+          {{ card.contact_full_name || card.name_display || __('Sin nombre') }}
         </h3>
         <a
           v-if="card.mobile_no"
@@ -27,53 +27,95 @@
           class="text-xs text-ink-green-8 underline"
           :title="
             whatsappShopNumber
-              ? `Abre el WhatsApp del negocio: ${whatsappShopNumber}`
-              : 'Abrir WhatsApp en este dispositivo'
+              ? __('Abre el WhatsApp del negocio: {0}', [whatsappShopNumber])
+              : __('Abrir WhatsApp en este dispositivo')
           "
           >WhatsApp</a
         >
       </div>
       <Button
         :icon="LucidePen"
-        aria-label="Editar datos en Contactos"
+        :aria-label="__('Editar datos en Contactos')"
         variant="ghost"
         @click="editIdentity"
       />
       <Button
         v-if="identity"
         :icon="LucideExternalLink"
-        aria-label="Abrir ficha de Contactos"
+        :aria-label="__('Abrir ficha de Contactos')"
         variant="ghost"
         @click="openIdentity"
       />
     </div>
-    <Button
+    <div v-else class="flex flex-wrap items-center gap-2">
+      <div v-if="card.email || waUrl" class="min-w-0 flex-1">
+        <p v-if="card.email" class="truncate text-sm text-ink-gray-6">
+          {{ card.email }}
+        </p>
+        <a
+          v-if="waUrl"
+          :href="waUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-xs text-ink-green-8 underline"
+          :title="
+            whatsappShopNumber
+              ? __('Abre el WhatsApp del negocio: {0}', [whatsappShopNumber])
+              : __('Abrir WhatsApp en este dispositivo')
+          "
+          >WhatsApp</a
+        >
+      </div>
+      <button
+        type="button"
+        class="press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3"
+        :aria-label="__('Editar datos en Contactos')"
+        @click="editIdentity"
+      >
+        <LucidePen class="size-3.5 text-ink-gray-7" aria-hidden="true" />
+        {{ __('Editar contacto') }}
+      </button>
+      <button
+        v-if="identity"
+        type="button"
+        class="press inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3"
+        :aria-label="__('Abrir ficha de Contactos')"
+        @click="openIdentity"
+      >
+        <LucideExternalLink
+          class="size-3.5 text-ink-gray-7"
+          aria-hidden="true"
+        />
+        {{ __('Contactos') }}
+      </button>
+    </div>
+    <button
       v-if="card.customer"
-      class="mt-2"
-      label="Editar datos del cliente"
-      variant="ghost"
+      type="button"
+      class="press mt-2 inline-flex min-h-9 items-center rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-9 hover:bg-surface-gray-3"
       @click="editParty"
-    />
-    <label
+    >
+      {{ __('Editar datos del cliente') }}
+    </button>
+    <Field
       v-if="['CRM Lead', 'CRM Deal'].includes(card.record?.doctype)"
-      class="mt-3 block text-xs text-ink-gray-6"
-      >Empresa del prospecto u oportunidad<input
-        v-model="organization"
-        :disabled="!card.can_write"
-        class="mt-1 w-full rounded-4 border border-outline-gray-2 bg-surface-base p-2 text-sm"
-        @change="saveQualification('organization', organization)"
-    /></label>
-    <label
+      v-model="organization"
+      class="mt-3"
+      :label="__('Empresa')"
+      :disabled="!card.can_write"
+      @change="saveQualification('organization', organization)"
+    />
+    <Field
       v-if="card.is_deal && hasTaller"
-      class="mt-3 block text-xs text-ink-gray-6"
-      >Dispositivo<input
-        v-model="device"
-        :disabled="!card.can_write"
-        class="mt-1 w-full rounded-4 border border-outline-gray-2 bg-surface-base p-2 text-sm"
-        @change="saveDevice"
-    /></label>
+      v-model="device"
+      class="mt-3"
+      :label="__('Dispositivo')"
+      :disabled="!card.can_write"
+      @change="saveDevice"
+    />
     <p v-if="error" role="alert" class="mt-2 text-xs text-ink-red-7">
-      {{ error }}<Button label="Reintentar" @click="retryQualification" />
+      {{ error }}
+      <Button :label="__('Reintentar')" @click="retryQualification" />
     </p>
     <IdentityEditor
       v-if="editOpen"
@@ -88,6 +130,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Avatar, Button, call } from 'frappe-ui'
+import { Field } from '@/components/ui'
 import IdentityEditor from '@/components/contactos/IdentityEditor.vue'
 import { sourceRoute } from '@/utils/shellRoutes'
 import { whatsappManual, whatsappShopNumber } from '@/composables/whatsapp'
@@ -99,6 +142,10 @@ import {
 } from '@/composables/inbox'
 import LucidePen from '~icons/lucide/pen'
 import LucideExternalLink from '~icons/lucide/external-link'
+
+defineProps({
+  hideIdentity: { type: Boolean, default: false },
+})
 const card = computed(() => contactCard.data)
 const identity = computed(() => {
   const ref = card.value?.contact

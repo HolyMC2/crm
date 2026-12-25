@@ -861,7 +861,7 @@ describe('clientePanel', () => {
       expect(el.querySelector('[data-testid="cliente-vender"]')).toBeNull()
     })
 
-    it('a prospect with no contact yet says so, and a person not yet a customer says how', async () => {
+    it('renders nothing for a prospect with no contact yet, and a person not yet a customer says how', async () => {
       call.mockResolvedValue({
         contact: null,
         deals: null,
@@ -874,9 +874,8 @@ describe('clientePanel', () => {
         lead: 'LEAD-9',
         deal: null,
       })
-      expect(
-        el.querySelector('[data-testid="cliente-sin-ficha"]'),
-      ).not.toBeNull()
+      expect(el.querySelector('[data-testid="cliente-panel"]')).toBeNull()
+      expect(el.querySelector('[data-testid="cliente-sin-ficha"]')).toBeNull()
 
       cleanups.splice(0).forEach((fn) => fn())
       call.mockResolvedValue(
