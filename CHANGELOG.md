@@ -72,6 +72,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `frontend/src/pages/Tiendas.vue`, `pages/Resultados.vue`, `components/resultados/ResultadosCard.vue`, `components/tableros/TableroWidget.vue`, `components/tableros/BoardCanvas.vue`, `components/shell/ShellTopBar.vue`: added shop settings summaries and sheet trigger on `/crm/tiendas`, intercepted the `meta` card's `/app/mercado-shop` drill to open the inline goal/settings sheet directly over `Resultados`, and mounted `ShopPicker` in `ShellTopBar` and `Resultados` for multi-shop workers.
   - `crm/locale/es.po`: added plain es-MX translations for all new shop-settings and picker copy.
 - **Tests:** `tiendasAjustes.test.js`, `tienda.test.js`, `resultados.test.js`, `resultadosVistas.test.js`, `shellTopBar.test.js`, `progressiveTiers.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `verify-no-hardcoded-locale.mjs`. **Settings:** none. **Migration:** none. **Rollback:** revert (land `doco` before `crm`).
+## 2026-12-25 — Emit canonical CRM domain events (`deal.won`, `deal.lost`, `lead.created`) via `muelle_domain_event_sink` hook (lane `eventos-bus-unificado`, with `doco`, `posawesome`, `taller`, `clinica`, `scanner_kit`; not deployed)
+
+- **Why:** Muelle's unified domain event bus needs CRM deal outcomes and new leads to power downstream rules and signed outgoing webhooks with zero cross-app imports and fail-open safety.
+- **Change:**
+  - Added `crm/domain_events.py` (`emit_domain_event`, `on_deal_update`, `on_lead_insert`) calling `frappe.get_hooks("muelle_domain_event_sink")` inside a fail-open try/except (no-op when `doco` is absent; matches `CRM Deal Status.type` for custom Won/Lost statuses).
+  - Wired surgical `on_update` (`CRM Deal`) and `after_insert` (`CRM Lead`) hooks in `crm/hooks.py`.
+- **Tests:** `crm/test_domain_events_pure.py`. **Migration:** none. **Settings:** none. **Rollback:** revert.
 
 ## 2026-12-25 — Bandeja thread polish: desktop «Capturar y convertir», cleaner header chrome, and compact customer data rows (lane `bandeja-hilo`; not deployed)
 

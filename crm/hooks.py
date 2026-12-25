@@ -620,3 +620,14 @@ muelle_business_settings = ["crm.business_settings.crm_rows"]
 # Salas: room messages on a record's Desk timeline, for the room's members only (a cached
 # settings check first, so a doctype without rooms costs nothing).
 additional_timeline_content = {"*": ["crm.salas.messages.desk_timeline"]}
+
+# Unified domain event bus (hook-only emission; zero cross-app imports).
+for _de_doctype, _de_event, _de_handler in (
+	("CRM Deal", "on_update", "crm.domain_events.on_deal_update"),
+	("CRM Lead", "after_insert", "crm.domain_events.on_lead_insert"),
+):
+	_de_cur = doc_events.setdefault(_de_doctype, {}).get(_de_event) or []
+	doc_events[_de_doctype][_de_event] = [
+		*([_de_cur] if isinstance(_de_cur, str) else _de_cur),
+		_de_handler,
+	]
