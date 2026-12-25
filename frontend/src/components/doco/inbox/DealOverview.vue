@@ -115,6 +115,8 @@
           </div>
         </section>
 
+        <DocumentChainStrip v-if="name" doctype="CRM Deal" :name="name" />
+
         <!-- The deal in four facts, each the way to change it: the value comes
              from its quote, the date opens the calendar, the stage its list. -->
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" data-deal-facts>
@@ -370,6 +372,9 @@ import { dealRepairs, loadDealRepairs } from '@/composables/dealRepairs'
 import { formatMoney } from '@/composables/crmFormat'
 import { useReloadOnReturn } from '@/composables/reloadOnReturn'
 import NextActivityChip from '@/components/doco/NextActivityChip.vue'
+const DocumentChainStrip = defineAsyncComponent(
+  () => import('@/components/common/DocumentChainStrip.vue'),
+)
 import { repairOrderHref, repairTone } from '@/utils/repairOrders'
 import { stageLabel } from '@/utils/stageLabel'
 import DealConversations from './DealConversations.vue'

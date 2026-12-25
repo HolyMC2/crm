@@ -614,6 +614,12 @@
         </div>
 
         <aside class="flex min-w-0 flex-col gap-5 pt-5">
+          <DocumentChainStrip
+            v-if="doc.name"
+            doctype="Purchase Invoice"
+            :name="doc.name"
+            class="px-4"
+          />
           <!-- Escáner: receive, receipts, tasks and labels for its goods. -->
           <BillAlmacen
             :rows="almacenRows"
@@ -766,6 +772,7 @@ import StageSteps from '@/components/documentos/StageSteps.vue'
 import RecordKit from '@/components/documentos/compras/RecordKit.vue'
 import { useRecordKit } from '@/components/documentos/compras/recordKit'
 import BillAlmacen from '@/components/gastos/BillAlmacen.vue'
+import DocumentChainStrip from '@/components/common/DocumentChainStrip.vue'
 import PresupuestoChip from '@/components/presupuesto/PresupuestoChip.vue'
 import {
   loadBillWarehouse,

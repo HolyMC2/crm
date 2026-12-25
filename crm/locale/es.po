@@ -75442,3 +75442,107 @@ msgstr "Escribe un valor de {0} o mayor."
 #: crm/business_settings.py
 msgid "Enter a value up to {0}."
 msgstr "Escribe un valor de hasta {0}."
+#: frontend/src/composables/useDocumentChain.js
+msgctxt "Cadena"
+msgid "Could not load the document chain."
+msgstr "No se pudo cargar la cadena de documentos."
+
+#: frontend/src/components/common/DocumentChainStrip.vue
+msgctxt "Cadena"
+msgid "Document chain"
+msgstr "Cadena de documentos"
+
+#: frontend/src/components/common/DocumentChainStrip.vue
+msgctxt "Cadena"
+msgid "Loading document chain…"
+msgstr "Cargando cadena de documentos…"
+
+#: frontend/src/components/common/DocumentChainStrip.vue
+msgctxt "Cadena"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/components/common/DocumentChainStrip.vue
+msgctxt "Cadena"
+msgid "Connected documents"
+msgstr "Documentos conectados"
+
+#: frontend/src/components/common/DocumentChainStrip.vue
+msgctxt "Cadena"
+msgid "Chain: 1 document"
+msgstr "Cadena: 1 documento"
+
+#: frontend/src/components/common/DocumentChainStrip.vue
+msgctxt "Cadena"
+msgid "Chain: {0} documents"
+msgstr "Cadena: {0} documentos"
+
+#: frontend/src/components/common/DocumentChainStrip.vue
+msgctxt "Cadena"
+msgid "1 document"
+msgstr "1 documento"
+
+#: frontend/src/components/common/DocumentChainStrip.vue
+msgctxt "Cadena"
+msgid "{0} documents"
+msgstr "{0} documentos"
+
+#: frontend/src/components/common/DocumentChainStrip.vue
+msgctxt "Cadena"
+msgid "Accounting · {0}"
+msgstr "Contabilidad · {0}"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Accounting and inventory"
+msgstr "Contabilidad e inventario"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Accounting entries"
+msgstr "Pólizas contables"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Debits"
+msgstr "Cargos"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Credits"
+msgstr "Abonos"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Open ledger in Bancos"
+msgstr "Abrir auxiliar en Bancos"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Open accounting detail"
+msgstr "Ver detalle contable"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Inventory movements"
+msgstr "Movimientos de inventario"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Quantity change"
+msgstr "Cambio en existencia"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Value change"
+msgstr "Cambio en valor"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Open inventory movements"
+msgstr "Abrir movimientos de inventario"
+
+#: frontend/src/components/common/DocumentChainLedgerSheet.vue
+msgctxt "Cadena"
+msgid "Open stock detail"
+msgstr "Ver detalle de inventario"

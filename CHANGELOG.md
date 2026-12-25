@@ -79,6 +79,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - Added `crm/domain_events.py` (`emit_domain_event`, `on_deal_update`, `on_lead_insert`) calling `frappe.get_hooks("muelle_domain_event_sink")` inside a fail-open try/except (no-op when `doco` is absent; matches `CRM Deal Status.type` for custom Won/Lost statuses).
   - Wired surgical `on_update` (`CRM Deal`) and `after_insert` (`CRM Lead`) hooks in `crm/hooks.py`.
 - **Tests:** `crm/test_domain_events_pure.py`. **Migration:** none. **Settings:** none. **Rollback:** revert.
+## 2026-12-25 — Document chain strip and lazy accounting drawer across record pages (`cadena-documentos-registro`, with `doco`; not deployed)
+
+- **Why:** opening an order, supplier bill, deal, ticket, or linked pendiente gave no unified 1-tap strip across connected upstream/downstream documents, nor progressive disclosure between `Empezar`, `En marcha` / `Cadena`, and `Modo Contador`.
+- **Change:**
+  - `frontend/src/composables/useDocumentChain.js`: added `GET` client for `doco.docoutils.cadena.grafo.cadena_de` with user-scoped in-memory TTL caching (45 s) and in-flight deduplication.
+  - `frontend/src/components/common/DocumentChainStrip.vue` & `DocumentChainLedgerSheet.vue`: added calm tonal pill strip with `44 × 44 px` touch targets, `tenantFormat` currency/dates, semantic status tones, `Empezar` 1-line summary fold, `En marcha` / `Cadena` inline scrollable strip, and `Modo Contador` accounting/stock summary pill opening the lazy-loaded (`defineAsyncComponent`) `DocumentChainLedgerSheet` (strictly hidden when `cost_hidden` or `money_hidden`).
+  - Mounted `<DocumentChainStrip>` on `CompraOrden.vue`, `GastoFactura.vue`, `ResultadosDocumento.vue`, `PendienteDetail.vue`, and `DealOverview.vue` (`Deal360`).
+  - `crm/locale/es.po`: added `Cadena` context es-MX translations.
+- **Tests:** `documentChain.test.js`, `guards.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `muelleUi.test.js`, `verify-no-hardcoded-locale.mjs`, `check_po_duplicates.py`, `check_server_translations.py`, `check_whitelist_permissions.py`, `check_slop.py`, `jargon_guard.py`, `check_test_runs.py`, `pre-commit`. **Settings / Migration:** none. **Rollback:** revert (land `doco` before `crm`).
 
 ## 2026-12-25 — Bandeja thread polish: desktop «Capturar y convertir», cleaner header chrome, and compact customer data rows (lane `bandeja-hilo`; not deployed)
 

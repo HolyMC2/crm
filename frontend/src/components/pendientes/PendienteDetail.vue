@@ -367,6 +367,13 @@
         </div>
       </dl>
 
+      <DocumentChainStrip
+        v-if="row.reference_type && row.reference_name"
+        :doctype="row.reference_type"
+        :name="row.reference_name"
+        class="mt-5"
+      />
+
       <section
         v-if="row.reference_name"
         class="mt-8"
@@ -543,6 +550,9 @@ const props = defineProps({
   primary: { type: Boolean, default: true },
 })
 const emit = defineEmits(['loaded', 'changed', 'redirect'])
+const DocumentChainStrip = defineAsyncComponent(
+  () => import('@/components/common/DocumentChainStrip.vue'),
+)
 const route = useRoute(),
   router = useRouter()
 const row = ref(null),
