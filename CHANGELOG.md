@@ -19,6 +19,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `composables/useLote.js`: added `onBeforeUnmount` teardown (`stopped` flag + active timer cancellation), `1.5 → 3 → 6 s` capped backoff, and clean termination with `lote.error` via `errorText` when `estado_lote` returns null or empty.
   - `crm/locale/es.po`: added es-MX translations for `Hide record` (`Al día`) and `Could not check how it went. Try again.`.
 - **Tests:** `decidir.test.js`, `inboxPanes.test.js`, `alDia.test.js`, `alDiaAlToque.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`. **Settings / Migration:** none. **Rollback:** revert.
+## 2026-12-25 — Settings › Sales pipelines: adopt «Embudo de ventas de tienda» and backfill deals in batches with preview first (lane `embudo-tienda-adoptar`, with `doco` and `boat`; not deployed)
+
+- **Why:** shop owners could only adopt the `shop-sales` («Ventas») pipeline and run `stage_backfill.preview()` / `apply()` from the bench console; there was no owner-facing SPA flow with a preview-first dry run, batched application receipt, or actionable refusal steps.
+- **Change:**
+  - `crm/pipeline/services/shop_sales.py`: added read-only `status()`, unarchived `shop-sales` when re-adopting as default, and returned `pipeline_name` on `ensure()`.
+  - `crm/pipeline/services/backfill_rules.py` & `crm/pipeline/services/stage_backfill.py`: extracted pure `clamp_batch_size()` (1..500, default 200) and `summarize_batch()` returning full batch receipts (`moved`, `remaining`, `done`, `skipped_blocked`, `to_stage`, `at`, `by`, `blocked`), and enriched `preview()` with `pipeline_is_default`, `ready`, `batch_size`, and plain `next_step` guidance.
+  - `crm/pipeline/api.py`: added System Manager–gated whitelisted endpoints `get_shop_sales_status`, `preview_shop_sales_backfill`, and POST-only `apply_shop_sales_backfill` (running `commit=False` per request batch).
+  - `frontend/src/components/Settings/PipelineSettings.vue`, `frontend/src/utils/shopSalesAdopt.js`, and `crm/locale/es.po`: added the «Embudo de ventas de tienda» card with adoption status, adopt-as-default action, preview-first counts per mapping with sample deals, confirmed batched move with live progress and accumulated receipt, and plain Mexican Spanish refusals naming the next step.
+- **Tests:** `crm/pipeline/test_backfill_rules_pure.py` (2 passed), `crm/tests/test_pipeline.py` (new owner permission + batched receipt test for site gate), `frontend/tests/unit/settings.test.js` (`settingsPipeline`, 8 passed), `spanishCatalog.test.js`, `translationCollisions.test.js`, `muelleUi.test.js`, `guards.test.js` (271 passed), `check_server_translations.py`, `check_whitelist_permissions.py`, `check_po_duplicates.py`, `check_test_runs.py`. **Settings:** opt-in per tenant (off until the owner taps Adopt). **Migration:** none. **Rollback:** revert.
 
 ## 2026-12-24 — Bancos › Por explicar: «¿Qué fue?» muestra la cuenta elegida junto al botón (lane que-fue-a-la-vista; not deployed)
 

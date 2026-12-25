@@ -1297,6 +1297,77 @@ class TestShopSalesPipeline(IntegrationTestCase):
 		finally:
 			frappe.db.rollback(save_point="shop_sales_conflict")
 
+	def test_shop_sales_api_enforces_owner_permission_and_applies_in_batches_with_receipt(self):
+		from crm.pipeline import api as pipeline_api
+		from crm.pipeline.services import stage_backfill
+
+		seller = "shop-sales-" + frappe.generate_hash(length=8) + "@example.invalid"
+		frappe.get_doc(
+			{
+				"doctype": "User",
+				"email": seller,
+				"first_name": "Seller",
+				"send_welcome_email": 0,
+				"roles": [{"role": "Sales User"}],
+			}
+		).insert(ignore_permissions=True)
+		try:
+			frappe.set_user(seller)
+			for fn in (
+				pipeline_api.get_shop_sales_status,
+				pipeline_api.adopt_shop_sales_pipeline,
+				pipeline_api.preview_shop_sales_backfill,
+				pipeline_api.apply_shop_sales_backfill,
+			):
+				with self.assertRaises(frappe.PermissionError):
+					fn()
+			frappe.set_user("Administrator")
+			adopted = pipeline_api.adopt_shop_sales_pipeline(make_default=1)
+			self.assertTrue(adopted["is_default"])
+			state = pipeline_api.get_shop_sales_status()
+			self.assertTrue(state["exists"])
+			self.assertTrue(state["is_default"])
+			with self.assertRaises(frappe.ValidationError):
+				pipeline_api.apply_shop_sales_backfill(batch_size=0)
+			if frappe.db.exists("CRM Pipeline", LEGACY_PIPELINE):
+				for stage_name in ("New Lead", "Approved"):
+					if not frappe.db.exists("CRM Deal Status", stage_name):
+						frappe.get_doc(
+							{"doctype": "CRM Deal Status", "deal_status": stage_name, "type": "Open"}
+						).insert()
+				created = []
+				for idx in range(3):
+					deal = frappe.get_doc(
+						{
+							"doctype": "CRM Deal",
+							"pipeline": LEGACY_PIPELINE,
+							"status": "New Lead",
+							"deal_name": f"Batch deal {idx}",
+							"deal_owner": "Administrator",
+							"expected_deal_value": 100,
+							"expected_closure_date": "2040-02-10",
+						}
+					).insert()
+					created.append(deal.name)
+				preview_res = pipeline_api.preview_shop_sales_backfill(samples=2)
+				self.assertGreaterEqual(preview_res["deals"], 3)
+				self.assertTrue(preview_res["pipeline_exists"])
+				first = stage_backfill.apply(names=created, limit=2, commit=False)
+				self.assertEqual(first["moved"], 2)
+				self.assertEqual(first["remaining"], 1)
+				self.assertFalse(first["done"])
+				self.assertEqual(first["to_stage"]["Nuevo"], 2)
+				second = stage_backfill.apply(names=created, limit=2, commit=False)
+				self.assertEqual(second["moved"], 1)
+				self.assertEqual(second["remaining"], 0)
+				self.assertTrue(second["done"])
+				third = stage_backfill.apply(names=created, limit=2, commit=False)
+				self.assertEqual(third["moved"], 0)
+				self.assertTrue(third["done"])
+		finally:
+			frappe.set_user("Administrator")
+			frappe.db.rollback()
+
 
 CLOCK = datetime.time(16, 30)
 

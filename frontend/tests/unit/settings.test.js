@@ -16,6 +16,12 @@ import List from '@/components/Settings/AssignmentRules/AssignmentRules.vue'
 import Row from '@/components/Settings/AssignmentRules/AssignmentRuleListItem.vue'
 import SettingsPage from '@/components/Settings/SettingsPage.vue'
 import Pipeline from '@/components/Settings/PipelineSettings.vue'
+import {
+  emptyReceipt,
+  isStageConflictMessage,
+  mergeBatchReceipt,
+  sampleLabels,
+} from '@/utils/shopSalesAdopt'
 import Users from '@/components/Settings/Users.vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import CompraReglas from '@/pages/CompraReglas.vue'
@@ -161,17 +167,24 @@ vi.mock('frappe-ui', async (importOriginal) =>
       }),
       settingsPipeline: () => ({
         call: (...args) => api4.call(...args),
-        createResource: ({ url }) => ({
-          data: url.endsWith('get_pipelines')
+        createResource: ({ url, onSuccess }) => {
+          const data = url.endsWith('get_pipelines')
             ? [
                 { name: 'P1', pipeline_name: 'First' },
                 { name: 'P2', pipeline_name: 'Second' },
               ]
             : url.endsWith('get_pipeline_editor_options')
               ? { stages: [], roles: [] }
-              : null,
-          reload: api4.reload,
-        }),
+              : url.endsWith('get_shop_sales_status')
+                ? api4.shopStatus
+                : null
+          if (url.endsWith('get_shop_sales_status') && onSuccess && data)
+            Promise.resolve().then(() => onSuccess(data))
+          return {
+            data,
+            reload: api4.reload,
+          }
+        },
         createDocumentResource: vi.fn(),
         getCachedDocumentResource: vi.fn(),
         Button: {
@@ -355,7 +368,11 @@ vi.mock('@/components/FieldLayout/FieldLayout.vue', () => ({
   },
 }))
 
-const api4 = vi.hoisted(() => ({ call: vi.fn(), reload: vi.fn() }))
+const api4 = vi.hoisted(() => ({
+  call: vi.fn(),
+  reload: vi.fn(),
+  shopStatus: null,
+}))
 
 const state = vi.hoisted(() => ({ admin: true, hidden: {}, calls: [] }))
 
@@ -1046,6 +1063,21 @@ describe('settingsPipeline', () => {
   beforeEach(() => {
     api4.call.mockReset()
     api4.reload.mockResolvedValue()
+    api4.shopStatus = {
+      pipeline: 'shop-sales',
+      pipeline_name: 'Ventas',
+      exists: false,
+      is_default: false,
+      archived: false,
+      stages: [
+        'Nuevo',
+        'Contactado',
+        'Cotizado',
+        'Negociación',
+        'Ganado',
+        'Perdido',
+      ],
+    }
     Object.defineProperty(window, 'confirm', {
       configurable: true,
       writable: true,
@@ -1116,6 +1148,204 @@ describe('settingsPipeline', () => {
       await flush()
       expect(input.value).toBe('Draft')
       expect(el.textContent).toContain('This stage cannot be removed')
+    })
+  })
+
+  describe('shop sales pipeline adoption and backfill', () => {
+    const previewPayload = (overrides = {}) => ({
+      pipeline: 'shop-sales',
+      pipeline_exists: true,
+      pipeline_is_default: true,
+      deals: 3,
+      ready: 3,
+      batch_size: 2,
+      blocked_count: 0,
+      next_step: '',
+      to_stage: { Nuevo: 1, Cotizado: 2 },
+      mappings: [
+        {
+          from: 'New Lead',
+          to: 'Nuevo',
+          count: 1,
+          samples: [{ name: 'D-1', deal_name: 'Funda iPhone' }],
+        },
+        {
+          from: 'Quote Sent',
+          to: 'Cotizado',
+          count: 2,
+          samples: [{ name: 'D-2', deal_name: 'Pantalla Moto' }],
+        },
+      ],
+      expected_from_repair_quotes: { deals: 1, amount: 450 },
+      ...overrides,
+    })
+
+    it('adopts the shop sales pipeline as default and reloads pipelines', async () => {
+      api4.call.mockResolvedValueOnce({
+        pipeline: 'shop-sales',
+        pipeline_name: 'Ventas',
+        created: true,
+        is_default: true,
+        stages: [
+          'Nuevo',
+          'Contactado',
+          'Cotizado',
+          'Negociación',
+          'Ganado',
+          'Perdido',
+        ],
+      })
+      const el = await mount()
+      expect(el.textContent).toContain('Not adopted yet')
+      expect(
+        [...el.querySelectorAll('button')].some(
+          (b) => b.textContent === 'Move deals in batches',
+        ),
+      ).toBe(false)
+      await click(el, 'Adopt and set as default')
+      expect(api4.call).toHaveBeenCalledWith(
+        'crm.pipeline.api.adopt_shop_sales_pipeline',
+        { make_default: 1 },
+      )
+      expect(api4.reload).toHaveBeenCalled()
+      expect(el.textContent).toContain('Active and default')
+    })
+
+    it('previews counts per mapping with sample deals before allowing batch move', async () => {
+      api4.call.mockResolvedValueOnce(
+        previewPayload({
+          pipeline_exists: false,
+          pipeline_is_default: false,
+          next_step:
+            'Adopt the sales pipeline «Ventas» first, then move the deals onto it.',
+        }),
+      )
+      const el = await mount()
+      await click(el, 'Preview deal move')
+      expect(api4.call).toHaveBeenCalledWith(
+        'crm.pipeline.api.preview_shop_sales_backfill',
+        { samples: 5, include_repair_quotes: 1 },
+      )
+      expect(el.textContent).toContain('New Lead')
+      expect(el.textContent).toContain('Funda iPhone')
+      expect(el.textContent).toContain('Pantalla Moto')
+      expect(el.textContent).toContain(
+        'Adopt the sales pipeline «Ventas» first',
+      )
+      expect(
+        [...el.querySelectorAll('button')].some(
+          (b) => b.textContent === 'Move deals in batches',
+        ),
+      ).toBe(false)
+    })
+
+    it('applies deal moves in batches after confirmation and renders the receipt', async () => {
+      window.confirm.mockReturnValue(true)
+      api4.shopStatus.exists = true
+      api4.shopStatus.is_default = true
+      api4.call
+        .mockResolvedValueOnce(previewPayload())
+        .mockResolvedValueOnce({
+          moved: 2,
+          skipped_blocked: 0,
+          remaining: 1,
+          done: false,
+          to_stage: { Cotizado: 2 },
+          at: '2026-12-25 01:10:00',
+        })
+        .mockResolvedValueOnce({
+          moved: 1,
+          skipped_blocked: 0,
+          remaining: 0,
+          done: true,
+          to_stage: { Nuevo: 1 },
+          at: '2026-12-25 01:10:02',
+        })
+        .mockResolvedValueOnce(
+          previewPayload({ deals: 0, ready: 0, mappings: [], to_stage: {} }),
+        )
+
+      const el = await mount()
+      await click(el, 'Preview deal move')
+      await click(el, 'Move deals in batches')
+
+      const applyCalls = api4.call.mock.calls.filter(([m]) =>
+        m.endsWith('apply_shop_sales_backfill'),
+      )
+      expect(applyCalls).toHaveLength(2)
+      expect(applyCalls[0][1]).toEqual({
+        batch_size: 2,
+        include_repair_quotes: 1,
+      })
+      expect(el.textContent).toContain(
+        'Move receipt: 3 deals moved in 2 batches',
+      )
+    })
+
+    it('shows the refusal and next step when permission is denied or a stage conflicts', async () => {
+      api4.call.mockRejectedValueOnce({
+        exc_type: 'PermissionError',
+        status: 403,
+      })
+      const el = await mount()
+      await click(el, 'Adopt and set as default')
+      expect(el.textContent).toContain(
+        'Only the shop owner or system administrator',
+      )
+      expect(el.textContent).toContain(
+        'Ask the shop owner to adopt the sales pipeline',
+      )
+
+      api4.call.mockRejectedValueOnce({
+        messages: [
+          'Stage Ganado already exists with outcome Open; rename it before adopting the sales pipeline.',
+        ],
+      })
+      await click(el, 'Adopt and set as default')
+      expect(el.textContent).toContain('Stage Ganado already exists')
+      expect(el.textContent).toContain('Rename the conflicting stage first')
+    })
+
+    it('accumulates receipts and detects stage conflicts in pure helpers', () => {
+      let receipt = emptyReceipt()
+      receipt = mergeBatchReceipt(receipt, {
+        moved: 2,
+        remaining: 1,
+        done: false,
+        skipped_blocked: 1,
+        to_stage: { Cotizado: 2 },
+        at: '2026-12-25 01:00:00',
+      })
+      receipt = mergeBatchReceipt(receipt, {
+        moved: 1,
+        remaining: 0,
+        done: true,
+        skipped_blocked: 1,
+        to_stage: { Nuevo: 1, Cotizado: 0 },
+        at: '2026-12-25 01:00:05',
+      })
+      expect(receipt).toMatchObject({
+        moved: 3,
+        batches: 2,
+        remaining: 0,
+        done: true,
+        skipped_blocked: 1,
+        to_stage: { Cotizado: 2, Nuevo: 1 },
+      })
+      expect(
+        sampleLabels({
+          samples: [
+            { name: 'D-1', deal_name: 'Funda' },
+            { name: 'D-2', deal_name: '' },
+          ],
+        }),
+      ).toEqual(['Funda', 'D-2'])
+      expect(
+        isStageConflictMessage(
+          'La etapa Ganado ya existe con el resultado Open',
+        ),
+      ).toBe(true)
+      expect(isStageConflictMessage('Algo más')).toBe(false)
     })
   })
 })

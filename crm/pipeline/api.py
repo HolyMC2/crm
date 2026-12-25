@@ -212,6 +212,15 @@ def get_deal_amounts(names: list | str):
 	return {"contract": contract_info(), "deals": deal_amounts(names)}
 
 
+@frappe.whitelist()
+def get_shop_sales_status():
+	"""Adoption state of the shop sales pipeline; managers only."""
+	from crm.pipeline.services.shop_sales import status
+
+	frappe.only_for("System Manager")
+	return status()
+
+
 @frappe.whitelist(methods=["POST"])
 def adopt_shop_sales_pipeline(make_default: bool = False):
 	"""Create the shop sales pipeline (Nuevo → … → Ganado/Perdido); managers only."""
@@ -219,3 +228,30 @@ def adopt_shop_sales_pipeline(make_default: bool = False):
 
 	frappe.only_for("System Manager")
 	return ensure(make_default=frappe.utils.cint(make_default))
+
+
+@frappe.whitelist()
+def preview_shop_sales_backfill(samples: int = 5, include_repair_quotes: bool = True):
+	"""Dry run of moving existing deals onto the shop sales pipeline; managers only."""
+	from crm.pipeline.services.stage_backfill import preview
+
+	frappe.only_for("System Manager")
+	capped = max(1, min(frappe.utils.cint(samples) or 5, 10))
+	return preview(samples=capped, include_repair_quotes=bool(frappe.utils.cint(include_repair_quotes)))
+
+
+@frappe.whitelist(methods=["POST"])
+def apply_shop_sales_backfill(batch_size: int = 200, include_repair_quotes: bool = True):
+	"""Move one batch of existing deals onto the shop sales pipeline; managers only."""
+	from crm.pipeline.services.stage_backfill import MAX_API_BATCH, apply, clamp_batch_size
+
+	frappe.only_for("System Manager")
+	try:
+		limit = clamp_batch_size(batch_size)
+	except ValueError:
+		frappe.throw(_("Choose a batch size between 1 and {0} deals, then try again.").format(MAX_API_BATCH))
+	return apply(
+		include_repair_quotes=bool(frappe.utils.cint(include_repair_quotes)),
+		limit=limit,
+		commit=False,
+	)

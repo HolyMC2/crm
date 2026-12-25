@@ -60,6 +60,28 @@ def _ensure_lost_reason():
 		)
 
 
+def status() -> dict:
+	"""Current adoption state of the shop sales pipeline (read-only)."""
+	row = (
+		frappe.db.get_value(
+			"CRM Pipeline",
+			SHOP_SALES_PIPELINE,
+			["name", "pipeline_name", "is_default", "archived"],
+			as_dict=True,
+		)
+		if frappe.db.exists("CRM Pipeline", SHOP_SALES_PIPELINE)
+		else None
+	)
+	return {
+		"pipeline": SHOP_SALES_PIPELINE,
+		"pipeline_name": row.pipeline_name if row else SHOP_SALES_PIPELINE_NAME,
+		"exists": bool(row),
+		"is_default": bool(row and row.is_default),
+		"archived": bool(row and row.archived),
+		"stages": [name for name, *_ in STAGES],
+	}
+
+
 def ensure(make_default: bool = False) -> dict:
 	"""Create (or complete) the shop sales pipeline; idempotent."""
 	_ensure_statuses()
@@ -90,6 +112,8 @@ def ensure(make_default: bool = False) -> dict:
 				],
 			}
 		)
+	if make_default and pipeline.archived:
+		pipeline.archived = 0
 	if make_default and not pipeline.is_default:
 		for other in frappe.get_all(
 			"CRM Pipeline",
@@ -105,6 +129,7 @@ def ensure(make_default: bool = False) -> dict:
 		pipeline.save(ignore_permissions=True)
 	return {
 		"pipeline": pipeline.name,
+		"pipeline_name": pipeline.pipeline_name,
 		"created": created,
 		"is_default": bool(pipeline.is_default),
 		"stages": [row.status for row in pipeline.stages],

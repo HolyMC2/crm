@@ -19,6 +19,224 @@
     <a href="/app/crm-deal-status" class="text-sm underline">{{
       __('Manage stage names and outcomes in the full system')
     }}</a>
+    <section
+      class="rounded-6 border p-4 space-y-3"
+      aria-labelledby="shop-sales-pipeline-title"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="space-y-1">
+          <h3 id="shop-sales-pipeline-title" class="text-base font-semibold">
+            {{ __('Shop sales pipeline') }}
+          </h3>
+          <p class="text-sm text-ink-gray-6">
+            {{
+              __(
+                'Use the six sales stages (Nuevo, Contactado, Cotizado, Negociación, Ganado, Perdido) as default for new deals, and move existing deals after reviewing the preview.',
+              )
+            }}
+          </p>
+        </div>
+        <span
+          v-if="shopStatus"
+          class="text-sm font-medium"
+          :class="
+            shopStatus.exists && shopStatus.is_default
+              ? 'text-ink-green-6'
+              : 'text-ink-gray-7'
+          "
+        >
+          {{ shopStatusLabel }}
+        </span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <Button
+          v-if="!shopStatus?.exists || !shopStatus?.is_default"
+          variant="solid"
+          class="min-h-11"
+          :label="
+            shopStatus?.exists
+              ? __('Set sales pipeline as default')
+              : __('Adopt and set as default')
+          "
+          :loading="adoptingShopSales"
+          :disabled="applyingBackfill"
+          @click="adoptShopSales"
+        />
+        <Button
+          variant="subtle"
+          class="min-h-11"
+          :label="__('Preview deal move')"
+          :loading="loadingShopPreview"
+          :disabled="adoptingShopSales || applyingBackfill"
+          @click="loadShopPreview"
+        />
+      </div>
+      <div
+        v-if="shopError"
+        role="alert"
+        class="rounded-4 border p-3 text-sm space-y-2"
+      >
+        <p class="text-ink-red-6">{{ shopError }}</p>
+        <p v-if="shopNextStep" class="text-ink-gray-7">{{ shopNextStep }}</p>
+        <div class="flex flex-wrap gap-3">
+          <a
+            v-if="shopStageConflict"
+            href="/app/crm-deal-status"
+            class="underline text-ink-gray-8"
+          >
+            {{ __('Manage stage names and outcomes in the full system') }}
+          </a>
+          <Button
+            v-if="backfillReceipt && backfillReceipt.remaining > 0"
+            :label="__('Continue remaining batches')"
+            :loading="applyingBackfill"
+            @click="runBackfillBatches(false)"
+          />
+        </div>
+      </div>
+      <div v-if="shopPreview" class="rounded-4 border p-3 text-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="font-medium">
+            {{
+              __('{0} deals found · {1} ready to move', [
+                shopPreview.deals,
+                shopPreviewReady,
+              ])
+            }}
+          </p>
+          <p v-if="shopPreview.blocked_count" class="text-ink-red-6">
+            {{
+              __('{0} deals need attention before moving', [
+                shopPreview.blocked_count,
+              ])
+            }}
+          </p>
+        </div>
+        <p
+          v-if="shopPreview.expected_from_repair_quotes?.deals"
+          class="text-ink-gray-6"
+        >
+          {{
+            __(
+              '{0} deals without an amount will take the quoted amount from their repair order.',
+              [shopPreview.expected_from_repair_quotes.deals],
+            )
+          }}
+        </p>
+        <div v-if="shopPreviewStages.length" class="flex flex-wrap gap-2">
+          <span
+            v-for="[stage, count] in shopPreviewStages"
+            :key="stage"
+            class="rounded-4 border px-2 py-1 text-xs text-ink-gray-8"
+          >
+            {{ stageLabel(stage) }}: {{ count }}
+          </span>
+        </div>
+        <div v-if="shopPreview.mappings?.length" class="space-y-2">
+          <p class="font-medium">{{ __('Stage mapping preview') }}</p>
+          <ul class="space-y-2">
+            <li
+              v-for="row in shopPreview.mappings"
+              :key="`${row.from}-${row.to}`"
+              class="rounded-4 border p-2 space-y-1"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {{ stageLabel(row.from) || __('No stage') }} →
+                  <strong>{{ stageLabel(row.to) }}</strong>
+                </span>
+                <span class="font-medium">
+                  {{ __('{0} deals', [row.count]) }}
+                </span>
+              </div>
+              <p v-if="row.lost_reason" class="text-sm text-ink-gray-7">
+                {{ __('Lost reason: {0}', [row.lost_reason]) }}
+              </p>
+              <p
+                v-if="sampleLabels(row).length"
+                class="text-sm text-ink-gray-7"
+              >
+                {{ __('Sample deals: {0}', [sampleLabels(row).join(', ')]) }}
+              </p>
+            </li>
+          </ul>
+        </div>
+        <p class="text-sm text-ink-gray-7">
+          {{
+            __(
+              'Moving deals keeps their names, links, repair orders, stage history and last updated date.',
+            )
+          }}
+        </p>
+        <div
+          v-if="shopPreview.next_step"
+          class="rounded-4 border p-2 space-y-2 text-ink-gray-8"
+        >
+          <p>{{ shopPreview.next_step }}</p>
+          <Button
+            v-if="!shopPreview.pipeline_exists"
+            variant="solid"
+            :label="__('Adopt and set as default')"
+            :loading="adoptingShopSales"
+            @click="adoptShopSales"
+          />
+        </div>
+        <div
+          v-if="shopPreview.pipeline_exists"
+          class="flex flex-wrap items-center gap-3 pt-1"
+        >
+          <Button
+            v-if="shopPreviewReady > 0"
+            variant="solid"
+            class="min-h-11"
+            :label="__('Move deals in batches')"
+            :loading="applyingBackfill"
+            :disabled="adoptingShopSales"
+            @click="runBackfillBatches(true)"
+          />
+          <p v-else class="text-ink-gray-7">
+            {{ __('All existing deals are already on the sales pipeline.') }}
+          </p>
+          <p v-if="batchProgress" role="status" class="text-ink-gray-7">
+            {{ batchProgress }}
+          </p>
+        </div>
+      </div>
+      <div
+        v-if="backfillReceipt"
+        role="status"
+        class="rounded-4 border p-3 text-sm space-y-2"
+      >
+        <p class="font-medium text-ink-green-6">
+          {{
+            __('Move receipt: {0} deals moved in {1} batches', [
+              backfillReceipt.moved,
+              backfillReceipt.batches,
+            ])
+          }}
+        </p>
+        <div v-if="receiptStages.length" class="flex flex-wrap gap-2">
+          <span
+            v-for="[stage, count] in receiptStages"
+            :key="stage"
+            class="rounded-4 border px-2 py-1 text-xs text-ink-gray-8"
+          >
+            {{ stageLabel(stage) }}: {{ count }}
+          </span>
+        </div>
+        <p v-if="backfillReceipt.skipped_blocked" class="text-ink-red-6">
+          {{
+            __(
+              '{0} deals were skipped because they need a valid stage or lost reason.',
+              [backfillReceipt.skipped_blocked],
+            )
+          }}
+        </p>
+        <p v-if="backfillReceipt.remaining > 0" class="text-ink-gray-7">
+          {{ __('{0} deals remaining.', [backfillReceipt.remaining]) }}
+        </p>
+      </div>
+    </section>
     <div class="flex flex-wrap gap-2">
       <Button
         v-for="pipeline in pipelines.data || []"
@@ -285,13 +503,54 @@ import {
 import { Button, FormControl, createResource, call, toast } from 'frappe-ui'
 import Link from '@/components/Controls/Link.vue'
 import { pipelineLabel, stageLabel } from '@/utils/stageLabel'
+import { errorText, isDenied } from '@/utils/errorText'
+import {
+  emptyReceipt,
+  isStageConflictMessage,
+  mergeBatchReceipt,
+  sampleLabels,
+} from '@/utils/shopSalesAdopt'
 const draft = ref(null)
 const error = ref('')
 const saving = ref(false)
 const loading = ref(false)
 const baseline = ref('null')
+const shopStatus = ref(null)
+const shopPreview = ref(null)
+const shopError = ref('')
+const shopNextStep = ref('')
+const shopStageConflict = ref(false)
+const adoptingShopSales = ref(false)
+const loadingShopPreview = ref(false)
+const applyingBackfill = ref(false)
+const batchProgress = ref('')
+const backfillReceipt = ref(null)
 let loadVersion = 0
 const dirty = computed(() => JSON.stringify(draft.value) !== baseline.value)
+const shopStatusLabel = computed(() => {
+  if (!shopStatus.value?.exists) return __('Not adopted yet')
+  if (shopStatus.value.is_default) return __('Active and default')
+  return __('Created, not default')
+})
+const shopPreviewReady = computed(() => {
+  if (!shopPreview.value) return 0
+  if (typeof shopPreview.value.ready === 'number')
+    return shopPreview.value.ready
+  return Math.max(
+    0,
+    (shopPreview.value.deals || 0) - (shopPreview.value.blocked_count || 0),
+  )
+})
+const shopPreviewStages = computed(() =>
+  Object.entries(shopPreview.value?.to_stage || {}).filter(
+    ([, count]) => Number(count) > 0,
+  ),
+)
+const receiptStages = computed(() =>
+  Object.entries(backfillReceipt.value?.to_stage || {}).filter(
+    ([, count]) => Number(count) > 0,
+  ),
+)
 useSettingsDraft({ dirty, pending: saving })
 function canReplaceDraft() {
   return (
@@ -305,6 +564,143 @@ function acceptDraft(data) {
   })
   draft.value = data
   baseline.value = JSON.stringify(data)
+}
+function recordShopError(err, fallback) {
+  const denied = isDenied(err)
+  shopError.value = denied
+    ? __(
+        'Only the shop owner or system administrator can change this pipeline.',
+      )
+    : errorText(err, fallback)
+  shopStageConflict.value = !denied && isStageConflictMessage(shopError.value)
+  shopNextStep.value = denied
+    ? __('Ask the shop owner to adopt the sales pipeline from Settings.')
+    : shopStageConflict.value
+      ? __('Rename the conflicting stage first, then try adopting again.')
+      : ''
+}
+const shopStatusResource = createResource({
+  url: 'crm.pipeline.api.get_shop_sales_status',
+  auto: true,
+  onSuccess: (data) => {
+    if (data && typeof data === 'object') shopStatus.value = data
+  },
+  onError: (e) => {
+    if (isDenied(e)) recordShopError(e, '')
+  },
+})
+async function refreshShopStatus() {
+  try {
+    const data = await call('crm.pipeline.api.get_shop_sales_status')
+    if (data && typeof data === 'object') shopStatus.value = data
+  } catch (e) {
+    recordShopError(
+      e,
+      __('Could not read the sales pipeline state. Try again.'),
+    )
+  }
+}
+async function adoptShopSales() {
+  if (adoptingShopSales.value || applyingBackfill.value) return
+  adoptingShopSales.value = true
+  shopError.value = ''
+  shopNextStep.value = ''
+  shopStageConflict.value = false
+  try {
+    const res = await call('crm.pipeline.api.adopt_shop_sales_pipeline', {
+      make_default: 1,
+    })
+    shopStatus.value = {
+      pipeline: res.pipeline,
+      pipeline_name: res.pipeline_name || 'Ventas',
+      exists: true,
+      is_default: Boolean(res.is_default),
+      archived: false,
+      stages: res.stages || [],
+    }
+    toast.success(__('Sales pipeline adopted as default'))
+    await pipelines.reload()
+    if (shopPreview.value) await loadShopPreview()
+  } catch (e) {
+    recordShopError(
+      e,
+      __(
+        'Could not adopt the sales pipeline. Review the stages and try again.',
+      ),
+    )
+  } finally {
+    adoptingShopSales.value = false
+  }
+}
+async function loadShopPreview() {
+  if (loadingShopPreview.value || applyingBackfill.value) return
+  loadingShopPreview.value = true
+  shopError.value = ''
+  shopNextStep.value = ''
+  shopStageConflict.value = false
+  try {
+    const data = await call('crm.pipeline.api.preview_shop_sales_backfill', {
+      samples: 5,
+      include_repair_quotes: 1,
+    })
+    shopPreview.value = data
+    shopStatus.value = {
+      ...(shopStatus.value || {}),
+      pipeline: data.pipeline,
+      exists: Boolean(data.pipeline_exists),
+      is_default: Boolean(data.pipeline_is_default),
+    }
+  } catch (e) {
+    recordShopError(e, __('Could not load the deal move preview. Try again.'))
+  } finally {
+    loadingShopPreview.value = false
+  }
+}
+async function runBackfillBatches(askConfirm) {
+  if (applyingBackfill.value || adoptingShopSales.value) return
+  if (
+    askConfirm &&
+    !window.confirm(
+      __(
+        'Move {0} deals onto the Ventas sales pipeline? History and dates stay intact.',
+        [shopPreviewReady.value],
+      ),
+    )
+  )
+    return
+  applyingBackfill.value = true
+  shopError.value = ''
+  shopNextStep.value = ''
+  shopStageConflict.value = false
+  if (askConfirm) backfillReceipt.value = emptyReceipt()
+  const batchSize = shopPreview.value?.batch_size || 200
+  try {
+    for (let step = 0; step < 500; step++) {
+      const res = await call('crm.pipeline.api.apply_shop_sales_backfill', {
+        batch_size: batchSize,
+        include_repair_quotes: 1,
+      })
+      backfillReceipt.value = mergeBatchReceipt(backfillReceipt.value, res)
+      if (res.done || !res.moved) break
+      batchProgress.value = __('Moved {0} deals ({1} remaining)…', [
+        backfillReceipt.value.moved,
+        backfillReceipt.value.remaining,
+      ])
+    }
+    batchProgress.value = ''
+    toast.success(__('Deals moved to the sales pipeline'))
+    await Promise.allSettled([pipelines.reload(), loadShopPreview()])
+  } catch (e) {
+    batchProgress.value = ''
+    recordShopError(
+      e,
+      __(
+        'Moving deals stopped before finishing. Already moved deals were saved; continue when ready.',
+      ),
+    )
+  } finally {
+    applyingBackfill.value = false
+  }
 }
 const pipelines = createResource({
   url: 'crm.pipeline.api.get_pipelines',
@@ -332,6 +728,9 @@ async function retryOptions() {
   const results = await Promise.allSettled([
     pipelines.reload(),
     editor.reload(),
+    shopStatusResource.reload
+      ? shopStatusResource.reload()
+      : refreshShopStatus(),
   ])
   const failed = results.find((result) => result.status === 'rejected')
   if (failed) error.value = settingsErrorMessage(failed.reason)

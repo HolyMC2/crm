@@ -8,6 +8,14 @@ from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime
 
 from crm.pipeline.services import shop_sales
+from crm.pipeline.services.backfill_rules import (
+	DEFAULT_API_BATCH,
+	MAX_API_BATCH,
+	clamp_batch_size,
+)
+from crm.pipeline.services.backfill_rules import (
+	summarize_batch as _summarize_batch,
+)
 from crm.pipeline.services.configuration import LEGACY_PIPELINE
 
 # Stage names seen on tenants (Taller's two language sets per vertical, upstream
@@ -85,6 +93,18 @@ DEFAULT_LOST_REASON = (shop_sales.QUOTE_DECLINED_REASON, "Other")
 # Names that look like lab/test fixtures; reported, never treated differently.
 TEST_MARKERS = ("TWIP DEV", "TWRW DEV", "Test ", "test deal", "Prueba", "+5215555550", "+521555001")
 BATCH = 500
+
+
+def summarize_batch(planned, batch_moves, *, at, by, pipeline=shop_sales.SHOP_SALES_PIPELINE) -> dict:
+	"""Build a batch receipt from planned moves and the slice actually applied."""
+	return _summarize_batch(
+		planned,
+		batch_moves,
+		stages=shop_sales_stage_names(),
+		at=at,
+		by=by,
+		pipeline=pipeline,
+	)
 
 
 def _stage_types():
@@ -212,18 +232,33 @@ def preview(samples=5, include_repair_quotes=True, names=None):
 		{"from": key[0], "to": key[1], **value}
 		for key, value in sorted(groups.items(), key=lambda item: -item[1]["count"])
 	]
+	pipeline_exists = bool(frappe.db.exists("CRM Pipeline", shop_sales.SHOP_SALES_PIPELINE))
+	pipeline_is_default = bool(
+		pipeline_exists and frappe.db.get_value("CRM Pipeline", shop_sales.SHOP_SALES_PIPELINE, "is_default")
+	)
+	blocked_count = sum(1 for m in moves if m.blocked)
+	if not pipeline_exists:
+		next_step = _("Adopt the sales pipeline «Ventas» first, then move the deals onto it.")
+	elif blocked_count:
+		next_step = _("Assign a lost reason or valid stage to the skipped deals, then run the preview again.")
+	else:
+		next_step = ""
 	return {
 		"site": frappe.local.site,
 		"at": str(now_datetime()),
 		"pipeline": shop_sales.SHOP_SALES_PIPELINE,
-		"pipeline_exists": bool(frappe.db.exists("CRM Pipeline", shop_sales.SHOP_SALES_PIPELINE)),
+		"pipeline_exists": pipeline_exists,
+		"pipeline_is_default": pipeline_is_default,
 		"deals": len(moves),
+		"ready": len(moves) - blocked_count,
+		"batch_size": DEFAULT_API_BATCH,
+		"next_step": next_step,
 		"test_like": sum(m.test_like for m in moves),
 		"to_stage": {
 			stage: sum(1 for m in moves if m.to_status == stage) for stage in shop_sales_stage_names()
 		},
 		"blocked": [{"name": m.name, "from": m.from_status} for m in moves if m.blocked][:50],
-		"blocked_count": sum(1 for m in moves if m.blocked),
+		"blocked_count": blocked_count,
 		"expected_from_repair_quotes": {
 			"deals": sum(1 for m in moves if m.expected_deal_value),
 			"amount": sum(m.expected_deal_value or 0 for m in moves),
@@ -252,7 +287,6 @@ def apply(include_repair_quotes=True, limit=None, names=None, commit=True):
 		moves = moves[: cint(limit)]
 	now = now_datetime()
 	user = frappe.session.user
-	moved = 0
 	for start in range(0, len(moves), BATCH):
 		batch = moves[start : start + BATCH]
 		_close_open_intervals(batch, types, now, user)
@@ -269,10 +303,9 @@ def apply(include_repair_quotes=True, limit=None, names=None, commit=True):
 			if move.expected_deal_value:
 				values["expected_deal_value"] = move.expected_deal_value
 			frappe.db.set_value("CRM Deal", move.name, values, update_modified=False)
-			moved += 1
 		if commit:
 			frappe.db.commit()  # nosemgrep: frappe-manual-commit -- batched lab backfill
-	return {"moved": moved, "skipped_blocked": sum(1 for m in planned if m.blocked)}
+	return summarize_batch(planned, moves, at=now, by=user, pipeline=shop_sales.SHOP_SALES_PIPELINE)
 
 
 def _close_open_intervals(batch, types, now, user):

@@ -74894,3 +74894,143 @@ msgstr "Ocultar ficha"
 #: frontend/src/composables/useLote.js
 msgid "Could not check how it went. Try again."
 msgstr "No se pudo revisar cómo quedó. Inténtalo otra vez."
+
+#: crm/pipeline/api.py
+msgid "Choose a batch size between 1 and {0} deals, then try again."
+msgstr "Elige un tamaño de lote entre 1 y {0} tratos e intenta de nuevo."
+
+#: crm/pipeline/services/stage_backfill.py
+msgid "Assign a lost reason or valid stage to the skipped deals, then run the preview again."
+msgstr "Asigna un motivo de pérdida o una etapa válida a los tratos omitidos y vuelve a correr la vista previa."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Shop sales pipeline"
+msgstr "Embudo de ventas de tienda"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Use the six sales stages (Nuevo, Contactado, Cotizado, Negociación, Ganado, Perdido) as default for new deals, and move existing deals after reviewing the preview."
+msgstr "Usa las seis etapas de venta (Nuevo, Contactado, Cotizado, Negociación, Ganado, Perdido) como predeterminadas para tratos nuevos y pasa los tratos actuales después de revisar la vista previa."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Set sales pipeline as default"
+msgstr "Poner embudo de ventas como predeterminado"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Adopt and set as default"
+msgstr "Adoptar y poner como predeterminado"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Preview deal move"
+msgstr "Ver vista previa de tratos"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Continue remaining batches"
+msgstr "Seguir con los lotes pendientes"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "{0} deals found · {1} ready to move"
+msgstr "{0} tratos encontrados · {1} listos para pasar"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "{0} deals need attention before moving"
+msgstr "{0} tratos necesitan atención antes de pasarlos"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "{0} deals without an amount will take the quoted amount from their repair order."
+msgstr "{0} tratos sin monto tomarán la cotización de su orden de reparación."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Stage mapping preview"
+msgstr "Vista previa de cambio de etapas"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "No stage"
+msgstr "Sin etapa"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Lost reason: {0}"
+msgstr "Motivo de pérdida: {0}"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Sample deals: {0}"
+msgstr "Tratos de ejemplo: {0}"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Moving deals keeps their names, links, repair orders, stage history and last updated date."
+msgstr "Al pasar los tratos se conservan sus nombres, vínculos, órdenes de reparación, historial de etapas y última fecha de cambio."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Move deals in batches"
+msgstr "Pasar tratos en lotes"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "All existing deals are already on the sales pipeline."
+msgstr "Todos los tratos actuales ya están en el embudo de ventas."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Move receipt: {0} deals moved in {1} batches"
+msgstr "Recibo: {0} tratos pasados en {1} lotes"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "{0} deals were skipped because they need a valid stage or lost reason."
+msgstr "Se omitieron {0} tratos porque necesitan una etapa válida o un motivo de pérdida."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "{0} deals remaining."
+msgstr "Faltan {0} tratos."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Not adopted yet"
+msgstr "Sin adoptar"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Active and default"
+msgstr "Activo y predeterminado"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Created, not default"
+msgstr "Creado, no predeterminado"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Only the shop owner or system administrator can change this pipeline."
+msgstr "Solo el dueño de la tienda o un administrador del sistema puede cambiar este embudo."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Ask the shop owner to adopt the sales pipeline from Settings."
+msgstr "Pídele al dueño de la tienda que adopte el embudo de ventas desde Ajustes."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Rename the conflicting stage first, then try adopting again."
+msgstr "Cambia primero el nombre de la etapa que choca y vuelve a intentar adoptarlo."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Could not read the sales pipeline state. Try again."
+msgstr "No se pudo leer el estado del embudo de ventas. Intenta de nuevo."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Sales pipeline adopted as default"
+msgstr "Embudo de ventas adoptado como predeterminado"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Could not adopt the sales pipeline. Review the stages and try again."
+msgstr "No se pudo adoptar el embudo de ventas. Revisa las etapas e intenta de nuevo."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Could not load the deal move preview. Try again."
+msgstr "No se pudo cargar la vista previa de tratos. Intenta de nuevo."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Move {0} deals onto the Ventas sales pipeline? History and dates stay intact."
+msgstr "¿Pasar {0} tratos al embudo de ventas Ventas? El historial y las fechas se conservan."
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Moved {0} deals ({1} remaining)…"
+msgstr "Se pasaron {0} tratos (faltan {1})…"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Deals moved to the sales pipeline"
+msgstr "Tratos pasados al embudo de ventas"
+
+#: frontend/src/components/Settings/PipelineSettings.vue
+msgid "Moving deals stopped before finishing. Already moved deals were saved; continue when ready."
+msgstr "El paso de tratos se detuvo antes de terminar. Los que ya se pasaron quedaron guardados; puedes seguir cuando quieras."
