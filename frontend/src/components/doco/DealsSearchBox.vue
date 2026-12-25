@@ -1,10 +1,10 @@
 <template>
   <FormControl
+    v-model="searchText"
     type="text"
     :placeholder="__('Search deals, devices, ROs…')"
-    v-model="searchText"
-    @input="onSearchInput"
     class="w-64 max-sm:w-full"
+    @input="onSearchInput"
   >
     <template #prefix>
       <LucideSearch class="h-4 w-4 text-ink-gray-5" />

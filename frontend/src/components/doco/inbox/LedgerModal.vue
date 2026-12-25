@@ -5,7 +5,7 @@
   Opened from the deal header; read-only, for context + reporting.
 -->
 <template>
-  <Dialog bare v-model="ledgerOpen" size="2xl">
+  <Dialog v-model="ledgerOpen" bare size="2xl">
     <template #default>
       <div class="px-4 py-4 sm:px-6">
         <div class="mb-3 flex items-center justify-between">
@@ -14,8 +14,8 @@
           </h3>
           <button
             class="text-ink-gray-5 hover:text-ink-gray-9"
-            @click="ledgerOpen = false"
             :aria-label="__('Cerrar')"
+            @click="ledgerOpen = false"
           >
             ✕
           </button>

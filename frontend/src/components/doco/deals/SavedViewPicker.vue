@@ -15,6 +15,7 @@
 <template>
   <div class="relative inline-block">
     <button
+      ref="trigger"
       type="button"
       class="press inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-sm"
       :class="
@@ -22,7 +23,6 @@
           ? 'bg-surface-green-2 text-ink-green-8'
           : 'bg-surface-gray-2 text-ink-gray-8 hover:bg-surface-gray-3'
       "
-      ref="trigger"
       :aria-expanded="open"
       aria-haspopup="menu"
       @click="toggleOpen"

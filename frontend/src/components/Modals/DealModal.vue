@@ -1,5 +1,5 @@
 <template>
-  <Dialog bare v-model:open="show" :size="'3xl'">
+  <Dialog v-model:open="show" bare :size="'3xl'">
     <template #default>
       <div class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6">
         <div class="mb-5 flex items-center justify-between">
@@ -101,14 +101,14 @@
               />
               <Field v-model="customerDetails.city" :label="__('City')" />
               <Link
-                doctype="Territory"
                 v-model="customerDetails.territory"
+                doctype="Territory"
                 :label="__('Territory')"
                 :placeholder="__('Select territory')"
               />
               <Link
-                doctype="Customer Group"
                 v-model="customerDetails.customer_group"
+                doctype="Customer Group"
                 :label="__('Customer Group', null, 'Trato')"
                 :placeholder="__('Select group')"
               />

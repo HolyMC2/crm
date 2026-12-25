@@ -105,8 +105,8 @@
             <button
               v-if="!frozen"
               class="flex-none text-ink-gray-4 hover:text-ink-red-7"
-              @click="removeStep(i)"
               :aria-label="__('Eliminar')"
+              @click="removeStep(i)"
             >
               ✕
             </button>

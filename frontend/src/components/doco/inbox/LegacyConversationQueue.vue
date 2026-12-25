@@ -483,10 +483,10 @@
             <input
               :value="commentSearch"
               :aria-label="__('Buscar comentario o usuario')"
-              @input="setCommentSearch($event.target.value)"
-              @keydown.esc="clearCommentSearch"
               :placeholder="__('Buscar comentario o usuario…')"
               class="w-full border-0 bg-transparent text-[0.75rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
+              @input="setCommentSearch($event.target.value)"
+              @keydown.esc="clearCommentSearch"
             />
             <button
               v-if="commentSearch"

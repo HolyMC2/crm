@@ -43,10 +43,10 @@
             ref="searchRef"
             :value="query"
             :aria-label="__('Buscar en las conversaciones')"
-            @input="onInput($event.target.value)"
-            @keydown.esc="close"
             :placeholder="__('Buscar en las conversaciones…')"
             class="min-w-0 w-full border-0 bg-transparent text-[0.8125rem] text-ink-gray-8 placeholder:text-ink-gray-4 focus:outline-none focus:ring-0"
+            @input="onInput($event.target.value)"
+            @keydown.esc="close"
           />
           <button
             v-if="query"

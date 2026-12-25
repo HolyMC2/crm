@@ -1,5 +1,5 @@
 <template>
-  <Dialog bare v-model:open="show" :size="'sm'">
+  <Dialog v-model:open="show" bare :size="'sm'">
     <template #default>
       <div class="p-4 pt-5">
         <div class="-mr-2 -mt-2 flex justify-end">
