@@ -75256,3 +75256,52 @@ msgstr "1 pendiente"
 #: frontend/src/pages/Contactos.vue
 msgid "Shop country for phone numbers"
 msgstr "País de la tienda para teléfonos"
+
+#: frontend/src/composables/useCompras.js
+msgid "Received {0} of {1}, {2} missing"
+msgstr "Recibido {0} de {1}, faltan {2}"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Attach CFDI"
+msgstr "Adjuntar CFDI"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Open"
+msgstr "Abrir"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Link"
+msgstr "Ligar"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Ask to pay"
+msgstr "Pedir pago"
+
+#: frontend/src/composables/useCompras.js
+msgctxt "Compras"
+msgid "Ask to register"
+msgstr "Pedir registro"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Request"
+msgstr "Solicitud"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "Request, delivery {0}"
+msgstr "Solicitud, entrega {0}"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "1 item"
+msgstr "1 artículo"
+
+#: frontend/src/pages/Compras.vue
+msgctxt "Compras"
+msgid "{0} items"
+msgstr "{0} artículos"

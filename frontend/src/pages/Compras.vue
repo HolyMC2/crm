@@ -364,7 +364,6 @@
           :search="state.q"
           :wide="wide"
           @on="queueOn = $event"
-          @count="queueCount = $event"
           @drafts="queueDrafts = $event"
         />
         <div
@@ -421,8 +420,8 @@
               @click="newPurchase"
             />
           </div>
-          <!-- Where the list has room the queue reads as a table: one header, a
-               column per fact. -->
+          <!-- Where the list has room every queue uses the Facturas grid: one
+               header, a column per fact, fitted to the scroller's width. -->
           <div
             v-if="wide && rows.length"
             class="flex items-center border-b border-outline-gray-1 text-sm text-ink-gray-6"
@@ -431,27 +430,24 @@
           >
             <span v-if="canSelect" class="w-10 flex-none" />
             <span
-              v-if="facturas"
-              class="compras-fila compras-facturas min-w-0 flex-1 px-4 py-2 sm:px-6"
+              class="compras-fila min-w-0 flex-1 px-4 py-2 sm:px-6"
               :class="canSelect ? 'sm:pl-2' : ''"
+              :style="{ gridTemplateColumns: gridColumns }"
             >
               <span>{{ __('Supplier', null, 'Compras') }}</span>
               <span>{{ __('Step', null, 'Compras') }}</span>
-              <span>{{ __('Due', null, 'Compras') }}</span>
-              <span class="text-right">{{
+              <span v-if="facturas && showCol('due')">{{
+                __('Due', null, 'Compras')
+              }}</span>
+              <span v-else-if="!facturas && showCol('delivery')">{{
+                __('Delivery', null, 'Compras')
+              }}</span>
+              <span v-if="facturas && showCol('balance')" class="text-right">{{
                 __('Balance', null, 'Compras')
               }}</span>
-              <span class="text-right">{{ __('Total', null, 'Compras') }}</span>
-            </span>
-            <span
-              v-else
-              class="compras-fila min-w-0 flex-1 px-4 py-2 sm:px-6"
-              :class="canSelect ? 'sm:pl-2' : ''"
-            >
-              <span>{{ __('Supplier', null, 'Compras') }}</span>
-              <span>{{ __('Status', null, 'Compras') }}</span>
-              <span>{{ __('Delivery', null, 'Compras') }}</span>
-              <span>{{ __('Progress', null, 'Compras') }}</span>
+              <span v-else-if="!facturas && showCol('progress')">{{
+                __('Progress', null, 'Compras')
+              }}</span>
               <span class="text-right">{{ __('Total', null, 'Compras') }}</span>
             </span>
           </div>
@@ -482,7 +478,9 @@
               class="group relative"
               :class="[
                 list.focusKey.value === rowKey(row) ? 'bg-surface-gray-2' : '',
-                list.selected.value.has(rowKey(row)) ? 'bg-surface-blue-1' : '',
+                list.selected.value.has(rowKey(row))
+                  ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+                  : '',
               ]"
             >
               <div class="flex items-start">
@@ -501,88 +499,119 @@
                     @change="list.toggleRow(row)"
                   />
                 </label>
-                <a
-                  v-if="wide && facturas"
-                  :href="recordHref(row)"
-                  class="compras-fila compras-facturas min-h-12 min-w-0 flex-1 px-4 py-2 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
+                <div
+                  v-if="wide"
+                  class="compras-fila min-h-12 min-w-0 flex-1 cursor-pointer px-4 py-2 hover:bg-surface-gray-1 sm:px-6"
                   :class="canSelect ? 'sm:pl-2' : ''"
+                  :style="{ gridTemplateColumns: gridColumns }"
+                  :title="row.name"
                   data-compras-fila
                   @click="onRowOpen($event, row)"
                 >
                   <span class="min-w-0">
-                    <span
-                      class="block truncate text-base font-medium"
+                    <a
+                      :href="recordHref(row)"
+                      class="block truncate text-base font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
                       :class="row.party ? 'text-ink-gray-9' : 'text-ink-gray-7'"
                       :title="partyOf(row)"
-                      >{{ partyOf(row) }}</span
+                      @click.stop="onRowOpen($event, row)"
+                      >{{ partyOf(row) }}</a
                     >
-                    <span class="num block truncate text-sm text-ink-gray-6">{{
-                      facturaLine(row)
-                    }}</span>
+                    <span
+                      v-if="desktopMeta(row)"
+                      class="num block truncate text-sm text-ink-gray-6"
+                      >{{ desktopMeta(row) }}</span
+                    >
                   </span>
                   <span
-                    class="break-words text-sm"
+                    class="min-w-0 text-sm"
                     :class="
-                      refusalOf(row) ? 'text-ink-red-7' : 'text-ink-gray-8'
+                      refusalOf(row) &&
+                      registrationHere(row)?.state !== 'failed'
+                        ? 'break-words text-ink-red-7'
+                        : 'text-ink-gray-8'
                     "
                     data-compras-paso
-                    >{{ stepOf(row) }}</span
                   >
+                    <template
+                      v-if="
+                        refusalOf(row) &&
+                        registrationHere(row)?.state !== 'failed'
+                      "
+                      >{{ refusalOf(row) }}</template
+                    >
+                    <button
+                      v-else-if="pillOf(row)"
+                      type="button"
+                      class="press relative inline-flex min-h-8 max-w-full items-center whitespace-nowrap rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-3 disabled:opacity-50"
+                      :aria-label="`${pillOf(row).label}: ${partyOf(row)}`"
+                      :title="pillOf(row).label"
+                      :disabled="
+                        pillOf(row).busy ||
+                        busyRow === `${pillOf(row).verb}:${row.name}`
+                      "
+                      data-compras-paso-pill
+                      @click.stop="runPill(row)"
+                    >
+                      <span
+                        class="truncate"
+                        :class="{ invisible: pillOf(row).busy }"
+                        >{{ pillOf(row).short || pillOf(row).label }}</span
+                      ><span
+                        v-if="pillOf(row).busy"
+                        class="lucide-loader-circle absolute inset-0 m-auto size-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <span
+                      v-else-if="statusLabel(row)"
+                      class="break-words text-ink-gray-6"
+                      >{{ statusLabel(row) }}</span
+                    >
+                    <span
+                      v-if="
+                        registrationHere(row)?.state === 'failed' &&
+                        refusalOf(row)
+                      "
+                      class="mt-0.5 block break-words text-xs text-ink-red-7"
+                      data-compras-registro
+                      >{{ refusalOf(row) }}</span
+                    >
+                  </span>
                   <span
+                    v-if="facturas && showCol('due')"
                     class="whitespace-nowrap text-sm"
                     :class="
                       overdue(row)
                         ? 'font-medium text-ink-red-7'
                         : 'text-ink-gray-8'
                     "
-                    >{{ row.due_date ? formatDay(row.due_date) : '' }}</span
+                    >{{ row.due_date ? shortDate(row.due_date) : '' }}</span
                   >
-                  <span class="num text-right text-sm text-ink-gray-8">{{
-                    balanceOf(row) ? money(balanceOf(row), row.currency) : ''
-                  }}</span>
                   <span
-                    class="num text-right text-md font-semibold text-ink-gray-9"
-                    >{{ totalOf(row) }}</span
-                  >
-                </a>
-                <a
-                  v-else-if="wide"
-                  :href="recordHref(row)"
-                  class="compras-fila min-h-12 min-w-0 flex-1 px-4 py-2 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
-                  :class="canSelect ? 'sm:pl-2' : ''"
-                  data-compras-fila
-                  @click="onRowOpen($event, row)"
-                >
-                  <span class="min-w-0">
-                    <span
-                      class="block truncate text-base font-medium text-ink-gray-9"
-                      :class="row.party ? '' : 'text-ink-gray-7'"
-                      :title="partyOf(row)"
-                      >{{ partyOf(row) }}</span
-                    >
-                    <span class="num block truncate text-sm text-ink-gray-6">{{
-                      row.name
-                    }}</span>
-                  </span>
-                  <span class="break-words text-sm text-ink-gray-8">{{
-                    statusLabel(row)
-                  }}</span>
-                  <span
-                    class="text-sm"
-                    :class="
-                      lateDays(row)
-                        ? 'font-medium text-ink-red-7'
-                        : 'text-ink-gray-8'
-                    "
+                    v-else-if="!facturas && showCol('delivery')"
+                    class="text-sm text-ink-gray-8"
                     data-testid="compras-entrega"
                     ><span class="whitespace-nowrap">{{
-                      row.due_date ? formatDay(row.due_date) : ''
+                      row.due_date ? shortDate(row.due_date) : ''
                     }}</span
-                    ><span v-if="lateDays(row)" class="block">{{
-                      __('Late', null, 'Compras')
-                    }}</span></span
+                    ><span
+                      v-if="lateDays(row)"
+                      class="block font-medium text-ink-red-7"
+                      >{{ __('Late', null, 'Compras') }}</span
+                    ></span
                   >
-                  <span class="flex min-w-0 flex-col text-sm">
+                  <span
+                    v-if="facturas && showCol('balance')"
+                    class="num text-right text-sm text-ink-gray-8"
+                    >{{
+                      balanceOf(row) ? money(balanceOf(row), row.currency) : ''
+                    }}</span
+                  >
+                  <span
+                    v-else-if="!facturas && showCol('progress')"
+                    class="flex min-w-0 flex-col text-sm"
+                  >
                     <span
                       v-if="row.kind === 'orden' && Number(row.docstatus) === 1"
                       class="break-words text-ink-gray-8"
@@ -598,26 +627,17 @@
                       class="break-words text-ink-blue-7"
                       >{{ __('Bill pending') }}</span
                     >
-                    <span
-                      v-if="refusalOf(row)"
-                      class="break-words text-ink-red-7"
-                      data-compras-registro
-                      >{{ refusalOf(row) }}</span
-                    >
                   </span>
                   <span
                     class="num text-right text-md font-semibold text-ink-gray-9"
-                    >{{
-                      row.grand_total !== undefined && row.grand_total !== null
-                        ? money(row.grand_total, row.currency)
-                        : ''
-                    }}</span
+                    data-compras-total
+                    >{{ totalOf(row) }}</span
                   >
-                </a>
+                </div>
                 <a
                   v-else
                   :href="recordHref(row)"
-                  class="flex min-h-14 min-w-0 flex-1 items-start gap-3 px-4 py-2.5 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
+                  class="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-2 hover:bg-surface-gray-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:px-6"
                   :class="
                     canSelect && (!list.phone.value || list.selecting.value)
                       ? 'pl-2 sm:pl-2'
@@ -627,85 +647,93 @@
                 >
                   <Icon
                     :icon="KIND_ICONS[row.kind] || 'shopping-cart'"
-                    class="mt-0.5 h-4 w-4 shrink-0 text-ink-gray-5"
+                    class="h-4 w-4 shrink-0 text-ink-gray-5"
                   />
                   <span class="min-w-0 flex-1">
-                    <!-- The name owns its line; the amount rides the meta line
-                         beside the state, so the name keeps the whole column
-                         even on a 305 px phone. -->
+                    <!-- Two-line phone row: line 1 is the name, line 2 is
+                         delivery (or bill/request meta) with the total at the
+                         line's end. -->
                     <span
-                      class="block text-base font-medium [text-wrap:balance]"
+                      class="block truncate text-base font-medium leading-6 large-text:whitespace-normal"
                       :class="row.party ? 'text-ink-gray-9' : 'text-ink-gray-7'"
                       data-compras-nombre
                     >
                       {{ partyOf(row) }}
                     </span>
-                    <!-- One meta line: status · delivery · what is pending. The
-                       delivery date never gets cut off: the status truncates first. -->
                     <span
-                      class="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm text-ink-gray-6"
+                      class="flex min-w-0 items-baseline gap-x-2 text-sm leading-5 text-ink-gray-6 large-text:flex-wrap"
                     >
-                      <span class="min-w-0 truncate">{{
-                        facturas ? facturaLine(row) : statusLabel(row)
-                      }}</span>
+                      <template v-if="facturas">
+                        <span class="min-w-0 truncate">{{
+                          facturaLine(row)
+                        }}</span>
+                        <span
+                          v-if="dueText(row)"
+                          class="shrink-0 whitespace-nowrap large-text:shrink large-text:whitespace-normal"
+                          :class="
+                            overdue(row) ? 'font-medium text-ink-red-7' : ''
+                          "
+                          data-testid="compras-vence"
+                          >{{ dueText(row) }}</span
+                        >
+                      </template>
                       <span
-                        v-if="facturas && dueText(row)"
-                        class="shrink-0 whitespace-nowrap large-text:shrink large-text:whitespace-normal"
-                        :class="
-                          overdue(row) ? 'font-medium text-ink-red-7' : ''
-                        "
-                        data-testid="compras-vence"
-                        >{{ dueText(row) }}</span
-                      >
-                      <span
-                        v-else-if="!facturas && row.due_date"
-                        class="shrink-0 whitespace-nowrap large-text:shrink large-text:whitespace-normal"
-                        :class="
-                          lateDays(row) ? 'font-medium text-ink-red-7' : ''
-                        "
+                        v-else-if="row.kind === 'solicitud'"
+                        class="min-w-0 truncate"
                         data-testid="compras-entrega"
-                        >{{ __('Delivery {0}', [formatDay(row.due_date)])
-                        }}<template v-if="lateDays(row)"
-                          >, {{ __('late', null, 'Compras') }}</template
-                        ></span
+                        >{{
+                          row.due_date
+                            ? __(
+                                'Request, delivery {0}',
+                                [shortDate(row.due_date)],
+                                CTX,
+                              )
+                            : __('Request', null, CTX)
+                        }}</span
                       >
+                      <template v-else>
+                        <span v-if="phoneState(row)" class="min-w-0 truncate">{{
+                          phoneState(row)
+                        }}</span>
+                        <span
+                          v-if="
+                            !FACTURA_KINDS.includes(row.kind) && row.due_date
+                          "
+                          class="min-w-0 truncate"
+                          data-testid="compras-entrega"
+                          >{{ __('Delivery {0}', [shortDate(row.due_date)])
+                          }}<span
+                            v-if="lateDays(row)"
+                            class="font-medium text-ink-red-7"
+                            >, {{ __('late', null, 'Compras') }}</span
+                          ></span
+                        >
+                      </template>
                       <span
                         v-if="totalOf(row)"
-                        class="num ml-auto shrink-0 text-right text-md font-semibold text-ink-gray-9"
+                        class="num ml-auto shrink-0 text-right text-sm font-semibold text-ink-gray-9"
                         data-compras-total
                         >{{ totalOf(row) }}</span
                       >
                     </span>
                     <span
                       v-if="
-                        (row.kind === 'orden' && Number(row.docstatus) === 1) ||
-                        row.in_receipt ||
-                        billPending(row)
+                        hasArrived(row) || row.in_receipt || billPending(row)
                       "
                       class="block truncate text-sm text-ink-gray-8"
                     >
-                      <template
-                        v-if="
-                          row.kind === 'orden' && Number(row.docstatus) === 1
-                        "
-                        >{{ progressLabel(row) }}</template
+                      <template v-if="hasArrived(row)">{{
+                        progressLabel(row)
+                      }}</template
                       ><template v-if="row.in_receipt"
-                        ><span
-                          v-if="
-                            row.kind === 'orden' && Number(row.docstatus) === 1
-                          "
-                          aria-hidden="true"
+                        ><span v-if="hasArrived(row)" aria-hidden="true"
                           >,&nbsp;</span
                         ><span class="text-ink-amber-8">{{
                           __('Receipt in progress')
                         }}</span></template
                       ><template v-if="billPending(row)"
                         ><span
-                          v-if="
-                            (row.kind === 'orden' &&
-                              Number(row.docstatus) === 1) ||
-                            row.in_receipt
-                          "
+                          v-if="hasArrived(row) || row.in_receipt"
                           aria-hidden="true"
                           >,&nbsp;</span
                         ><span class="text-ink-blue-7">{{
@@ -951,9 +979,17 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useElementSize } from '@vueuse/core'
 import { Button, Dropdown, toast } from 'frappe-ui'
-import { formatDay } from '@/utils/contactos'
-import { dayDiff, parseServerDate } from '@/utils/display'
+import {
+  dayDiff,
+  formatDate,
+  formatQty,
+  looksLikeId,
+  parseServerDate,
+} from '@/utils/display'
+import { fitColumns } from '@/utils/fitColumns'
+import { requestShort } from '@/components/documentos/compras/words'
 import { useTableWidth } from '@/composables/useTableWidth'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
 import { Fab, FilterChips, Segmented } from '@/components/ui'
@@ -1007,10 +1043,12 @@ import {
   LIST_LIVE_DOCTYPES,
   QUEUE_KEYS,
   SEGMENTS,
+  STEP_ICONS,
   VERB_KEYS,
   comprasApi,
   comprasBoot,
   facturaChips,
+  hasArrived,
   listHref,
   listMemoryKey,
   loadComprasBoot,
@@ -1019,11 +1057,13 @@ import {
   parseDone,
   problemOf,
   progressLabel,
+  qty,
   queueShortcuts,
   queueState,
   recordRoute,
   rowKey,
   rowStep,
+  rowTotal,
   segmentLabel,
   statusLabel,
   stepPill,
@@ -1130,9 +1170,8 @@ const list = usePowerList({
   live: { doctypes: LIST_LIVE_DOCTYPES, minIntervalMs: 5000 },
 })
 // Por comprar: the queue Muelle proposes sits above the list; the drafts it
-// shows as blocks leave the list, and its proposed products join the count.
+// shows as blocks leave the list, while the tab counts documents only.
 const queueOn = ref(false)
-const queueCount = ref(0)
 const queueDrafts = ref(new Set())
 const queueShown = computed(
   () => state.value.segment === 'por-comprar' && queueOn.value,
@@ -1146,13 +1185,114 @@ const problem = list.problem
 // Where the list has room the queue is a table (header and columns),
 // elsewhere a list of rows.
 const wide = useTableWidth(list.scroller)
+const { width: scrollerWidth } = useElementSize(list.scroller)
+const todayDate = computed(
+  () => parseServerDate(boot.value?.today) || new Date(),
+)
+function shortDate(value) {
+  return value
+    ? formatDate(value, { now: todayDate.value, relative: false })
+    : ''
+}
 function partyOf(row) {
   if (row.party) return row.party
-  if (row.kind === 'solicitud') return __('Purchase request', null, 'Compras')
+  if (row.kind === 'solicitud') {
+    const raw = row.first_item || (row.title !== row.name ? row.title : '')
+    const title = requestShort(raw)
+    return title && !looksLikeId(title)
+      ? title
+      : __('Purchase request', null, 'Compras')
+  }
   if (row.kind === 'captura')
     return row.file_name || __('Captured bill', null, 'Compras')
   return __('Supplier not visible')
 }
+function itemCountText(row) {
+  const count = Number(row.item_count ?? row.items_count ?? 0)
+  if (count > 0)
+    return count === 1
+      ? __('1 item', null, CTX)
+      : __('{0} items', [qty(count)], CTX)
+  if (
+    row.ordered_qty !== null &&
+    row.ordered_qty !== undefined &&
+    Number(row.ordered_qty) > 0
+  )
+    return formatQty(row.ordered_qty, row.uom)
+  return ''
+}
+function desktopMeta(row) {
+  if (facturas.value || FACTURA_KINDS.includes(row.kind))
+    return facturaLine(row)
+  const items = itemCountText(row)
+  if (row.kind === 'solicitud')
+    return items
+      ? `${__('Request', null, CTX)}, ${items}`
+      : __('Request', null, CTX)
+  return items
+}
+function phoneState(row) {
+  if (FACTURA_KINDS.includes(row.kind)) return facturaLine(row)
+  if (state.value.segment === 'por-comprar' && Number(row.docstatus) === 0)
+    return ''
+  if (
+    state.value.segment === 'por-recibir' &&
+    Number(row.docstatus) === 1 &&
+    ['To Receive and Bill', 'To Receive'].includes(row.status)
+  )
+    return ''
+  return statusLabel(row)
+}
+const COL_WIDTH = Object.freeze({
+  step: 148,
+  delivery: 128,
+  progress: 200,
+  due: 112,
+  balance: 120,
+  total: 120,
+})
+const COL_TRACK = Object.freeze({
+  step: 'minmax(0, 1.3fr)',
+  delivery: '8rem',
+  progress: 'minmax(0, 1.5fr)',
+  due: '7rem',
+  balance: '7.5rem',
+  total: '7.5rem',
+})
+function rowHasProgress(row) {
+  if (!row) return false
+  if (row.kind === 'orden' && Number(row.docstatus) === 1)
+    return Boolean(progressLabel(row) || row.in_receipt || billPending(row))
+  return Boolean(row.in_receipt || billPending(row))
+}
+const hasAnyProgress = computed(
+  () => !facturas.value && rows.value.some(rowHasProgress),
+)
+const visibleCols = computed(() => {
+  const chosen = facturas.value
+    ? ['step', 'due', 'balance', 'total']
+    : hasAnyProgress.value
+      ? ['step', 'delivery', 'progress', 'total']
+      : ['step', 'delivery', 'total']
+  return fitColumns(chosen, {
+    widths: COL_WIDTH,
+    dropOrder: facturas.value ? ['balance', 'due'] : ['progress', 'delivery'],
+    room: scrollerWidth.value,
+    fixed: (canSelect.value ? 40 : 0) + 240 + 48,
+    gap: 16,
+  })
+})
+function showCol(key) {
+  return visibleCols.value.has(key)
+}
+const gridColumns = computed(() => {
+  const order = facturas.value
+    ? ['step', 'due', 'balance', 'total']
+    : ['step', 'delivery', 'progress', 'total']
+  const tracks = ['minmax(0, 2.2fr)']
+  for (const key of order) if (showCol(key)) tracks.push(COL_TRACK[key])
+  return tracks.join(' ')
+})
 // What each kind of row is, by sight.
 const KIND_ICONS = Object.freeze({
   solicitud: 'clipboard',
@@ -1191,10 +1331,7 @@ function balanceOf(row) {
     : 0
 }
 function totalOf(row) {
-  const value = row.total ?? row.grand_total
-  return value === undefined || value === null || value === ''
-    ? ''
-    : money(value, row.currency)
+  return rowTotal(row)
 }
 // A bill that is owed and past its due date: its date in red.
 function overdue(row) {
@@ -1252,18 +1389,10 @@ function refusalOf(row) {
   if (registration?.state === 'failed') return registration.message
   return billRefused.get(row.name) || ''
 }
-// The desktop table's step column: the lit step, or where «Registrar» is.
-function stepOf(row) {
-  if (registrationHere(row)?.state === 'queued') return __('Registering…')
-  return refusalOf(row) || row.next?.label || statusLabel(row)
-}
-
 const countText = (n) => (counts.value?.capped && n >= 500 ? '500+' : String(n))
 function countLabel(value) {
   if (!counts.value || counts.value[value] === undefined) return undefined
-  const proposed =
-    value === 'por-comprar' && queueShown.value ? queueCount.value : 0
-  return countText(counts.value[value] + proposed)
+  return countText(counts.value[value])
 }
 const entries = computed(() =>
   SEGMENTS.map((s) => ({
@@ -1381,19 +1510,6 @@ function billPending(row) {
 }
 
 const FACTURA_KINDS = ['factura', 'captura', 'recepcion']
-const STEP_ICONS = {
-  registrar: 'check-square',
-  pedir_registro: 'send',
-  facturar: 'file-text',
-  revisar: 'scan-line',
-  recibir: 'scan-barcode',
-  abrir_recepcion: 'truck',
-  pagar: 'dollar-sign',
-  pedir_pago: 'send',
-  fiscal: 'file-code',
-  reparacion: 'wrench',
-  abrir: 'external-link',
-}
 function rowActions(row) {
   if (FACTURA_KINDS.includes(row.kind) || (facturas.value && row.next)) {
     const registration = registrationHere(row)?.state
@@ -1874,21 +1990,10 @@ onMounted(async () => {
 })
 </script>
 <style scoped>
-/* The desktop queue's columns: supplier and number, status, delivery,
-   progress, total. Scoped, not Tailwind arbitrary values: keeps the global
-   sheet in budget. */
+/* The desktop queue's grid tracks come from fitColumns on the scroller's width. */
 .compras-fila {
   display: grid;
-  grid-template-columns:
-    minmax(0, 2.2fr) minmax(0, 1fr) 8.5rem minmax(0, 1.6fr)
-    7.5rem;
   column-gap: 1rem;
   align-items: center;
-}
-/* Facturas: supplier and what the row is, its lit step, due, balance, total. */
-.compras-fila.compras-facturas {
-  grid-template-columns:
-    minmax(0, 2.2fr) minmax(0, 1.4fr) 7rem 7.5rem
-    7.5rem;
 }
 </style>

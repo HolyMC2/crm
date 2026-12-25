@@ -564,7 +564,7 @@ describe('comprasFacturas', () => {
       expect(stepPill(ask)).toMatchObject({
         verb: 'pedir_pago',
         label: 'Pedir que la paguen',
-        short: 'Ask',
+        short: 'Ask to pay',
       })
     })
 
@@ -846,7 +846,7 @@ describe('comprasFacturas', () => {
       )
     })
 
-    it('a desk reads Facturas as a table: supplier, step, due, balance, total', async () => {
+    it('a desk reads Facturas as a table: supplier, step pill, due, balance, total', async () => {
       state.mobile.value = false
       state.wide.value = true
       mount()
@@ -860,10 +860,35 @@ describe('comprasFacturas', () => {
       const cells = [...row.children].map((cell) => cell.textContent.trim())
       expect(cells[0]).toContain('Proveedor PINV-53')
       expect(cells[0]).toContain('6350')
-      expect(cells[1]).toBe('Pagar')
+      expect(cells[1]).toBe('Pay')
       expect(cells[3]).not.toBe('')
-      // No phone pill on a desk: the focused row's step answers its key.
+      // Desktop Paso column holds a one-click tonal pill that runs the step without opening the bill.
+      const desktopPill = row.querySelector('[data-compras-paso-pill]')
+      expect(desktopPill).toBeTruthy()
+      desktopPill.click()
+      await flush()
+      expect(root.querySelector('[data-sheet="pay"]').dataset.name).toBe(
+        'PINV-53',
+      )
+      expect(state.router.push).not.toHaveBeenCalled()
+      // No phone pill on a desk.
       expect(pill('Purchase Invoice:PINV-53')).toBeNull()
+    })
+
+    it('a selected row takes the secondary container, never blue', async () => {
+      state.mobile.value = false
+      mount()
+      await flush()
+      const row = root.querySelector(
+        '[data-row-key="Purchase Invoice:PINV-77"]',
+      )
+      row.querySelector('input[type="checkbox"]').click()
+      await flush()
+      expect(row.className).toContain('bg-[var(--muelle-secondary-container)]')
+      expect(row.className).toContain(
+        'text-[var(--muelle-on-secondary-container)]',
+      )
+      expect(row.className).not.toContain('bg-surface-blue-1')
     })
 
     it('bulk: the books register drafts and payers pay, each in its own sheet', async () => {
@@ -1021,23 +1046,198 @@ describe('comprasPower', () => {
   })
 
   describe('Compras list as a power app', () => {
-    it('reads as a table on a wide screen: one header, a column per fact', async () => {
+    it('reads as a table on a wide screen using the Facturas grid: supplier + item count, Paso pill, Delivery, Progress, Total (no Status, folio on hover)', async () => {
       state2.wide.value = true
       state2.route.query = { segment: 'por-recibir' }
-      QUEUE.rows = [order('PO-3', { due_date: '2020-01-02' })]
+      QUEUE.rows = [
+        order('PUR-ORD-2026-00025', {
+          party: 'Refacciones Ficticias S26',
+          due_date: '2020-01-02',
+          total: 6285,
+          grand_total: 6534,
+          item_count: 7,
+          ordered_qty: 7,
+          received_qty: 1,
+          uom: 'Nos',
+        }),
+      ]
       mount()
       await flush()
       const header = root.querySelector('[data-compras-columnas]')
+      expect(header.textContent).toContain('Supplier')
+      expect(header.textContent).toContain('Step')
+      expect(header.textContent).toContain('Delivery')
+      expect(header.textContent).toContain('Progress')
+      expect(header.textContent).toContain('Total')
+      expect(header.textContent).not.toContain('Status')
+      const row = root.querySelector('[data-compras-fila]')
+      expect(row.getAttribute('title')).toBe('PUR-ORD-2026-00025')
+      const cells = [...row.children].map((cell) => cell.textContent.trim())
+      expect(cells[0]).toContain('Refacciones Ficticias S26')
+      expect(cells[0]).toContain('7 items')
+      expect(cells[0]).not.toContain('PUR-ORD-2026-00025')
+      expect(cells[1]).toBe('Receive')
+      // Overdue: «Late» is marked in red ink only inside Delivery.
+      expect(cells[2]).toContain('Late')
+      expect(cells[3]).toContain('Received 1 of 7 pzas, 6 missing')
+      expect(cells[4]).toBe(money(6534, 'MXN'))
+      // One click on the desktop Paso pill runs the step directly.
+      row.querySelector('[data-compras-paso-pill]').click()
+      await flush()
+      expect(calls('start_receipt')[0]).toMatchObject({
+        name: 'PUR-ORD-2026-00025',
+      })
+    })
+
+    it('drops the empty Progress column on desktop when no row has progress (Por comprar drafts)', async () => {
+      state2.wide.value = true
+      state2.route.query = { segment: 'por-comprar' }
+      QUEUE.rows = [
+        order('PUR-ORD-2026-00024', {
+          docstatus: 0,
+          status: 'Draft',
+          item_count: 1,
+        }),
+      ]
+      mount()
+      await flush()
+      const header = root.querySelector('[data-compras-columnas]')
+      expect(header.textContent).toContain('Step')
       expect(header.textContent).toContain('Delivery')
       expect(header.textContent).toContain('Total')
+      expect(header.textContent).not.toContain('Progress')
+      expect(header.textContent).not.toContain('Status')
       const row = root.querySelector('[data-compras-fila]')
-      const cells = [...row.children].map((cell) => cell.textContent.trim())
-      expect(cells[0]).toContain('Proveedor PO-3')
-      expect(cells[0]).toContain('PO-3')
-      expect(cells[1]).toBe('To receive')
-      // Overdue: the delivery says so in its own column.
-      expect(cells[2]).toContain('Late')
-      expect(cells[4]).toBe(money(500, 'MXN'))
+      expect(row.children).toHaveLength(4)
+      expect(row.children[0].textContent).toContain('1 item')
+      expect(row.children[1].textContent.trim()).toBe('Review')
+    })
+
+    it('prints the exact same payable figure on phone and desktop for an order with IVA', async () => {
+      const ivaOrder = order('PUR-ORD-2026-00025', {
+        docstatus: 0,
+        status: 'Draft',
+        total: 6285,
+        grand_total: 6534,
+        due_date: '2026-09-13',
+      })
+      QUEUE.rows = [ivaOrder]
+      state2.mobile.value = true
+      state2.wide.value = false
+      mount()
+      await flush()
+      const phoneTotal = root
+        .querySelector('[data-compras-total]')
+        .textContent.trim()
+      expect(phoneTotal).toBe(money(6534, 'MXN'))
+      app.unmount()
+      root.remove()
+
+      state2.mobile.value = false
+      state2.wide.value = true
+      mount()
+      await flush()
+      const desktopTotal = root
+        .querySelector('[data-compras-total]')
+        .textContent.trim()
+      expect(desktopTotal).toBe(phoneTotal)
+    })
+
+    it('phone rows stay compact (two lines): no redundant state, no unarrived progress, request titled by first item, red ink only on late', async () => {
+      state2.mobile.value = true
+      state2.wide.value = false
+      state2.route.query = { segment: 'por-comprar' }
+      QUEUE.rows = [
+        order('PO-DRAFT', {
+          docstatus: 0,
+          status: 'Draft',
+          due_date: '2026-09-13',
+          total: 1000,
+          grand_total: 1170,
+        }),
+        {
+          ...request('MAT-MR-2026-00006'),
+          title: 'Purchase Request for Pantalla iPhone 8 PLUS AAA Negro',
+          due_date: '2026-09-30',
+        },
+      ]
+      mount()
+      await flush()
+      const draftRow = root.querySelector(
+        '[data-row-key="Purchase Order:PO-DRAFT"]',
+      )
+      expect(draftRow.textContent).not.toContain('Draft')
+      expect(draftRow.textContent).toContain(money(1170, 'MXN'))
+      const reqRow = root.querySelector(
+        '[data-row-key="Material Request:MAT-MR-2026-00006"]',
+      )
+      expect(
+        reqRow.querySelector('[data-compras-nombre]').textContent.trim(),
+      ).toBe('Pantalla iPhone 8 PLUS AAA Negro')
+      expect(reqRow.textContent).toContain('Request, delivery')
+      app.unmount()
+      root.remove()
+
+      state2.route.query = { segment: 'por-recibir' }
+      QUEUE.rows = [
+        order('PO-UNRECEIVED', {
+          docstatus: 1,
+          status: 'To Receive and Bill',
+          due_date: '2020-01-02',
+          ordered_qty: 2,
+          received_qty: 0,
+          uom: 'Nos',
+        }),
+        order('PO-PARTIAL', {
+          docstatus: 1,
+          status: 'To Receive and Bill',
+          due_date: '2026-10-20',
+          ordered_qty: 3,
+          received_qty: 1,
+          uom: 'Nos',
+        }),
+      ]
+      mount()
+      await flush()
+      const unreceived = root.querySelector(
+        '[data-row-key="Purchase Order:PO-UNRECEIVED"]',
+      )
+      expect(unreceived.textContent).not.toContain('To receive')
+      expect(unreceived.textContent).not.toContain('Nothing received')
+      const entrega = unreceived.querySelector(
+        '[data-testid="compras-entrega"]',
+      )
+      expect(entrega.className).not.toContain('text-ink-red-7')
+      const lateSpan = entrega.querySelector('.text-ink-red-7')
+      expect(lateSpan).toBeTruthy()
+      expect(lateSpan.textContent).toContain('late')
+      const partial = root.querySelector(
+        '[data-row-key="Purchase Order:PO-PARTIAL"]',
+      )
+      expect(partial.textContent).toContain('Received 1 of 3 pzas, 2 missing')
+    })
+
+    it('keeps the Por comprar count to documents only regardless of which queue is open', async () => {
+      QUEUE.counts = {
+        'por-comprar': 20,
+        'por-recibir': 3,
+        'por-facturar': 58,
+        capped: false,
+      }
+      state2.route.query = { segment: 'por-comprar' }
+      mount()
+      await flush()
+      const buyTabText = () =>
+        [
+          ...root.querySelectorAll('[data-compras-colas] [role="radio"]')[0]
+            .children,
+        ]
+          .map((part) => part.textContent.trim())
+          .join(' ')
+      expect(buyTabText()).toBe('To buy 20')
+      state2.route.query = { segment: 'por-facturar' }
+      await flush()
+      expect(buyTabText()).toBe('To buy 20')
     })
 
     it('a desk shows the queues as tabs with their counts beside the search, no section column', async () => {

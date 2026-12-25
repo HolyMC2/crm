@@ -7,7 +7,7 @@ import {
   completeReturn,
 } from '@/vendor/muelle-shell/contracts'
 import { createModuleBoot } from '@/utils/moduleBoot'
-import { unitLabel } from '@/utils/display'
+import { formatQty } from '@/utils/display'
 import { formatCurrency, formatNumber } from '@/utils/tenantFormat'
 
 // Compras: prepare a purchase, receive what arrived (Escáner), come back to
@@ -117,22 +117,49 @@ export function money(value, currency) {
   return formatCurrency(value, currency)
 }
 
-/** «Recibido 1 de 3 · faltan 2» when the order has one unit; % otherwise. */
+const BILL_ROW_KINDS = new Set(['factura', 'captura', 'recepcion'])
+
+/** Single source of truth for a queue row's payable amount: orders and requests show rounded_total || grand_total (never pre-tax total); bills, captures and receipts keep what the server sent. */
+export function rowTotalAmount(row) {
+  if (!row) return null
+  if (BILL_ROW_KINDS.has(row.kind)) {
+    const value = row.total ?? row.grand_total
+    return value === undefined || value === null || value === '' ? null : value
+  }
+  const rounded = Number(row.rounded_total)
+  const value = rounded ? row.rounded_total : row.grand_total
+  return value === undefined || value === null || value === '' ? null : value
+}
+
+/** Formatted payable total for a queue row across phone and desktop layouts. */
+export function rowTotal(row) {
+  const value = rowTotalAmount(row)
+  return value === null ? '' : money(value, row.currency)
+}
+
+/** True once anything has arrived on a confirmed purchase order. */
+export function hasArrived(row) {
+  if (!row || row.kind !== 'orden' || Number(row.docstatus) !== 1) return false
+  if (row.ordered_qty !== null && row.ordered_qty !== undefined)
+    return Number(row.received_qty || 0) > 0
+  return Number(row.per_received || 0) > 0
+}
+
+/** «Recibido 1 de 3 pzas, faltan 2» when the order has one unit; % otherwise. */
 export function progressLabel(row) {
   if (row.ordered_qty !== null && row.ordered_qty !== undefined) {
     const ordered = Number(row.ordered_qty)
     const received = Number(row.received_qty || 0)
-    const unit = row.uom ? ` ${unitLabel(row.uom, ordered)}` : ''
-    if (received <= 0)
-      return tr('Nothing received of {0}', [qty(ordered) + unit])
+    const total = formatQty(ordered, row.uom)
+    if (received <= 0) return tr('Nothing received of {0}', [total])
     const missing = Math.max(ordered - received, 0)
     return missing > 0
-      ? tr('Received {0} of {1} · {2} missing', [
-          qty(received),
-          qty(ordered) + unit,
-          qty(missing),
+      ? tr('Received {0} of {1}, {2} missing', [
+          formatQty(received),
+          total,
+          formatQty(missing),
         ])
-      : tr('Received {0} of {1}', [qty(received), qty(ordered) + unit])
+      : tr('Received {0} of {1}', [formatQty(received), total])
   }
   if (row.per_received !== undefined && row.per_received !== null)
     return tr('{0}% received', [qty(row.per_received)])
@@ -881,22 +908,40 @@ export function bulkConfirmPlan(rows = []) {
   return { ready, skipped }
 }
 
-/** The phone pill's one word for a step, so the row's name keeps its width: the verb decides, not the sentence the row says elsewhere. */
-const PILL_WORD = Object.freeze({
+/** Icons for Facturas / step verbs (every verb here must also have a PILL_WORD). */
+export const STEP_ICONS = Object.freeze({
+  registrar: 'check-square',
+  pedir_registro: 'send',
+  facturar: 'file-text',
+  revisar: 'scan-line',
+  recibir: 'scan-barcode',
+  abrir_recepcion: 'truck',
+  pagar: 'dollar-sign',
+  pedir_pago: 'send',
+  fiscal: 'file-code',
+  reparacion: 'wrench',
+  abrir: 'external-link',
+})
+
+/** The pill's action words for a step, so every pill says what the tap does. */
+export const PILL_WORD = Object.freeze({
   confirm: 'Review',
   receive: 'Receive',
   recibir: 'Receive',
   abrir_recepcion: 'Continue',
   facturar: 'Register',
   registrar: 'Register',
-  pedir_registro: 'Ask',
+  pedir_registro: 'Ask to register',
   revisar: 'Review',
   pagar: 'Pay',
-  pedir_pago: 'Ask',
+  pedir_pago: 'Ask to pay',
+  fiscal: 'Attach CFDI',
+  reparacion: 'Link',
+  abrir: 'Open',
   open: 'Prepare',
 })
 
-/** The lit step of a row as the phone's trailing pill (and the desktop «Paso»): a Facturas row's own next step; an order's or request's first action. `short` is the pill's one word. */
+/** The lit step of a row as the phone's trailing pill (and the desktop «Paso»): a Facturas row's own next step; an order's or request's first action. `short` is the pill's action label. */
 export function stepPill(row, caps = {}) {
   if (!row) return null
   if (row.next) return withShort(row.next.verb, row.next.label)
@@ -915,7 +960,7 @@ export function stepPill(row, caps = {}) {
       ? {
           verb: 'receive',
           label: tr('Continue receiving'),
-          short: tr('Continue'),
+          short: tr('Continue', null, CTX),
         }
       : withShort('receive', tr('Receive'))
   if (
@@ -928,13 +973,13 @@ export function stepPill(row, caps = {}) {
   return null
 }
 
-/** A step with the pill's word: the verb's own, else the sentence up to its first space. */
+/** A step with the pill's word: the verb's own, else the whole step label (never its first word). */
 function withShort(verb, label) {
   const word = PILL_WORD[verb]
   return {
     verb,
     label,
-    short: word ? tr(word, null, CTX) : label.split(' ')[0],
+    short: word ? tr(word, null, CTX) : label,
   }
 }
 

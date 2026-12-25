@@ -2,8 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import { isNeutralModule } from '../../src/composables/muelleShell.js'
 import {
+  PILL_WORD,
+  STEP_ICONS,
   createOrder,
   followDestination,
+  hasArrived,
   listMemoryKey,
   loadWholeOrder,
   missingFields,
@@ -23,9 +26,12 @@ import {
   reapplyRows,
   recordRoute,
   rowPrice,
+  rowTotal,
+  rowTotalAmount,
   ruleLocked,
   safeReturn,
   scannerReceiptUrl,
+  stepPill,
 } from '../../src/composables/useCompras.js'
 import {
   acceptableCount,
@@ -99,19 +105,141 @@ describe('compras', () => {
         'muelle:compras:list:por-facturar||sin-cfdi',
       )
     })
-    it('says received and missing in the order unit', () => {
+    it('says received and missing in the order unit through formatQty with commas', () => {
       expect(
         progressLabel({ ordered_qty: 3, received_qty: 1, uom: 'Pza' }),
-      ).toBe('Received 1 of 3 pzas · 2 missing')
+      ).toBe('Received 1 of 3 pzas, 2 missing')
       expect(
         progressLabel({ ordered_qty: 3, received_qty: 3, uom: 'Nos' }),
       ).toBe('Received 3 of 3 pzas')
+      expect(
+        progressLabel({ ordered_qty: 2, received_qty: 0, uom: 'Nos' }),
+      ).toBe('Nothing received of 2 pzas')
       expect(progressLabel({ ordered_qty: 3, received_qty: 0 })).toBe(
         'Nothing received of 3',
       )
       expect(progressLabel({ ordered_qty: null, per_received: 40 })).toBe(
         '40% received',
       )
+    })
+    it('uses one payable total helper for orders/requests and keeps server totals for bills, captures and receipts', () => {
+      // Order with IVA: pre-tax total 6,285 vs payable grand_total 6,534.
+      expect(
+        rowTotalAmount({
+          kind: 'orden',
+          total: 6285,
+          grand_total: 6534,
+          currency: 'MXN',
+        }),
+      ).toBe(6534)
+      expect(
+        rowTotal({
+          kind: 'orden',
+          total: 6285,
+          grand_total: 6534,
+          currency: 'MXN',
+        }),
+      ).toBe('$6,534.00')
+      // Order with rounded_total: payable figure is rounded_total.
+      expect(
+        rowTotalAmount({
+          kind: 'orden',
+          total: 3221.67,
+          grand_total: 3737.14,
+          rounded_total: 3737,
+          currency: 'MXN',
+        }),
+      ).toBe(3737)
+      // ERPNext sends rounded_total 0 when rounding is disabled: fall back to grand_total.
+      expect(
+        rowTotalAmount({
+          kind: 'orden',
+          total: 6285,
+          grand_total: 6534,
+          rounded_total: 0,
+        }),
+      ).toBe(6534)
+      // Bills, captures and receipts keep what the server sends.
+      expect(rowTotalAmount({ kind: 'factura', total: 300 })).toBe(300)
+      expect(rowTotalAmount({ kind: 'captura', total: 206 })).toBe(206)
+      expect(rowTotalAmount({ kind: 'recepcion', total: 36876.27 })).toBe(
+        36876.27,
+      )
+      // Request without totals stays blank.
+      expect(rowTotal({ kind: 'solicitud', name: 'MR-1' })).toBe('')
+    })
+    it('marks arrival only once something has actually been received on a confirmed order', () => {
+      expect(
+        hasArrived({
+          kind: 'orden',
+          docstatus: 1,
+          ordered_qty: 2,
+          received_qty: 0,
+        }),
+      ).toBe(false)
+      expect(
+        hasArrived({
+          kind: 'orden',
+          docstatus: 1,
+          ordered_qty: 2,
+          received_qty: 1,
+        }),
+      ).toBe(true)
+      expect(
+        hasArrived({
+          kind: 'orden',
+          docstatus: 0,
+          ordered_qty: 2,
+          received_qty: 1,
+        }),
+      ).toBe(false)
+      expect(hasArrived({ kind: 'orden', docstatus: 1, per_received: 0 })).toBe(
+        false,
+      )
+      expect(
+        hasArrived({ kind: 'orden', docstatus: 1, per_received: 50 }),
+      ).toBe(true)
+    })
+    it('every verb in STEP_ICONS has a PILL_WORD, and unknown verbs fall back to the full step label', () => {
+      for (const verb of Object.keys(STEP_ICONS)) {
+        expect(PILL_WORD[verb], `missing PILL_WORD for ${verb}`).toBeTruthy()
+      }
+      expect(
+        stepPill({
+          kind: 'factura',
+          next: { verb: 'fiscal', label: 'Falta el CFDI' },
+        }).short,
+      ).toBe('Attach CFDI')
+      expect(
+        stepPill({
+          kind: 'factura',
+          next: { verb: 'abrir', label: 'Retenida' },
+        }).short,
+      ).toBe('Open')
+      expect(
+        stepPill({
+          kind: 'factura',
+          next: { verb: 'reparacion', label: 'Ligar a reparación' },
+        }).short,
+      ).toBe('Link')
+      expect(
+        stepPill({
+          kind: 'factura',
+          next: { verb: 'pedir_pago', label: 'Pedir que la paguen' },
+        }).short,
+      ).toBe('Ask to pay')
+      expect(
+        stepPill({
+          kind: 'factura',
+          next: { verb: 'pedir_registro', label: 'Pedir que la registren' },
+        }).short,
+      ).toBe('Ask to register')
+      expect(
+        stepPill({
+          kind: 'factura',
+          next: { verb: 'nuevo_paso_desconocido', label: 'Revisar con tienda' },
+        }).short,
+      ).toBe('Revisar con tienda')
     })
   })
 
