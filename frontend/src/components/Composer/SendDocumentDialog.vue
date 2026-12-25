@@ -3,7 +3,8 @@
   reparación / Adeudo on WhatsApp, Email or another chat channel through
   doco_marketing.api.composer.send_document. Document, channel and recipient
   come preselected; the caption is prefilled from preview_document_message and
-  stays editable. Recipient, subject and caption are remembered on success.
+  stays editable. A quote goes out as its own page to sign and pay (PageToSign)
+  or as its PDF; the page leads where the shop has it on. Recipient, subject and caption are remembered on success.
   Ctrl/⌘+Enter sends. Emits `sent` so the parent reloads its thread.
 -->
 <template>
@@ -119,9 +120,30 @@
             </label>
           </div>
 
+          <!-- a quote: its own page, or the PDF -->
+          <div
+            v-if="hasPage"
+            role="group"
+            :aria-label="__('Cómo se manda')"
+            class="flex flex-wrap gap-x-2"
+          >
+            <button
+              v-for="m in modes"
+              :key="m.value"
+              type="button"
+              :class="chipClass(m.value === mode)"
+              :aria-pressed="String(m.value === mode)"
+              :data-modo="m.value"
+              @click="picked = m.value"
+            >
+              {{ m.label }}
+            </button>
+          </div>
+          <PageToSign v-if="asPage" :page="page" />
+
           <!-- what the customer receives, in the format it goes out in -->
           <SendFormat
-            v-if="docname && preview?.print_format"
+            v-if="docname && !asPage && !deciding && preview?.print_format"
             v-model:format="printFormat"
             :doctype="dt"
             :name="docname"
@@ -308,6 +330,7 @@ import { Dialog, Button, toast } from 'frappe-ui'
 import { chipClass } from '@/components/ui'
 import MemoryInput from '@/components/Composer/MemoryInput.vue'
 import { remember } from '@/composables/fieldMemory'
+import { newRequestKey, usePageToSign } from '@/composables/pageToSign'
 import { lost as answerLost } from '@/composables/threadSends'
 import { formatDate } from '@/utils/display'
 import { errorText } from '@/utils/errorText'
@@ -322,18 +345,25 @@ import {
 const SendFormat = defineAsyncComponent(
   () => import('@/components/impresion/SendFormat.vue'),
 )
+const PageToSign = defineAsyncComponent(() => import('./PageToSign.vue'))
 
 const props = defineProps({
   referenceDoctype: { type: String, required: true },
   referenceName: { type: String, required: true },
   doctype: { type: String, default: '' },
+  /** The document it opens on; the newest one without it. */
+  openOn: { type: String, default: '' },
+  /** 'page' opens a quote on its page to sign, whatever the shop's default is. */
+  openAs: { type: String, default: '' },
+  /** The number the conversation is with, when the record has several. */
+  recipient: { type: String, default: '' },
   channel: { type: String, default: 'whatsapp' },
   catalog: { type: Object, default: null },
   // The composer's way to send (WhatsAppBox: a bubble in the thread at the tap): a
   // promise whose answer carries `inThread`, or null when no bubble will show it.
   send: { type: Function, default: null },
 })
-const emit = defineEmits(['sent'])
+const emit = defineEmits(['sent', 'changed'])
 const show = defineModel({ type: Boolean, default: false })
 
 const captionId = `sd-caption-${Math.random().toString(36).slice(2, 8)}`
@@ -362,6 +392,41 @@ const currentReason = computed(
   () => docCommands.value.find((c) => c.doctype === dt.value)?.reason || '',
 )
 const docs = computed(() => sortDocuments(cat.value?.documents?.[dt.value]))
+
+// A quote's own page to sign (and pay): the way it goes out where the shop has it on.
+const picked = ref('')
+const pageOf = computed(() =>
+  show.value &&
+  props.referenceDoctype === 'CRM Deal' &&
+  dt.value === 'Quotation'
+    ? docname.value
+    : '',
+)
+const page = usePageToSign(
+  () => props.referenceName,
+  pageOf,
+  () => emit('changed'),
+)
+// a signed quote has nothing left to send as a page, but its state is still told here
+const hasPage = computed(() => !!pageOf.value && !!page.sheet.value?.available)
+const mode = computed(() => {
+  if (!hasPage.value) return 'pdf'
+  if (picked.value) return picked.value
+  return page.canSend.value ? 'page' : 'pdf'
+})
+const asPage = computed(() => mode.value === 'page')
+// until the shop answers whether the page is on, neither way is drawn
+const deciding = computed(() => !!pageOf.value && page.loading.value)
+const modes = computed(() => [
+  {
+    value: 'page',
+    label: page.pays.value
+      ? __('Página para firmar y pagar')
+      : __('Página para firmar'),
+  },
+  { value: 'pdf', label: 'PDF' },
+])
+let requestKey = newRequestKey()
 
 const channels = computed(() => {
   const list = cat.value?.channels
@@ -404,6 +469,8 @@ const canSend = computed(
     !!cat.value &&
     !!docname.value &&
     !!ch.value &&
+    !deciding.value &&
+    (!asPage.value || page.canSend.value) &&
     channelObj.value?.available !== false &&
     !windowClosed.value &&
     (!needsRecipient.value || !!to.value.trim()),
@@ -446,6 +513,7 @@ function loadPreview({ fresh = false, overwrite = false } = {}) {
     preview.value = null
     return
   }
+  if (deciding.value) return
   const mine = ++seq
   previewLoading.value = true
   timer = setTimeout(
@@ -457,6 +525,7 @@ function loadPreview({ fresh = false, overwrite = false } = {}) {
           doctype: dt.value,
           docname: docname.value,
           channel: ch.value,
+          asPage: asPage.value,
         },
         { fresh },
       )
@@ -490,10 +559,15 @@ async function init() {
     )
     loadingCatalog.value = false
   }
+  picked.value = props.openAs
+  requestKey = newRequestKey()
   dt.value = firstAvailableDoctype()
-  docname.value = docs.value[0]?.name || ''
+  docname.value =
+    (props.openOn && docs.value.some((d) => d.name === props.openOn)
+      ? props.openOn
+      : docs.value[0]?.name) || ''
   ch.value = firstAvailableChannel()
-  to.value = channelObj.value?.recipients?.[0] || ''
+  to.value = props.recipient || channelObj.value?.recipients?.[0] || ''
   loadPreview()
 }
 
@@ -525,8 +599,10 @@ watch(
   },
   { immediate: true },
 )
-watch([docname, ch], () => {
-  if (show.value) loadPreview()
+watch([docname, ch, asPage, deciding], ([, , now], [, , before]) => {
+  // the page and the PDF go with different words
+  if (show.value)
+    loadPreview({ overwrite: now !== before && !captionDirty.value })
 })
 
 // The dialog closes at the tap; the thread's bubble or a loading toast shows the
@@ -543,7 +619,15 @@ async function submit() {
     caption: caption.value,
     subject: ch.value === 'email' ? subject.value.trim() : '',
     // only while the server says the document has a format to choose
-    printFormat: preview.value?.print_format ? printFormat.value : '',
+    printFormat:
+      !asPage.value && preview.value?.print_format ? printFormat.value : '',
+    ...(asPage.value
+      ? {
+          asPage: true,
+          requestId: requestKey,
+          stamp: page.sheet.value?.stamp || '',
+        }
+      : {}),
   }
   const memory = [
     {

@@ -9,7 +9,8 @@ import {
   vi,
 } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
-import QuoteFirmaPanel from '@/components/doco/inbox/QuoteFirmaPanel.vue'
+import PageToSign from '@/components/Composer/PageToSign.vue'
+import { usePageToSign } from '@/composables/pageToSign'
 import { firmaLine, paymentLine } from '@/utils/quoteFirma'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -154,8 +155,8 @@ vi.mock('@/composables/useCompras', async (importOriginal) => {
 })
 
 // «Pedir firma» on a deal quote: the quote becomes the customer's page to sign, accept
-// and (with «Cobro en línea») pay. The panel says why it cannot ask, offers the switch
-// to whoever may turn it on, and sends the link's message into the deal's chat.
+// and (with «Cobro en línea») pay. The panel says why it cannot go, offers the switches
+// to whoever may turn them on, and tells how the last link went.
 describe('quoteFirma', () => {
   beforeAll(() => useStubs('quoteFirma'))
 
@@ -189,15 +190,17 @@ describe('quoteFirma', () => {
             text: 'Hola Ana, acéptala aquí: https://x/f/abc',
           },
         }
+      if (name === 'deal_page_preview') return { html: '<p>página</p>' }
       if (name === 'deal_enable') return { ...sheet, off: null }
       return {}
     }
     const root = document.createElement('div')
     document.body.appendChild(root)
-    app = createApp(QuoteFirmaPanel, {
-      deal: 'CRM-DEAL-1',
-      quotation: 'SAL-QTN-1',
-      to: '5216691234567',
+    app = createApp({
+      setup() {
+        const page = usePageToSign('CRM-DEAL-1', 'SAL-QTN-1')
+        return () => h(PageToSign, { page })
+      },
     })
     app.config.globalProperties.__ = (text) => text
     app.mount(root)
@@ -218,12 +221,17 @@ describe('quoteFirma', () => {
     amount: 100,
     currency: 'MXN',
     payment_enabled: true,
+    can_enable: true,
+    ways: ['Mercado Pago', 'Transferencia'],
     request: null,
     share: null,
     payment: null,
   }
 
-  describe('QuoteFirmaPanel', () => {
+  describe('PageToSign', () => {
+    const shown = (testid) =>
+      document.body.querySelector(`[data-testid="${testid}"]`)
+
     it('switched off: says so and offers the switch to whoever may turn it on', async () => {
       await mount({
         ...base,
@@ -234,36 +242,36 @@ describe('quoteFirma', () => {
         },
       })
       expect(document.body.textContent).toContain('está apagada')
-      buttonNamed('Encender aceptación en línea').click()
+      expect(shown('page-preview')).toBeNull()
+      buttonNamed('Encenderla').click()
       await flush()
       expect(calls.map(([m]) => short(m))).toContain('deal_enable')
-      expect(buttonNamed('Crear enlace y enviarlo al chat')).toBeTruthy()
+      expect(shown('page-preview')).toBeTruthy()
     })
 
-    it('creates the link once and sends its message into the deal chat', async () => {
-      await mount(base)
-      buttonNamed('Crear enlace y enviarlo al chat').click()
+    it('switched off for who cannot turn it on: who to ask, and no button', async () => {
+      await mount({
+        ...base,
+        off: {
+          code: 'off',
+          message: 'Está apagada. Pídele al dueño que la encienda.',
+          actions: ['ask_owner'],
+        },
+      })
+      expect(document.body.textContent).toContain('Pídele al dueño')
+      expect(shown('page-enable')).toBeNull()
+    })
+
+    it('a shop that signs but takes no payment there can turn it on in place', async () => {
+      await mount({ ...base, payment_enabled: false })
+      expect(document.body.textContent).toContain('Mercado Pago, Transferencia')
+      shown('page-pay').click()
       await flush()
-      const request = calls.find(([m]) => short(m) === 'deal_request')[1]
-      expect(request).toMatchObject({
-        deal: 'CRM-DEAL-1',
-        quotation: 'SAL-QTN-1',
-        expected_stamp: 'c:100.00:abc',
-      })
-      expect(request.request_uuid).toMatch(/^[0-9a-f]{32}$/)
-      const send = calls.find(
-        ([m]) => m === 'doco_marketing.api.inbox.send_message',
-      )[1]
-      expect(send).toMatchObject({
-        reference_doctype: 'CRM Deal',
-        reference_name: 'CRM-DEAL-1',
-        channel: 'whatsapp',
-        content: 'Hola Ana, acéptala aquí: https://x/f/abc',
-        to: '5216691234567',
-      })
+      const [, args] = calls.find(([m]) => short(m) === 'deal_enable')
+      expect(args).toMatchObject({ quotation: 'SAL-QTN-1', payment: 1 })
     })
 
-    it('a quote that cannot be asked shows why and no send button', async () => {
+    it('a quote that cannot be asked shows why and nothing to send', async () => {
       await mount({
         ...base,
         problems: [
@@ -275,7 +283,8 @@ describe('quoteFirma', () => {
         ],
       })
       expect(document.body.textContent).toContain('ya tiene su orden de venta')
-      expect(buttonNamed('Crear enlace y enviarlo al chat')).toBeFalsy()
+      expect(shown('page-preview')).toBeNull()
+      expect(document.body.querySelector('[data-firma-copy]')).toBeNull()
     })
 
     it('a signed quote shows who accepted and the pay step', async () => {
@@ -305,7 +314,7 @@ describe('quoteFirma', () => {
         'Aceptó con firma · Ana López',
       )
       expect(document.body.textContent).toContain('Enlace de pago listo por')
-      expect(buttonNamed('Cancelar enlace')).toBeFalsy()
+      expect(document.body.querySelector('[data-firma-cancel]')).toBeNull()
     })
   })
 

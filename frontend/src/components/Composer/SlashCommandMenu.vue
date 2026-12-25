@@ -192,6 +192,7 @@
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import LucideFileText from '~icons/lucide/file-text'
 import LucidePackage from '~icons/lucide/package'
+import LucideCircleDollarSign from '~icons/lucide/circle-dollar-sign'
 import LucideList from '~icons/lucide/list'
 import LucideSave from '~icons/lucide/save'
 import LucideMessageSquareText from '~icons/lucide/message-square-text'
@@ -255,6 +256,7 @@ function iconFor(item) {
   if (kind === 'catalog') return LucidePackage
   if (kind === 'templates') return LucideList
   if (kind === 'save_template') return LucideSave
+  if (kind === 'charge') return LucideCircleDollarSign
   return LucideFileText
 }
 
@@ -276,6 +278,11 @@ const commandHelp = computed(() => {
     return __('Muestra solo las plantillas y respuestas guardadas.')
   if (kind === 'save_template')
     return __('Guarda el texto que escribiste como plantilla con atajo.')
+  if (kind === 'charge')
+    return (
+      active.value?.hint ||
+      __('Le manda cómo pagarte: Mercado Pago, OXXO o tu CLABE.')
+    )
   return active.value?.hint || ''
 })
 

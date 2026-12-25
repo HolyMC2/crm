@@ -232,6 +232,11 @@
         <span v-else-if="unreadable" class="chat-text italic">{{
           __('Este mensaje solo se ve en WhatsApp')
         }}</span>
+        <LinkProgress
+          v-if="sentLink && chatDeal"
+          :deal="chatDeal"
+          :link="sentLink"
+        />
         <!-- What doco's reading found (a payment proof opens its check). -->
         <MediaReadingChip
           v-if="message.doco_lectura_estado"
@@ -467,6 +472,8 @@ import IconPicker from '@/components/IconPicker.vue'
 import CheckIcon from '@/components/Icons/CheckIcon.vue'
 import DoubleCheckIcon from '@/components/Icons/DoubleCheckIcon.vue'
 import VoiceNote from '@/components/chat/VoiceNote.vue'
+import LinkProgress from '@/components/chat/LinkProgress.vue'
+import { CHAT_DEAL, linkIn } from '@/components/chat/linkProgress'
 import { Button } from '@/components/ui'
 import { formatClock, formatDayAndClock, sanitizeHTML } from '@/utils'
 import { onlyEmoji, whatsappHtml, whatsappPlain } from '@/utils/whatsappText'
@@ -476,7 +483,13 @@ import { openOutbox } from '@/composables/outbox'
 import { isWhatsappAttachment } from '@/composables/useConversationArchivos'
 import { usersStore } from '@/stores/users'
 import { Dropdown, Tooltip, toast } from 'frappe-ui'
-import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  inject,
+  onBeforeUnmount,
+  ref,
+} from 'vue'
 import LucideClock from '~icons/lucide/clock'
 import '@/components/chat/chat.css'
 
@@ -516,6 +529,13 @@ const shortTime = computed(() => formatClock(props.message.creation))
 const fullTime = computed(() => formatDayAndClock(props.message.creation))
 const body = computed(() => whatsappHtml(props.message.message))
 const out = computed(() => props.message.type === 'Outgoing')
+// a quote's page or a charge this deal was sent: the bubble says how it goes
+const chatDeal = inject(CHAT_DEAL, null)
+const sentLink = computed(() =>
+  out.value && !(props.message._ref_label && !props.message._is_active_ref)
+    ? linkIn(props.message.message)
+    : '',
+)
 const picture = computed(
   () =>
     ['image', 'video'].includes(props.message.content_type) &&

@@ -143,6 +143,11 @@
                 })
               "
             />
+            <LinkProgress
+              v-if="chatDeal && m.direction === 'out' && linkIn(m.content)"
+              :deal="chatDeal"
+              :link="linkIn(m.content)"
+            />
             <span class="chat-meta">
               <span
                 v-if="originOf(m)"
@@ -190,11 +195,14 @@
 import {
   ref,
   watch,
+  inject,
   nextTick,
   computed,
   onBeforeUnmount,
   defineAsyncComponent,
 } from 'vue'
+import LinkProgress from '@/components/chat/LinkProgress.vue'
+import { CHAT_DEAL, linkIn } from '@/components/chat/linkProgress'
 import { Dropdown, call } from 'frappe-ui'
 import {
   ORIGIN_CHIP_CLASS,
@@ -236,6 +244,14 @@ const props = defineProps({
 })
 
 const scrollEl = ref(null)
+const givenDeal = inject(CHAT_DEAL, null)
+const chatDeal = computed(
+  () =>
+    givenDeal?.value ||
+    (props.conversation?.reference_doctype === 'CRM Deal' &&
+      props.conversation.reference_name) ||
+    '',
+)
 
 // Only Meta chats get labels and the window line: Conversaciones also renders
 // WhatsApp and Webchat histories here.

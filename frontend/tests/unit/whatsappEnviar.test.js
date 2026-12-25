@@ -181,6 +181,7 @@ vi.mock('@/composables/composerCommands', async () => {
       loadCatalog: vi.fn(),
       docDialog: reactive({ open: false, doctype: '' }),
       saveDialog: reactive({ open: false, body: '' }),
+      charge: reactive({ open: false, mounted: false }),
       enabled: api.commands.enabled,
       items: ref([]),
     }),

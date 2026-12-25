@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, nextTick } from 'vue'
+import { createApp, h, nextTick } from 'vue'
 
 // A deal's quote answers at the tap: the quote editor's line edits and «Quitar»,
-// the Artículos workspace's lines and adds, and the «Pedir firma» panel's copy,
-// send and cancel (components/doco/inbox/QuoteEditor.vue, ItemWorkspace.vue,
-// QuoteFirmaPanel.vue). Lines and totals show at once, marked pending, and the
+// the Artículos workspace's lines and adds, and the copy and cancel of the page to
+// sign (components/doco/inbox/QuoteEditor.vue, ItemWorkspace.vue,
+// Composer/PageToSign.vue). Lines and totals show at once, marked pending, and the
 // server's answer replaces them; a refusal brings them back with the reason.
 
 const state = vi.hoisted(() => ({
@@ -28,6 +28,7 @@ vi.mock('frappe-ui', async () => {
       submit: vi.fn(),
     }),
     toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+    Switch: { render: () => null },
     Button: defineComponent({
       props: ['disabled', 'loading', 'icon', 'variant', 'iconLeft'],
       emits: ['click'],
@@ -85,7 +86,8 @@ vi.mock('@/components/doco/inbox/WorkspaceItemPicker.vue', async () => {
 import { toast } from 'frappe-ui'
 import QuoteEditor from '@/components/doco/inbox/QuoteEditor.vue'
 import ItemWorkspace from '@/components/doco/inbox/ItemWorkspace.vue'
-import QuoteFirmaPanel from '@/components/doco/inbox/QuoteFirmaPanel.vue'
+import PageToSign from '@/components/Composer/PageToSign.vue'
+import { usePageToSign } from '@/composables/pageToSign'
 import {
   conversationKey,
   pendingSends,
@@ -848,7 +850,7 @@ describe('ItemWorkspace', () => {
   })
 })
 
-describe('QuoteFirmaPanel', () => {
+describe('PageToSign', () => {
   const sheet = (over = {}) => ({
     available: true,
     can_ask: true,
@@ -858,18 +860,28 @@ describe('QuoteFirmaPanel', () => {
     amount: 450,
     currency: 'MXN',
     payment_enabled: false,
+    ways: [],
     request: { name: 'FIR-1', state: 'Pendiente', created: '' },
     share: { url: 'https://x/f/abc', text: 'Acéptala aquí: https://x/f/abc' },
     payment: null,
     ...over,
   })
   const mount = async (first) => {
-    state.handler = (name) => (name === 'deal_sheet' ? first : {})
-    mountWith(QuoteFirmaPanel, {
-      deal: 'D2',
-      quotation: 'Q1',
-      to: '5216690000000',
-    })
+    state.handler = (name) =>
+      name === 'deal_sheet'
+        ? first
+        : name === 'deal_page_preview'
+          ? { html: '<p>Tu cotización</p>' }
+          : {}
+    mountWith(
+      {
+        setup() {
+          const page = usePageToSign('D2', 'Q1')
+          return () => h(PageToSign, { page })
+        },
+      },
+      {},
+    )
     await flush()
   }
   beforeEach(() => {
@@ -877,6 +889,14 @@ describe('QuoteFirmaPanel', () => {
       configurable: true,
       value: { writeText: vi.fn(() => Promise.resolve()) },
     })
+  })
+
+  it('shows the page the customer will open before anything is sent', async () => {
+    await mount(sheet({ request: null, share: null }))
+    const frame = $('[data-testid="page-preview"] iframe')
+    expect(frame.getAttribute('srcdoc')).toContain('Tu cotización')
+    expect(frame.getAttribute('sandbox')).toBe('')
+    expect(called('deal_request')).toHaveLength(0)
   })
 
   it('«Copiar enlace» copies the open link at the tap, with no call', async () => {
@@ -891,29 +911,7 @@ describe('QuoteFirmaPanel', () => {
     expect(state.calls).toHaveLength(0)
   })
 
-  it('«Enviar al chat» puts the bubble in the chat at the tap and a lost answer is never sent again', async () => {
-    await mount(sheet())
-    const answer = later()
-    state.handler = (name) => (name === 'send_message' ? answer.promise : {})
-    $('[data-firma-send]').click()
-    await flush()
-    const bubble = pendingSends(conversationKey('CRM Deal', 'D2')).at(-1)
-    expect(bubble.message).toBe('Acéptala aquí: https://x/f/abc')
-    expect($('[data-firma-send]').textContent).toContain('Sending…')
-    // the label stays in the button, hidden, so the row does not rewrap
-    expect($('[data-firma-send]').textContent).toContain(
-      'Enviar el enlace al chat',
-    )
-    expect($('[data-firma-send]').disabled).toBe(false)
-    answer.reject(lostError())
-    await flush()
-    expect(called('send_message')).toHaveLength(1)
-    expect($('[data-firma-reason]').textContent).toContain(
-      'Check the chat before sending it again',
-    )
-  })
-
-  it("a refused link on «Enviar al chat» says the server's reason and sends nothing", async () => {
+  it("«Copiar enlace» on a quote that changed says the server's reason and copies nothing", async () => {
     await mount(sheet({ request: null, share: null }))
     state.handler = (name) =>
       name === 'deal_request'
@@ -924,19 +922,23 @@ describe('QuoteFirmaPanel', () => {
         : name === 'deal_sheet'
           ? sheet({ request: null, share: null })
           : {}
-    $('[data-firma-send]').click()
+    $('[data-firma-copy]').click()
+    await flush()
     await flush()
     expect($('[data-firma-reason]').textContent).toContain(
       'La cotización cambió desde que la viste.',
     )
-    expect(called('send_message')).toHaveLength(0)
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
   })
 
-  it('«Cancelar enlace» stops the link at the tap; a refusal brings it back with the reason', async () => {
+  it('«Cancelar enlace» asks in place, stops the link at the tap, and a refusal brings it back with the reason', async () => {
     await mount(sheet())
     const answer = later()
     state.handler = (name) => (name === 'deal_cancel' ? answer.promise : {})
     $('[data-firma-cancel]').click()
+    await nextTick()
+    expect(called('deal_cancel')).toHaveLength(0)
+    $('[data-firma-cancel-sure]').click()
     await nextTick()
     expect($('[data-firma-cancel]')).toBeNull()
     expect(root.textContent).toContain('Enlace cancelado')

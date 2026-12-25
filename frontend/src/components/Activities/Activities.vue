@@ -774,7 +774,9 @@ import {
   nextTick,
   onMounted,
   onBeforeUnmount,
+  provide,
 } from 'vue'
+import { CHAT_DEAL } from '@/components/chat/linkProgress'
 import { useRoute } from 'vue-router'
 import LucideSlash from '~icons/lucide/slash'
 import LucideTriangleAlert from '~icons/lucide/triangle-alert'
@@ -793,6 +795,10 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['beforeSave', 'afterSave'])
+provide(
+  CHAT_DEAL,
+  computed(() => (props.doctype === 'CRM Deal' ? props.docname : '')),
+)
 
 const route = useRoute()
 

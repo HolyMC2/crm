@@ -59,6 +59,7 @@ export const COMO = Object.freeze({
 export const RAZONES = Object.freeze({
   monto_exacto: 'mismo monto',
   conversacion: 'de esta conversación',
+  concepto: 'su folio está en el concepto',
   ordenante: 'mismo nombre',
 })
 

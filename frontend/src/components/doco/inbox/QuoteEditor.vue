@@ -3,7 +3,7 @@
   for a deal quotation inside the 💰 Documentos panel. Deliberately small:
   qty + discount + remove on drafts; submit («Emitir»), «Cliente aceptó» → SO
   draft, «Enviar por WhatsApp» (PDF document into the conversation) and «Pedir
-  firma» (the quote as the customer's page to sign, accept and pay: QuoteFirmaPanel).
+  firma» (the quote as the customer's page to sign, accept and pay: «Enviar documento»).
   A line edit shows its line and the total at the tap, worked out on the device
   and marked pending until the server's answer replaces them.
 -->
@@ -206,11 +206,11 @@
         <button
           class="press rounded-6 border border-outline-gray-2 bg-surface-base px-2.5 py-1.5 text-[0.71875rem] font-semibold text-ink-gray-8 disabled:opacity-50"
           :disabled="!detail.lines.length"
-          :aria-expanded="firmaOpen ? 'true' : 'false'"
+          data-quote-page
           :title="
             __('Mandar la cotización como página para que el cliente la firme')
           "
-          @click="firmaOpen = !firmaOpen"
+          @click="pageOpen = pageWanted = true"
         >
           {{ __('Pedir firma') }}
         </button>
@@ -244,13 +244,19 @@
       >
         {{ actionError }}
       </p>
-      <QuoteFirmaPanel
-        v-if="firmaOpen"
-        :deal="deal"
-        :quotation="quotation"
-        :to="to"
-        @close="firmaOpen = false"
+      <!-- the same «Enviar documento», on this quote's page to sign and pay -->
+      <SendDocumentDialog
+        v-if="pageWanted"
+        v-model="pageOpen"
+        reference-doctype="CRM Deal"
+        :reference-name="deal"
+        doctype="Quotation"
+        :open-on="quotation"
+        open-as="page"
+        :recipient="to"
+        :send="deliver"
         @changed="onFirmaChanged"
+        @sent="onPageSent"
       />
       <PrintPreview
         v-if="previewWanted"
@@ -295,10 +301,11 @@ import {
 } from '@/composables/threadSends'
 import { errorText, httpStatus, lost } from '@/utils/errorText'
 import { keptIn, quoteOnScreen } from '@/utils/quoteLines'
+import { sendDocument } from '@/composables/composerCommands'
 import { useSendFormat } from '@/composables/sendFormat'
 
-const QuoteFirmaPanel = defineAsyncComponent(
-  () => import('./QuoteFirmaPanel.vue'),
+const SendDocumentDialog = defineAsyncComponent(
+  () => import('@/components/Composer/SendDocumentDialog.vue'),
 )
 const PrintPreview = defineAsyncComponent(
   () => import('@/components/impresion/PrintPreview.vue'),
@@ -329,7 +336,8 @@ const error = ref('')
 // The document step running ('send', 'accept', 'submit'): its own button spins.
 const acting = ref('')
 const actionError = ref('')
-const firmaOpen = ref(false)
+const pageWanted = ref(false)
+const pageOpen = ref(false)
 const detail = computed(() => quoteOnScreen(server.value, ops.value))
 const editable = computed(() => detail.value?.docstatus === 0)
 // Emitir and «Cliente aceptó» end the draft: no line edit meanwhile.
@@ -563,6 +571,40 @@ function accept() {
       },
     },
   )
+}
+function onPageSent() {
+  onFirmaChanged()
+  reloadSalesSummary(props.deal)
+  requestNextStep({ deal: props.deal, reason: 'quote' })
+}
+// On WhatsApp the message goes into the deal's conversation: its bubble shows there at
+// the tap, and only the worker sends it again. Another channel shows a toast instead.
+function deliver(payload) {
+  if (payload.channel !== 'whatsapp') return null
+  return new Promise((resolve, reject) => {
+    queueSends(
+      conversationKey('CRM Deal', props.deal),
+      [
+        {
+          message: payload.caption || '',
+          to: payload.to,
+          match: { message: payload.caption || '' },
+        },
+      ],
+      async () => {
+        let res
+        try {
+          res = await sendDocument(payload)
+        } catch (e) {
+          if (lost(e)) throw e
+          reject(e)
+          return [{ drop: true }]
+        }
+        resolve({ ...(res || {}), inThread: true })
+        return [{ ok: true, serverId: res?.sent?.[0] || null }]
+      },
+    )
+  })
 }
 function onFirmaChanged() {
   emit('changed')

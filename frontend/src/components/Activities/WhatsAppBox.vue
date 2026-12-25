@@ -544,10 +544,22 @@
     :reference-doctype="doctype"
     :reference-name="doc.name || ''"
     :doctype="docDialog.doctype"
+    :open-on="docDialog.docname"
+    :open-as="docDialog.mode"
     channel="whatsapp"
     :catalog="catalog"
     :send="deliverDocument"
     @sent="onDocumentSent"
+  />
+  <CobrarSheet
+    v-if="charge.mounted"
+    v-model:open="charge.open"
+    :deal="doc.name || ''"
+    channel="whatsapp"
+    :recipient="toOverride || doc.mobile_no || ''"
+    :catalog="catalog"
+    @sent="onDocumentSent"
+    @page="openPage"
   />
   <SaveTemplateDialog
     v-if="commandsEnabled"
@@ -573,6 +585,7 @@
 import IconPicker from '@/components/IconPicker.vue'
 import SlashCommandMenu from '@/components/Composer/SlashCommandMenu.vue'
 import SendDocumentDialog from '@/components/Composer/SendDocumentDialog.vue'
+import { linkIn } from '@/components/chat/linkProgress'
 import SaveTemplateDialog from '@/components/Composer/SaveTemplateDialog.vue'
 import TemplateHoles from '@/components/Composer/TemplateHoles.vue'
 import {
@@ -910,6 +923,7 @@ const {
   catalogLoading,
   loadCatalog,
   docDialog,
+  charge,
   saveDialog,
   enabled: commandsEnabled,
 } = commands
@@ -971,6 +985,7 @@ async function onSlashPick(item, parsed) {
     return
   }
   if (kind === 'document') return commands.openDocument(item.payload.doctype)
+  if (kind === 'charge') return commands.openCharge()
   if (kind === 'save_template') return commands.openSaveTemplate(rest)
   if (item.type === 'meta') {
     emit('pickTemplate', item.payload.id)
@@ -1021,13 +1036,14 @@ function deliverDocument(payload) {
       [
         {
           message: payload.caption || '',
-          content_type: 'document',
+          content_type: payload.asPage ? 'text' : 'document',
           to: payload.to,
           match: { message: payload.caption || '' },
         },
       ],
       async () => {
-        if (tried && (await documentInThread(known))) return [{ drop: true }]
+        if (tried && (await documentInThread(known, payload.asPage)))
+          return [{ drop: true }]
         tried = true
         let res
         try {
@@ -1049,7 +1065,7 @@ function deliverDocument(payload) {
 }
 
 // After a lost answer: a document this conversation did not have at the tap went out.
-async function documentInThread(known) {
+async function documentInThread(known, asPage) {
   const rows = await call('crm.api.whatsapp.get_whatsapp_messages', {
     reference_doctype: props.doctype,
     reference_name: doc.value.name,
@@ -1057,7 +1073,7 @@ async function documentInThread(known) {
   const sent = (rows || []).some(
     (row) =>
       row.type === 'Outgoing' &&
-      row.content_type === 'document' &&
+      (asPage ? !!linkIn(row.message) : row.content_type === 'document') &&
       !known.has(row.name),
   )
   if (sent) whatsapp.value?.reload?.()
@@ -2095,6 +2111,12 @@ const attachOptions = computed(() =>
         tone: 'text-ink-green-7',
         onClick: () => commands.openDocument(),
       },
+    canCharge.value && {
+      label: __('Cobrar'),
+      icon: 'lucide-circle-dollar-sign',
+      tone: 'text-ink-green-7',
+      onClick: () => commands.openCharge(),
+    },
     ...(isMobile.value
       ? [
           !props.replyOnly && {
@@ -2119,6 +2141,15 @@ const attachOptions = computed(() =>
       : []),
   ].filter(Boolean),
 )
+const canCharge = computed(
+  () => commandsEnabled.value && onRecord.value && props.doctype === 'CRM Deal',
+)
+const CobrarSheet = defineAsyncComponent(
+  () => import('@/components/Composer/CobrarSheet.vue'),
+)
+// a quote nobody signed is paid from its own page
+const openPage = (name) =>
+  commands.openDocument('Quotation', { docname: name, mode: 'page' })
 const ChatAttachSheet = defineAsyncComponent(
   () => import('@/components/chat/ChatAttachSheet.vue'),
 )

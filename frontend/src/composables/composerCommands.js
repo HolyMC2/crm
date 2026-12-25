@@ -15,6 +15,7 @@ export const COMPOSER_API = Object.freeze({
   preview: `${API}.preview_document_message`,
   render: `${API}.render_template`,
   send: `${API}.send_document`,
+  charge: `${API}.send_charge`,
   save: `${API}.save_template`,
 })
 
@@ -52,12 +53,17 @@ export function invalidateCatalog() {
 
 // {caption, subject, attachment, print_format, link_url, recipients, window_open, warnings} | null
 export async function previewDocument(
-  { referenceDoctype, referenceName, doctype, docname, channel },
+  { referenceDoctype, referenceName, doctype, docname, channel, asPage },
   { fresh = false } = {},
 ) {
-  const key = [referenceDoctype, referenceName, doctype, docname, channel].join(
-    '|',
-  )
+  const key = [
+    referenceDoctype,
+    referenceName,
+    doctype,
+    docname,
+    channel,
+    asPage ? 'page' : '',
+  ].join('|')
   const hit = !fresh && cached(_previewCache, key, PREVIEW_TTL_MS)
   if (hit) return hit.promise
   const promise = call(COMPOSER_API.preview, {
@@ -66,6 +72,7 @@ export async function previewDocument(
     doctype,
     docname,
     channel,
+    ...(asPage ? { as_page: 1 } : {}),
   }).catch(() => {
     _previewCache.delete(key)
     return null
@@ -116,6 +123,26 @@ export function sendDocument(args) {
     caption: args.caption ?? undefined,
     subject: args.subject || undefined,
     print_format: args.printFormat || undefined,
+    // a quote as its own page to sign and pay: one key per send, so a retry keeps the link
+    ...(args.asPage
+      ? { as_page: 1, request_id: args.requestId, stamp: args.stamp }
+      : {}),
+  })
+}
+
+/** «Cobrar»: how to pay one document. The amount and the account are the server's. */
+export function sendCharge(args) {
+  return call(COMPOSER_API.charge, {
+    reference_doctype: args.referenceDoctype,
+    reference_name: args.referenceName,
+    doctype: args.doctype,
+    docname: args.docname,
+    way: args.way,
+    channel: args.channel,
+    request_id: args.requestId,
+    to: args.to || undefined,
+    text: args.text,
+    subject: args.subject || undefined,
   })
 }
 
@@ -145,8 +172,10 @@ export function useComposerCommands({
 }) {
   const catalog = ref(null)
   const catalogLoading = ref(false)
-  const docDialog = ref({ open: false, doctype: '' })
+  const docDialog = ref({ open: false, doctype: '', docname: '', mode: '' })
   const saveDialog = ref({ open: false, body: '' })
+  // «Cobrar» mounts on its first open
+  const charge = ref({ open: false, mounted: false })
 
   const enabled = computed(() => {
     const r = reference()
@@ -180,8 +209,11 @@ export function useComposerCommands({
       : [],
   )
 
-  function openDocument(doctype = '') {
-    docDialog.value = { open: true, doctype }
+  function openDocument(doctype = '', { docname = '', mode = '' } = {}) {
+    docDialog.value = { open: true, doctype, docname, mode }
+  }
+  function openCharge() {
+    charge.value = { open: true, mounted: true }
   }
   function openSaveTemplate(body = '') {
     saveDialog.value = { open: true, body }
@@ -196,6 +228,8 @@ export function useComposerCommands({
     loadCatalog,
     docDialog,
     saveDialog,
+    charge,
+    openCharge,
     openDocument,
     openSaveTemplate,
   }

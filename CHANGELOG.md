@@ -76,6 +76,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - **Reparación:** the way through the shop is drawn (Recibido, En trabajo, Listo, Entregado; a wait in amber), the money sits side by side, the photos open in the viewer, a swipe from one to the next. A technician's note no longer shows `<br>`, and an amount in the shop's currency reads as everywhere else.
 - **Kept:** every action of the four tabs, their keys (H, P, N) and their refusals.
 - **Tests:** `dealOverview.test.js`, `cotizacionAlToque.test.js`, `item.test.js`, `record.test.js`, `activities.test.js`, `convoSpeed.test.js`. Settings: none. Migration: none. Rollback: revert.
+## 2026-12-24 — A quote goes out as a page to sign and pay, and «Cobrar» in the chat (lane cotizacion-pagina-y-cobro, with doco and doco_marketing; not deployed)
+
+- **Why:** the owner asked to send the quote as a page people sign and pay, or OXXO, Mercado Pago or SPEI in the chat. The page was hidden in the quote's editor and the shop typed its CLABE by hand.
+- **«Enviar documento»:** a quote goes as «Página para firmar y pagar» or as its PDF. The page leads where the shop has it on, and the seller sees what the customer will see before it goes. Where it is off, whoever may turn it on does it there and the others read who to ask.
+- **«Pedir firma»** in the quote's editor opens the same screen on that quote. Copy, open, cancel, the state of the link and sending it again after a change are there.
+- **«Cobrar»**, in «Adjuntar» on the phone, in the «+» of Messenger and in the «/» menu: what the customer owes, the ways this shop has working, and the message ready to edit. The amount, the CLABE, the holder and the concept show locked under the words, because they come from the shop's records.
+- **In the thread,** the message says how its link goes: opened, signed, receipt sent, paid and how much. Who does not see the shop's money sees no amounts.
+- **Tests:** `cobrar.test.js`, `composer.test.js`, `quoteFirma.test.js`, `cotizacionAlToque.test.js`. Settings: none here. Migration: none. Rollback: revert.
 ## 2026-12-24 — «Cambiar con Muelle»: say what to change in a print format and see it (lane formatos-con-muelle, with doco; not deployed)
 
 - **Why:** the owner asked to change the print formats by telling the assistant, live, and called the ones in the preview ugly. A format could only be changed by writing its code, on a computer.

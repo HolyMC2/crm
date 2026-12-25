@@ -204,6 +204,7 @@ vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')
   return {
     chipClass: () => 'chip',
+    BottomSheet: { render: () => null },
     Segmented: { props: ['modelValue'], setup: () => () => h('div') },
     Switch: {
       props: ['modelValue', 'label', 'description', 'disabled'],
@@ -424,9 +425,12 @@ describe('composerDialogs', () => {
       },
     ],
   }
+  // a deal of its own per mount: the previews are kept a minute by deal, and one a slow
+  // machine asked for in an earlier test must not answer this one
+  let deals = 0
   const documentProps = (extra = {}) => ({
     referenceDoctype: 'CRM Deal',
-    referenceName: 'DEAL-1',
+    referenceName: `DEAL-${++deals}`,
     doctype: 'Quotation',
     channel: 'whatsapp',
     catalog: CATALOG,
@@ -455,6 +459,120 @@ describe('composerDialogs', () => {
     expect(state4.toast.loading).not.toHaveBeenCalled()
     expect(state4.toast.success).not.toHaveBeenCalled()
     expect(events.at(-1)[0]).toBe('sent')
+  })
+
+  describe('a quote as its own page to sign and pay', () => {
+    const sheet = (over = {}) => ({
+      available: true,
+      can_ask: true,
+      off: null,
+      problems: [],
+      stamp: 'c:100:abc',
+      payment_enabled: true,
+      ways: ['Mercado Pago'],
+      request: null,
+      share: null,
+      ...over,
+    })
+    const server = (page) =>
+      vi.fn(async (method, args) => {
+        if (method.endsWith('deal_sheet')) return page
+        if (method.endsWith('deal_page_preview')) return { html: '<p>x</p>' }
+        if (method.endsWith('preview_document_message'))
+          return args.as_page
+            ? { caption: 'Revísala y fírmala', print_format: null }
+            : { caption: 'Va el PDF', print_format: 'Cotización' }
+        return null
+      })
+    const modes = () =>
+      [...el.querySelectorAll('[data-modo]')].map((b) => [
+        b.dataset.modo,
+        b.textContent.trim(),
+        b.getAttribute('aria-pressed'),
+      ])
+    const words = () => el.querySelector('textarea').value
+    const ready = async (text) => {
+      await vi.waitFor(() => expect(words()).toBe(text))
+      await settle()
+    }
+
+    it('leads where the shop has it on, and goes with one key and the quote as seen', async () => {
+      state4.call = server(sheet())
+      const send = vi.fn(async () => ({ inThread: true }))
+      mount(SendDocumentDialog, documentProps({ send }))
+      await ready('Revísala y fírmala')
+      expect(modes()).toEqual([
+        ['page', 'Página para firmar y pagar', 'true'],
+        ['pdf', 'PDF', 'false'],
+      ])
+      button('Enviar').click()
+      await settle()
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          asPage: true,
+          stamp: 'c:100:abc',
+          requestId: expect.stringMatching(/^[0-9a-f]{32}$/),
+          printFormat: '',
+        }),
+      )
+    })
+
+    it('the PDF is one tap away and takes its own words', async () => {
+      state4.call = server(sheet())
+      const send = vi.fn(async () => ({ inThread: true }))
+      mount(SendDocumentDialog, documentProps({ send }))
+      await ready('Revísala y fírmala')
+      el.querySelector('[data-modo="pdf"]').click()
+      await ready('Va el PDF')
+      button('Enviar').click()
+      await settle()
+      expect(send.mock.calls[0][0].asPage).toBeUndefined()
+    })
+
+    it('says only «para firmar» when the shop takes no payment there', async () => {
+      state4.call = server(sheet({ payment_enabled: false, ways: [] }))
+      mount(SendDocumentDialog, documentProps())
+      await ready('Revísala y fírmala')
+      expect(modes()[0][1]).toBe('Página para firmar')
+    })
+
+    it('off: the PDF leads as always, and the page says so and does not go', async () => {
+      state4.call = server(
+        sheet({ off: { message: 'Está apagada.', actions: ['enable'] } }),
+      )
+      mount(SendDocumentDialog, documentProps())
+      await ready('Va el PDF')
+      expect(modes()[1][2]).toBe('true')
+      el.querySelector('[data-modo="page"]').click()
+      await vi.waitFor(() => expect(el.textContent).toContain('Está apagada.'))
+      expect(button('Enviar').disabled).toBe(true)
+    })
+
+    it('«Pedir firma» opens on its own quote and on the page', async () => {
+      state4.call = server(sheet({ off: { message: 'Apagada', actions: [] } }))
+      mount(
+        SendDocumentDialog,
+        documentProps({
+          referenceName: 'DEAL-X',
+          openOn: 'QTN-0',
+          openAs: 'page',
+          catalog: {
+            ...CATALOG,
+            documents: {
+              Quotation: [
+                { name: 'QTN-1', date: '2026-12-01' },
+                { name: 'QTN-0', date: '2026-11-01' },
+              ],
+            },
+          },
+        }),
+      )
+      await vi.waitFor(() => expect(modes()[0]?.[2]).toBe('true'))
+      const asked = state4.call.mock.calls.find(([m]) =>
+        m.endsWith('deal_sheet'),
+      )
+      expect(asked[1]).toEqual({ deal: 'DEAL-X', quotation: 'QTN-0' })
+    })
   })
 
   describe('the format it goes out in', () => {

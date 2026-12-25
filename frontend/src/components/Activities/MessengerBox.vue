@@ -125,9 +125,20 @@
       :reference-doctype="doctype"
       :reference-name="docname"
       :doctype="docDialog.doctype"
+      :open-on="docDialog.docname"
+      :open-as="docDialog.mode"
       channel="messenger"
       :catalog="catalog"
       @sent="() => emit('sent')"
+    />
+    <CobrarSheet
+      v-if="charge.mounted"
+      v-model:open="charge.open"
+      :deal="docname"
+      channel="messenger"
+      :catalog="catalog"
+      @sent="() => emit('sent')"
+      @page="openPage"
     />
     <SaveTemplateDialog
       v-if="commandsEnabled"
@@ -140,7 +151,7 @@
 
 <script setup>
 import ChatMuelle from '@/components/chat/ChatMuelle.vue'
-import { ref, watch, nextTick } from 'vue'
+import { ref, watch, nextTick, defineAsyncComponent } from 'vue'
 import { call, toast, FileUploader, Dropdown } from 'frappe-ui'
 import IconPicker from '@/components/IconPicker.vue'
 import CannedReplyPicker from '@/components/doco/inbox/CannedReplyPicker.vue'
@@ -201,6 +212,7 @@ const {
   catalogLoading,
   loadCatalog,
   docDialog,
+  charge,
   saveDialog,
   enabled: commandsEnabled,
 } = commands
@@ -272,6 +284,7 @@ async function onSlashPick(item, parsed) {
     return
   }
   if (kind === 'document') return commands.openDocument(item.payload.doctype)
+  if (kind === 'charge') return commands.openCharge()
   if (kind === 'save_template') return commands.openSaveTemplate(rest)
   let body = item.payload.text || item.payload.body || ''
   if (item.type === 'template') {
@@ -324,8 +337,27 @@ function uploadOptions(openFileSelector) {
         openFileSelector()
       },
     },
+    ...(commandsEnabled.value && props.doctype === 'CRM Deal'
+      ? [
+          {
+            label: __('Cotización o recibo'),
+            icon: 'lucide-receipt',
+            onClick: () => commands.openDocument(),
+          },
+          {
+            label: __('Cobrar'),
+            icon: 'lucide-circle-dollar-sign',
+            onClick: () => commands.openCharge(),
+          },
+        ]
+      : []),
   ]
 }
+const CobrarSheet = defineAsyncComponent(
+  () => import('@/components/Composer/CobrarSheet.vue'),
+)
+const openPage = (name) =>
+  commands.openDocument('Quotation', { docname: name, mode: 'page' })
 
 async function uploadFile(file) {
   if (busy.value || !file?.file_url) return

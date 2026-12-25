@@ -225,9 +225,23 @@
     :reference-doctype="doctype"
     :reference-name="modelValue?.name || ''"
     :doctype="docDialog.doctype"
+    :open-on="docDialog.docname"
+    :open-as="docDialog.mode"
     channel="email"
     :catalog="catalog"
     @sent="(res) => emit('documentSent', res)"
+  />
+  <CobrarSheet
+    v-if="charge.mounted && doctype === 'CRM Deal'"
+    v-model:open="charge.open"
+    :deal="modelValue?.name || ''"
+    channel="email"
+    :catalog="catalog"
+    @sent="(res) => emit('documentSent', res)"
+    @page="
+      (name) =>
+        commands.openDocument('Quotation', { docname: name, mode: 'page' })
+    "
   />
   <SaveTemplateDialog
     v-if="commandsEnabled"
@@ -263,7 +277,7 @@ import {
 } from '@/components/editor/lazy'
 import { useTelemetry } from '@framework/ui'
 import { validateEmail, submitShortcutLabel } from '@/utils'
-import { ref, computed, nextTick, watch } from 'vue'
+import { ref, computed, nextTick, watch, defineAsyncComponent } from 'vue'
 
 const props = defineProps({
   placeholder: { type: String, default: null },
@@ -385,11 +399,15 @@ const commands = useComposerCommands({
   channel: 'email',
   reference: () => ({ doctype: props.doctype, name: modelValue.value?.name }),
 })
+const CobrarSheet = defineAsyncComponent(
+  () => import('@/components/Composer/CobrarSheet.vue'),
+)
 const {
   catalog,
   catalogLoading,
   loadCatalog,
   docDialog,
+  charge,
   saveDialog,
   enabled: commandsEnabled,
 } = commands
@@ -489,6 +507,7 @@ async function onSlashPick(item) {
   }
   closeSlash()
   if (kind === 'document') return commands.openDocument(item.payload.doctype)
+  if (kind === 'charge') return commands.openCharge()
   if (kind === 'save_template')
     return commands.openSaveTemplate(editor.value?.getText() || '')
   let text = item.payload?.text || item.payload?.body || ''

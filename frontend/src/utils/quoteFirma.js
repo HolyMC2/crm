@@ -39,6 +39,7 @@ export function paymentLine(payment, money = (n) => String(n)) {
       ready: `Puede pagar ${money(payment.amount)} en línea`,
       preparing: 'Preparando su enlace de pago',
       open: `Enlace de pago listo por ${money(payment.amount)}`,
+      reviewing: 'Mandó su comprobante, está en revisión',
       paid: `Pagó ${money(payment.amount)}`,
       review: 'Pago en revisión',
       unavailable:
