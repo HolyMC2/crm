@@ -1,5 +1,6 @@
 import { call } from 'frappe-ui'
 import { tenantLocale } from '@/utils/tenantFormat'
+import { matchTokens } from '@/vendor/muelle-shell/contracts/search'
 
 // Por explicar (crm docs/DINERO_EN_ORDEN.md §3d). Server: doco.workspaces.por_explicar
 // (doco/docoutils/books/por_explicar.py, explicar.py).
@@ -232,21 +233,33 @@ function fit(text) {
 /** The accounts an answer offers, filtered by what the person typed; most used first. */
 export function accountsFor(choices, kind, query = '') {
   const list = choices?.[kind] || []
-  const words = normalize(query).split(' ').filter(Boolean)
-  if (!words.length) return list
-  return list.filter((a) => {
-    const text = normalize(`${a.label} ${a.account}`)
-    return words.every((w) => text.includes(w))
-  })
+  if (!String(query || '').trim()) return list
+  return list.filter((a) => matchTokens(query, a.label, a.account))
 }
 
-function normalize(text) {
-  return String(text || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+/**
+ * Accounts shown in «¿Qué fue?» (capped at `limit`), with the picked account
+ * always first when it matches the search — even when it sits past `limit` or
+ * came from a guess absent from this kind's list.
+ */
+export function shownAccountsFor(
+  choices,
+  kind,
+  query = '',
+  picked = '',
+  limit = 40,
+  names = null,
+) {
+  const matched = accountsFor(choices, kind, query)
+  if (!picked) return matched.slice(0, limit)
+  const hit = matched.find((a) => a.account === picked)
+  if (hit)
+    return [hit, ...matched.filter((a) => a.account !== picked)].slice(0, limit)
+  if (!String(query || '').trim()) {
+    const fallback = { account: picked, label: names?.get(picked) || picked }
+    return [fallback, ...matched].slice(0, limit)
+  }
+  return matched.slice(0, limit)
 }
 
 const CENT = 0.005

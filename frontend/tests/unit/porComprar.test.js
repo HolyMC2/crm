@@ -47,6 +47,7 @@ import {
   ownBalances,
   rangeText,
   receiptText,
+  shownAccountsFor,
   stillWaiting,
   whyText,
 } from '@/components/dinero/porExplicar'
@@ -237,9 +238,11 @@ vi.mock('@/components/ui', async (importOriginal) =>
           },
         }
       },
-      porExplicar: async () => {
+      porExplicar: async (importOriginal) => {
         const { h } = await import('vue')
+        const real = await importOriginal()
         return {
+          ...real,
           AppBar: {
             props: ['title'],
             setup:
@@ -2303,7 +2306,13 @@ describe('porComprarPliegue', () => {
 describe('porExplicar', () => {
   beforeAll(() => useStubs('porExplicar'))
 
+  // the sheets load on their first open (defineAsyncComponent)
   const flush = async () => {
+    for (let i = 0; i < 4; i++) {
+      await Promise.resolve()
+      await nextTick()
+    }
+    await vi.dynamicImportSettled()
     for (let i = 0; i < 8; i++) {
       await Promise.resolve()
       await nextTick()
@@ -2483,11 +2492,51 @@ describe('porExplicar', () => {
       expect(merchantTitle('A'.repeat(90))).toHaveLength(60)
     })
 
-    it('finds an account by any word, without accents', () => {
+    it('finds an account by any word, without accents, and keeps the picked one first', () => {
       expect(
         accountsFor(CHOICES, 'personal', 'dueno').map((a) => a.account),
       ).toEqual(['Retiros - E'])
+      expect(
+        accountsFor(CHOICES, 'personal', 'dueno retiros').map((a) => a.account),
+      ).toEqual(['Retiros - E'])
+      expect(
+        accountsFor(CHOICES, 'gasto', '/gaso/i').map((a) => a.account),
+      ).toEqual(['Gasolina - E'])
       expect(accountsFor(CHOICES, 'gasto', '')).toHaveLength(2)
+
+      // picked sits past the 40-item cap: it comes first, capped at 40, no duplicates
+      const many = {
+        traspaso: Array.from({ length: 50 }, (_, i) => ({
+          account: `Cuenta ${i} - E`,
+          label: `Cuenta ${i}`,
+          uses: 50 - i,
+        })),
+      }
+      const shown = shownAccountsFor(many, 'traspaso', '', 'Cuenta 45 - E', 40)
+      expect(shown).toHaveLength(40)
+      expect(shown[0].account).toBe('Cuenta 45 - E')
+      expect(new Set(shown.map((a) => a.account)).size).toBe(40)
+
+      // picked missing from choices[kind]: synthesized first when query is empty
+      const names = new Map([['Legacy - E', 'Cuenta Legacy']])
+      const fallback = shownAccountsFor(
+        CHOICES,
+        'gasto',
+        '',
+        'Legacy - E',
+        40,
+        names,
+      )
+      expect(fallback[0]).toEqual({
+        account: 'Legacy - E',
+        label: 'Cuenta Legacy',
+      })
+      // searching for something else hides an unmatched picked account from the list
+      expect(
+        shownAccountsFor(CHOICES, 'gasto', 'gasolina', 'Software - E', 40).map(
+          (a) => a.account,
+        ),
+      ).toEqual(['Gasolina - E'])
     })
 
     it('counts a pair as two movements and lists each entry once', () => {
@@ -3030,7 +3079,7 @@ describe('porExplicar', () => {
       await flush()
       const save = host.querySelector('[data-por-explicar-guardar]')
       expect(save.disabled).toBe(true)
-      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      host.querySelector('[data-testid="por-explicar-tipo-gasto"]').click()
       await flush()
       // the most used account of that answer comes chosen; the person picks another
       host.querySelector('[data-por-explicar-cuenta="Gasolina - E"]').click()
@@ -3136,7 +3185,7 @@ describe('porExplicar', () => {
 
       button('¿Qué fue?').click()
       await flush()
-      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      host.querySelector('[data-testid="por-explicar-tipo-gasto"]').click()
       await flush()
       const field = host.querySelector('[data-por-explicar-nota-campo]')
       field.value = 'Diésel de la camioneta'
@@ -3145,6 +3194,191 @@ describe('porExplicar', () => {
       host.querySelector('[data-por-explicar-guardar]').click()
       await flush()
       expect(calls()[1][1].nota).toBe('Diésel de la camioneta')
+    })
+
+    it('docks the picked account beside Explicar, puts it first even past 40, trims copy, and sends the exact picked account', async () => {
+      const manyTraspaso = Array.from({ length: 45 }, (_, i) => ({
+        account: `Banco ${i} - E`,
+        label: `Banco ${i}`,
+        uses: 50 - i,
+      }))
+      manyTraspaso[44] = { account: 'BBVA Oro - E', label: 'BBVA Oro', uses: 1 }
+      const PAGO_TDC = {
+        ...ANTHROPIC,
+        id: 'BBVA|Withdrawal|PAGO TARJETA',
+        bank_account: 'BBVA Debito',
+        bank_label: 'BBVA Debito',
+        label: 'PAGO TARJETA',
+        guess: { kind: 'traspaso', account: 'BBVA Oro - E', why: 'pareja' },
+      }
+      const choices = { ...CHOICES, traspaso: manyTraspaso }
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado'))
+          return { ...estado([PAGO_TDC]), choices }
+        if (method.endsWith('.explicar'))
+          return {
+            results: [
+              { name: 'BT1', ok: true, journal: 'JV-1', twin: null },
+              { name: 'BT2', ok: true, journal: 'JV-2', twin: null },
+            ],
+            explained: 2,
+          }
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('Otra cosa').click()
+      await flush()
+
+      const actions = host.querySelector('[data-sheet-actions]')
+      const body = host.querySelector('[data-por-explicar-sheet]')
+      const docked = actions.querySelector('[data-por-explicar-elegida]')
+      // picked account and «Al guardar» sit in #actions beside «Explicar», not in the body
+      expect(docked).not.toBeNull()
+      expect(docked.textContent).toContain('BBVA Oro')
+      expect(docked.className).toContain(
+        'bg-[var(--muelle-secondary-container)]',
+      )
+      expect(docked.className).toContain(
+        'text-[var(--muelle-on-secondary-container)]',
+      )
+      const effect = docked.querySelector('[data-por-explicar-sheet-efecto]')
+      expect(effect).not.toBeNull()
+      expect(effect.textContent).toContain('Al guardar:')
+      expect(effect.textContent).toContain('BBVA Oro')
+      expect(body.querySelector('[data-por-explicar-sheet-efecto]')).toBeNull()
+
+      // in the list, the picked account is first (even past 40), highlighted in secondary container
+      const rows = [...body.querySelectorAll('[data-por-explicar-cuenta]')]
+      expect(rows).toHaveLength(40)
+      expect(rows[0].getAttribute('data-por-explicar-cuenta')).toBe(
+        'BBVA Oro - E',
+      )
+      expect(rows[0].getAttribute('aria-checked')).toBe('true')
+      expect(rows[0].className).toContain(
+        'bg-[var(--muelle-secondary-container)]',
+      )
+
+      // kinds are ChipGroup chips with no hint lines, no «Cambiar» button, no Escuinapa placeholder
+      expect(
+        body
+          .querySelector('[data-testid="por-explicar-tipo-traspaso"]')
+          .getAttribute('aria-pressed'),
+      ).toBe('true')
+      expect(body.textContent).not.toContain('Lo pagó el negocio')
+      expect(body.textContent).not.toContain('Fue para ti, no para el negocio')
+      expect(body.textContent).not.toContain('Pago de tarjeta, retiro')
+      expect(button('Cambiar')).toBeUndefined()
+      const notaField = body.querySelector('[data-por-explicar-nota-campo]')
+      expect(notaField.getAttribute('placeholder') || '').toBe('')
+
+      // submitting books to the exact displayed account
+      actions.querySelector('[data-por-explicar-guardar]').click()
+      await flush()
+      const [, args] = state2.call.mock.calls.find(([m]) =>
+        m.endsWith('.explicar'),
+      )
+      expect(args.tipo).toBe('traspaso')
+      expect(args.cuenta).toBe('BBVA Oro - E')
+    })
+
+    it('keeps the docked account exact during search and manual override, and handles missing or empty accounts', async () => {
+      const LEGACY = {
+        ...PETRO,
+        nota: '',
+        guess: { kind: 'gasto', account: 'Cuenta Legacy - E', why: 'antes' },
+      }
+      const choices = { ...CHOICES, personal: [] }
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado')) return { ...estado([LEGACY]), choices }
+        if (method.endsWith('.explicar'))
+          return {
+            results: [{ name: 'BT7', ok: true, journal: 'JV-7', twin: null }],
+            explained: 1,
+          }
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      button('Otra cosa').click()
+      await flush()
+
+      // fallback account not in choices.gasto is still shown in the dock and first in the list
+      expect(
+        host.querySelector('[data-por-explicar-elegida]').textContent,
+      ).toContain('Cuenta Legacy - E')
+      expect(
+        host
+          .querySelector('[data-por-explicar-cuenta]')
+          .getAttribute('data-por-explicar-cuenta'),
+      ).toBe('Cuenta Legacy - E')
+
+      // switching to a kind with no accounts clears selection and disables Explicar
+      host.querySelector('[data-testid="por-explicar-tipo-personal"]').click()
+      await flush()
+      expect(host.querySelector('[data-por-explicar-elegida]')).toBeNull()
+      expect(host.querySelector('[data-por-explicar-guardar]').disabled).toBe(
+        true,
+      )
+      expect(
+        host.querySelector('[data-por-explicar-sheet]').textContent,
+      ).toContain('No hay cuentas disponibles.')
+
+      // back to gasto: Software preselected; searching for gasolina keeps Software docked until tapped
+      host.querySelector('[data-testid="por-explicar-tipo-gasto"]').click()
+      await flush()
+      expect(
+        host.querySelector('[data-por-explicar-elegida]').textContent,
+      ).toContain('Software')
+      const search = host.querySelector('[data-por-explicar-buscar]')
+      search.value = 'gasolina'
+      search.dispatchEvent(new Event('input'))
+      await flush()
+      expect(host.querySelectorAll('[data-por-explicar-cuenta]')).toHaveLength(
+        1,
+      )
+      expect(
+        host.querySelector('[data-por-explicar-elegida]').textContent,
+      ).toContain('Software')
+
+      // tapping Gasolina updates both the docked account and the submitted payload
+      host.querySelector('[data-por-explicar-cuenta="Gasolina - E"]').click()
+      await flush()
+      expect(
+        host.querySelector('[data-por-explicar-elegida]').textContent,
+      ).toContain('Gasolina')
+      host.querySelector('[data-por-explicar-guardar]').click()
+      await flush()
+      const [, args] = state2.call.mock.calls.find(([m]) =>
+        m.endsWith('.explicar'),
+      )
+      expect(args.tipo).toBe('gasto')
+      expect(args.cuenta).toBe('Gasolina - E')
+    })
+
+    it('mounts the page sheets on first open rather than up front', async () => {
+      state2.call.mockImplementation(async (method) => {
+        if (method.endsWith('.estado'))
+          return { ...estado([PETRO]), etiquetas: [] }
+        if (method.endsWith('.etiquetas_sugeridas')) return []
+        if (method.endsWith('.cuentas')) return { cards: [] }
+        throw new Error(method)
+      })
+      await mount()
+      // none of the lazy sheets are mounted until first open
+      expect(host.querySelector('[data-por-explicar-sheet]')).toBeNull()
+      expect(
+        state2.call.mock.calls.some(([m]) =>
+          m.endsWith('.etiquetas_sugeridas'),
+        ),
+      ).toBe(false)
+      host.querySelector('[data-por-explicar-etiquetas]').click()
+      await flush()
+      expect(
+        state2.call.mock.calls.some(([m]) =>
+          m.endsWith('.etiquetas_sugeridas'),
+        ),
+      ).toBe(true)
     })
 
     it('shows what waits but no buttons to whoever may not book', async () => {
@@ -3647,7 +3881,7 @@ describe('porExplicar', () => {
       // PETROPLAZAS is tapped while the reminder saves
       button('¿Qué fue?').click()
       await flush()
-      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      host.querySelector('[data-testid="por-explicar-tipo-gasto"]').click()
       await flush()
       host.querySelector('[data-por-explicar-guardar]').click()
       await flush()
@@ -4231,7 +4465,7 @@ describe('porExplicar', () => {
       // the next group takes its tap while the first one saves
       button('¿Qué fue?').click()
       await flush()
-      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      host.querySelector('[data-testid="por-explicar-tipo-gasto"]').click()
       await flush()
       host.querySelector('[data-por-explicar-guardar]').click()
       await flush()
@@ -4287,7 +4521,7 @@ describe('porExplicar', () => {
       await mount()
       button('¿Qué fue?').click()
       await flush()
-      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      host.querySelector('[data-testid="por-explicar-tipo-gasto"]').click()
       await flush()
       host.querySelector('[data-por-explicar-guardar]').click()
       await flush()
@@ -4453,7 +4687,7 @@ describe('porExplicar', () => {
 
       button('¿Qué fue?').click() // PETRO: no guess, no tags
       await flush()
-      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      host.querySelector('[data-testid="por-explicar-tipo-gasto"]').click()
       await flush()
       host.querySelector('[data-etiqueta="Remodelación"]').click()
       await type('[data-etiqueta-nueva]', 'Taller')
@@ -4746,7 +4980,7 @@ describe('porExplicar', () => {
       await mount()
       button('¿Qué fue?').click()
       await flush()
-      host.querySelector('[data-por-explicar-tipo="gasto"]').click()
+      host.querySelector('[data-testid="por-explicar-tipo-gasto"]').click()
       await flush()
       const save = () => host.querySelector('[data-por-explicar-guardar]')
       expect(save().textContent).toBe('Explicar 1 movimiento')

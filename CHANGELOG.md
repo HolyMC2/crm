@@ -2,6 +2,14 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-24 — Bancos › Por explicar: «¿Qué fue?» muestra la cuenta elegida junto al botón (lane que-fue-a-la-vista; not deployed)
+
+- **Why:** in the «¿Qué fue?» sheet, a preselected account could sit off screen (or past the 40-row cap) while «Explicar N movimientos» was already enabled and the «Al guardar» preview sat below an inner scroller, risking blind pólizas.
+- **Change:**
+  - Extracted `QueFueSheet.vue` from `PorExplicar.vue`, docking the picked account and its «Al guardar» lines on the secondary container in `#actions` directly above «Cancelar / Explicar N movimientos», keeping the picked account first in the list (even past the 40-row cap or on fallback), replacing the kind cards with a `ChipGroup` (no hint lines, ~30 fewer words), moving account search and note to kit `Field` controls (dropping the tenant-specific note placeholder), and switching `accountsFor` to `@muelle/shell-contracts` `matchTokens`.
+  - Loaded `QueFueSheet`, `AdjuntarSheet`, `ConteoCajaSheet`, `EtiquetasSheet`, `GastoEfectivoSheet`, and `RecordatorioSheet` with `defineAsyncComponent` and mounted each on first open.
+- **Tests:** `porComprar.test.js`, `tienda.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `nav.test.js`. **Settings:** none. **Migration:** none. **Rollback:** revert.
+
 ## 2026-12-24 — Productos › Lo parado: swipeable deck of plays to move slow stock (lane `mover-lo-parado`, with doco; not landed)
 
 - **Why:** slow-moving stock sat in reports without a concrete next step. Shop owners needed one place to see what is stuck, pick a play (discount, bundle, transfer, repair/clearance) and track results.

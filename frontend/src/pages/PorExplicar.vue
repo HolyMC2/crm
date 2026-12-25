@@ -292,241 +292,81 @@
       <div class="h-24 flex-none lg:h-10" aria-hidden="true" />
     </div>
 
-    <!-- «¿Qué fue?»: the answer, then the account. -->
-    <BottomSheet
+    <QueFueSheet
+      v-if="sheet.open || mounted.explain"
       v-model:open="sheet.open"
-      :title="sheetTitle"
-      :subtitle="sheetSubtitle"
-      layer="por-explicar"
-    >
-      <div class="space-y-4 pb-2" data-por-explicar-sheet>
-        <p
-          v-if="sheet.gone"
-          role="status"
-          class="rounded-6 bg-surface-gray-1 p-3 text-sm text-ink-gray-8"
-          data-por-explicar-sheet-hecho
-        >
-          Ya no queda nada por explicar aquí: se explicó desde otro lado.
-        </p>
-        <div role="radiogroup" aria-label="¿Qué fue?" class="space-y-2">
-          <button
-            v-for="k in kinds"
-            :key="k.kind"
-            type="button"
-            role="radio"
-            class="press flex min-h-11 w-full items-center gap-3 rounded-6 border px-3 py-2 text-left"
-            :class="
-              sheet.kind === k.kind
-                ? 'border-transparent bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
-                : 'border-outline-gray-2'
-            "
-            :aria-checked="sheet.kind === k.kind"
-            :data-por-explicar-tipo="k.kind"
-            @click="pickKind(k.kind)"
-          >
-            <span class="min-w-0 flex-1">
-              <span class="block text-base">{{ k.label }}</span>
-              <span
-                class="block text-xs"
-                :class="
-                  sheet.kind === k.kind
-                    ? ''
-                    : 'text-[var(--muelle-on-surface-variant)]'
-                "
-                >{{ k.hint }}</span
-              >
-            </span>
-            <span
-              v-if="sheet.kind === k.kind"
-              class="lucide-check size-5 flex-none"
-              aria-hidden="true"
-            />
-          </button>
-        </div>
-
-        <div v-if="sheet.kind" class="space-y-2">
-          <label class="block text-sm font-medium text-ink-gray-7" for="cuenta">
-            {{ accountQuestion }}
-          </label>
-          <input
-            id="cuenta"
-            v-model="sheet.query"
-            type="search"
-            autocomplete="off"
-            class="min-h-11 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 text-base text-ink-gray-9"
-            placeholder="Buscar cuenta"
-            data-por-explicar-buscar
-          />
-          <ul
-            role="radiogroup"
-            :aria-label="accountQuestion"
-            class="max-h-72 divide-y divide-outline-gray-1 overflow-y-auto"
-          >
-            <li v-for="a in shownAccounts" :key="a.account">
-              <button
-                type="button"
-                role="radio"
-                class="press flex min-h-11 w-full items-center gap-3 py-2 text-left"
-                :aria-checked="sheet.account === a.account"
-                :data-por-explicar-cuenta="a.account"
-                @click="sheet.account = a.account"
-              >
-                <span
-                  class="min-w-0 flex-1 break-words text-base text-ink-gray-9"
-                >
-                  {{ a.label }}
-                </span>
-                <span
-                  v-if="sheet.account === a.account"
-                  class="lucide-check size-5 text-ink-gray-9"
-                  aria-hidden="true"
-                />
-              </button>
-            </li>
-            <li
-              v-if="!shownAccounts.length"
-              class="py-3 text-sm text-ink-gray-6"
-            >
-              Ninguna cuenta con ese nombre.
-            </li>
-          </ul>
-        </div>
-        <ul
-          v-if="sheetEffect.length"
-          class="space-y-0.5 rounded-6 bg-surface-gray-1 p-3 text-sm text-ink-gray-8"
-          aria-label="Al guardar"
-          data-por-explicar-sheet-efecto
-        >
-          <li v-for="(line, i) in sheetEffect" :key="i">
-            <span v-if="i === 0" class="text-ink-gray-6">Al guardar: </span
-            >{{ line }}
-          </li>
-        </ul>
-        <EtiquetasPicker
-          v-if="sheet.kind"
-          v-model="sheet.tags"
-          :options="data?.etiquetas || []"
-          :suggested="sheet.group?.tags || []"
-        />
-        <!-- Context for whoever explains it next and for Muelle's books:
-             kept on the movements and the entry, remembered for the merchant. -->
-        <div v-if="!sheet.gone">
-          <label
-            class="block text-sm font-medium text-ink-gray-7"
-            for="por-explicar-nota"
-            >Nota (opcional)</label
-          >
-          <textarea
-            id="por-explicar-nota"
-            v-model="sheet.nota"
-            rows="2"
-            maxlength="500"
-            autocomplete="off"
-            class="mt-1 min-h-11 w-full rounded-6 border border-outline-gray-2 bg-surface-base px-3 py-2 text-base text-ink-gray-9"
-            placeholder="Mensualidad del gym de Escuinapa, comida con un proveedor…"
-            data-por-explicar-nota-campo
-          />
-          <!-- An answer is chosen (a guess fills it): the note can still go alone. -->
-          <Button
-            v-if="sheet.nota.trim() && !noteOnly"
-            class="mt-1 min-h-11"
-            variant="ghost"
-            label="Guardar solo la nota"
-            :disabled="writes.pending.has(sheet.group?.id)"
-            data-por-explicar-solo-nota
-            @click="saveNote(sheet.group, sheet)"
-          />
-        </div>
-        <p v-if="sheet.problem" role="alert" class="text-sm text-ink-red-7">
-          {{ sheet.problem }}
-        </p>
-      </div>
-      <template #actions>
-        <div class="flex gap-2">
-          <Button
-            class="min-h-11 flex-1"
-            :label="sheet.gone ? 'Cerrar' : 'Cancelar'"
-            @click="sheet.open = false"
-          />
-          <!-- Only a note yet: it is kept, and the movements wait to be explained. -->
-          <Button
-            v-if="!sheet.gone && noteOnly"
-            class="min-h-11 flex-1"
-            variant="solid"
-            label="Guardar nota"
-            :loading="writes.pending.has(sheet.group?.id)"
-            data-por-explicar-guardar-nota
-            @click="saveNote(sheet.group, sheet)"
-          />
-          <Button
-            v-else-if="!sheet.gone"
-            class="min-h-11 flex-1"
-            variant="solid"
-            :label="sheetAction"
-            :disabled="!sheet.kind || !sheet.account"
-            :loading="writes.pending.has(sheet.group?.id)"
-            data-por-explicar-guardar
-            @click="
-              explain(
-                sheet.group,
-                sheet.kind,
-                sheet.account,
-                sheet,
-                sheet.tags,
-                sheet.nota,
-              )
-            "
-          />
-        </div>
-      </template>
-    </BottomSheet>
-    <GastoEfectivoSheet v-model:open="sheets.spent" :data="data" />
-    <ConteoCajaSheet v-model:open="sheets.count" :data="data" />
-    <RecordatorioSheet v-model:open="sheets.reminder" :data="data" />
+      :group="sheet.group"
+      :gone="sheet.gone"
+      :choices="data?.choices"
+      :etiquetas="data?.etiquetas || []"
+      :ctx="ctx"
+      :busy="writes.pending.has(sheet.group?.id)"
+      @explain="onExplain"
+      @note="onSaveNote"
+    />
+    <GastoEfectivoSheet
+      v-if="sheets.spent || mounted.spent"
+      v-model:open="sheets.spent"
+      :data="data"
+    />
+    <ConteoCajaSheet
+      v-if="sheets.count || mounted.count"
+      v-model:open="sheets.count"
+      :data="data"
+    />
+    <RecordatorioSheet
+      v-if="sheets.reminder || mounted.reminder"
+      v-model:open="sheets.reminder"
+      :data="data"
+    />
     <AdjuntarSheet
+      v-if="attach.row || mounted.attach"
       :open="!!attach.row"
       :row="attach.row"
       :company="data?.company || ''"
       :currency="data?.currency"
       @update:open="(v) => !v && (attach.row = null)"
     />
-    <EtiquetasSheet v-model:open="sheets.tags" :data="data" />
+    <EtiquetasSheet
+      v-if="sheets.tags || mounted.tags"
+      v-model:open="sheets.tags"
+      :data="data"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, provide, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  provide,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, toast } from 'frappe-ui'
-import { AppBar, BottomSheet, EmptyState } from '@/components/ui'
+import { AppBar, EmptyState } from '@/components/ui'
 import {
   LIVE_DOCTYPES,
   bancosApi,
   errorText,
   money,
 } from '@/components/bancos/bancos'
-import AdjuntarSheet from '@/components/dinero/AdjuntarSheet.vue'
-import ConteoCajaSheet from '@/components/dinero/ConteoCajaSheet.vue'
 import CuentasContraBanco from '@/components/dinero/CuentasContraBanco.vue'
-import EtiquetasPicker from '@/components/dinero/EtiquetasPicker.vue'
-import EtiquetasSheet from '@/components/dinero/EtiquetasSheet.vue'
-import GastoEfectivoSheet from '@/components/dinero/GastoEfectivoSheet.vue'
 import GrupoPorExplicar from '@/components/dinero/GrupoPorExplicar.vue'
 import HechoPorExplicar from '@/components/dinero/HechoPorExplicar.vue'
 import ListaPareada from '@/components/dinero/ListaPareada.vue'
-import RecordatorioSheet from '@/components/dinero/RecordatorioSheet.vue'
 import TicketsPorRegistrar from '@/components/dinero/TicketsPorRegistrar.vue'
 import {
   accountNames,
   accountState,
-  accountsFor,
   booksSaidNo,
   countText,
   effectLines,
   groupKey,
-  merchantTitle,
   journalsOf,
-  kindsFor,
   lastCountText,
   liveKeys,
   ownBalances,
@@ -539,7 +379,25 @@ import { sessionUser, useLiveList } from '@/composables/liveList'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { tenantLocale } from '@/utils/tenantFormat'
 
-const SHOWN_ACCOUNTS = 40
+const AdjuntarSheet = defineAsyncComponent(
+  () => import('@/components/dinero/AdjuntarSheet.vue'),
+)
+const ConteoCajaSheet = defineAsyncComponent(
+  () => import('@/components/dinero/ConteoCajaSheet.vue'),
+)
+const EtiquetasSheet = defineAsyncComponent(
+  () => import('@/components/dinero/EtiquetasSheet.vue'),
+)
+const GastoEfectivoSheet = defineAsyncComponent(
+  () => import('@/components/dinero/GastoEfectivoSheet.vue'),
+)
+const QueFueSheet = defineAsyncComponent(
+  () => import('@/components/dinero/QueFueSheet.vue'),
+)
+const RecordatorioSheet = defineAsyncComponent(
+  () => import('@/components/dinero/RecordatorioSheet.vue'),
+)
+
 // a ticket read from a mail or booked on another phone repaints the page too
 const TICKET_DOCTYPE = 'Ticket de Compra'
 const LISTS = ['ya', 'facturas']
@@ -593,14 +451,42 @@ const sheets = reactive({
 const sheet = reactive({
   open: false,
   group: null,
-  kind: '',
-  account: '',
-  query: '',
-  problem: '',
-  tags: [],
-  nota: '',
   gone: false,
 })
+// Each sheet mounts on its first open and stays mounted after so a refused
+// write can reopen it with what the worker typed.
+const mounted = reactive({
+  explain: false,
+  spent: false,
+  count: false,
+  reminder: false,
+  tags: false,
+  attach: false,
+})
+watch(
+  () => sheet.open,
+  (v) => v && (mounted.explain = true),
+)
+watch(
+  () => sheets.spent,
+  (v) => v && (mounted.spent = true),
+)
+watch(
+  () => sheets.count,
+  (v) => v && (mounted.count = true),
+)
+watch(
+  () => sheets.reminder,
+  (v) => v && (mounted.reminder = true),
+)
+watch(
+  () => sheets.tags,
+  (v) => v && (mounted.tags = true),
+)
+watch(
+  () => attach.row,
+  (v) => v && (mounted.attach = true),
+)
 let seq = 0
 
 const companyQuery = computed(() =>
@@ -620,16 +506,6 @@ const ctx = computed(() => ({
   names: names.value,
   own: ownBalances(cards.value, data.value?.efectivo),
 }))
-const kinds = computed(() => kindsFor(sheet.group?.direction))
-const shownAccounts = computed(() =>
-  accountsFor(data.value?.choices, sheet.kind, sheet.query).slice(
-    0,
-    SHOWN_ACCOUNTS,
-  ),
-)
-const sheetTitle = computed(() =>
-  merchantTitle(sheet.group?.label, sheet.group?.rows?.[0]?.description),
-)
 // the groups still waiting, in the section's own line (a result is not one)
 const groupsCount = computed(() => {
   const n = items.value.filter((i) => i.group).length
@@ -656,39 +532,6 @@ const cashRows = computed(() => {
     receipt: r,
   }))
   return main ? [main, ...aside] : aside
-})
-const sheetSubtitle = computed(() => {
-  const g = sheet.group
-  return g ? `${countText(g.count)} · ${fmt(g.total)} · ${g.bank_label}` : ''
-})
-const sheetEffect = computed(() =>
-  sheet.kind && sheet.account
-    ? effectLines(sheet.group, sheet.kind, sheet.account, ctx.value)
-    : [],
-)
-const accountQuestion = computed(() => {
-  switch (sheet.kind) {
-    case 'gasto':
-      return '¿En qué cuenta de gastos?'
-    case 'personal':
-      return '¿En qué cuenta tuya?'
-    case 'traspaso':
-      return sheet.group?.direction === 'Withdrawal'
-        ? '¿A qué cuenta fue?'
-        : '¿De qué cuenta vino?'
-    case 'ingreso':
-      return '¿En qué cuenta de ingresos?'
-    default:
-      return ''
-  }
-})
-// No answer chosen yet but a note written: the sheet saves the note alone.
-const noteOnly = computed(
-  () => (!sheet.kind || !sheet.account) && Boolean(sheet.nota.trim()),
-)
-const sheetAction = computed(() => {
-  const n = shownRows(sheet.group).length
-  return n === 1 ? 'Explicar 1 movimiento' : `Explicar ${n} movimientos`
 })
 
 // The groups as shown: each tap's result sits where its group was, and a group
@@ -756,24 +599,17 @@ function toggle(id) {
 }
 
 function openSheet(g) {
-  Object.assign(sheet, {
-    open: true,
-    group: g,
-    kind: g.guess?.kind || '',
-    account: g.guess?.account || '',
-    tags: [...(g.tags || [])],
-    nota: g.nota || '',
-    query: '',
-    problem: '',
-    gone: false,
-  })
+  sheet.group = g
+  sheet.gone = false
+  sheet.open = true
 }
 
-function pickKind(kind) {
-  if (sheet.kind === kind) return
-  sheet.kind = kind
-  sheet.account = accountsFor(data.value?.choices, kind)[0]?.account || ''
-  sheet.query = ''
+function onExplain({ group, kind, account, tags, nota }) {
+  explain(group, kind, account, sheet, tags, nota)
+}
+
+function onSaveNote({ group, nota }) {
+  saveNote(group, nota, sheet)
 }
 
 function openAccount(cuenta) {
@@ -1015,15 +851,15 @@ function dropHecho(entry) {
   if (idx >= 0) hechos.splice(idx, 1)
 }
 
-function saveNote(g, from) {
+function saveNote(g, rawNota, from) {
   if (!g || writes.pending.has(g.id)) return
-  const nota = from.nota.trim()
+  const nota = String(rawNota || '').trim()
   const before = g.nota
   writes.pending.add(g.id)
   delete problems[g.id]
   // the group shows its note at once; the sheet is done
   g.nota = nota
-  from.open = false
+  if (from) from.open = false
   return run(async ({ company }) => {
     try {
       await porExplicarApi('anotar', {
