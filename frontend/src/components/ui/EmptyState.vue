@@ -1,4 +1,4 @@
-<!-- Vendored from muelle/workspace/packages/ui@0.9.0 (79217bbcadd2). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
+<!-- Vendored from muelle/workspace/packages/ui@0.9.0 (8df5e9654f22). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory. -->
 <template>
   <!-- The one empty state (Shell SPEC §2.2.5): PaneState with the action that
        moves the worker on. `state` also takes loading, denied and error. The

@@ -1,4 +1,4 @@
-// Vendored from muelle/workspace/packages/ui@0.9.0 (79217bbcadd2). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
+// Vendored from muelle/workspace/packages/ui@0.9.0 (8df5e9654f22). DO NOT EDIT: change the package, then run its scripts/vendor.mjs against this directory.
 // Text is sized in rem, so that it follows the size each person chose in their phone (textScale.js). This refuses a
 // size in px, at commit and at land: node textSizeGuard.js <file or folder>…
 // What is not read on a person's screen keeps its px and says which of these it is, on its line or the one above:
