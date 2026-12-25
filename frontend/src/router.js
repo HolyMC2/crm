@@ -115,6 +115,15 @@ function reglasMeta(kind) {
   }
 }
 
+const proveedores = () => import('@/pages/ComprasProveedores.vue')
+const PROVEEDORES = {
+  app: 'compras',
+  title: 'Compras',
+  ownPhoneHeader: true,
+  splitKey: () => 'split:/compras/proveedores',
+  ownGate: true,
+}
+
 // Shell D12 pages draw their own phone header.
 const d12 = (meta) => ({ ownPhoneHeader: true, ...meta })
 
@@ -426,6 +435,33 @@ const routes = [
     name: 'ComprasComparar',
     component: () => import('@/pages/ComprasComparar.vue'),
     meta: { app: 'compras', title: 'Compras', ownPhoneHeader: true },
+  },
+  {
+    // Compras › Proveedores: each supplier's conversation, closed to whoever the
+    // owner has not let in (doco.proveedores). ≥1024 the list stays beside it.
+    path: '/compras/proveedores',
+    name: 'ComprasProveedores',
+    component: proveedores,
+    meta: PROVEEDORES,
+  },
+  {
+    // On a phone the conversation has the whole screen: its field is the bar.
+    path: '/compras/proveedores/:name',
+    name: 'ComprasProveedor',
+    component: proveedores,
+    meta: { ...PROVEEDORES, ownBottomBar: true },
+  },
+  {
+    path: '/compras/encargo/:name',
+    name: 'CompraEncargo',
+    component: () => import('@/pages/CompraEncargo.vue'),
+    meta: {
+      ownGate: true,
+      app: 'compras',
+      title: 'Compras',
+      ownPhoneHeader: true,
+      ownBottomBar: true,
+    },
   },
   {
     path: '/compras/orden/:name',

@@ -1038,6 +1038,38 @@ class TestWhatsAppReadScope(WhatsAppReadFixture, IntegrationTestCase):
 			has_permission("WhatsApp Message", "read", doc=self.message_a.name, print_logs=False)
 		)
 
+	def _supplier_number(self, state):
+		"""doco's «Proveedor Canal» row for this customer's number, when that app keeps suppliers here."""
+		if not frappe.db.exists("DocType", "Proveedor Canal"):
+			self.skipTest("doco.proveedores is not installed")
+		supplier = frappe.get_doc(
+			{"doctype": "Supplier", "supplier_name": f"Supplier {frappe.generate_hash(length=6)}"}
+		).insert(ignore_permissions=True)
+		return frappe.get_doc(
+			{
+				"doctype": "Proveedor Canal",
+				"supplier": supplier.name,
+				"canal": "WhatsApp",
+				"clave": self.peer[-10:],
+				"direccion": self.peer,
+				"estado": state,
+			}
+		).insert(ignore_permissions=True)
+
+	def test_a_suppliers_number_is_nobodys_customer(self):
+		from crm.conversation_scope import is_undecided_peer, private_whatsapp_suffixes
+
+		self.assertTrue(scope.can_read_message(self.message_a.name, self.actor_a))
+		row = self._supplier_number("Preguntar")
+		self.assertTrue(is_undecided_peer("WhatsApp", self.peer))
+		self.assertTrue(scope.can_read_message(self.message_a.name, self.actor_a))
+		row.db_set("estado", "Proveedor")
+		self.assertIn(self.peer[-10:], private_whatsapp_suffixes())
+		self.assertFalse(scope.can_read_message(self.message_a.name, self.actor_a))
+		frappe.set_user(self.actor_a)
+		self.assertEqual(get_whatsapp_messages("CRM Deal", self.deal.name), [])
+		self.assertEqual(frappe.get_list("WhatsApp Message", filters={"name": self.message_a.name}), [])
+
 	def test_non_whatsapp_notification_behavior_is_preserved(self):
 		notify_user(
 			{

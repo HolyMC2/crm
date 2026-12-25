@@ -85,6 +85,18 @@
                   />
                   {{ __('Today', null, 'ComprasHoy') }}
                 </button>
+                <RouterLink
+                  v-if="caps.suppliers"
+                  :class="chipClass(false)"
+                  data-compras-proveedores
+                  :to="{ name: 'ComprasProveedores' }"
+                >
+                  <span
+                    class="lucide-messages-square size-3.5"
+                    aria-hidden="true"
+                  />
+                  {{ __('Suppliers', null, 'Proveedores') }}
+                </RouterLink>
                 <button
                   type="button"
                   :class="chipClass(false)"
@@ -239,6 +251,20 @@
                   @click="router.push({ name: 'CompraEnvios' })"
                 >
                   <span class="lucide-truck size-5" aria-hidden="true" />
+                </button>
+                <button
+                  v-if="caps.suppliers"
+                  type="button"
+                  :class="ISLAND_ICON"
+                  :aria-label="__('Suppliers', null, 'Proveedores')"
+                  :title="__('Suppliers', null, 'Proveedores')"
+                  data-compras-proveedores
+                  @click="router.push({ name: 'ComprasProveedores' })"
+                >
+                  <span
+                    class="lucide-messages-square size-5"
+                    aria-hidden="true"
+                  />
                 </button>
                 <button
                   type="button"

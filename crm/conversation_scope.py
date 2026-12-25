@@ -1,9 +1,40 @@
-"""Keep private staff assistant identities outside customer conversation brokers."""
+"""Keep identities that are not a customer outside customer conversation brokers: the team's own numbers with the assistant, and suppliers' numbers."""
+
+import re
 
 import frappe
 from frappe import _
 
 from crm.utils.doctypes import doctype_exists
+
+# doco.proveedores keeps a supplier's conversation, with its own access; a row here says a number is a supplier's
+SUPPLIER_CHANNEL = "Proveedor Canal"
+SUPPLIER, UNDECIDED = "Proveedor", "Preguntar"
+PEER_SUFFIX = 10
+
+
+def _supplier_row(peer_id, state):
+	digits = re.sub(r"\D", "", str(peer_id or ""))
+	if len(digits) < 8 or not doctype_exists(SUPPLIER_CHANNEL):
+		return None
+	from crm.api import conversations as control
+
+	return frappe.db.get_value(
+		SUPPLIER_CHANNEL,
+		{"canal": "WhatsApp", "estado": state, "clave": digits[-PEER_SUFFIX:]},
+		"name",
+		for_update=control._locked(),
+	)
+
+
+def is_supplier_peer(peer_id):
+	"""The number is a supplier's: its messages are its own conversation's, and what the shop sends it goes out without a customer conversation."""
+	return bool(_supplier_row(peer_id, SUPPLIER))
+
+
+def is_undecided_peer(provider, peer_id):
+	"""The number is on a supplier and on a customer, and the owner has not said whose it is: people answer it, automations do not."""
+	return provider == "WhatsApp" and bool(_supplier_row(peer_id, UNDECIDED))
 
 
 def assert_customer_peer(provider, peer_id):
@@ -34,6 +65,8 @@ def assert_customer_peer(provider, peer_id):
 			doctype, {"chat_id": "wa:" + peer_id}, "name", for_update=control._locked()
 		):
 			_deny()
+	if is_supplier_peer(peer_id):
+		_deny()
 
 
 def _deny():
@@ -45,7 +78,7 @@ def _deny():
 def customer_peer_condition(peer):
 	"""SQL counterpart of assert_customer_peer for transcript lists/counts."""
 	from frappe.query_builder.functions import Concat
-	from pypika.terms import Criterion, ExistsCriterion
+	from pypika.terms import Criterion, ExistsCriterion, Function
 
 	conditions = []
 	if doctype_exists("Asistente Canal"):
@@ -72,13 +105,24 @@ def customer_peer_condition(peer):
 					frappe.qb.from_(table).select(table.name).where(table.chat_id == Concat("wa:", peer))
 				)
 			)
+	if doctype_exists(SUPPLIER_CHANNEL):
+		supplier = frappe.qb.DocType(SUPPLIER_CHANNEL)
+		conditions.append(
+			~ExistsCriterion(
+				frappe.qb.from_(supplier)
+				.select(supplier.name)
+				.where(
+					(supplier.canal == "WhatsApp")
+					& (supplier.estado == SUPPLIER)
+					& (supplier.clave == Function("RIGHT", peer, PEER_SUFFIX))
+				)
+			)
+		)
 	return Criterion.all(conditions)
 
 
 def private_whatsapp_suffixes():
-	"""Trailing ten digits of every private assistant WhatsApp identity (same evidence as customer_peer_condition: registrations of any state, legacy chats, chat history)."""
-	import re
-
+	"""Trailing ten digits of every WhatsApp identity that is not a customer's (same evidence as customer_peer_condition: assistant registrations of any state, legacy chats, chat history, suppliers' numbers)."""
 	ids = set()
 	if doctype_exists("Asistente Canal"):
 		for row in frappe.get_all(
@@ -95,4 +139,8 @@ def private_whatsapp_suffixes():
 		digits = re.sub(r"\D", "", str(value or ""))
 		if len(digits) >= 10:
 			out.add(digits[-10:])
+	if doctype_exists(SUPPLIER_CHANNEL):
+		out.update(
+			frappe.get_all(SUPPLIER_CHANNEL, filters={"canal": "WhatsApp", "estado": SUPPLIER}, pluck="clave")
+		)
 	return out

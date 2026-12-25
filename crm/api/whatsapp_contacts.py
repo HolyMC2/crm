@@ -4,6 +4,7 @@ import frappe
 from frappe.utils import add_to_date, get_datetime, now_datetime
 
 from crm.api.conversation_threads import PEER_SUFFIX
+from crm.conversation_scope import private_whatsapp_suffixes
 from crm.utils import parse_phone_number
 
 
@@ -112,7 +113,8 @@ def _record_numbers(doctype, name):
 
 
 def _message_facts(keys):
-	"""Per phone key: newest inbound time, and the peer spelling and account last used each way."""
+	"""Per phone key: newest inbound time, and the peer spelling and account last used each way; nothing of a number that is not a customer's."""
+	keys = set(keys) - private_whatsapp_suffixes()
 	if not keys or not frappe.db.exists("DocType", "WhatsApp Message"):
 		return {}
 	rows = frappe.db.sql(

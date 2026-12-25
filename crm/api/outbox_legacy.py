@@ -18,6 +18,7 @@ def guard_legacy_send(provider, account_id, peer_id, *, payload):
 		try:
 			from crm.api import conversations as control
 			from crm.api import outbox
+			from crm.conversation_scope import is_supplier_peer
 
 			if not all(
 				frappe.db.exists("DocType", name) for name in (control.DOCTYPE, control.EVENT, outbox.DOCTYPE)
@@ -34,7 +35,8 @@ def guard_legacy_send(provider, account_id, peer_id, *, payload):
 				as_dict=True,
 				for_update=True,
 			)
-			if row:
+			# a supplier who once wrote as a customer left a conversation here: it governs nothing now
+			if row and not (provider == "WhatsApp" and is_supplier_peer(peer_id)):
 				if (row.provider, row.account_id, row.peer_id) != (provider, account_id, peer_id):
 					raise LegacySendBlocked("legacy_conversation_scope_invalid")
 				grant = outbox._dispatch.get()

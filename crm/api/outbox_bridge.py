@@ -12,6 +12,7 @@ from frappe.utils import now_datetime
 
 from crm.api import conversations as control
 from crm.api import outbox
+from crm.conversation_scope import is_supplier_peer
 
 ROW = "WhatsApp Message"
 PROJECTED_PREFIX = "wa-native-"
@@ -121,7 +122,9 @@ def governing_conversation(account, peer):
 		name = control.conversation_key("WhatsApp", account.phone_id, peer)
 	except frappe.ValidationError:
 		return None
-	return name if frappe.db.exists(control.DOCTYPE, name) else None
+	if not frappe.db.exists(control.DOCTYPE, name) or is_supplier_peer(peer):
+		return None
+	return name
 
 
 def _peer_candidates(number):

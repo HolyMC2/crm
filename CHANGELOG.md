@@ -26,6 +26,12 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 - Saves run behind, in order (`composables/useTandas.js`); what the server refuses comes back alone with the reason.
 - **Needs** doco's `workspaces/precios_tandas.py` and the kit 0.9.0. **Migration:** none. **Rollback:** revert.
 
+## 2026-12-24 — Compras › Proveedores: suppliers apart from customers (lane asistente-proveedores, with doco and doco_marketing; not landed, waits for a separate review)
+
+- **Why:** a supplier who wrote on WhatsApp was one more lead in the Bandeja, for everyone there.
+- **The lock (`conversation_scope.py`):** a number that doco.proveedores says is a supplier's is no customer: it leaves the queue, its counts, search, notices and transcripts by the same rule as the team's own numbers. What the shop sends it goes out without a customer conversation, also when it once had one. A number nobody has decided yet is answered by people, not by automations.
+- **The screens:** the suppliers with something to look at first, the conversation as a chat with its promotions folded in one line, a message about to leave to change or stop in place, the task with its live comparison and one field to change its course, and who may see them. Closed to whoever the owner has not let in; a person given one task opens only that task.
+- **Tests:** `test_whatsapp.py`, `test_outbox.py`, `proveedores.test.js`. **Settings:** the owner turns it on in the page. **Migration:** none here. **Rollback:** revert after turning it off.
 ## 2026-12-24 — The deal's other tabs, as modern as its chat (lane pestanas-del-chat; not deployed)
 
 - **Why:** after the chat, the owner asked the same of Resumen, Actividad, Artículos and Reparación. They were bordered boxes with headings and sentences around small text.

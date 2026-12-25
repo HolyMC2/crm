@@ -1622,6 +1622,32 @@ class TestLegacyGuardSql(LegacyGuardFixture):
 			rollback.assert_not_called()
 		self.assertFalse(frappe.db.exists(control.DOCTYPE, self.name))
 
+	def test_a_suppliers_old_customer_conversation_governs_nothing(self):
+		from crm.api import outbox_bridge
+
+		if not frappe.db.exists("DocType", "Proveedor Canal"):
+			self.skipTest("doco.proveedores is not installed")
+		self.open()
+		with self.assertRaises(legacy.LegacySendBlocked), self.guard():
+			pass
+		self.assertEqual(outbox_bridge.governing_conversation(self.account, self.peer), self.name)
+		supplier = frappe.get_doc(
+			{"doctype": "Supplier", "supplier_name": f"Supplier {uuid4().hex[:6]}"}
+		).insert(ignore_permissions=True)
+		frappe.get_doc(
+			{
+				"doctype": "Proveedor Canal",
+				"supplier": supplier.name,
+				"canal": "WhatsApp",
+				"clave": self.peer[-10:],
+				"direccion": self.peer,
+				"estado": "Proveedor",
+			}
+		).insert(ignore_permissions=True)
+		self.assertIsNone(outbox_bridge.governing_conversation(self.account, self.peer))
+		with self.guard():
+			pass
+
 	def test_any_control_state_denies_legacy_even_to_current_owner(self):
 		self.open()
 		for state in ("Human", "Bot", "Paused", "Closed"):

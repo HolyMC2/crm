@@ -73007,3 +73007,475 @@ msgstr "Mensaje de {0}"
 msgctxt "Al día"
 msgid "A customer wrote"
 msgstr "Escribió un cliente"
+
+msgid "Ask suppliers"
+msgstr "Preguntar a proveedores"
+
+msgid "What to ask for"
+msgstr "Qué pedir"
+
+msgctxt "Proveedores"
+msgid "Prices"
+msgstr "Precios"
+
+msgid "Their new list"
+msgstr "Su lista nueva"
+
+msgctxt "Proveedores"
+msgid "Product"
+msgstr "Producto"
+
+msgctxt "Proveedores"
+msgid "Pieces"
+msgstr "Piezas"
+
+msgid "Remove this product"
+msgstr "Quitar este producto"
+
+msgid "Another product"
+msgstr "Otro producto"
+
+msgctxt "Proveedores"
+msgid "Search supplier"
+msgstr "Buscar proveedor"
+
+msgid "No WhatsApp or email on their record"
+msgstr "No tiene WhatsApp ni correo en su ficha"
+
+msgid "Needed by"
+msgstr "Para cuándo"
+
+msgctxt "Proveedores"
+msgid "Budget"
+msgstr "Presupuesto"
+
+msgid "Prepare the messages"
+msgstr "Preparar los mensajes"
+
+msgctxt "Proveedores"
+msgid "Sold out"
+msgstr "Agotado"
+
+msgid "tax not said"
+msgstr "no dice impuestos"
+
+msgid "arrives in 1 day"
+msgstr "llega en 1 día"
+
+msgid "arrives in {0} days"
+msgstr "llega en {0} días"
+
+msgid "{0} days old"
+msgstr "de hace {0} días"
+
+msgid "Confirmed on {0}"
+msgstr "Confirmada el {0}"
+
+msgid "Not confirmed, sent on {0}"
+msgstr "Sin confirmar, la mandó el {0}"
+
+msgid "I called: it is theirs"
+msgstr "Ya le marqué: es suya"
+
+msgctxt "Proveedores"
+msgid "Confirm"
+msgstr "Confirmar"
+
+msgid "Muelle may write to them again"
+msgstr "Muelle puede volver a escribirle"
+
+msgctxt "Proveedores"
+msgid "Everything"
+msgstr "Todo"
+
+msgctxt "Proveedores"
+msgid "Sales"
+msgstr "Ventas"
+
+msgctxt "Proveedores"
+msgid "Billing"
+msgstr "Cobranza"
+
+msgctxt "Proveedores"
+msgid "Guarantees"
+msgstr "Garantías"
+
+msgid "It is a bot"
+msgstr "Es un bot"
+
+msgid "Left the job"
+msgstr "Ya no trabaja ahí"
+
+msgid "Message to {0}"
+msgstr "Mensaje para {0}"
+
+msgid "Leaves at {0}"
+msgstr "Sale a las {0}"
+
+msgctxt "Proveedores"
+msgid "Message"
+msgstr "Mensaje"
+
+msgid "24 hours passed since their last message."
+msgstr "Ya pasaron 24 horas desde su último mensaje."
+
+msgid "Do not send"
+msgstr "No enviar"
+
+msgid "With the template"
+msgstr "Con la plantilla"
+
+msgctxt "Proveedores"
+msgid "By email"
+msgstr "Por correo"
+
+msgid "Open my WhatsApp"
+msgstr "Abrir mi WhatsApp"
+
+msgid "I already sent it"
+msgstr "Ya lo mandé"
+
+msgctxt "Proveedores"
+msgid "Send"
+msgstr "Enviar"
+
+msgctxt "Proveedores"
+msgid "Email"
+msgstr "Correo"
+
+msgctxt "Proveedores"
+msgid "Comparison"
+msgstr "Comparación"
+
+msgid "Over the budget"
+msgstr "Pasa del presupuesto"
+
+msgctxt "Proveedores"
+msgid "Shipping"
+msgstr "Envío"
+
+msgid "shipping not said"
+msgstr "no ha dicho el envío"
+
+msgid "Nobody has {0}"
+msgstr "Nadie tiene {0}"
+
+msgctxt "Proveedores"
+msgid "Not said"
+msgstr "No ha dicho"
+
+msgctxt "Proveedores"
+msgid "Free"
+msgstr "Gratis"
+
+msgctxt "Proveedores"
+msgid "Suppliers"
+msgstr "Proveedores"
+
+msgid "Who sees them"
+msgstr "Quién los ve"
+
+msgid "What Muelle sends"
+msgstr "Qué manda Muelle"
+
+msgctxt "Proveedores"
+msgid "Limits"
+msgstr "Límites"
+
+msgid "Owner: sees everything"
+msgstr "Dueño: ve todo"
+
+msgid "Writes to: {0}"
+msgstr "Les escribe: {0}"
+
+msgid "Sees: {0}"
+msgstr "Ve: {0}"
+
+msgctxt "Proveedores"
+msgid "Person"
+msgstr "Persona"
+
+msgid "What they may do"
+msgstr "Qué puede hacer"
+
+msgctxt "Proveedores"
+msgid "See"
+msgstr "Ver"
+
+msgid "Also write to them"
+msgstr "También escribirles"
+
+msgid "Which suppliers"
+msgstr "Qué proveedores"
+
+msgctxt "Proveedores"
+msgid "All"
+msgstr "Todos"
+
+msgid "Give access"
+msgstr "Dar acceso"
+
+msgid "Quiet from"
+msgstr "No escribir desde"
+
+msgid "Quiet until"
+msgstr "No escribir hasta"
+
+msgid "A day, per supplier"
+msgstr "Al día, por proveedor"
+
+msgid "Times it follows up"
+msgstr "Veces que insiste"
+
+msgid "Sentences it may say"
+msgstr "Frases que puede decir"
+
+msgid "Yes, turn it off"
+msgstr "Sí, apagar"
+
+msgid "Turn off"
+msgstr "Apagar"
+
+msgctxt "Proveedores"
+msgid "Ask me"
+msgstr "Pregúntame"
+
+msgid "Rehearse: tell me what you would send"
+msgstr "Ensayo: dime qué mandarías"
+
+msgid "Send it and tell me"
+msgstr "Mándalo y avísame"
+
+msgid "Send it alone"
+msgstr "Mándalo solo"
+
+msgctxt "Proveedores"
+msgid "To look at"
+msgstr "Por ver"
+
+msgctxt "Proveedores"
+msgid "Seen"
+msgstr "Ya lo vi"
+
+msgid "What we know of them"
+msgstr "Lo que sabemos de él"
+
+msgid "Earlier messages"
+msgstr "Mensajes anteriores"
+
+msgid "They asked not to be written to"
+msgstr "Pidió que no se le escriba"
+
+msgid "Muelle has it"
+msgstr "La lleva Muelle"
+
+msgid "{0} has it"
+msgstr "Lo lleva {0}"
+
+msgid "A person has it"
+msgstr "La lleva una persona"
+
+msgid "Give it back to Muelle"
+msgstr "Que siga Muelle"
+
+msgid "I take the conversation"
+msgstr "Tomo yo la conversación"
+
+msgid "1 promotion kept"
+msgstr "1 promoción guardada"
+
+msgid "{0} promotions kept"
+msgstr "{0} promociones guardadas"
+
+msgid "Search supplier or words"
+msgstr "Buscar proveedor o palabras"
+
+msgid "Your suppliers, apart from your customers"
+msgstr "Tus proveedores, aparte de tus clientes"
+
+msgid "Their WhatsApp and email leave the customers’ inbox and only you see them."
+msgstr "Su WhatsApp y su correo salen de la bandeja de clientes y solo los ves tú."
+
+msgid "Turn on"
+msgstr "Encender"
+
+msgctxt "Proveedores"
+msgid "Closed"
+msgstr "Cerrado"
+
+msgid "Ask the owner to let you see the suppliers."
+msgstr "Pide al dueño que te deje ver a los proveedores."
+
+msgid "Moving the earlier messages…"
+msgstr "Pasando los mensajes anteriores…"
+
+msgid "Does {0} sell to you or buy from you?"
+msgstr "¿{0} te vende o te compra?"
+
+msgid "{0} is also your customer {1}"
+msgstr "El {0} también es tu cliente {1}"
+
+msgid "They sell to me"
+msgstr "Me vende"
+
+msgid "They buy from me"
+msgstr "Me compra"
+
+msgid "1 thing"
+msgstr "1 cosa"
+
+msgid "{0} things"
+msgstr "{0} cosas"
+
+msgid "No supplier matches «{0}»"
+msgstr "Ningún proveedor coincide con «{0}»"
+
+msgctxt "Proveedores"
+msgid "Show more"
+msgstr "Mostrar más"
+
+msgctxt "Proveedores"
+msgid "Tasks"
+msgstr "Encargos"
+
+msgctxt "Proveedores"
+msgid "Paused"
+msgstr "En pausa"
+
+msgid "{0} of {1} answered"
+msgstr "contestaron {0} de {1}"
+
+msgid "for {0}"
+msgstr "para el {0}"
+
+msgid "Go on"
+msgstr "Seguir"
+
+msgctxt "Proveedores"
+msgid "Pause"
+msgstr "Pausar"
+
+msgctxt "Proveedores"
+msgid "More"
+msgstr "Más"
+
+msgid "About to leave"
+msgstr "Por salir"
+
+msgid "Bring {0} back"
+msgstr "Regresar a {0}"
+
+msgid "Leave {0} out"
+msgstr "Dejar fuera a {0}"
+
+msgctxt "Proveedores"
+msgid "History"
+msgstr "Historia"
+
+msgid "Change the course…"
+msgstr "Cambia el rumbo…"
+
+msgid "Tell Muelle"
+msgstr "Decirle a Muelle"
+
+msgid "Who has it"
+msgstr "Quién lo lleva"
+
+msgid "Close with"
+msgstr "Cerrar con"
+
+msgid "Close the task"
+msgstr "Cerrar el encargo"
+
+msgctxt "Proveedores"
+msgid "Cancelled"
+msgstr "Cancelado"
+
+msgid "Give it to someone"
+msgstr "Asignarlo a alguien"
+
+msgid "Close with a winner"
+msgstr "Cerrar con un ganador"
+
+msgid "Buy from them"
+msgstr "Hacer la compra"
+
+msgid "Cancel the task"
+msgstr "Cancelar el encargo"
+
+msgid "I did not get what changes. Say it another way."
+msgstr "No entendí qué cambia. Dímelo de otra forma."
+
+msgctxt "Proveedores"
+msgid "Price list"
+msgstr "Lista de precios"
+
+msgctxt "Proveedores"
+msgid "Quote"
+msgstr "Cotización"
+
+msgid "Answer to your order"
+msgstr "Respuesta a tu pedido"
+
+msgctxt "Proveedores"
+msgid "Bill"
+msgstr "Factura"
+
+msgid "Account to pay"
+msgstr "Cuenta para pagar"
+
+msgctxt "Proveedores"
+msgid "Tracking number"
+msgstr "Guía"
+
+msgid "You already had it"
+msgstr "Ya la tenías"
+
+msgid "Ask for the list"
+msgstr "Pedir su lista"
+
+msgid "Ask for the price"
+msgstr "Pedir precio"
+
+msgctxt "Proveedores"
+msgid "Follow up"
+msgstr "Dar seguimiento"
+
+msgid "Ask for a better price"
+msgstr "Pedir mejor precio"
+
+msgctxt "Proveedores"
+msgid "Answer"
+msgstr "Contestar"
+
+msgctxt "Proveedores"
+msgid "Not written to yet"
+msgstr "Sin escribirle"
+
+msgctxt "Proveedores"
+msgid "Answered"
+msgstr "Contestó"
+
+msgctxt "Proveedores"
+msgid "Complete"
+msgstr "Completo"
+
+msgctxt "Proveedores"
+msgid "Left out"
+msgstr "Fuera"
+
+msgid "free shipping"
+msgstr "envío gratis"
+
+msgid "See the {0} things"
+msgstr "Ver las {0} cosas"
+
+msgctxt "Proveedores"
+msgid "Waiting"
+msgstr "Esperando"
+
+msgid "Account to pay: the owner confirms it"
+msgstr "Cuenta para pagar: la confirma el dueño"
+
+msgid "plus tax"
+msgstr "más impuestos"

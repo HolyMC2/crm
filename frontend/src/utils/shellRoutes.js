@@ -113,7 +113,10 @@ export function recoveryReady(module, boot) {
 }
 /** Whether the shell refuses the module a route belongs to, and the provider's reason. */
 export function moduleRefusal(route, key, { boot, error }) {
-  if (route?.meta?.recovery || !key || key === 'ventas') return null
+  // ownGate: the page's own server says who may open it (a supplier task can be
+  // given to somebody who has no Compras).
+  if (route?.meta?.recovery || route?.meta?.ownGate || !key || key === 'ventas')
+    return null
   // The account pages guard themselves from the boot; a boot that never came
   // (a refusal or a failed first load) is still the shell's to explain.
   if (ACCOUNT_PAGES.includes(key)) return error && !boot ? refusal(error) : null
