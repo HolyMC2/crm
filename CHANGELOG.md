@@ -47,6 +47,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `crm/locale/es.po`: added es-MX translations for `Search in the agenda` («Buscar en la agenda»), `No results in the agenda`, `Choose a valid date range.`, and `We could not search the agenda. Try again.`.
 - **Tests:** `crm/tests/test_agenda_pure.py`, `scripts/ci/test_reach.py`, `agendaSearch.test.js`, `agendaPage.test.js`, `agenda.test.js`, `agendaReads.test.js`, `agendaForm.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`. **Settings / Migration:** none. **Rollback:** revert.
 
+## 2026-12-25 — Retire `/mercado` tile from «Otras apps» and accept `?codes=` on Etiquetas (lane `retiro-mercado-enlaces-apps`, with `taller` and `wiki_press`; not deployed)
+
+- **Why:** Mercado's worker screens live in `/crm`, so showing Mercado as a separate tile under «Otras apps» or in `suiteApps` sent workers out to a retired SPA; legacy `/mercado/etiquetas?codes=…` links also passed `codes` instead of `codigos`. (`LabelDialog.vue` already pointed «More sizes and sheets in Etiquetas» to `/productos/etiquetas?codigos=…` via `etiquetasHref([item])`.)
+- **Change:**
+  - `frontend/src/composables/siblingApps.js`, `frontend/src/composables/navModel.js`, `frontend/src/utils/shellLayout.js`: stopped surfacing `mercado` as a worker app tile in «Otras apps», `suiteApps`, and starter vertical order even while the `mercado` server app remains installed (server hooks, API calls, and vendored shell contracts remain untouched for Phase B).
+  - `frontend/src/composables/useEtiquetas.js`: `startFrom` accepts legacy `?codes=` as a fallback to `?codigos=` so preselected label links open `/crm/productos/etiquetas` with zero loss.
+- **Tests:** `etiquetas.test.js`, `etiquetasDirecto.test.js`, `muelleShell.test.js`, `nav.test.js`, `guards.test.js`, `muelleUi.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`. **Settings / Migration:** none. **Rollback:** revert.
 
 ## 2026-12-25 — Bandeja thread polish: desktop «Capturar y convertir», cleaner header chrome, and compact customer data rows (lane `bandeja-hilo`; not deployed)
 

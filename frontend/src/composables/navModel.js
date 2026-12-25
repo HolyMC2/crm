@@ -19,7 +19,7 @@ import WebshopIcon from '~icons/lucide/shopping-cart'
 import WorkloadIcon from '~icons/lucide/scale'
 import AutomationsIcon from '~icons/lucide/workflow'
 import ProspectosIcon from '~icons/lucide/user-plus'
-import MercadoIcon from '~icons/lucide/tag'
+import TagIcon from '~icons/lucide/tag'
 import TallerIcon from '~icons/lucide/wrench'
 import PosIcon from '~icons/lucide/receipt'
 import DeskIcon from '~icons/lucide/layout-grid'
@@ -47,10 +47,10 @@ export const navItems = [
     group: 'prospectos',
   },
   {
-    // Promotions, coupons, points and groups (the tag is Mercado's icon too:
-    // a new ~icons import here re-chunks every route).
+    // Promotions, coupons, points and groups (keep ~icons/lucide/tag: a new
+    // ~icons import here re-chunks every route).
     key: 'fidelidad',
-    icon: MercadoIcon,
+    icon: TagIcon,
     label: 'Loyalty',
     to: '/ventas/fidelidad',
     group: 'fidelidad',
@@ -250,23 +250,16 @@ export function routeGroup(path) {
   return ''
 }
 
-// Sibling apps of the muelle suite — the quick access mercado / taller / POS
+// Sibling apps of the muelle suite — the quick access taller / POS
 // offer from their user menus. None of them register on Frappe's apps screen
 // (`add_to_apps_screen`), so `frappe.apps.get_apps` cannot list them: they are
 // declared here and gated per tenant by installed app (crmCapabilities), so a
 // site without e.g. taller never shows a dead link. Routes are the muelle ones:
 // Desk at /desk (the /app→/desk rename), POS Awesome's web entry at /posapp.
-// No trailing slash: /taller/ and /mercado/ answer with a 301 to the bare path,
+// No trailing slash: /taller/ answers with a 301 to the bare path,
 // and /app with a 301 to /desk — each one a wasted round trip on every switch.
 // Rendered by the shell's app switcher and mobile apps grid.
 export const suiteApps = [
-  {
-    key: 'mercado',
-    app: 'mercado',
-    label: 'Mercado',
-    route: '/mercado',
-    icon: MercadoIcon,
-  },
   {
     key: 'taller',
     app: 'taller',

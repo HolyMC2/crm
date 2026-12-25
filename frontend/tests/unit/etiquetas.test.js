@@ -203,6 +203,10 @@ describe('helpers', () => {
       { code: 'A', qty: 1 },
       { code: 'B', qty: 1 },
     ])
+    expect(startFrom({ codes: 'A, B,,' }).items).toEqual([
+      { code: 'A', qty: 1 },
+      { code: 'B', qty: 1 },
+    ])
     expect(startFrom({ desde: 'Purchase Receipt:MAT-PRE-1' })).toMatchObject({
       doctype: 'Purchase Receipt',
       name: 'MAT-PRE-1',

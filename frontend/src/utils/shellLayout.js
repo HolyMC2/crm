@@ -186,7 +186,7 @@ export const ACCOUNTANT_POWER_TOOLS = Object.freeze([
   }),
 ])
 
-const VERTICAL_KEYS = ['taller', 'clinica', 'inmobiliaria', 'mercado']
+const VERTICAL_KEYS = ['taller', 'clinica', 'inmobiliaria']
 const DINERO_KEYS = ['bancos', 'efectivo', 'cobranza', 'gastos']
 const ACCOUNTING_KEYS = [
   'bancos',

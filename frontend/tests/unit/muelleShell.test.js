@@ -807,11 +807,17 @@ describe('one frame for every route', () => {
   it('desktop rail: installed sibling apps open with the way back to this page', async () => {
     state.mobile.value = false
     resetRailForTests('expanded')
-    window.installed_apps = ['frappe', 'crm', 'scanner_kit', 'posawesome']
+    window.installed_apps = [
+      'frappe',
+      'crm',
+      'scanner_kit',
+      'posawesome',
+      'mercado',
+    ]
     try {
       await mount('/contactos')
       const rail = root.querySelector('nav[aria-label="Apps"]')
-      // Escáner first: the stock tool the shell opens most.
+      // Escáner first: the stock tool the shell opens most; retired mercado is omitted.
       expect(
         [...rail.querySelectorAll('[data-sibling]')].map(
           (a) => a.dataset.sibling,

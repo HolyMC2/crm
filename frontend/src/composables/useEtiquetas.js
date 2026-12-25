@@ -401,7 +401,7 @@ export function keptScroll(saved, state) {
   return Math.max(0, Number(saved.top) || 0)
 }
 
-/** The page's query → what to load first: `?codigos=A,B` (a selection, a product), `?desde=Purchase Receipt:MAT-PRE-1` (a document) or nothing. */
+/** The page's query → what to load first: `?codigos=A,B` (or legacy `?codes=A,B`), `?desde=Purchase Receipt:MAT-PRE-1` (a document) or nothing. */
 export function startFrom(query = {}) {
   const desde = String(query.desde || '')
   const at = desde.indexOf(':')
@@ -411,7 +411,7 @@ export function startFrom(query = {}) {
     if (SOURCE_DOCTYPES.includes(doctype) && name)
       return { doctype, name, items: [] }
   }
-  const codes = String(query.codigos || '')
+  const codes = String(query.codigos || query.codes || '')
     .split(',')
     .map((code) => code.trim())
     .filter(Boolean)

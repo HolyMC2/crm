@@ -138,14 +138,13 @@ describe('navModel', () => {
         suiteApps.map((app) => [app.key, app.route]),
       )
       expect(routes).toEqual({
-        mercado: '/mercado',
         taller: '/taller',
         pos: '/posapp',
         desk: '/desk',
       })
     })
 
-    it('shows every app on a full-suite tenant, in menu order', () => {
+    it('shows every active sibling app on a full-suite tenant, omitting retired mercado', () => {
       const full = installed([
         'frappe',
         'erpnext',
@@ -154,12 +153,7 @@ describe('navModel', () => {
         'taller',
         'posawesome',
       ])
-      expect(keys(visibleSuiteApps(full))).toEqual([
-        'mercado',
-        'taller',
-        'pos',
-        'desk',
-      ])
+      expect(keys(visibleSuiteApps(full))).toEqual(['taller', 'pos', 'desk'])
     })
 
     it('hides apps the tenant does not have (no dead links)', () => {
