@@ -90,7 +90,7 @@ def catalogo(ctx):
 				"descripcion": _("The «{0}» card of Resultados, for the board's period.").format(
 					_(TITLES.get(key) or key)
 				),
-				"app": APPS.get(key, "mercado"),
+				"app": APPS.get(key) or path.split(".", 1)[0],
 				"tipos": ["numero", "grafica", "lista"],
 				"params": params(),
 				"resolver": RESOLVER,

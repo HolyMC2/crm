@@ -352,6 +352,19 @@ doc_events = {
 			"crm.fcrm.doctype.erpnext_crm_settings.erpnext_crm_settings.create_customer_on_sales_order"
 		],
 	},
+	# Resultados: a submitted or cancelled sale or cash closing retires cached cards after commit.
+	"Sales Invoice": {
+		"on_submit": ["crm.resultados_cards.bump_generation"],
+		"on_cancel": ["crm.resultados_cards.bump_generation"],
+	},
+	"POS Invoice": {
+		"on_submit": ["crm.resultados_cards.bump_generation"],
+		"on_cancel": ["crm.resultados_cards.bump_generation"],
+	},
+	"POS Closing Shift": {
+		"on_submit": ["crm.resultados_cards.bump_generation"],
+		"on_cancel": ["crm.resultados_cards.bump_generation"],
+	},
 	"Item": {
 		"after_insert": ["crm.integrations.erpnext.item.after_insert"],
 		"on_update": ["crm.integrations.erpnext.item.on_update"],
@@ -536,9 +549,36 @@ filter_link_titles = {
 # "crm.auth.validate"
 # ]
 
-# Resultados (Shell S5.3): the Dashboard's deal numbers as a card on a phone, and
-# Encuestas' recommendation number (B3).
-muelle_resultados_cards = ["crm.resultados_cards.tratos", "crm.resultados_cards.encuestas"]
+# Resultados (Shell S5.3): all 22 sales cards, scope, documents lens, plus deals & Encuestas.
+muelle_resultados_cards = [
+	"crm.resultados_cards.ventas",
+	"crm.resultados_cards.tickets",
+	"crm.resultados_cards.ticket_promedio",
+	"crm.resultados_cards.promedio_diario",
+	"crm.resultados_cards.tratos",
+	"crm.resultados_cards.tendencia",
+	"crm.resultados_cards.tiendas",
+	"crm.resultados_cards.meta",
+	"crm.resultados_cards.margen",
+	"crm.resultados_cards.descuentos",
+	"crm.resultados_cards.devoluciones",
+	"crm.resultados_cards.cancelaciones",
+	"crm.resultados_cards.efectivo",
+	"crm.resultados_cards.clientes",
+	"crm.resultados_cards.por_cobrar",
+	"crm.resultados_cards.credito",
+	"crm.resultados_cards.encuestas",
+	"crm.resultados_cards.mix_grupos",
+	"crm.resultados_cards.top_articulos",
+	"crm.resultados_cards.vendedores",
+	"crm.resultados_cards.formas_pago",
+	"crm.resultados_cards.por_hora",
+	"crm.resultados_cards.dia_semana",
+	"crm.resultados_cards.hora_dia",
+]
+muelle_resultados_scope = ["crm.resultados_cards.scope"]
+muelle_resultados_documents = ["crm.resultados_cards.documents"]
+muelle_resultados_document = ["crm.resultados_cards.document"]
 
 # Tableros (doco docs/TABLEROS.md): every Resultados card is a board source.
 doco_tablero_sources = ["crm.tableros.catalogo"]

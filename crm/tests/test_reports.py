@@ -1787,38 +1787,18 @@ class TestResultadosBoard(TestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		# The fixtures live in Mercado's own test module. An older Mercado (the
-		# pinned CI image carries one) has the app installed but not that module,
-		# so ask the import, not the app list.
-		try:
-			from mercado.tests.test_resultados_cards import ensure_resultados_fixtures
-		except ImportError:
-			cls.has_mercado = False
-			return
-		cls.has_mercado = True
-		ensure_resultados_fixtures()
+		from crm.tests.resultados_fixtures import ensure_resultados_fixtures
+
+		cls.has_sales = bool(frappe.db.exists("DocType", "Sales Invoice"))
+		if cls.has_sales:
+			ensure_resultados_fixtures()
 
 	@classmethod
 	def tearDownClass(cls):
-		# The fixture shops are committed for this class. While any shop exists, Mercado refuses a
-		# save of Stock Settings with the automatic price insert on, which ERPNext's test bootstrap
-		# does when a later suite of the same run first imports it: the shops go when the class
-		# ends (the fixture makes them again for whoever needs them).
-		if getattr(cls, "has_mercado", False):
-			from mercado.tests import test_resultados_cards as fixtures
+		if getattr(cls, "has_sales", False):
+			from crm.tests.resultados_fixtures import cleanup_resultados_fixtures
 
-			shops = [fixtures.SHOP_A, fixtures.SHOP_B]
-			for doctype, field in (
-				("Mercado Access", "shop"),
-				("Mercado Shop Member", "parent"),
-				("Mercado Shop POS Profile", "parent"),
-				("Mercado Setting Override", "parent"),
-				("Mercado Shop", "name"),
-			):
-				if frappe.db.table_exists(doctype):
-					frappe.db.delete(doctype, {field: ["in", shops]})
-			frappe.db.commit()  # nosemgrep: frappe-manual-commit -- undoes the fixture's own commit
-			frappe.local._mercado_scope = None
+			cleanup_resultados_fixtures()
 		super().tearDownClass()
 
 	def setUp(self):
@@ -1830,10 +1810,10 @@ class TestResultadosBoard(TestCase):
 		frappe.set_user(self.previous)
 		frappe.local._resultados_cards = None
 
-	def need_mercado(self):
-		if not self.has_mercado:
-			self.skipTest("Mercado provides the sales cards")
-		from mercado.tests import test_resultados_cards as fixtures
+	def need_sales(self):
+		if not self.has_sales:
+			self.skipTest("Sales Invoice is required for sales cards")
+		from crm.tests import resultados_fixtures as fixtures
 
 		return fixtures
 
@@ -1841,7 +1821,7 @@ class TestResultadosBoard(TestCase):
 		return next((c for c in out["cards"] if c["key"] == key), None)
 
 	def test_cards_come_in_board_order_with_their_drills(self):
-		self.need_mercado()
+		self.need_sales()
 		out = resultados.board(periodo="mes")
 		keys = [c["key"] for c in out["cards"]]
 		self.assertEqual(keys[:4], ["ventas", "tickets", "ticket_promedio", "promedio_diario"])
@@ -1881,7 +1861,7 @@ class TestResultadosBoard(TestCase):
 		)
 
 	def test_sales_manager_without_gross_profit_gets_no_margin(self):
-		fixtures = self.need_mercado()
+		fixtures = self.need_sales()
 		frappe.set_user(fixtures.SALES_MANAGER)
 		out = resultados.board(periodo="mes")
 		margen = self.card(out, "margen")
@@ -1893,7 +1873,7 @@ class TestResultadosBoard(TestCase):
 		self.assertIn("value", self.card(resultados.board(periodo="mes"), "margen"))
 
 	def test_company_user_permission_bounds_the_board(self):
-		fixtures = self.need_mercado()
+		fixtures = self.need_sales()
 		company = fixtures.pick_company()
 		user = fixtures.ensure_user(
 			"resultados-crm-co@example.invalid", ["Sales Manager", fixtures.READER_ROLE]
@@ -1914,14 +1894,14 @@ class TestResultadosBoard(TestCase):
 		self.assertNotIn("value", ventas)
 
 	def test_shop_supervisor_only_sees_their_shop(self):
-		fixtures = self.need_mercado()
+		fixtures = self.need_sales()
 		frappe.set_user(fixtures.SUPERVISOR)
 		out = resultados.board(periodo="mes", tienda=fixtures.SHOP_B)
 		self.assertTrue(self.card(out, "ventas")["blocked_reason"])
 		self.assertEqual([s["name"] for s in resultados.board()["scope"]["shops"]], [fixtures.SHOP_A])
 
 	def test_cache_is_per_user(self):
-		fixtures = self.need_mercado()
+		fixtures = self.need_sales()
 		resultados.board(periodo="semana")
 		gen = resultados.generation()
 		q = resultados.query("semana")
@@ -1937,7 +1917,7 @@ class TestResultadosBoard(TestCase):
 		)
 
 	def test_submit_and_cancel_move_the_generation_and_refresh_the_numbers(self):
-		fixtures = self.need_mercado()
+		fixtures = self.need_sales()
 		before = self.card(resultados.board(periodo="hoy", tienda=fixtures.SHOP_A), "ventas")["value"]
 		gen = resultados.generation()
 		sale = fixtures.make_sale(fixtures.PROFILE_A, 135)
@@ -1954,7 +1934,7 @@ class TestResultadosBoard(TestCase):
 		self.assertAlmostEqual(again, before, places=2)
 
 	def test_documents_delegate_to_the_lens_with_the_same_query(self):
-		fixtures = self.need_mercado()
+		fixtures = self.need_sales()
 		sale = fixtures.make_sale(fixtures.PROFILE_A, 90)
 		frappe.db.commit()
 		out = resultados.documents(tipo="ventas", periodo="hoy", tienda=fixtures.SHOP_A)
@@ -2205,8 +2185,8 @@ class TestIndicators(unittest.TestCase):
 
 
 PROVIDERS = [
-	("ventas", "mercado.resultados_cards.ventas"),
-	("efectivo", "mercado.resultados_cards.efectivo"),
+	("ventas", "crm.resultados_cards.ventas"),
+	("efectivo", "crm.resultados_cards.efectivo"),
 	("reparaciones", "taller.resultados_cards.reparaciones"),
 ]
 
@@ -2230,7 +2210,7 @@ class TestCatalogo(TestCase):
 			rows = tableros.catalogo({"user": "dueno@example.test"})
 		self.assertEqual([r["id"] for r in rows], ["resultados.ventas"])
 		self.assertEqual(rows[0]["resolver"], tableros.RESOLVER)
-		self.assertEqual(rows[0]["app"], "mercado")
+		self.assertEqual(rows[0]["app"], "crm")
 		self.assertIn("compara", rows[0]["params"])
 
 

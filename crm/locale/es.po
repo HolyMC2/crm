@@ -76724,3 +76724,371 @@ msgstr "Deshaciendo…"
 msgctxt "Power compiler"
 msgid "Could not undo. Try again."
 msgstr "No se pudo deshacer. Intenta de nuevo."
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "Amount"
+msgstr "Importe"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "Before"
+msgstr "Antes"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "Goal"
+msgstr "Meta"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "Invoices"
+msgstr "Facturas"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "New"
+msgstr "Nuevos"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "Overdue"
+msgstr "Vencido"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "Projected"
+msgstr "Proyección"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "Returning"
+msgstr "Recurrentes"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "identified"
+msgstr "identificados"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "reached"
+msgstr "alcanzado"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "sales"
+msgstr "ventas"
+
+#: crm/resultados_sales/cards.py
+msgid "Sales results are for sales and accounting managers. Ask your manager for access."
+msgstr "Los resultados de ventas son para los encargados de ventas y de contabilidad. Pídele acceso a tu encargado."
+
+#: crm/resultados_sales/cards.py
+msgid "Ask your manager for permission to read cash closings."
+msgstr "Pídele a tu encargado permiso para ver los cortes de caja."
+
+#: crm/resultados_sales/cards.py
+msgid "Margin shows cost, so only accounting sees it (the Gross Profit report). Ask your manager for that access if you need it."
+msgstr "El margen muestra el costo, por eso solo lo ve contabilidad (reporte de utilidad bruta). Si lo necesitas, pídele ese acceso a tu encargado."
+
+#: crm/resultados_sales/cards.py
+msgid "No sales in this period. Pick another period or shop."
+msgstr "Sin ventas en el periodo. Elige otro periodo o tienda."
+
+#: crm/resultados_sales/cards.py
+msgid "{0} cancelled · {1}"
+msgstr "{0} canceladas · {1}"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} returns · {1}"
+msgstr "{0} devoluciones · {1}"
+
+#: crm/resultados_sales/cards.py
+msgid "Without VAT"
+msgstr "Sin IVA"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} pays later"
+msgstr "{0} paga después"
+
+#: crm/resultados_sales/cards.py
+msgid "Credit providers pay later"
+msgstr "Las financieras pagan después"
+
+#: crm/resultados_sales/cards.py
+msgid "Down payments"
+msgstr "Enganches"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} without their credit price: upload the provider's receipt"
+msgstr "{0} sin precio de crédito: sube el recibo de la financiera"
+
+#: crm/resultados_sales/cards.py
+msgid "No credit sales in this period."
+msgstr "No hay ventas a crédito en este periodo."
+
+#: crm/resultados_sales/cards.py
+msgid "See credit sales"
+msgstr "Ver ventas a crédito"
+
+#: crm/resultados_sales/cards.py
+msgid "No sale in this period has a cost yet, so there is no margin to show."
+msgstr "Ninguna venta del periodo tiene costo todavía, así que no hay margen que mostrar."
+
+#: crm/resultados_sales/cards.py
+msgid "{0} products sold below cost"
+msgstr "{0} productos vendidos bajo costo"
+
+#: crm/resultados_sales/cards.py
+msgid "Sales with cost"
+msgstr "Venta con costo"
+
+#: crm/resultados_sales/cards.py
+msgid "Only over lines with a cost; services carry none."
+msgstr "Solo sobre partidas con costo; los servicios no tienen."
+
+#: crm/resultados_sales/cards.py
+msgid "{0} closings with a difference"
+msgstr "{0} cortes con diferencia"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} cash counts to review"
+msgstr "{0} conteos de caja por revisar"
+
+#: crm/resultados_sales/cards.py
+msgid "Difference between counted and expected cash."
+msgstr "Diferencia entre lo contado y lo esperado en caja."
+
+#: crm/resultados_sales/cards.py
+msgid "See closings"
+msgstr "Ver cortes"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} overdue in {1} invoices"
+msgstr "{0} vencido en {1} facturas"
+
+#: crm/resultados_sales/cards.py
+msgid "What customers owe today, whatever the period."
+msgstr "Lo que los clientes deben hoy, sin importar el periodo."
+
+#: crm/resultados_sales/cards.py
+msgid "Open Cobranza"
+msgstr "Abrir Cobranza"
+
+#: crm/resultados_sales/cards.py
+msgid "Average ticket"
+msgstr "Ticket promedio"
+
+#: crm/resultados_sales/cards.py
+msgid "Sales divided by tickets; returns are netted."
+msgstr "Ventas entre tickets; las devoluciones se descuentan."
+
+#: crm/resultados_sales/cards.py
+msgid "Daily average"
+msgstr "Promedio diario"
+
+#: crm/resultados_sales/cards.py
+msgid "1 day elapsed"
+msgstr "1 día transcurrido"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} days elapsed"
+msgstr "{0} días transcurridos"
+
+#: crm/resultados_sales/cards.py
+msgid "Daily trend"
+msgstr "Tendencia diaria"
+
+#: crm/resultados_sales/cards.py
+msgid "No shop has a monthly sales goal yet. Set «Monthly sales target» on the shop."
+msgstr "Ninguna tienda tiene meta mensual todavía. Captura la «Meta de venta mensual» en la tienda."
+
+#: crm/resultados_sales/cards.py
+msgid "Needed per day"
+msgstr "Falta por día"
+
+#: crm/resultados_sales/cards.py
+msgid "Monthly goal"
+msgstr "Meta del mes"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} of {1} shops have a goal"
+msgstr "{0} de {1} tiendas tienen meta"
+
+#: crm/resultados_sales/cards.py
+msgid "Of the sale"
+msgstr "De la venta"
+
+#: crm/resultados_sales/cards.py
+msgid "Granted on invoiced lines; each seller's share is under Sales by seller."
+msgstr "Otorgados en líneas facturadas; lo de cada vendedor está en Ventas por vendedor."
+
+#: crm/resultados_sales/cards.py
+msgid "See returns"
+msgstr "Ver devoluciones"
+
+#: crm/resultados_sales/cards.py
+msgid "See cancelled"
+msgstr "Ver canceladas"
+
+#: crm/resultados_sales/cards.py
+msgid "Counter tickets"
+msgstr "Tickets de mostrador"
+
+#: crm/resultados_sales/cards.py
+msgid "Counter tickets are sales without a named customer."
+msgstr "Los tickets de mostrador son ventas sin cliente identificado."
+
+#: crm/resultados_sales/cards.py
+msgid "See customers"
+msgstr "Ver clientes"
+
+#: crm/resultados_sales/cards.py
+msgctxt "Resultados"
+msgid "{0} tickets · average {1}"
+msgstr "{0} tickets · promedio {1}"
+
+#: crm/resultados_sales/cards.py
+msgid "Sales by shop"
+msgstr "Ventas por tienda"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} units"
+msgstr "{0} piezas"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} · margin {1} %"
+msgstr "{0} · margen {1} %"
+
+#: crm/resultados_sales/cards.py
+msgid "Sales by group"
+msgstr "Mix por grupo"
+
+#: crm/resultados_sales/cards.py
+msgid "Net of VAT, by item group."
+msgstr "Neto sin IVA, por grupo de artículo."
+
+#: crm/resultados_sales/cards.py
+msgid "{0} units · {1}"
+msgstr "{0} piezas · {1}"
+
+#: crm/resultados_sales/cards.py
+msgid "Top products"
+msgstr "Top artículos"
+
+#: crm/resultados_sales/cards.py
+msgid "By net amount, VAT excluded."
+msgstr "Por importe neto, sin IVA."
+
+#: crm/resultados_sales/cards.py
+msgid "{0} tickets"
+msgstr "{0} tickets"
+
+#: crm/resultados_sales/cards.py
+msgid "average {0}"
+msgstr "promedio {0}"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} % discount"
+msgstr "{0} % de descuento"
+
+#: crm/resultados_sales/cards.py
+msgid "{0} cancelled"
+msgstr "{0} canceladas"
+
+#: crm/resultados_sales/cards.py
+msgid "Sales by seller"
+msgstr "Ventas por vendedor"
+
+#: crm/resultados_sales/cards.py
+msgid "Payment methods"
+msgstr "Formas de pago"
+
+#: crm/resultados_sales/cards.py
+msgid "Register payments only; invoices made outside the register have none."
+msgstr "Solo cobros de caja; las facturas hechas fuera de la caja no los tienen."
+
+#: crm/resultados_sales/cards.py
+msgid "Sales by hour"
+msgstr "Ventas por hora"
+
+#: crm/resultados_sales/cards.py
+msgid "peak at {0}:00"
+msgstr "pico a las {0}:00"
+
+#: crm/resultados_sales/cards.py
+msgid "Sales by weekday"
+msgstr "Por día de la semana"
+
+#: crm/resultados_sales/cards.py
+msgid "Hour × day"
+msgstr "Hora × día"
+
+#: crm/resultados_sales/cards.py
+msgid "Darker cells sold more."
+msgstr "Las celdas más oscuras vendieron más."
+
+#: crm/resultados_sales/cards.py
+msgid "Your first shop is still to be created"
+msgstr "Falta crear tu primera tienda"
+
+#: crm/resultados_sales/cards.py
+msgid "Once it exists, its sales, returns and cash closings show here."
+msgstr "Cuando exista, aquí ves sus ventas, devoluciones y cortes de caja."
+
+#: crm/resultados_sales/cards.py
+msgid "Whoever manages the business creates it. Its sales, returns and cash closings show here after that."
+msgstr "La crea quien administra el negocio. Después, aquí ves sus ventas, devoluciones y cortes de caja."
+
+#: crm/resultados_sales/cards.py
+msgid "Set up shops"
+msgstr "Preparar tiendas"
+
+#: crm/resultados_sales/cards.py
+msgid "Cash closings are not available for your user."
+msgstr "Los cortes de caja no están disponibles para tu usuario."
+
+#: crm/resultados_sales/cards.py
+msgid "This document does not open here."
+msgstr "Este documento no se abre aquí."
+
+#: crm/resultados_sales/cards.py
+msgid "Invalid layout."
+msgstr "Diseño no válido."
+
+#: crm/resultados_sales/cards.py
+msgid "Layout requires a version."
+msgstr "El diseño necesita una versión."
+
+#: crm/resultados_sales/cards.py
+msgid "Layout exceeds maximum size."
+msgstr "El diseño excede el tamaño máximo."
+
+#: crm/resultados_sales/cards.py
+msgid "Document {0} was not found."
+msgstr "No se encontró el documento {0}."
+
+#: crm/resultados_sales/cards.py
+msgid "Invalid document list: {0}."
+msgstr "Lista no válida: {0}."
+
+#: crm/resultados_sales/cards.py
+msgid "You do not have access to the company {0}."
+msgstr "No tienes acceso a la empresa {0}."
+
+#: crm/resultados_sales/cards.py
+msgid "You do not have access to the shop {0}."
+msgstr "No tienes acceso a la tienda {0}."
+
+#: crm/resultados_sales/cards.py
+msgid "You have no shop assigned. Ask your manager to give you access to your shop."
+msgstr "No tienes una tienda asignada. Pídele a tu encargado acceso a tu tienda."
+
+#: crm/resultados_sales/cards.py
+msgid "Your shops belong to a company your user cannot see. Ask your manager to check your access."
+msgstr "Tus tiendas son de una empresa que tu usuario no puede ver. Pídele a tu encargado que revise tu acceso."
+
+#: crm/resultados_sales/cards.py
+msgid "Set up a company or shop to see sales results here."
+msgstr "Configura una empresa o tienda para ver los resultados de ventas aquí."

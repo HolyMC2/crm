@@ -18,9 +18,8 @@ def _ms(fn):
 
 
 def measure(sales=120, runs=20):
-	from mercado.tests import test_resultados_cards as fixtures
-
 	from crm.api import resultados, shell
+	from crm.tests import resultados_fixtures as fixtures
 
 	fixtures.ensure_resultados_fixtures()
 	for i in range(int(sales)):
