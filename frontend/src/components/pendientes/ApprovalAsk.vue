@@ -19,12 +19,10 @@
     <p v-if="problem" role="alert" class="mt-2 text-sm text-ink-red-7">
       <strong>{{ problem.title }}.</strong> {{ problem.detail }}
     </p>
-    <!-- On a phone the answer stays at thumb reach: a bar above the shell's
-         bottom nav (the record's own decision first); inline from sm up. -->
-    <div
-      class="fixed inset-x-0 bottom-14 z-20 flex flex-wrap justify-end gap-2 border-t border-outline-gray-2 bg-surface-base px-4 py-3 sm:static sm:z-auto sm:mt-3 sm:justify-start sm:border-0 sm:bg-transparent sm:p-0"
-      data-ask-actions
-    >
+    <!-- Inline «No aprobar» (and desktop settle); on a phone the settle
+         decision docks in the shell's command bar via Fab dock="extended",
+         never in a second bar stacked over the nav. -->
+    <div class="mt-3 flex flex-wrap gap-2" data-ask-actions>
       <Button
         class="min-h-11 sm:min-h-8"
         :label="__(`Don't approve`)"
@@ -32,15 +30,23 @@
       />
       <!-- An ask the screen has no decision for (a review): answered here. -->
       <Button
-        v-if="settleable"
+        v-if="settleable && !phone"
         class="min-h-11 sm:min-h-8"
         variant="solid"
         :label="settleLabel || __('Done')"
         :loading="settling"
         @click="settle(settleable)"
       />
-      <span class="contents sm:hidden"><slot name="primary" /></span>
     </div>
+    <Fab
+      v-if="phone && settleable"
+      :label="settleLabel || __('Done')"
+      icon="lucide-check"
+      dock="extended"
+      :disabled="settling"
+      data-testid="approval-ask-settle"
+      @click="settle(settleable)"
+    />
     <DeclineDialog
       :model-value="Boolean(selected)"
       :todo="selected?.todo || ''"
@@ -53,6 +59,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { Button } from 'frappe-ui'
+import { Fab } from '@/components/ui'
+import { isMobile as phone } from '@/composables/breakpoint'
 import DeclineDialog from '@/components/pendientes/DeclineDialog.vue'
 import {
   approvalError,

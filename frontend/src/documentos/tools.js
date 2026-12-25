@@ -321,11 +321,14 @@ export async function uploadAttachment({
     } catch {
       // the generic sentence below
     }
-    throw new Error(
-      message ||
-        (res.status === 413
-          ? 'El archivo es demasiado grande.'
-          : 'No se pudo subir el archivo. Inténtalo de nuevo.'),
+    throw Object.assign(
+      new Error(
+        message ||
+          (res.status === 413
+            ? 'El archivo es demasiado grande.'
+            : 'No se pudo subir el archivo. Inténtalo de nuevo.'),
+      ),
+      { status: res.status },
     )
   }
   return (await res.json()).message

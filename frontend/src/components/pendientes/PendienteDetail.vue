@@ -57,7 +57,9 @@
     </section>
     <div v-else-if="row" class="contents" :inert="copy || null">
       <RecordCopy :copy="copy" />
-      <header class="mt-3 space-y-2">
+      <!-- Phone full record: the AppBar owns the title and #summary holds the
+           state chip, so the page never repeats the name under the bar. -->
+      <header v-if="!(phone && docked)" class="mt-3 space-y-2">
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <span
             class="rounded-full px-2 py-0.5 font-medium"
@@ -184,18 +186,19 @@
         />
       </div>
 
-      <!-- One solid next action; the rest stay secondary (≤3 + ⋯). -->
+      <!-- Desktop (and desktop split): inline actions. On a full record page
+           «Marcar hecho» is filled; in the desktop split the list's «Nuevo
+           pendiente» stays the one filled button and «Marcar hecho» is tonal.
+           On a phone, «Marcar hecho» (or «Reabrir») docks in the shell's
+           command bar via Fab dock="extended", and Edit + «⋯» sit in AppBar. -->
       <div
-        class="z-20 flex flex-wrap gap-2"
-        :class="
-          docked
-            ? 'fixed inset-x-0 bottom-14 border-t border-outline-gray-2 bg-surface-base px-4 py-3 sm:static sm:mt-5 sm:border-0 sm:bg-transparent sm:p-0'
-            : 'mt-5'
-        "
+        v-if="!(phone && docked)"
+        class="mt-5 flex flex-wrap gap-2"
+        data-pendiente-actions
       >
         <template v-if="canAct && row.status === 'Open'">
           <Button
-            variant="solid"
+            :variant="primary ? 'solid' : 'subtle'"
             class="min-h-11 sm:min-h-8"
             :label="__('Mark done')"
             :disabled="busy"
@@ -220,14 +223,12 @@
         <!-- Closed and cancelled work both come back through Reopen. -->
         <Button
           v-else-if="canReopen"
-          variant="solid"
+          :variant="primary ? 'solid' : 'subtle'"
           class="min-h-11 sm:min-h-8"
           :label="__('Reopen')"
           :disabled="busy"
           @click="reopen()"
         />
-        <!-- The shell's command bar (and its sparkle) sits under this dock on
-             a phone: Muelle's door comes along, for whoever may read it. -->
         <PendienteMuelleDoor
           :row="row"
           :disabled="busy"
@@ -235,6 +236,25 @@
           @chat="openMuelle"
         />
       </div>
+      <!-- Phone: the next step docks in the shell's command bar at the thumb. -->
+      <Fab
+        v-if="phone && docked && canAct && row.status === 'Open'"
+        :label="__('Mark done')"
+        icon="lucide-check"
+        dock="extended"
+        :disabled="busy"
+        data-testid="pendiente-primary-action"
+        @click="markDone"
+      />
+      <Fab
+        v-else-if="phone && docked && canReopen"
+        :label="__('Reopen')"
+        icon="lucide-rotate-ccw"
+        dock="extended"
+        :disabled="busy"
+        data-testid="pendiente-primary-action"
+        @click="reopen()"
+      />
       <p
         v-if="!row.can_change && row.blocked_reason"
         class="mt-2 text-sm text-ink-gray-6"
@@ -257,12 +277,13 @@
           <dd
             class="text-base"
             :class="row.group === 'overdue' ? 'text-ink-red-7' : ''"
+            data-pendiente-due
           >
-            <!-- «Sin fecha» once, not «Sin fecha · Sin fecha». -->
+            <!-- Overdue reads «dom 18 de oct · hace 61 días» in red without repeating «Vencido». -->
             <template v-if="row.date">
               {{ formatDay(row.date)
               }}<template v-if="row.time">, {{ row.time }}</template> ·
-              {{ dueText({ ...row, time: '' }, today) }}
+              {{ dueRelative(row) }}
             </template>
             <template v-else>{{ __('No date') }}</template>
           </dd>
@@ -275,12 +296,13 @@
             <button
               v-if="row.can_change"
               type="button"
-              class="min-h-11 text-left text-ink-blue-link underline-offset-2 hover:underline sm:min-h-0"
+              class="min-h-11 text-left text-ink-gray-9 underline-offset-2 hover:underline sm:min-h-0"
+              data-pendiente-assignee
               @click="edit('person')"
             >
               {{ assigneeText }}
             </button>
-            <span v-else>{{ assigneeText }}</span>
+            <span v-else data-pendiente-assignee>{{ assigneeText }}</span>
           </dd>
         </div>
         <div v-if="row.assigned_by && row.assigned_by !== row.assigned_to">
@@ -325,9 +347,9 @@
           <dt class="text-sm text-ink-gray-6">{{ __('Activity') }}</dt>
           <dd class="text-base">{{ __(row.activity_type) }}</dd>
         </div>
-        <div>
+        <div v-if="row.reference_name" data-pendiente-record>
           <dt class="text-sm text-ink-gray-6">
-            {{ row.reference_name ? referenceKind : __('Record') }}
+            {{ referenceKind }}
           </dt>
           <dd class="text-base">
             <!-- The linked record as a chip: it opens the record, back returns here. -->
@@ -340,8 +362,7 @@
               <span class="lucide-link size-4 shrink-0" aria-hidden="true" />
               <span class="truncate">{{ referenceName }}</span>
             </button>
-            <span v-else-if="row.reference_name">{{ referenceName }}</span>
-            <span v-else>{{ __('Not linked to a record') }}</span>
+            <span v-else>{{ referenceName }}</span>
           </dd>
         </div>
       </dl>
@@ -383,207 +404,34 @@
         />
       </section>
 
-      <section class="mt-8" aria-labelledby="pendiente-files">
-        <div class="flex flex-wrap items-center gap-2">
-          <h2 id="pendiente-files" class="flex-1 text-base font-semibold">
-            {{ __('Files') }}
-            <span v-if="row.files?.length" class="text-ink-gray-6"
-              >({{ row.files.length }})</span
-            >
-          </h2>
-          <template v-if="row.can_comment">
-            <Button
-              class="min-h-11 sm:min-h-8"
-              :icon-left="LucideCamera"
-              :label="__('Take photo')"
-              @click="cameraInput?.click()"
-            />
-            <Button
-              class="min-h-11 sm:min-h-8"
-              :icon-left="LucidePaperclip"
-              :label="__('Attach')"
-              @click="fileInput?.click()"
-            />
-          </template>
-          <input
-            ref="cameraInput"
-            type="file"
-            accept="image/*"
-            capture="environment"
-            class="hidden"
-            @change="upload"
-          />
-          <input ref="fileInput" type="file" class="hidden" @change="upload" />
-        </div>
-        <ul
-          v-if="row.files?.length || uploading.length"
-          class="mt-2 flex flex-wrap gap-2"
-        >
-          <li v-for="file in row.files" :key="file.name">
-            <a
-              :href="file.url"
-              target="_blank"
-              rel="noopener"
-              class="flex min-h-11 max-w-60 items-center gap-2 rounded-6 bg-surface-gray-1 p-1 pr-3 text-sm text-ink-gray-8"
-            >
-              <img
-                v-if="file.is_image"
-                :src="file.preview || file.url"
-                alt=""
-                class="size-10 shrink-0 rounded-4 object-cover"
-                loading="lazy"
-              />
-              <span
-                v-else
-                class="lucide-file size-5 shrink-0"
-                aria-hidden="true"
-              />
-              <span class="truncate">{{ file.file_name }}</span>
-            </a>
-          </li>
-          <!-- On its way up: the picture from this phone, then the server's file.
-               Refused, it takes the row: why, «Quitar», and «Reintentar»
-               when only the answer was lost. -->
-          <li
-            v-for="file in uploading"
-            :key="file.key"
-            class="flex min-h-11 items-center gap-2 rounded-6 bg-surface-gray-1 p-1 text-sm text-ink-gray-8"
-            :class="file.failed ? 'w-full flex-wrap' : 'max-w-60 pr-3'"
-            data-upload
-          >
-            <img
-              v-if="file.preview"
-              :src="file.preview"
-              alt=""
-              class="size-10 shrink-0 rounded-4 object-cover"
-            />
-            <span
-              v-else
-              class="lucide-file size-5 shrink-0"
-              aria-hidden="true"
-            />
-            <span :class="file.failed ? 'min-w-40 flex-1' : 'min-w-0'">
-              <span class="block truncate">{{ file.file_name }}</span>
-              <span
-                v-if="file.failed"
-                role="alert"
-                class="block text-xs text-ink-red-7"
-                >{{
-                  file.lost
-                    ? file.failed
-                    : __('Not uploaded: {0}', [file.failed])
-                }}</span
-              >
-              <span v-else class="block text-xs text-ink-gray-6">{{
-                __('Uploading…')
-              }}</span>
-            </span>
-            <span v-if="file.failed" class="ml-auto flex gap-2">
-              <Button
-                v-if="file.lost"
-                class="min-h-11 sm:min-h-8"
-                :label="__('Retry')"
-                @click="sendFile(file)"
-              />
-              <Button
-                class="min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
-                :icon="LucideX"
-                :aria-label="__('Remove', null, 'Upload')"
-                :title="__('Remove', null, 'Upload')"
-                @click="dropUpload(file)"
-              />
-            </span>
-          </li>
-        </ul>
-      </section>
+      <input
+        ref="cameraInput"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        class="hidden"
+        @change="upload"
+      />
+      <input ref="fileInput" type="file" class="hidden" @change="upload" />
 
-      <section
-        class="mt-8"
-        :class="docked ? 'pb-20 sm:pb-0' : ''"
-        aria-labelledby="pendiente-activity"
-      >
-        <h2 id="pendiente-activity" class="text-base font-semibold">
-          {{ __('Comments and activity') }}
-        </h2>
-        <ol class="mt-2 space-y-3">
-          <li
-            v-for="entry in timeline"
-            :key="entry.name || entry.kind + entry.at"
-            class="flex gap-3"
-          >
-            <span
-              class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[0.6875rem] font-semibold"
-              :class="
-                entry.kind === 'comment'
-                  ? 'bg-surface-blue-1 text-ink-blue-7'
-                  : 'bg-surface-gray-2 text-ink-gray-6'
-              "
-              aria-hidden="true"
-              >{{ initials(entry.who) }}</span
-            >
-            <div class="min-w-0 flex-1">
-              <p
-                v-if="entry.kind === 'comment'"
-                class="text-sm text-ink-gray-6"
-              >
-                <span class="font-medium text-ink-gray-8">{{ entry.who }}</span>
-                ·
-                {{ entry.sending ? __('Sending…') : relativeTime(entry.at) }}
-              </p>
-              <p
-                class="text-base [overflow-wrap:break-word]"
-                :class="
-                  entry.kind === 'comment'
-                    ? 'whitespace-pre-line text-ink-gray-9'
-                    : 'text-ink-gray-7'
-                "
-              >
-                <template v-if="entry.kind !== 'comment'"
-                  ><span class="font-medium text-ink-gray-8">{{
-                    entry.who
-                  }}</span>
-                  {{ entry.text }}
-                  <span class="text-sm text-ink-gray-5"
-                    >· {{ relativeTime(entry.at) }}</span
-                  ></template
-                >
-                <template v-else>{{ entry.text }}</template>
-              </p>
-            </div>
-          </li>
-        </ol>
-        <form
-          v-if="row.can_comment"
-          class="mt-4 flex items-end gap-2"
-          @submit.prevent="sendComment"
-        >
-          <FormControl
-            v-model="comment"
-            class="max-h-40 min-w-0 flex-1 [field-sizing:content]"
-            type="textarea"
-            :rows="1"
-            :placeholder="__('Write a comment')"
-            :aria-label="__('Comment')"
-            @update:model-value="commentProblem = null"
-            @keydown.enter.exact.prevent="sendComment"
-          />
-          <Button
-            type="submit"
-            class="min-h-11 sm:min-h-8"
-            :label="__('Send')"
-            :disabled="!comment.trim()"
-          />
-        </form>
-        <p
-          v-if="commentProblem"
-          role="alert"
-          class="mt-2 text-sm text-ink-red-7"
-          data-comment-problem
-        >
-          <strong>{{ commentProblem.title }}.</strong>
-          {{ commentProblem.detail }}
-        </p>
-      </section>
+      <div class="-mx-4 mt-8">
+        <RecordActivity
+          ref="recordActivity"
+          :doctype="row.doctype"
+          :name="String(row.name)"
+          :title="row.description"
+          :noun="__('the pendiente')"
+          :files="true"
+          :can-attach="Boolean(row.can_comment)"
+          :camera="Boolean(row.can_comment)"
+          :extra-files="rowFiles"
+          :uploading="uploading"
+          @attach="fileInput?.click()"
+          @camera="cameraInput?.click()"
+          @retry-upload="sendFile"
+          @drop-upload="dropUpload"
+        />
+      </div>
     </div>
     <CompleteDialog
       v-model="completeOpen"
@@ -608,21 +456,32 @@
   </div>
 </template>
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, Dropdown, FormControl, toast } from 'frappe-ui'
-import { initials, kindLabel, personName, relativeTime } from '@/utils/display'
+import { Button, Dropdown, toast } from 'frappe-ui'
+import { Fab } from '@/components/ui'
+import { isMobile as phone } from '@/composables/breakpoint'
+import { kindLabel, personName } from '@/utils/display'
 import { proyectoRoute } from '@/composables/useProyectos'
 import CompleteDialog from '@/components/pendientes/CompleteDialog.vue'
 import CreateDialog from '@/components/pendientes/CreateDialog.vue'
 import RecordCopy from '@/components/shell/RecordCopy.vue'
 import { loadRecord } from '@/utils/recordPrefetch'
 import { prepareImage } from '@/components/ui/imageFiles'
+import { uploadAttachment } from '@/documentos/tools'
 import { loadShell, shellBoot } from '@/composables/muelleShell'
-import { callError, formatDay, stableRequest } from '@/utils/contactos'
+import { formatDay, stableRequest } from '@/utils/contactos'
 import { errorText, lost as unanswered } from '@/utils/errorText'
 import { approvalTarget } from '@/composables/useAprobaciones'
+import { assistantOn } from '@/components/assistant/assistantDoor'
 import {
   assistant,
   openAssistant,
@@ -634,6 +493,7 @@ import {
   continueMuelle,
   handToMuelle,
   muelleBeat,
+  muelleOpen,
 } from '@/components/pendientes/pendienteMuelle'
 import {
   CHECK_LINE,
@@ -641,6 +501,7 @@ import {
   checklistText,
   datePresets,
   dueText,
+  lateText,
   parseQuery,
   pendienteError,
   pendienteRoute,
@@ -665,17 +526,21 @@ import LucideCalendar from '~icons/lucide/calendar'
 import LucidePen from '~icons/lucide/pen'
 import LucideEllipsis from '~icons/lucide/ellipsis'
 import LucidePlus from '~icons/lucide/plus'
-import LucideCamera from '~icons/lucide/camera'
-import LucidePaperclip from '~icons/lucide/paperclip'
-import LucideX from '~icons/lucide/x'
+import LucideBot from '~icons/lucide/bot'
+
+const RecordActivity = defineAsyncComponent(
+  () => import('@/components/documentos/RecordActivity.vue'),
+)
 
 const props = defineProps({
   doctype: { type: String, default: '' },
   name: { type: String, required: true },
-  /** Phone record page: the actions dock above the bottom bar. */
+  /** Phone record page: the next step docks in the shell's command bar. */
   docked: { type: Boolean, default: false },
   /** Room for two columns of details (record page on a tablet or desktop). */
   wide: { type: Boolean, default: true },
+  /** True on the full Pendiente page (filled button); false in the desktop split (tonal). */
+  primary: { type: Boolean, default: true },
 })
 const emit = defineEmits(['loaded', 'changed', 'redirect'])
 const route = useRoute(),
@@ -688,8 +553,7 @@ const row = ref(null),
   createOpen = ref(false),
   editOpen = ref(false),
   editFocus = ref(''),
-  comment = ref(''),
-  commentProblem = ref(null),
+  recordActivity = ref(null),
   cameraInput = ref(null),
   fileInput = ref(null)
 const boot = computed(() => shellBoot.value?.modules?.pendientes || null)
@@ -737,6 +601,21 @@ const statusClass = computed(() => {
     return 'bg-surface-red-1 text-ink-red-7'
   return 'bg-surface-blue-1 text-ink-blue-7'
 })
+const rowFiles = computed(() =>
+  (row.value?.files || []).map((file) => ({
+    name: file.name,
+    file_name: file.file_name,
+    file_url: file.url || file.file_url,
+    preview: file.preview || '',
+  })),
+)
+function dueRelative(target) {
+  if (target?.group === 'overdue') {
+    const text = lateText({ ...target, time: '' }, today.value)
+    return text ? text.charAt(0).toLowerCase() + text.slice(1) : ''
+  }
+  return dueText({ ...target, time: '' }, today.value)
+}
 const moreOptions = computed(() => {
   const value = row.value
   const states = (value?.states || [])
@@ -749,12 +628,29 @@ const moreOptions = computed(() => {
       icon: state === 'cancelled' ? 'x-circle' : 'circle',
       onClick: () => setState(state),
     }))
+  const muelle =
+    phone.value && props.docked && assistantOn.value && value
+      ? [
+          muelleOpen(value.muelle)
+            ? {
+                label: __('See how Muelle is doing'),
+                icon: LucideBot,
+                onClick: () => openMuelle(),
+              }
+            : {
+                label: __('Let Muelle do it'),
+                icon: LucideBot,
+                onClick: () => handOver(),
+              },
+        ]
+      : []
   return [
     {
       label: __('Done and schedule next'),
       icon: LucideCircleCheckBig,
       onClick: () => (completeOpen.value = true),
     },
+    ...muelle,
     ...datePresets(today.value)
       .filter((preset) => preset.value !== value?.date)
       .map((preset) => ({
@@ -965,66 +861,10 @@ function toggleLine(text, index, checked) {
   }
   return null
 }
-// A comment shows in the timeline at the tap, marked as sending; its write
-// queues behind the page's taps and its answer brings the timeline. A refusal
-// gives the words back with the reason; the same words keep their request id.
-const sending = ref([])
-const timeline = computed(() => [
-  ...(row.value?.timeline || []),
-  ...sending.value.filter((entry) => showing(entry.target)),
-])
-let commentTicket = null,
-  sendingId = 0
-function sendComment() {
-  const text = comment.value.trim()
-  const target = row.value
-  if (!text || !target || copy.value) return
-  const where = { doctype: target.doctype, name: String(target.name) }
-  commentTicket = stableRequest(commentTicket, { ...where, text })
-  const ticket = commentTicket
-  const entry = {
-    kind: 'comment',
-    name: `enviando-${++sendingId}`,
-    who: boot.value?.full_name || personName(boot.value?.user),
-    mine: true,
-    text,
-    at: new Date().toISOString(),
-    sending: true,
-    target: where,
-  }
-  comment.value = ''
-  commentProblem.value = null
-  sending.value = [...sending.value, entry]
-  actions.writes.run(
-    async () => {
-      try {
-        const answer = await pendientesApi('comment', {
-          ...where,
-          text,
-          request_id: ticket.id,
-        })
-        if (commentTicket === ticket) commentTicket = null
-        if (showing(answer.row) && showing(row.value))
-          row.value = { ...row.value, timeline: answer.row.timeline }
-      } catch (error) {
-        const reason = pendienteError(error)
-        if (commentTicket === ticket && !answerLost(error, reason.kind))
-          commentTicket = null
-        if (showing(where)) {
-          if (!comment.value.trim()) comment.value = text
-          commentProblem.value = reason
-        } else pendienteToast(error, { reason })
-      } finally {
-        // the list holds its reactive copy: by name
-        sending.value = sending.value.filter((item) => item.name !== entry.name)
-      }
-    },
-    { settle: false },
-  )
-}
-// A photo or a file shows in «Archivos» at the tap, from this phone, while it
-// goes up behind; the server's answer files it, with no read of the record.
-// A failure keeps it there with the reason and «Reintentar».
+// A photo or a file shows in RecordActivity at the tap, from this phone,
+// while it goes up cut to 2000 px via uploadAttachment; the server's answer
+// files it with no extra read of the record. A refusal keeps the tile with
+// the server's reason, and a lost answer offers «Reintentar».
 const uploads = ref([])
 const uploading = computed(() =>
   uploads.value.filter((entry) => showing(entry.target)),
@@ -1060,22 +900,12 @@ async function sendFile(entry) {
     // A photo goes up cut to the kit's size (2000 px), never as the camera took it.
     const file = entry.is_image ? await prepareImage(entry.file) : entry.file
     entry.file = file
-    const body = new FormData()
-    body.append('file', file, file.name || entry.file_name)
-    body.append('doctype', entry.target.doctype)
-    body.append('docname', entry.target.name)
-    body.append('is_private', '1')
-    const headers = { Accept: 'application/json' }
-    if (window.csrf_token && window.csrf_token !== '{{ csrf_token }}')
-      headers['X-Frappe-CSRF-Token'] = window.csrf_token
-    const response = await fetch('/api/method/upload_file', {
-      method: 'POST',
-      headers,
-      body,
-    })
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok) throw callError('upload_file', response.status, data)
-    const saved = data?.message || {}
+    const saved =
+      (await uploadAttachment({
+        doctype: entry.target.doctype,
+        name: entry.target.name,
+        file,
+      })) || {}
     filed(entry, {
       name: saved.name,
       file_name: saved.file_name,
@@ -1097,24 +927,24 @@ async function sendFile(entry) {
         : __('Not uploaded')
   }
 }
-// The server's file takes the upload's place in «Archivos».
+// The server's file takes the upload's place in RecordActivity.
 function filed(entry, saved) {
   dropUpload(entry)
   if (!showing(entry.target) || !showing(row.value)) return
+  const item = {
+    name: saved.name || entry.key,
+    file_name: saved.file_name || entry.file_name,
+    url: saved.url || entry.preview,
+    file_url: saved.url || entry.preview,
+    is_image: entry.is_image,
+    preview: entry.preview,
+    uploaded: true,
+  }
   row.value = {
     ...row.value,
-    files: [
-      ...(row.value.files || []),
-      {
-        name: saved.name || entry.key,
-        file_name: saved.file_name || entry.file_name,
-        url: saved.url || entry.preview,
-        is_image: entry.is_image,
-        preview: entry.preview,
-        uploaded: true,
-      },
-    ],
+    files: [...(row.value.files || []), item],
   }
+  recordActivity.value?.addAttachment(item)
   toast.success(__('File attached'))
 }
 // null: that read got no answer either.
@@ -1317,5 +1147,15 @@ watch(
 )
 onBeforeUnmount(() => clearInterval(beat))
 watch(() => [props.doctype, props.name], load, { immediate: true })
-defineExpose({ load, row, sourceSlug })
+defineExpose({
+  load,
+  row,
+  sourceSlug,
+  edit,
+  canAct,
+  busy,
+  statusText,
+  statusClass,
+  moreOptions,
+})
 </script>

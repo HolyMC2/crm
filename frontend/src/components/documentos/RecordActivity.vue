@@ -98,8 +98,9 @@
     </p>
 
     <!-- The comment box: always open, one tap to write (Enter adds a line,
-         Ctrl/⌘+Enter sends). -->
-    <form class="flex items-end gap-2 px-4" @submit.prevent="send">
+         Ctrl/⌘+Enter sends). When `camera` is on, camera and clip sit beside
+         the box so photos and files go straight into Actividad. -->
+    <form class="flex items-end gap-1.5 px-4" @submit.prevent="send">
       <label class="sr-only" for="doc-record-comment">Comentario</label>
       <textarea
         id="doc-record-comment"
@@ -108,13 +109,35 @@
         rows="1"
         maxlength="4000"
         enterkeyhint="enter"
-        class="max-h-40 min-h-11 flex-1 resize-none rounded-[22px] border border-outline-gray-2 bg-surface-base px-4 py-2.5 text-base leading-snug text-ink-gray-9 placeholder:text-ink-gray-5"
+        class="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border border-outline-gray-2 bg-surface-base px-4 py-2.5 text-base leading-snug text-ink-gray-9 placeholder:text-ink-gray-5"
         placeholder="Comenta a tu equipo…"
         data-testid="record-activity-text"
         @input="grow"
         @keydown.enter.ctrl.prevent="send"
         @keydown.enter.meta.prevent="send"
       />
+      <button
+        v-if="camera && canAttach"
+        type="button"
+        class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-8"
+        aria-label="Tomar foto"
+        title="Tomar foto"
+        data-testid="record-activity-camera"
+        @click="emit('camera')"
+      >
+        <span class="lucide-camera size-5" aria-hidden="true" />
+      </button>
+      <button
+        v-if="camera && canAttach"
+        type="button"
+        class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-8"
+        aria-label="Adjuntar"
+        title="Adjuntar"
+        data-testid="record-activity-attach"
+        @click="emit('attach')"
+      >
+        <span class="lucide-paperclip size-5" aria-hidden="true" />
+      </button>
       <button
         type="submit"
         class="press flex size-11 flex-none items-center justify-center rounded-full bg-surface-gray-10 text-ink-base disabled:opacity-40"
@@ -167,16 +190,23 @@
       </button>
     </p>
     <Actividad
-      v-else
+      v-if="current || extraFiles.length || uploading.length"
       :activity="current"
       :noun="noun"
       :currency="currency"
       :heading="false"
+      :events-hidden="!current"
       :files="files"
       :can-attach="canAttach"
+      :composer-attach="camera && canAttach"
+      :extra-files="mergedExtraFiles"
+      :uploading="uploading"
+      :viewer-title="title"
       :filter="filter"
       :emails="emails"
       @attach="emit('attach')"
+      @retry-upload="emit('retry-upload', $event)"
+      @drop-upload="emit('drop-upload', $event)"
     />
 
     <AssignSheet
@@ -280,10 +310,22 @@ const props = defineProps({
   // Show «Archivos» (off where the page lists files itself).
   files: { type: Boolean, default: true },
   canAttach: { type: Boolean, default: false },
+  // Put camera and clip icons in the composer (runs the parent's upload flow).
+  camera: { type: Boolean, default: false },
+  // Files the parent already has (or just uploaded) before the timeline answers.
+  extraFiles: { type: Array, default: () => [] },
+  // Uploads in flight or refused, shown as optimistic tiles until filed.
+  uploading: { type: Array, default: () => [] },
   // The profile's print-format curation for «Enviar por correo».
   curate: { type: Object, default: null },
 })
-const emit = defineEmits(['changed', 'attach'])
+const emit = defineEmits([
+  'changed',
+  'attach',
+  'camera',
+  'retry-upload',
+  'drop-upload',
+])
 
 const own = ref(props.activity)
 const loading = ref(false)
@@ -303,9 +345,23 @@ const correoMounted = ref(false)
 // comments first, and per person or tag whether it is being added or taken off.
 const writes = useTapWrites()
 const pendingComments = ref([])
+const localAttachments = ref([])
 const assignOps = reactive(new Map())
 const tagOps = reactive(new Map())
 const shareOps = reactive(new Map())
+
+const mergedExtraFiles = computed(() => {
+  const out = [...props.extraFiles]
+  const seen = new Set(out.map((f) => f.name || f.file_url))
+  for (const file of localAttachments.value) {
+    const key = file.name || file.file_url
+    if (!seen.has(key)) {
+      seen.add(key)
+      out.push(file)
+    }
+  }
+  return out
+})
 
 function overlay(list, ops, keyOf) {
   const out = list.filter((x) => ops.get(keyOf(x))?.add !== false)
@@ -393,6 +449,7 @@ watch(
   () => {
     filter.value = 'all'
     pendingComments.value = []
+    localAttachments.value = []
     for (const ops of [assignOps, tagOps, shareOps]) ops.clear()
     chipError.value = ''
     if (!props.activity) {
@@ -590,5 +647,11 @@ function open(key) {
   }
   openSheet(key)
 }
-defineExpose({ open, reload: load })
+function addAttachment(file) {
+  if (!file) return
+  const key = file.name || file.file_url
+  if (localAttachments.value.some((f) => (f.name || f.file_url) === key)) return
+  localAttachments.value = [...localAttachments.value, file]
+}
+defineExpose({ open, reload: load, addAttachment })
 </script>

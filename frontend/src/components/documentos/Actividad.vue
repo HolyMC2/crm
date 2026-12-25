@@ -4,6 +4,7 @@
        RecordActivity it drops its heading and shows one filter at a time,
        with the record's emails among the events. -->
   <section
+    v-if="!eventsHidden"
     :aria-labelledby="heading ? 'doc-actividad' : undefined"
     :aria-label="heading ? undefined : 'Actividad'"
     class="px-4"
@@ -110,11 +111,19 @@
     </button>
   </section>
   <section
-    v-if="files && (attachments.length || canAttach)"
-    aria-labelledby="doc-archivos"
+    v-if="
+      files &&
+      (attachments.length || uploading.length || (canAttach && !composerAttach))
+    "
+    :aria-labelledby="composerAttach ? undefined : 'doc-archivos'"
+    :aria-label="composerAttach ? 'Archivos' : undefined"
     class="px-4"
+    data-testid="documentos-files"
   >
-    <div class="flex items-center justify-between gap-2 pb-1">
+    <div
+      v-if="!composerAttach"
+      class="flex items-center justify-between gap-2 pb-1"
+    >
       <h2 id="doc-archivos" class="text-base font-semibold text-ink-gray-9">
         Archivos<template v-if="attachments.length">
           ({{ attachments.length }})</template
@@ -131,30 +140,129 @@
         Adjuntar
       </button>
     </div>
-    <p v-if="!attachments.length" class="pb-2 text-base text-ink-gray-6">
+    <p
+      v-if="!composerAttach && !attachments.length && !uploading.length"
+      class="pb-2 text-base text-ink-gray-6"
+    >
       Fotos, PDF o comprobantes de este documento.
     </p>
-    <ul class="divide-y divide-outline-gray-1">
-      <li v-for="file in attachments" :key="file.name">
+    <ul
+      v-if="attachments.length || uploading.length"
+      class="flex flex-wrap gap-2"
+    >
+      <li v-for="file in attachments" :key="file.name || file.file_url">
+        <!-- Images and videos open in the kit MediaViewer, never a new tab. -->
+        <button
+          v-if="fileKind(file)"
+          type="button"
+          class="press flex min-h-11 max-w-60 items-center gap-2 rounded-6 bg-surface-gray-1 p-1 pr-3 text-left text-sm text-ink-gray-8"
+          data-attachment-media
+          @click="openMedia(file)"
+        >
+          <img
+            v-if="fileKind(file) === 'image'"
+            :src="file.preview || file.file_url"
+            alt=""
+            class="size-10 shrink-0 rounded-4 object-cover"
+            loading="lazy"
+          />
+          <span
+            v-else
+            class="flex size-10 shrink-0 items-center justify-center rounded-4 bg-surface-gray-2 text-ink-gray-7"
+            aria-hidden="true"
+          >
+            <span class="lucide-film size-5" />
+          </span>
+          <span class="min-w-0 truncate">{{ file.file_name }}</span>
+        </button>
+        <!-- Other files download instead of leaving the app in a blank tab. -->
         <a
+          v-else
           :href="file.file_url"
-          target="_blank"
-          rel="noopener"
-          class="flex min-h-12 items-center gap-3 py-2 text-base text-ink-gray-9"
+          :download="file.file_name || ''"
+          class="state-layer flex min-h-11 max-w-60 items-center gap-2 rounded-6 bg-surface-gray-1 p-1 pr-3 text-sm text-ink-gray-8"
+          data-attachment-download
         >
           <span
-            class="lucide-paperclip size-5 flex-none text-ink-gray-6"
+            class="flex size-10 shrink-0 items-center justify-center rounded-4 bg-surface-gray-2 text-ink-gray-6"
+            aria-hidden="true"
+          >
+            <span class="lucide-file size-5" />
+          </span>
+          <span class="min-w-0 flex-1 truncate">{{ file.file_name }}</span>
+          <span
+            class="lucide-download size-4 flex-none text-ink-gray-6"
             aria-hidden="true"
           />
-          <span class="min-w-0 flex-1 break-words">{{ file.file_name }}</span>
         </a>
       </li>
+      <!-- On its way up: shown at once from this phone, then replaced by the
+           server's file; refused, it says why with «Quitar» and «Reintentar»
+           when the answer was lost. -->
+      <li
+        v-for="file in uploading"
+        :key="file.key"
+        class="flex min-h-11 items-center gap-2 rounded-6 bg-surface-gray-1 p-1 text-sm text-ink-gray-8"
+        :class="file.failed ? 'w-full flex-wrap' : 'max-w-60 pr-3'"
+        data-upload
+      >
+        <img
+          v-if="file.preview"
+          :src="file.preview"
+          alt=""
+          class="size-10 shrink-0 rounded-4 object-cover"
+        />
+        <span
+          v-else
+          class="flex size-10 shrink-0 items-center justify-center rounded-4 bg-surface-gray-2 text-ink-gray-6"
+          aria-hidden="true"
+        >
+          <span class="lucide-file size-5" />
+        </span>
+        <span :class="file.failed ? 'min-w-40 flex-1' : 'min-w-0'">
+          <span class="block truncate">{{ file.file_name }}</span>
+          <span
+            v-if="file.failed"
+            role="alert"
+            class="block text-xs text-ink-red-7"
+            >{{ file.lost ? file.failed : `No se subió: ${file.failed}` }}</span
+          >
+          <span v-else class="block text-xs text-ink-gray-6">Subiendo…</span>
+        </span>
+        <span v-if="file.failed" class="ml-auto flex items-center gap-1">
+          <button
+            v-if="file.lost"
+            type="button"
+            class="press inline-flex min-h-11 items-center rounded-full bg-[var(--muelle-secondary-container)] px-3 text-sm font-medium text-[var(--muelle-on-secondary-container)] sm:min-h-8"
+            @click="emit('retry-upload', file)"
+          >
+            Reintentar
+          </button>
+          <button
+            type="button"
+            class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 sm:size-8"
+            aria-label="Quitar"
+            title="Quitar"
+            @click="emit('drop-upload', file)"
+          >
+            <span class="lucide-x size-4" aria-hidden="true" />
+          </button>
+        </span>
+      </li>
     </ul>
+    <MediaViewer
+      v-if="viewer.mounted && mediaItems.length"
+      v-model:open="viewer.open"
+      v-model:index="viewer.index"
+      :items="mediaItems"
+      :title="viewerTitle"
+    />
   </section>
 </template>
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref } from 'vue'
 import { inFilter } from '@/documentos/actividad'
+import { mediaKind } from '@/components/ui/imageFiles'
 import {
   formatDateTime,
   formatMoney,
@@ -162,6 +270,10 @@ import {
   statusEntry,
 } from '@/utils/display'
 import { tenantCurrency } from '@/utils/tenantFormat'
+
+const MediaViewer = defineAsyncComponent(
+  () => import('@/components/ui/MediaViewer.vue'),
+)
 
 const LIMIT = 8
 const ICONS = {
@@ -190,15 +302,26 @@ const props = defineProps({
   canAttach: { type: Boolean, default: false },
   // Its own «Actividad» heading and assignees line (RecordActivity draws both).
   heading: { type: Boolean, default: true },
+  // Hide the timeline list while its read is still loading or errored.
+  eventsHidden: { type: Boolean, default: false },
   // The «Archivos» section (off where the page shows files itself).
   files: { type: Boolean, default: true },
+  // Camera & clip live in RecordActivity's composer: skip the «Archivos» heading & button.
+  composerAttach: { type: Boolean, default: false },
+  // Additional files the parent already holds (e.g. optimistic or pre-timeline).
+  extraFiles: { type: Array, default: () => [] },
+  // Uploads in flight or refused, shown beside attachments.
+  uploading: { type: Array, default: () => [] },
+  // Title for MediaViewer's top bar.
+  viewerTitle: { type: String, default: '' },
   // 'all' | 'comment' | 'email' | 'change' (RecordActivity's filter)
   filter: { type: String, default: 'all' },
   // The record's emails as events (kind 'email'), merged by date.
   emails: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['attach'])
+const emit = defineEmits(['attach', 'retry-upload', 'drop-upload'])
 const all = ref(false)
+const viewer = reactive({ mounted: false, open: false, index: 0 })
 const events = computed(() => {
   const own = props.activity?.events || []
   const list = props.emails.length
@@ -217,7 +340,42 @@ const emptyText = computed(
     })[props.filter] || 'Sin actividad todavía.',
 )
 const assigned = computed(() => props.activity?.assigned || [])
-const attachments = computed(() => props.activity?.attachments || [])
+const attachments = computed(() => {
+  const fromActivity = props.activity?.attachments || []
+  if (!props.extraFiles.length) return fromActivity
+  const out = [...fromActivity]
+  const byName = new Set(out.map((f) => f.name).filter(Boolean))
+  const byUrl = new Set(out.map((f) => f.file_url).filter(Boolean))
+  for (const file of props.extraFiles) {
+    if (
+      (file.name && byName.has(file.name)) ||
+      (file.file_url && byUrl.has(file.file_url))
+    )
+      continue
+    if (file.name) byName.add(file.name)
+    if (file.file_url) byUrl.add(file.file_url)
+    out.push(file)
+  }
+  return out
+})
+const fileKind = (file) =>
+  mediaKind(file?.file_name || file?.file_url || '', file?.type || '')
+const mediaItems = computed(() =>
+  attachments.value
+    .filter((file) => fileKind(file))
+    .map((file) => ({
+      url: file.file_url,
+      kind: fileKind(file),
+      thumb: file.preview || file.file_url,
+      name: file.file_name,
+    })),
+)
+function openMedia(file) {
+  const at = mediaItems.value.findIndex((item) => item.url === file.file_url)
+  viewer.index = Math.max(0, at)
+  viewer.mounted = true
+  viewer.open = true
+}
 const visible = computed(() =>
   all.value ? events.value : events.value.slice(0, LIMIT),
 )

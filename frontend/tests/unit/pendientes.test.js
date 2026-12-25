@@ -53,6 +53,9 @@ import PendienteMuelleStatus from '@/components/pendientes/PendienteMuelleStatus
 import { assistantOn } from '@/components/assistant/assistantDoor'
 import Proyecto from '@/pages/Proyecto.vue'
 import Pendientes from '@/pages/Pendientes.vue'
+import Pendiente from '@/pages/Pendiente.vue'
+import PendienteDetail from '@/components/pendientes/PendienteDetail.vue'
+import ApprovalAsk from '@/components/pendientes/ApprovalAsk.vue'
 
 vi.mock('frappe-ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
@@ -249,6 +252,7 @@ vi.mock('frappe-ui', async (importOriginal) =>
                     type: props.type || 'button',
                     disabled: !!props.disabled,
                     'aria-label': attrs['aria-label'],
+                    'data-variant': props.variant || 'subtle',
                     onClick: () => emit('click'),
                   },
                   props.label,
@@ -354,6 +358,9 @@ vi.mock('vue-router', async (importOriginal) =>
 const state = vi.hoisted(() => ({
   api: vi.fn(),
   call: vi.fn(),
+  aprobaciones: vi.fn(),
+  prepare: vi.fn(async (file) => file),
+  upload: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
@@ -368,8 +375,21 @@ vi.mock('@/components/ui', async () => {
         () =>
           props.open ? h('div', [slots.default?.(), slots.actions?.()]) : null,
     },
-    // What Proyecto draws around its rows.
-    AppBar: plain,
+    AppBar: {
+      props: ['title', 'context', 'back', 'backLabel'],
+      setup:
+        (props, { slots }) =>
+        () =>
+          h('header', { 'data-appbar': '' }, [
+            h('span', { 'data-appbar-title': '' }, props.title),
+            slots.actions
+              ? h('div', { 'data-appbar-actions': '' }, slots.actions())
+              : null,
+            slots.summary
+              ? h('div', { 'data-appbar-summary': '' }, slots.summary())
+              : null,
+          ]),
+    },
     EmptyState: {
       props: ['title', 'state'],
       setup: (props) => () =>
@@ -381,12 +401,85 @@ vi.mock('@/components/ui', async () => {
         () =>
           slots.default?.(),
     },
-    Fab: plain,
+    Fab: {
+      props: ['label', 'icon', 'dock', 'disabled'],
+      emits: ['click'],
+      setup:
+        (props, { emit, attrs }) =>
+        () =>
+          h(
+            'button',
+            {
+              type: 'button',
+              disabled: !!props.disabled,
+              'data-ui-fab': '',
+              'data-dock': props.dock || 'icon',
+              'data-icon': props.icon || '',
+              'data-testid': attrs['data-testid'],
+              onClick: () => emit('click'),
+            },
+            props.label,
+          ),
+    },
     FilterChips: plain,
     Segmented: plain,
     StatusChip: {
       props: ['label'],
       setup: (props) => () => h('span', props.label),
+    },
+  }
+})
+
+vi.mock('@/composables/useAprobaciones', async (importOriginal) => ({
+  ...(await importOriginal()),
+  aprobacionesApi: (...args) => state.aprobaciones(...args),
+}))
+
+vi.mock('@/components/ui/imageFiles', async (importOriginal) => {
+  const real = await importOriginal()
+  return {
+    ...real,
+    prepareImage: (...args) => state.prepare(...args),
+  }
+})
+
+vi.mock('@/documentos/tools', async (importOriginal) => ({
+  ...(await importOriginal()),
+  uploadAttachment: (...args) => state.upload(...args),
+}))
+
+vi.mock('@/documentos/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  docApi: vi.fn(async () => ({
+    events: [],
+    assigned: [],
+    attachments: [],
+    tags: [],
+    shared: [],
+    can: { tag: true, share: true, email: false },
+  })),
+}))
+
+vi.mock('@/components/correo/correo', async (importOriginal) => ({
+  ...(await importOriginal()),
+  hilo: vi.fn(async () => ({ correos: [], puede_enviar: false })),
+}))
+
+vi.mock('@/components/ui/MediaViewer.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    __esModule: true,
+    default: {
+      props: ['open', 'index', 'items', 'title'],
+      emits: ['update:open', 'update:index'],
+      setup: (props) => () =>
+        props.open
+          ? h('div', {
+              'data-ui-viewer': '',
+              'data-viewer-index': String(props.index),
+              'data-viewer-url': props.items?.[props.index]?.url || '',
+            })
+          : null,
     },
   }
 })
@@ -2640,5 +2733,255 @@ describe('pendientesLista', () => {
       date: '2026-12-21',
       modified: 'v2',
     })
+  })
+})
+
+// Lane `pendiente-registro`: phone record docks «Marcar hecho» / «Reabrir» via
+// <Fab dock="extended">, keeps Edit + «⋯» in AppBar #actions and the state chip
+// in #summary, drops duplicate h1 and bottom-14 bars, cuts photos with
+// prepareImage + uploadAttachment and opens images in MediaViewer.
+describe('pendienteRegistro', () => {
+  beforeAll(() => useStubs('proyecto'))
+
+  let app, root
+  const initialWidth = window.innerWidth
+
+  function setWidth(px) {
+    Object.defineProperty(window, 'innerWidth', {
+      value: px,
+      configurable: true,
+      writable: true,
+    })
+    window.dispatchEvent(new Event('resize'))
+  }
+
+  function mount(component, props = {}) {
+    root = document.createElement('div')
+    document.body.appendChild(root)
+    app = createApp({ render: () => h(component, props) })
+    app.config.globalProperties.__ = globalThis.__
+    app.component('RouterLink', {
+      setup:
+        (_p, { slots }) =>
+        () =>
+          h('a', slots.default?.()),
+    })
+    app.mount(root)
+  }
+
+  const baseRow = (extra = {}) => ({
+    doctype: 'ToDo',
+    name: 'TD-1',
+    description: 'Revisar exhibición de mostrador',
+    status: 'Open',
+    state: 'open',
+    date: '2026-10-18',
+    group: 'overdue',
+    modified: '2026-12-18 09:00:00',
+    mine: true,
+    can_change: true,
+    can_comment: true,
+    cancelled: false,
+    next: [],
+    files: [],
+    ...extra,
+  })
+
+  beforeEach(() => {
+    state.api.mockReset()
+    state.aprobaciones.mockReset()
+    state.prepare.mockReset().mockImplementation(async (file) => file)
+    state.upload.mockReset()
+    state.toast.success.mockReset()
+    state.toast.error.mockReset()
+    shellBoot.value = {
+      modules: {
+        pendientes: {
+          key: 'pendientes',
+          enabled: true,
+          user: 'vero@shop.test',
+          full_name: 'Vero',
+          today: '2026-12-18',
+          capabilities: { read: true, create: true },
+        },
+      },
+    }
+  })
+
+  afterEach(() => {
+    app?.unmount()
+    root?.remove()
+    setWidth(initialWidth)
+  })
+
+  it('phone Pendiente docks Mark done in Fab dock="extended", puts pencil and «⋯» in AppBar, drops h1 and bottom-14', async () => {
+    setWidth(412)
+    state.api.mockResolvedValueOnce(baseRow())
+    mount(Pendiente, { source: 'todo', name: 'TD-1' })
+    await vi.waitFor(() =>
+      expect(
+        root.querySelector('[data-testid="pendiente-primary-action"]'),
+      ).not.toBeNull(),
+    )
+    // Title once (in AppBar, no in-page h1) and state chip in AppBar #summary.
+    expect(root.querySelector('h1')).toBeNull()
+    expect(root.querySelector('[data-appbar-title]').textContent).toContain(
+      'Revisar exhibición de mostrador',
+    )
+    expect(
+      root.querySelector(
+        '[data-appbar-summary] [data-testid="pendiente-summary"]',
+      ).textContent,
+    ).toContain('Late')
+    // Pencil and «⋯» in AppBar #actions.
+    const editBtn = root.querySelector(
+      '[data-appbar-actions] [data-testid="pendiente-edit"]',
+    )
+    const moreBtn = root.querySelector(
+      '[data-appbar-actions] [data-testid="pendiente-more"]',
+    )
+    expect(editBtn.getAttribute('aria-label')).toBe('Edit pendiente')
+    expect(moreBtn.getAttribute('aria-label')).toBe('More actions')
+    // No private fixed bottom-14 bar; Fab dock="extended" carries Mark done.
+    expect(root.querySelector('.bottom-14')).toBeNull()
+    const fab = root.querySelector('[data-testid="pendiente-primary-action"]')
+    expect(fab.getAttribute('data-dock')).toBe('extended')
+    expect(fab.textContent.trim()).toBe('Mark done')
+    state.api.mockResolvedValueOnce({
+      row: baseRow({ status: 'Closed', modified: 'v2' }),
+    })
+    fab.click()
+    await vi.waitFor(() =>
+      expect(state.api).toHaveBeenCalledWith(
+        'complete',
+        expect.objectContaining({ doctype: 'ToDo', name: 'TD-1' }),
+      ),
+    )
+  })
+
+  it('overdue «Vence» reads in red without «Overdue», hides unlinked «Registro», and keeps «Para» in ink', async () => {
+    setWidth(1280)
+    state.api.mockResolvedValueOnce(baseRow({ reference_name: null }))
+    mount(PendienteDetail, { doctype: 'ToDo', name: 'TD-1', docked: true })
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-pendiente-due]')).not.toBeNull(),
+    )
+    const due = root.querySelector('[data-pendiente-due]')
+    expect(due.className).toContain('text-ink-red-7')
+    expect(due.textContent).toContain('61 days ago')
+    expect(due.textContent).not.toContain('Overdue')
+    expect(root.querySelector('[data-pendiente-record]')).toBeNull()
+    expect(root.textContent).not.toContain('Not linked to a record')
+    const assignee = root.querySelector('[data-pendiente-assignee]')
+    expect(assignee.className).toContain('text-ink-gray-9')
+    expect(assignee.className).not.toContain('text-ink-blue-link')
+  })
+
+  it('uses tonal Mark done in the desktop split (:primary="false") and filled on the full page', async () => {
+    setWidth(1280)
+    state.api.mockResolvedValueOnce(baseRow())
+    mount(PendienteDetail, {
+      doctype: 'ToDo',
+      name: 'TD-1',
+      wide: false,
+      primary: false,
+    })
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-pendiente-actions]')).not.toBeNull(),
+    )
+    const splitBtn = [
+      ...root.querySelectorAll('[data-pendiente-actions] button'),
+    ].find((b) => b.textContent.trim() === 'Mark done')
+    expect(splitBtn.getAttribute('data-variant')).toBe('subtle')
+    app.unmount()
+    root.remove()
+
+    state.api.mockResolvedValueOnce(baseRow())
+    mount(PendienteDetail, { doctype: 'ToDo', name: 'TD-1', docked: true })
+    await vi.waitFor(() =>
+      expect(root.querySelector('[data-pendiente-actions]')).not.toBeNull(),
+    )
+    const pageBtn = [
+      ...root.querySelectorAll('[data-pendiente-actions] button'),
+    ].find((b) => b.textContent.trim() === 'Mark done')
+    expect(pageBtn.getAttribute('data-variant')).toBe('solid')
+  })
+
+  it('ApprovalAsk removes the fixed bottom-14 bar and docks settleable decisions in Fab dock="extended" on a phone', async () => {
+    setWidth(412)
+    state.aprobaciones.mockResolvedValueOnce({
+      asks: [
+        {
+          todo: 'TODO-5',
+          kind: 'compras.review',
+          requested_by_name: 'Ana',
+          text: 'Revisar compra',
+        },
+      ],
+    })
+    mount(ApprovalAsk, {
+      doctype: 'Purchase Order',
+      name: 'PO-5',
+      settleKinds: ['compras.review'],
+      settleLabel: 'Reviewed',
+    })
+    await vi.waitFor(() =>
+      expect(
+        root.querySelector('[data-testid="approval-ask-settle"]'),
+      ).not.toBeNull(),
+    )
+    expect(root.querySelector('.bottom-14')).toBeNull()
+    const fab = root.querySelector('[data-testid="approval-ask-settle"]')
+    expect(fab.getAttribute('data-dock')).toBe('extended')
+    expect(fab.textContent.trim()).toBe('Reviewed')
+  })
+
+  it('runs prepareImage before uploadAttachment and opens photos in MediaViewer', async () => {
+    setWidth(1280)
+    const created = URL.createObjectURL
+    URL.createObjectURL = vi.fn(() => 'blob:resized')
+    const resized = new File(['small'], 'vitrina.jpg', { type: 'image/jpeg' })
+    state.prepare.mockResolvedValueOnce(resized)
+    state.upload.mockResolvedValueOnce({
+      name: 'F-9',
+      file_name: 'vitrina.jpg',
+      file_url: '/private/files/vitrina.jpg',
+    })
+    state.api.mockResolvedValueOnce(baseRow())
+    try {
+      mount(PendienteDetail, { doctype: 'ToDo', name: 'TD-1', docked: true })
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector('[data-testid="record-activity"]'),
+        ).not.toBeNull(),
+      )
+      const input = root.querySelector('input[type="file"]:not([capture])')
+      const raw = new File(['huge'], 'vitrina.jpg', { type: 'image/jpeg' })
+      Object.defineProperty(input, 'files', {
+        value: [raw],
+        configurable: true,
+      })
+      input.dispatchEvent(new Event('change'))
+      await vi.waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1))
+      expect(state.prepare).toHaveBeenCalledWith(raw)
+      expect(state.upload).toHaveBeenCalledWith({
+        doctype: 'ToDo',
+        name: 'TD-1',
+        file: resized,
+      })
+      await vi.waitFor(() =>
+        expect(root.querySelector('[data-attachment-media]')).not.toBeNull(),
+      )
+      expect(root.querySelector('a[target="_blank"]')).toBeNull()
+      root.querySelector('[data-attachment-media]').click()
+      await vi.waitFor(() =>
+        expect(root.querySelector('[data-ui-viewer]')).not.toBeNull(),
+      )
+      expect(
+        root.querySelector('[data-ui-viewer]').getAttribute('data-viewer-url'),
+      ).toBe('/private/files/vitrina.jpg')
+    } finally {
+      URL.createObjectURL = created
+    }
   })
 })

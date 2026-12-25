@@ -544,6 +544,7 @@
             :doctype="selection.doctype"
             :name="selection.name"
             :wide="false"
+            :primary="false"
             @changed="detailChanged"
             @redirect="(target) => router.replace(selectLink(target))"
           >

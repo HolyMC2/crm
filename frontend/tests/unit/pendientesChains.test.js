@@ -136,6 +136,42 @@ vi.mock('@/components/pendientes/DeclineDialog.vue', () => ({
   default: { render: () => null },
 }))
 
+vi.mock('@/documentos/api', async (importOriginal) => ({
+  ...(await importOriginal()),
+  docApi: vi.fn(async () => ({
+    events: [],
+    assigned: [],
+    attachments: [],
+    tags: [],
+    shared: [],
+    can: { tag: true, share: true, email: false },
+  })),
+}))
+
+vi.mock('@/components/correo/correo', async (importOriginal) => ({
+  ...(await importOriginal()),
+  hilo: vi.fn(async () => ({ correos: [], puede_enviar: false })),
+}))
+
+vi.mock('@/components/ui/MediaViewer.vue', async () => {
+  const { h } = await import('vue')
+  return {
+    __esModule: true,
+    default: {
+      props: ['open', 'index', 'items', 'title'],
+      emits: ['update:open', 'update:index'],
+      setup: (props) => () =>
+        props.open
+          ? h('div', {
+              'data-ui-viewer': '',
+              'data-viewer-index': String(props.index),
+              'data-viewer-url': props.items?.[props.index]?.url || '',
+            })
+          : null,
+    },
+  }
+})
+
 // The live list joins the app's socket (stores); here the page is on its own.
 vi.mock('@/composables/liveList', async () => {
   const { ref } = await import('vue')
@@ -473,66 +509,33 @@ describe('pendientesChains', () => {
       mount(Pendiente, { source: 'todo', name: 'A' })
       await flush()
     }
-    const activity = () =>
-      root.querySelector('section[aria-labelledby="pendiente-activity"]')
+    const filesSection = () =>
+      root.querySelector('[data-testid="documentos-files"]')
     const calls = (method) =>
       state.api.mock.calls.filter(([name]) => name === method)
 
-    it('a comment shows in the timeline at the tap, marked as sending; a refusal gives the words back with the reason', async () => {
+    it('ends with RecordActivity (camera and clip in the composer), with no private timeline or FormControl composer', async () => {
       await open()
-      const box = activity().querySelector('textarea')
-      box.value = 'Ya los conté'
-      box.dispatchEvent(new Event('input'))
-      await nextTick()
-      activity().querySelector('form').dispatchEvent(new Event('submit'))
-      await nextTick()
-      expect(activity().querySelector('ol').textContent).toContain(
-        'Ya los conté',
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector('[data-testid="record-activity"]'),
+        ).not.toBeNull(),
       )
-      expect(activity().querySelector('ol').textContent).toContain('Sending…')
-      expect(activity().querySelector('textarea').value).toBe('')
-      await vi.waitFor(() => expect(writes).toHaveLength(1))
-      writes[0].reject(
-        refused('Este pendiente ya no existe. Vuelve a la lista.', 404),
-      )
-      await flush()
-      expect(activity().querySelector('ol').textContent).not.toContain(
-        'Ya los conté',
-      )
-      expect(activity().querySelector('textarea').value).toBe('Ya los conté')
       expect(
-        activity().querySelector('[data-comment-problem]').textContent,
-      ).toContain('Este pendiente ya no existe.')
-      // Rewriting the words, the reason goes.
-      const restored = activity().querySelector('textarea')
-      restored.value = 'Ya los conté todos'
-      restored.dispatchEvent(new Event('input'))
-      await nextTick()
-      expect(root.querySelector('[data-comment-problem]')).toBeNull()
-      // Sent again, the answer's timeline takes the comment's place.
-      activity().querySelector('form').dispatchEvent(new Event('submit'))
-      await vi.waitFor(() => expect(writes).toHaveLength(2))
-      writes[1].resolve({
-        row: todo({
-          timeline: [
-            {
-              kind: 'comment',
-              name: 'c1',
-              who: 'Vero',
-              text: 'Ya los conté todos',
-              at: '2026-10-05 10:00:00',
-            },
-          ],
-        }),
-      })
-      await flush()
-      expect(activity().querySelector('ol').textContent).toContain(
-        'Ya los conté todos',
-      )
-      expect(activity().querySelector('ol').textContent).not.toContain(
-        'Sending…',
-      )
-      expect(root.querySelector('[data-comment-problem]')).toBeNull()
+        root.querySelector('section[aria-labelledby="pendiente-activity"]'),
+      ).toBeNull()
+      expect(
+        root.querySelector('section[aria-labelledby="pendiente-files"]'),
+      ).toBeNull()
+      expect(
+        root.querySelector('[data-testid="record-activity-camera"]'),
+      ).not.toBeNull()
+      expect(
+        root.querySelector('[data-testid="record-activity-attach"]'),
+      ).not.toBeNull()
+      expect(
+        root.querySelector('[data-testid="record-activity-text"]'),
+      ).not.toBeNull()
     })
 
     it('«Que lo haga Muelle» shows Muelle’s card at the tap; a refusal takes it back with the reason', async () => {
@@ -567,7 +570,7 @@ describe('pendientesChains', () => {
       }
     })
 
-    it('a photo shows in Archivos at the tap while it goes up; a refusal keeps it with the reason, a lost answer with Retry', async () => {
+    it('a photo shows in RecordActivity at the tap while it goes up; a refusal keeps it with the reason, a lost answer with Retry, and tapping opens MediaViewer', async () => {
       const real = globalThis.fetch
       const created = URL.createObjectURL
       const uploads = []
@@ -579,6 +582,11 @@ describe('pendientesChains', () => {
       URL.createObjectURL = vi.fn(() => 'blob:foto')
       try {
         await open()
+        await vi.waitFor(() =>
+          expect(
+            root.querySelector('[data-testid="record-activity"]'),
+          ).not.toBeNull(),
+        )
         const input = root.querySelector('input[type="file"]:not([capture])')
         const photo = new File(['x'], 'mostrador.png', { type: 'image/png' })
         Object.defineProperty(input, 'files', {
@@ -589,7 +597,7 @@ describe('pendientesChains', () => {
         await nextTick()
         const tile = () => root.querySelector('[data-upload]')
         expect(tile().textContent).toContain('mostrador.png')
-        expect(tile().textContent).toContain('Uploading…')
+        expect(tile().textContent).toContain('Subiendo…')
         expect(tile().querySelector('img').getAttribute('src')).toBe(
           'blob:foto',
         )
@@ -606,8 +614,8 @@ describe('pendientesChains', () => {
         await flush()
         expect(tile().textContent).toContain('El archivo es demasiado grande.')
         // The same file meets the same «no»: only «Quitar».
-        expect(button(tile(), 'Retry')).toBeUndefined()
-        tile().querySelector('button[aria-label="Remove"]').click()
+        expect(button(tile(), 'Reintentar')).toBeUndefined()
+        tile().querySelector('button[aria-label="Quitar"]').click()
         await flush()
         expect(tile()).toBeNull()
         // Picked again, its answer is lost on the way: one read finds no
@@ -620,9 +628,9 @@ describe('pendientesChains', () => {
         expect(tile().querySelector('[role="alert"]').textContent).toBe(
           'Not uploaded',
         )
-        button(tile(), 'Retry').click()
+        button(tile(), 'Reintentar').click()
         await vi.waitFor(() => expect(uploads).toHaveLength(3))
-        expect(tile().textContent).toContain('Uploading…')
+        expect(tile().textContent).toContain('Subiendo…')
         uploads[2].resolve({
           ok: true,
           status: 200,
@@ -636,12 +644,19 @@ describe('pendientesChains', () => {
         })
         await flush()
         expect(tile()).toBeNull()
-        const files = root.querySelector(
-          'section[aria-labelledby="pendiente-files"]',
+        // Image opens in MediaViewer, never in a new tab.
+        expect(filesSection().querySelector('a[target="_blank"]')).toBeNull()
+        const mediaBtn = filesSection().querySelector('[data-attachment-media]')
+        expect(mediaBtn).not.toBeNull()
+        mediaBtn.click()
+        await vi.waitFor(() =>
+          expect(root.querySelector('[data-ui-viewer]')).not.toBeNull(),
         )
-        expect(files.querySelector('a').getAttribute('href')).toBe(
-          '/private/files/mostrador.png',
-        )
+        expect(
+          root
+            .querySelector('[data-ui-viewer]')
+            .getAttribute('data-viewer-url'),
+        ).toBe('/private/files/mostrador.png')
         // The answer files it: the record is not read again for one file.
         expect(calls('item')).toHaveLength(2)
       } finally {
@@ -661,6 +676,11 @@ describe('pendientesChains', () => {
         await open({
           files: [{ name: 'F-0', file_name: 'mostrador.png', url: '/f0' }],
         })
+        await vi.waitFor(() =>
+          expect(
+            root.querySelector('[data-testid="record-activity"]'),
+          ).not.toBeNull(),
+        )
         // The read after the lost answer has the new file beside the old one.
         state.api.mockImplementation((method) =>
           method === 'item'
@@ -684,12 +704,11 @@ describe('pendientesChains', () => {
         await vi.waitFor(() => expect(calls('item')).toHaveLength(2))
         await flush()
         expect(root.querySelector('[data-upload]')).toBeNull()
-        const links = [
-          ...root.querySelectorAll(
-            'section[aria-labelledby="pendiente-files"] a',
-          ),
-        ].map((link) => link.getAttribute('href'))
-        expect(links).toEqual(['/f0', '/f1'])
+        const mediaBtns = [
+          ...filesSection().querySelectorAll('[data-attachment-media]'),
+        ]
+        expect(mediaBtns).toHaveLength(2)
+        expect(filesSection().querySelector('a[target="_blank"]')).toBeNull()
         expect(globalThis.fetch).toHaveBeenCalledTimes(1)
       } finally {
         globalThis.fetch = real
@@ -697,7 +716,7 @@ describe('pendientesChains', () => {
       }
     })
 
-    it('a read that started before an upload’s answer keeps the file it lacks', async () => {
+    it('a read that started before an upload’s answer keeps the file it lacks, and non-media files download', async () => {
       const real = globalThis.fetch
       let uploaded
       globalThis.fetch = vi.fn(
@@ -705,6 +724,11 @@ describe('pendientesChains', () => {
       )
       try {
         await open()
+        await vi.waitFor(() =>
+          expect(
+            root.querySelector('[data-testid="record-activity"]'),
+          ).not.toBeNull(),
+        )
         const reads = []
         state.api.mockImplementation((method) => {
           const write = ask()
@@ -741,12 +765,13 @@ describe('pendientesChains', () => {
           todo({ status: 'Closed', modified: 'v2', files: [], timeline: [] }),
         )
         await flush()
-        const files = root.querySelector(
-          'section[aria-labelledby="pendiente-files"]',
+        const download = filesSection().querySelector(
+          'a[data-attachment-download]',
         )
-        expect(files.querySelector('a').getAttribute('href')).toBe(
-          '/private/files/nota.pdf',
-        )
+        expect(download).not.toBeNull()
+        expect(download.getAttribute('href')).toBe('/private/files/nota.pdf')
+        expect(download.getAttribute('download')).toBe('nota.pdf')
+        expect(download.getAttribute('target')).toBeNull()
       } finally {
         globalThis.fetch = real
       }

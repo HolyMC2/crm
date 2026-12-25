@@ -75034,3 +75034,7 @@ msgstr "Tratos pasados al embudo de ventas"
 #: frontend/src/components/Settings/PipelineSettings.vue
 msgid "Moving deals stopped before finishing. Already moved deals were saved; continue when ready."
 msgstr "El paso de tratos se detuvo antes de terminar. Los que ya se pasaron quedaron guardados; puedes seguir cuando quieras."
+
+#: frontend/src/components/pendientes/PendienteDetail.vue
+msgid "the pendiente"
+msgstr "el pendiente"
