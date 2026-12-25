@@ -752,6 +752,11 @@
         <Button label="Listo" variant="solid" @click="customize = false" />
       </template>
     </BottomSheet>
+    <PinToTableroSheet
+      v-if="listToHoja.pinMounted.value"
+      v-model:open="listToHoja.pinOpen.value"
+      :spec="listToHoja.pinSpec.value"
+    />
   </ContactosLayout>
 </template>
 <script setup>
@@ -782,6 +787,7 @@ import {
   chipClass,
 } from '@/components/ui'
 import AccionesMenu from '@/components/documentos/AccionesMenu.vue'
+import { PinToTableroSheet, useListToHoja } from '@/composables/useListToHoja'
 import Link from '@/components/Controls/Link.vue'
 import { useRecentPicks } from '@/composables/useRecentPicks'
 import { isMobile as isPhone } from '@/composables/breakpoint'
@@ -1037,6 +1043,21 @@ const listChips = computed(() => [
   { value: 'duplicates', label: 'Posibles duplicados' },
 ])
 // One action menu on both phone (sheet) and desktop (popover).
+const listToHoja = useListToHoja(
+  () => ({
+    source: 'contactos',
+    filters: {
+      q: state.q?.trim() || undefined,
+      kind: state.filters.kind || undefined,
+      role: state.filters.role || undefined,
+      missing_phone: state.filters.missing_phone || undefined,
+      disabled: state.filters.disabled || undefined,
+      segment: state.segment !== 'all' ? state.segment : undefined,
+    },
+    title: title.value,
+  }),
+  { router },
+)
 const listActions = computed(() =>
   [
     segments.value.length && {
@@ -1056,6 +1077,7 @@ const listActions = computed(() =>
       key: 'lista',
       title: 'Esta lista',
       items: [
+        ...listToHoja.accionesItems.value,
         state.segment !== 'followups' && {
           key: 'guardar',
           label: 'Guardar como vista',
@@ -1097,6 +1119,7 @@ const listActions = computed(() =>
   ].filter(Boolean),
 )
 function onListAction({ key }) {
+  if (listToHoja.handleAction(key)) return
   if (key.startsWith('vista:')) selectSegment(key.slice(6))
   else if (key === 'guardar') segmentOpen.value = true
   else if (key === 'personalizar') customize.value = true

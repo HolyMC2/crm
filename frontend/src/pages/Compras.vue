@@ -150,6 +150,27 @@
                   />
                   {{ __('Stock levels', null, 'Niveles') }}
                 </button>
+                <button
+                  type="button"
+                  :class="chipClass(false)"
+                  data-testid="compras-open-hoja"
+                  @click="listToHoja.openInHoja()"
+                >
+                  <span class="lucide-sheet size-3.5" aria-hidden="true" />
+                  {{ __('Open in Sheet', null, 'ListasAHojas') }}
+                </button>
+                <button
+                  type="button"
+                  :class="chipClass(false)"
+                  data-testid="compras-pin-tablero"
+                  @click="listToHoja.openPinSheet()"
+                >
+                  <span
+                    class="lucide-layout-dashboard size-3.5"
+                    aria-hidden="true"
+                  />
+                  {{ __('Pin to Board', null, 'ListasAHojas') }}
+                </button>
               </div>
             </section>
             <RecentPicks
@@ -286,6 +307,20 @@
                 >
                   <span class="lucide-keyboard size-5" aria-hidden="true" />
                 </button>
+                <Dropdown :options="listToHoja.dropdownItems.value" align="end">
+                  <button
+                    type="button"
+                    :class="ISLAND_ICON"
+                    :aria-label="__('More actions', null, 'ListasAHojas')"
+                    :title="__('More actions', null, 'ListasAHojas')"
+                    data-testid="compras-list-actions"
+                  >
+                    <span
+                      class="lucide-ellipsis-vertical size-5"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </Dropdown>
               </div>
               <button
                 type="button"
@@ -967,6 +1002,11 @@
       :reason="handoff.reason"
       @sent="list.load({ quiet: true })"
     />
+    <PinToTableroSheet
+      v-if="listToHoja.pinMounted.value"
+      v-model:open="listToHoja.pinOpen.value"
+      :spec="listToHoja.pinSpec.value"
+    />
   </ModuleLayout>
 </template>
 <script setup>
@@ -981,6 +1021,7 @@ import {
 import { useRoute, useRouter } from 'vue-router'
 import { useElementSize } from '@vueuse/core'
 import { Button, Dropdown, toast } from 'frappe-ui'
+import { PinToTableroSheet, useListToHoja } from '@/composables/useListToHoja'
 import {
   dayDiff,
   formatDate,
@@ -1117,6 +1158,20 @@ const rulesMenu = computed(() => [
     onClick: () => router.push({ name: 'CompraEnvios' }),
   },
 ])
+
+const listToHoja = useListToHoja(
+  () => ({
+    source: 'compras',
+    filters: {
+      q: state.value.q?.trim() || undefined,
+      segment: state.value.segment || undefined,
+      chip: facturas.value ? state.value.chip || undefined : undefined,
+    },
+    boot: boot.value,
+    title: segmentLabel(state.value.segment),
+  }),
+  { router },
+)
 
 // Facturas: every purchase bill and its next step (doco compras_facturas).
 const facturas = computed(() => state.value.segment === 'por-facturar')

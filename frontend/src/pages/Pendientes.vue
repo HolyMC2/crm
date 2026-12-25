@@ -46,6 +46,23 @@
           >
             <span class="lucide-layers size-6" aria-hidden="true" />
           </RouterLink>
+          <Dropdown
+            v-if="phone && !approvals"
+            :options="listToHoja.dropdownItems.value"
+            align="end"
+          >
+            <button
+              type="button"
+              class="press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-7"
+              :aria-label="__('More actions', null, 'ListasAHojas')"
+              data-testid="pendientes-list-actions"
+            >
+              <span
+                class="lucide-ellipsis-vertical size-5"
+                aria-hidden="true"
+              />
+            </button>
+          </Dropdown>
           <div v-else-if="!approvals" class="flex items-center gap-2 pr-3">
             <Button
               label="Al día"
@@ -86,6 +103,19 @@
               class="min-h-11 sm:min-h-8"
               @click="openCreate()"
             />
+            <Dropdown :options="listToHoja.dropdownItems.value" align="end">
+              <Button
+                variant="ghost"
+                class="min-h-11 sm:min-h-8"
+                :aria-label="__('More actions', null, 'ListasAHojas')"
+                data-testid="pendientes-list-actions"
+              >
+                <span
+                  class="lucide-ellipsis-vertical size-4"
+                  aria-hidden="true"
+                />
+              </Button>
+            </Dropdown>
           </div>
         </template>
         <!-- Search opens the filters under it (ui/AppBar #search-panel). -->
@@ -599,6 +629,11 @@
       @sales-task="salesFromCreate"
     />
     <DoctypeModals v-if="nativeEditor" />
+    <PinToTableroSheet
+      v-if="listToHoja.pinMounted.value"
+      v-model:open="listToHoja.pinOpen.value"
+      :spec="listToHoja.pinSpec.value"
+    />
   </ModuleLayout>
 </template>
 <script setup>
@@ -614,7 +649,8 @@ import {
   watch,
 } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { Button, toast } from 'frappe-ui'
+import { Button, Dropdown, toast } from 'frappe-ui'
+import { PinToTableroSheet, useListToHoja } from '@/composables/useListToHoja'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
 import {
   AppBar,
@@ -717,6 +753,21 @@ const route = useRoute(),
   router = useRouter()
 const state = computed(() => parseQuery(route.query))
 const boot = computed(() => shellBoot.value?.modules?.pendientes || null)
+const listToHoja = useListToHoja(
+  () => ({
+    source: 'pendientes',
+    filters: {
+      q: search.value?.trim() || undefined,
+      segment: state.value.segment || undefined,
+      allocated_to: state.value.person || undefined,
+      priority: state.value.priority || undefined,
+      from_date: state.value.from || undefined,
+      to_date: state.value.to || undefined,
+    },
+    title: segmentLabel(state.value.segment),
+  }),
+  { router },
+)
 const today = computed(() => boot.value?.today || '')
 const approvalCounts = ref(null)
 // The smart lists' counts, from the last «Mis pendientes» answer.

@@ -23,6 +23,20 @@
         </h1>
         <p class="text-sm text-ink-gray-6">{{ subtitle }}</p>
       </div>
+      <Dropdown
+        v-if="!setup"
+        :options="listToHoja.dropdownItems.value"
+        align="end"
+      >
+        <button
+          type="button"
+          class="press flex size-11 flex-none items-center justify-center rounded-full text-ink-gray-7"
+          :aria-label="__('More actions', null, 'ListasAHojas')"
+          data-testid="resultados-list-actions"
+        >
+          <span class="lucide-ellipsis-vertical size-5" aria-hidden="true" />
+        </button>
+      </Dropdown>
     </header>
     <!-- A phone picks the list on one chip row (S1 FilterChips). -->
     <FilterChips
@@ -324,12 +338,18 @@
         </section>
       </template>
     </div>
+    <PinToTableroSheet
+      v-if="listToHoja.pinMounted.value"
+      v-model:open="listToHoja.pinOpen.value"
+      :spec="listToHoja.pinSpec.value"
+    />
   </ModuleLayout>
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, FormControl } from 'frappe-ui'
+import { Button, Dropdown, FormControl } from 'frappe-ui'
+import { PinToTableroSheet, useListToHoja } from '@/composables/useListToHoja'
 import {
   EmptyState,
   FilterChips,
@@ -418,6 +438,30 @@ let ticket = 0
 
 const state = computed(() => readLensQuery(route.query))
 const currency = computed(() => shellBoot.value?.currency || '')
+
+const listToHoja = useListToHoja(
+  () => {
+    const tipo = String(state.value.tipo || '')
+    const source =
+      tipo === 'cobranza'
+        ? 'cobranza'
+        : tipo === 'compras'
+          ? 'compras'
+          : 'ventas'
+    return {
+      source,
+      filters: {
+        q: search.value.trim() || undefined,
+        from_date: period.value?.from || undefined,
+        to_date: period.value?.to || undefined,
+        warehouse: state.value.shop || state.value.store || undefined,
+        tipo: tipo || undefined,
+      },
+      title: tipoLabel(tipo),
+    }
+  },
+  { router },
+)
 // Credit sales open from their card (or Hoy): a shop that sells on no
 // provider's credit never meets them in the picker.
 const entries = computed(() =>

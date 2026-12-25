@@ -76172,3 +76172,123 @@ msgstr "Foto guardada"
 msgctxt "Campos propios"
 msgid "Could not upload the photo. Try again."
 msgstr "No se pudo subir la foto. Intenta de nuevo."
+
+#: frontend/src/composables/useListToHoja.js
+msgctxt "ListasAHojas"
+msgid "Open in Sheet"
+msgstr "Abrir en Hoja"
+
+#: frontend/src/composables/useListToHoja.js
+msgctxt "ListasAHojas"
+msgid "Pin to Board"
+msgstr "Fijar en Tablero"
+
+#: frontend/src/composables/useListToHoja.js
+msgctxt "ListasAHojas"
+msgid "More actions"
+msgstr "Más acciones"
+
+#: frontend/src/composables/useListToHoja.js
+msgctxt "ListasAHojas"
+msgid "Count"
+msgstr "Conteo"
+
+#: frontend/src/composables/useListToHoja.js
+msgctxt "ListasAHojas"
+msgid "Number of records in this list"
+msgstr "Total de registros en esta lista"
+
+#: frontend/src/composables/useListToHoja.js
+msgctxt "ListasAHojas"
+msgid "Sum"
+msgstr "Suma"
+
+#: frontend/src/composables/useListToHoja.js
+msgctxt "ListasAHojas"
+msgid "Total of visible amounts"
+msgstr "Suma de los montos visibles"
+
+#: frontend/src/composables/useListToHoja.js
+msgctxt "ListasAHojas"
+msgid "List"
+msgstr "Lista"
+
+#: frontend/src/composables/useListToHoja.js
+msgctxt "ListasAHojas"
+msgid "Live rows table"
+msgstr "Tabla con las filas actuales"
+
+#: frontend/src/components/hojas/PinToTableroSheet.vue
+msgctxt "ListasAHojas"
+msgid "What to show"
+msgstr "Qué mostrar"
+
+#: frontend/src/components/hojas/PinToTableroSheet.vue
+msgctxt "ListasAHojas"
+msgid "Target board"
+msgstr "Tablero"
+
+#: frontend/src/components/hojas/PinToTableroSheet.vue
+msgctxt "ListasAHojas"
+msgid "Loading boards"
+msgstr "Cargando tableros"
+
+#: frontend/src/components/hojas/PinToTableroSheet.vue
+msgctxt "ListasAHojas"
+msgid "My board (new)"
+msgstr "Mi tablero (nuevo)"
+
+#: frontend/src/components/hojas/PinToTableroSheet.vue
+msgctxt "ListasAHojas"
+msgid "Pinned to board"
+msgstr "Fijado en el tablero"
+
+#: frontend/src/pages/Hoja.vue
+msgctxt "ListasAHojas"
+msgid "Refresh"
+msgstr "Actualizar"
+
+#: frontend/src/pages/Hoja.vue
+msgctxt "ListasAHojas"
+msgid "Refreshing…"
+msgstr "Actualizando…"
+
+#: frontend/src/pages/Hoja.vue
+msgctxt "ListasAHojas"
+msgid "Updated · {0}"
+msgstr "Actualizado · {0}"
+
+#: frontend/src/pages/Hoja.vue
+msgctxt "ListasAHojas"
+msgid "Mobile view"
+msgstr "Vista móvil"
+
+#: frontend/src/pages/Hoja.vue
+msgctxt "ListasAHojas"
+msgid "Full editor"
+msgstr "Editor completo"
+
+#: frontend/src/pages/Hoja.vue
+msgctxt "ListasAHojas"
+msgid "Cell detail"
+msgstr "Detalle de celda"
+
+#: frontend/src/pages/Hoja.vue
+msgctxt "ListasAHojas"
+msgid "Row {0}"
+msgstr "Fila {0}"
+
+#: frontend/src/pages/Hoja.vue
+msgctxt "ListasAHojas"
+msgid "Live data updated"
+msgstr "Datos actualizados"
+
+#: frontend/src/hojas/hoja.js
+msgctxt "ListasAHojas"
+msgid "Yes"
+msgstr "Sí"
+
+#: frontend/src/hojas/hoja.js
+msgctxt "ListasAHojas"
+msgid "No"
+msgstr "No"

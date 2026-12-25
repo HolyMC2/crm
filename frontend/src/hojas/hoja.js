@@ -4,6 +4,8 @@
 // file keeps what the page decides pure so tests share it.
 import { problemOf as baseProblemOf } from '@/utils/errorText'
 import { postMethod } from '@/utils/frappeApi'
+import { formatDate, formatDateTime } from '@/utils/display'
+import { formatCurrency, formatNumber } from '@/utils/tenantFormat'
 
 function tr(message, replace, context = null) {
   if (typeof window !== 'undefined' && typeof window.__ === 'function')
@@ -74,6 +76,35 @@ export function loadEditor() {
 /** POST to the Hojas API; a refusal keeps the server's message and type. */
 export function hojasApi(method, args = {}, options = {}) {
   return postMethod(`${SERVICE}.${method}`, args, options)
+}
+
+/** Read-only GET to the Hojas API (e.g. `fuente_datos`). */
+export async function hojasGet(method, args = {}) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(args || {})) {
+    if (value === undefined || value === null || value === '') continue
+    params.set(key, typeof value === 'string' ? value : JSON.stringify(value))
+  }
+  const qs = params.toString()
+  const url = `/api/method/${SERVICE}.${method}${qs ? `?${qs}` : ''}`
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      'X-Frappe-Site-Name': window.location.hostname,
+    },
+  })
+  let data
+  try {
+    data = await response.json()
+  } catch {
+    data = {}
+  }
+  if (response.ok) return data.message
+  const err = new Error(method)
+  err.status = response.status
+  err.messages = data?.messages || []
+  throw err
 }
 
 /** Plain, actionable es-MX recovery for a failed sheet call. */
@@ -164,4 +195,144 @@ export function bookOf(sheet) {
     sheetOrder: ['s1'],
     sheets: { s1: { id: 's1', name: 'Hoja 1', cellData: {} } },
   }
+}
+
+/** Normalized live-list binding of a Hoja, or null when the sheet is static. */
+export function hojaLiveSource(sheet) {
+  const src = sheet?.fuente
+  if (!src || typeof src !== 'object' || !src.source) return null
+  return {
+    source: String(src.source),
+    title: String(src.title || src.source),
+    updated_at: src.updated_at || sheet?.modified || '',
+    row_count: Number(src.row_count ?? 0),
+    filters: src.filters || {},
+  }
+}
+
+function cellText(cell) {
+  if (!cell || typeof cell !== 'object') return ''
+  if (cell.v !== undefined && cell.v !== null) return cell.v
+  const stream = cell.p?.body?.dataStream
+  if (typeof stream === 'string') return stream.replace(/\r?\n$/, '')
+  return ''
+}
+
+/**
+ * Extract a clean tabular model (`{ tabName, columns, rows }`) for the mobile
+ * touch grid & cell inspector from either live API data or a Univer snapshot.
+ */
+export function extractActiveSheetGrid(sheet, liveData = null) {
+  if (liveData?.columns?.length) {
+    return {
+      tabName: liveData.title || sheet?.title || 'Hoja',
+      columns: liveData.columns.map((c) => ({
+        key: c.key,
+        label: c.label || c.key,
+        kind: c.kind || 'text',
+      })),
+      rows: (liveData.rows || []).map((row, idx) => ({
+        index: idx + 1,
+        cells: liveData.columns.map((c) => ({
+          key: c.key,
+          label: c.label || c.key,
+          kind: c.kind || 'text',
+          value: row[c.key],
+          formula: '',
+        })),
+      })),
+    }
+  }
+  const snap = sheet?.snapshot
+  if (!snap?.sheets)
+    return { tabName: sheet?.title || 'Hoja', columns: [], rows: [] }
+  const order =
+    Array.isArray(snap.sheetOrder) && snap.sheetOrder.length
+      ? snap.sheetOrder
+      : Object.keys(snap.sheets)
+  const firstSheet = snap.sheets[order[0]]
+  if (!firstSheet?.cellData) {
+    return {
+      tabName: firstSheet?.name || sheet?.title || 'Hoja',
+      columns: [],
+      rows: [],
+    }
+  }
+  const rowKeys = Object.keys(firstSheet.cellData)
+    .map((k) => Number(k))
+    .filter((n) => Number.isFinite(n))
+    .sort((a, b) => a - b)
+  if (!rowKeys.length) {
+    return {
+      tabName: firstSheet.name || sheet?.title || 'Hoja',
+      columns: [],
+      rows: [],
+    }
+  }
+  let maxCol = -1
+  for (const r of rowKeys) {
+    const rowObj = firstSheet.cellData[String(r)] || {}
+    for (const ck of Object.keys(rowObj)) {
+      const c = Number(ck)
+      if (Number.isFinite(c) && c > maxCol) maxCol = c
+    }
+  }
+  if (maxCol < 0) {
+    return {
+      tabName: firstSheet.name || sheet?.title || 'Hoja',
+      columns: [],
+      rows: [],
+    }
+  }
+  const headerRow = firstSheet.cellData[String(rowKeys[0])] || {}
+  const columns = []
+  for (let c = 0; c <= maxCol; c++) {
+    const val = cellText(headerRow[String(c)])
+    columns.push({
+      key: `c${c}`,
+      label: val !== '' ? String(val) : `Col ${c + 1}`,
+      kind: 'text',
+    })
+  }
+  const rows = []
+  for (const r of rowKeys.slice(1)) {
+    const rowObj = firstSheet.cellData[String(r)] || {}
+    const cells = columns.map((col, c) => {
+      const cell = rowObj[String(c)] || {}
+      return {
+        key: col.key,
+        label: col.label,
+        kind: col.kind,
+        value: cellText(cell),
+        formula: typeof cell.f === 'string' ? cell.f : '',
+      }
+    })
+    if (cells.some((c) => c.value !== '' || c.formula)) {
+      rows.push({ index: r + 1, cells })
+    }
+  }
+  return { tabName: firstSheet.name || sheet?.title || 'Hoja', columns, rows }
+}
+
+/** Format a cell value using tenant-neutral currency/date/number helpers. */
+export function formatSheetCell(value, kind = 'text', currency = '') {
+  if (value === null || value === undefined || value === '') return '—'
+  if (kind === 'check')
+    return value
+      ? tr('Yes', null, 'ListasAHojas')
+      : tr('No', null, 'ListasAHojas')
+  if (kind === 'money' && typeof value === 'number')
+    return formatCurrency(value, currency || undefined)
+  if (kind === 'percent' && typeof value === 'number')
+    return `${formatNumber(value, { maximumFractionDigits: 1 })}%`
+  if (kind === 'number' && typeof value === 'number') return formatNumber(value)
+  if (kind === 'date' && typeof value === 'string')
+    return formatDate(value) || value
+  if (typeof value === 'number') return formatNumber(value)
+  return String(value)
+}
+
+/** Format the live-refresh timestamp via tenant locale. */
+export function formatLiveTimestamp(at) {
+  return at ? formatDateTime(at) : ''
 }

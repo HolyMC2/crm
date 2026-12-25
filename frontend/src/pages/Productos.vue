@@ -67,6 +67,21 @@
         :placeholder="__('Search name, code or barcode')"
         @update:query="(value) => (search = value)"
       >
+        <template #trailing>
+          <Dropdown :options="listToHoja.dropdownItems.value" align="end">
+            <button
+              type="button"
+              class="press flex size-12 items-center justify-center rounded-full text-ink-gray-7"
+              :aria-label="__('More actions', null, 'ListasAHojas')"
+              data-testid="productos-list-actions"
+            >
+              <span
+                class="lucide-ellipsis-vertical size-5"
+                aria-hidden="true"
+              />
+            </button>
+          </Dropdown>
+        </template>
         <template v-if="phoneChips.length" #active>
           <div class="flex flex-wrap gap-1.5" data-productos-active>
             <button
@@ -286,6 +301,19 @@
               class="min-h-11 sm:min-h-8"
               @click="goReturn"
             />
+            <Dropdown :options="listToHoja.dropdownItems.value" align="end">
+              <Button
+                variant="ghost"
+                class="min-h-11 sm:min-h-8"
+                :aria-label="__('More actions', null, 'ListasAHojas')"
+                data-testid="productos-list-actions"
+              >
+                <span
+                  class="lucide-ellipsis-vertical size-4"
+                  aria-hidden="true"
+                />
+              </Button>
+            </Dropdown>
           </template>
         </PageHeader>
         <PackDialog
@@ -1043,6 +1071,11 @@
       :send="sendCount"
       @sent="countSent"
     />
+    <PinToTableroSheet
+      v-if="listToHoja.pinMounted.value"
+      v-model:open="listToHoja.pinOpen.value"
+      :spec="listToHoja.pinSpec.value"
+    />
   </ModuleLayout>
 </template>
 <script setup>
@@ -1058,7 +1091,8 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, FormControl, toast } from 'frappe-ui'
+import { Button, Dropdown, FormControl, toast } from 'frappe-ui'
+import { PinToTableroSheet, useListToHoja } from '@/composables/useListToHoja'
 import { Fab, FilterChips, PageHeader } from '@/components/ui'
 import { etiquetasHref } from '@/composables/useEtiquetas'
 import { preciosHref } from '@/composables/preciosLink'
@@ -1173,6 +1207,21 @@ function closeRevisar() {
   router.replace({ query: {} })
 }
 const boot = productosBoot
+const listToHoja = useListToHoja(
+  () => ({
+    source: 'productos',
+    filters: {
+      q: search.value?.trim() || undefined,
+      item_group: state.value?.group || undefined,
+      brand: state.value?.brand || undefined,
+      warehouse: store.value || undefined,
+      view: view.value !== 'todos' ? view.value : undefined,
+    },
+    boot: boot.value,
+    title: heading.value,
+  }),
+  { router },
+)
 const verItem = computed(() =>
   typeof route.query.ver === 'string' ? route.query.ver.trim() : '',
 )

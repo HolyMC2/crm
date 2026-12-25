@@ -133,12 +133,205 @@
         {{ note }}
       </span>
     </div>
+    <!-- Live list refresh bar + mobile view switcher -->
     <div
-      v-show="sheet && !problem && !opening"
+      v-if="
+        sheet &&
+        !problem &&
+        !opening &&
+        (liveSource || (phone && mobileGrid.columns.length))
+      "
+      class="flex flex-wrap items-center gap-2 border-b border-outline-gray-1 bg-[var(--muelle-surface-container-low)] px-4 py-2 text-sm"
+      data-testid="hoja-live-bar"
+    >
+      <button
+        v-if="liveSource"
+        type="button"
+        class="press inline-flex min-h-11 items-center gap-2 rounded-full border border-outline-gray-1 bg-surface-base px-3.5 text-sm font-medium text-ink-gray-9"
+        :disabled="refreshing"
+        data-testid="hoja-live-refresh"
+        @click="refreshLive"
+      >
+        <span
+          class="lucide-refresh-cw size-4 flex-none"
+          :class="refreshing ? 'animate-spin' : ''"
+          aria-hidden="true"
+        />
+        <span>{{
+          refreshing
+            ? __('Refreshing…', null, LIVE_CTX)
+            : __('Refresh', null, LIVE_CTX)
+        }}</span>
+      </button>
+      <span
+        v-if="liveSource && liveUpdatedLabel"
+        class="min-w-0 truncate text-sm text-ink-gray-6"
+        data-testid="hoja-live-timestamp"
+      >
+        {{ __('Updated · {0}', [liveUpdatedLabel], LIVE_CTX) }}
+      </span>
+      <button
+        v-if="phone && mobileGrid.columns.length"
+        type="button"
+        class="press ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--muelle-secondary-container)] px-3.5 text-sm font-medium text-[var(--muelle-on-secondary-container)]"
+        data-testid="hoja-toggle-editor"
+        @click="toggleMobileEditor"
+      >
+        <span
+          :class="forceEditor ? 'lucide-table' : 'lucide-pencil'"
+          class="size-4 flex-none"
+          aria-hidden="true"
+        />
+        <span>{{
+          forceEditor
+            ? __('Mobile view', null, LIVE_CTX)
+            : __('Full editor', null, LIVE_CTX)
+        }}</span>
+      </button>
+    </div>
+
+    <!-- Mobile-first touch grid (360-412 px): sticky first column, smooth horizontal pan, tap-to-inspect -->
+    <section
+      v-if="showMobileGrid"
+      class="flex min-h-0 flex-1 flex-col"
+      :aria-label="sheet?.title || 'Hoja'"
+      data-testid="hoja-mobile-grid"
+    >
+      <div
+        class="hoja-mobile-scroll min-h-0 flex-1 touch-pan-x touch-pan-y overflow-auto overscroll-x-contain"
+      >
+        <table class="w-max min-w-full border-collapse text-left text-base">
+          <thead
+            class="sticky top-0 z-20 bg-[var(--muelle-surface-container)] text-sm font-medium text-ink-gray-7"
+          >
+            <tr>
+              <th
+                v-for="(col, colIdx) in mobileGrid.columns"
+                :key="col.key"
+                scope="col"
+                class="border-b border-outline-gray-1 px-3.5 py-2.5 whitespace-nowrap"
+                :class="[
+                  colIdx === 0
+                    ? 'sticky left-0 z-30 border-r border-outline-gray-1 bg-[var(--muelle-surface-container)]'
+                    : '',
+                  col.kind === 'money' ||
+                  col.kind === 'number' ||
+                  col.kind === 'percent'
+                    ? 'text-right'
+                    : '',
+                ]"
+                :data-sticky-col="colIdx === 0 ? 'true' : undefined"
+              >
+                {{ col.label }}
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-outline-gray-1">
+            <tr
+              v-for="row in mobileGrid.rows"
+              :key="row.index"
+              class="bg-surface-base"
+              :data-testid="`hoja-mobile-row-${row.index}`"
+            >
+              <td
+                v-for="(cell, colIdx) in row.cells"
+                :key="cell.key"
+                class="p-0 align-middle"
+                :class="
+                  colIdx === 0
+                    ? 'sticky left-0 z-10 border-r border-outline-gray-1 bg-[var(--muelle-surface-container-low)]'
+                    : ''
+                "
+              >
+                <button
+                  type="button"
+                  class="press flex min-h-11 min-w-11 w-full items-center px-3.5 py-2 text-left text-base text-ink-gray-9"
+                  :class="[
+                    colIdx === 0
+                      ? 'max-w-[11rem] font-medium'
+                      : 'max-w-[14rem]',
+                    cell.kind === 'money' ||
+                    cell.kind === 'number' ||
+                    cell.kind === 'percent'
+                      ? 'num justify-end text-right'
+                      : '',
+                  ]"
+                  :data-testid="`hoja-cell-${row.index}-${colIdx}`"
+                  @click="inspectCell(row, cell)"
+                >
+                  <span class="truncate">{{
+                    formatCell(cell.value, cell.kind)
+                  }}</span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div
+      v-show="sheet && !problem && !opening && !showMobileGrid"
       ref="host"
       class="hoja-host relative min-h-0 flex-1"
       data-testid="sheet-editor"
     />
+
+    <!-- Tap-to-inspect cell & row BottomSheet on mobile -->
+    <BottomSheet
+      v-model:open="inspector.open"
+      :title="inspector.cell?.label || __('Cell detail', null, LIVE_CTX)"
+      :subtitle="
+        inspector.row ? __('Row {0}', [inspector.row.index], LIVE_CTX) : ''
+      "
+    >
+      <div
+        v-if="inspector.row && inspector.cell"
+        class="space-y-4 py-1"
+        data-testid="hoja-cell-inspector"
+      >
+        <div
+          class="rounded-6 bg-[var(--muelle-secondary-container)] p-3.5 text-[var(--muelle-on-secondary-container)]"
+        >
+          <p class="text-sm font-medium opacity-80">
+            {{ inspector.cell.label }}
+          </p>
+          <p class="mt-1 break-words text-lg font-semibold leading-snug">
+            {{ formatCell(inspector.cell.value, inspector.cell.kind) }}
+          </p>
+          <p
+            v-if="inspector.cell.formula"
+            class="mt-1 break-all font-mono text-xs opacity-80"
+          >
+            {{ inspector.cell.formula }}
+          </p>
+        </div>
+
+        <dl class="divide-y divide-outline-gray-1">
+          <div
+            v-for="item in inspector.row.cells"
+            :key="item.key"
+            class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5"
+          >
+            <dt class="text-sm font-medium text-ink-gray-6">
+              {{ item.label }}
+            </dt>
+            <dd
+              class="min-w-0 break-words text-base text-ink-gray-9"
+              :class="
+                item.kind === 'money' ||
+                item.kind === 'number' ||
+                item.kind === 'percent'
+                  ? 'num text-right'
+                  : ''
+              "
+            >
+              {{ formatCell(item.value, item.kind) }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </BottomSheet>
 
     <BottomSheet v-model:open="changes.open" title="Cambios">
       <p
@@ -230,6 +423,7 @@ import {
   useAssistantContext,
 } from '@/components/assistant/useAssistant'
 import { isMobile as phone } from '@/composables/breakpoint'
+import { shellBoot } from '@/composables/muelleShell'
 import { useShellTheme } from '@/composables/shellTheme'
 import { formatDateTime } from '@/utils/display'
 import {
@@ -239,6 +433,10 @@ import {
   bookOf,
   changeRows,
   excelUrl,
+  extractActiveSheetGrid,
+  formatLiveTimestamp,
+  formatSheetCell,
+  hojaLiveSource,
   hojasApi,
   loadEditor,
   botNote,
@@ -263,10 +461,73 @@ const problem = ref(null)
 const host = ref(null)
 const restoring = ref(null)
 const removing = ref(false)
+const LIVE_CTX = 'ListasAHojas'
 const changes = reactive({ open: false })
 const share = reactive({ mounted: false, open: false })
 const rename = reactive({ open: false, title: '' })
+const inspector = reactive({ open: false, row: null, cell: null })
+const refreshing = ref(false)
+const liveData = ref(null)
+const forceEditor = ref(false)
 const changeList = computed(() => changeRows(sheet.value))
+const currency = computed(() => shellBoot.value?.currency || '')
+const liveSource = computed(() => hojaLiveSource(sheet.value))
+const liveUpdatedLabel = computed(() =>
+  formatLiveTimestamp(
+    liveData.value?.updated_at || liveSource.value?.updated_at || '',
+  ),
+)
+const mobileGrid = computed(() =>
+  extractActiveSheetGrid(sheet.value, liveData.value),
+)
+const showMobileGrid = computed(() =>
+  Boolean(
+    phone.value &&
+      sheet.value &&
+      !problem.value &&
+      !opening.value &&
+      !forceEditor.value &&
+      mobileGrid.value.columns.length,
+  ),
+)
+
+function formatCell(value, kind) {
+  return formatSheetCell(value, kind, currency.value)
+}
+
+function inspectCell(row, cell) {
+  inspector.row = row
+  inspector.cell = cell
+  inspector.open = true
+}
+
+async function toggleMobileEditor() {
+  forceEditor.value = !forceEditor.value
+  if (forceEditor.value && !editor && sheet.value) {
+    await mount()
+  }
+}
+
+async function refreshLive() {
+  if (refreshing.value || !sheet.value?.name) return
+  refreshing.value = true
+  try {
+    const refreshed = await hojasApi('refrescar_fuente', {
+      name: sheet.value.name,
+    })
+    sheet.value = refreshed
+    if (refreshed?.live_data) liveData.value = refreshed.live_data
+    dirty = false
+    if (!showMobileGrid.value) {
+      await mount()
+    }
+    toast.success(__('Live data updated', null, LIVE_CTX))
+  } catch (error) {
+    toast.error(problemOf(error).detail)
+  } finally {
+    refreshing.value = false
+  }
+}
 
 let editor = null
 let timer = null
@@ -439,8 +700,17 @@ async function load({ quiet = false } = {}) {
   problem.value = null
   try {
     sheet.value = await hojasApi('abrir', { name: name.value })
+    liveData.value = sheet.value?.live_data || null
     dirty = false
-    await mount()
+    if (
+      phone.value &&
+      !forceEditor.value &&
+      extractActiveSheetGrid(sheet.value, liveData.value).columns.length
+    ) {
+      shown.value = true
+    } else {
+      await mount()
+    }
   } catch (error) {
     problem.value = problemOf(error)
   } finally {
@@ -665,5 +935,8 @@ watch(
 <style scoped>
 .hoja-host :deep(.univer-workbench) {
   height: 100%;
+}
+.hoja-mobile-scroll {
+  -webkit-overflow-scrolling: touch;
 }
 </style>
