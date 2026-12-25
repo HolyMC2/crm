@@ -56,7 +56,12 @@ export function assetTotals(rows) {
   }
 }
 
-export function assetAnswer(totals, currency) {
+export function assetAnswer(totals, currency, seen = true) {
+  if (!seen) {
+    return totals.count === 1
+      ? __('You have 1 asset', null, 'Planeación')
+      : __('You have {0} assets', [formatNumber(totals.count)], 'Planeación')
+  }
   const worth = whole(totals.worth, currency)
   return totals.count === 1
     ? __('Your asset is worth {0}', [worth], 'Planeación')

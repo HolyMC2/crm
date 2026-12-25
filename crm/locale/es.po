@@ -23359,6 +23359,30 @@ msgid "The stock was not recorded: no product brought a cost."
 msgstr "La existencia no se registró: ningún producto traía costo."
 
 #: crm/api/importar.py
+msgid "You do not see costs: the cost and the opening stock of {0} are not saved. The products are, and they are completed when somebody who sees costs imports this same file."
+msgstr "No ves costos: el costo y la existencia inicial de {0} no se guardan. Los productos sí, y se completan cuando importe este mismo archivo alguien que sí los ve."
+
+#: crm/api/importar.py
+msgid "{0} products were already here without their cost: they take the one of the sheet and, if they never moved, its stock."
+msgstr "{0} productos ya estaban sin su costo: toman el de la hoja y, si nunca se movieron, su existencia."
+
+#: crm/api/importar.py
+msgid "You do not see costs: the cost and the opening stock of {0} were not saved. The products were, and they are completed when somebody who sees costs imports this same file."
+msgstr "No ves costos: el costo y la existencia inicial de {0} no se guardaron. Los productos sí, y se completan cuando importe este mismo archivo alguien que sí los ve."
+
+#: crm/api/importar.py
+msgid "row {0}"
+msgstr "la fila {0}"
+
+#: crm/api/importar.py
+msgid "rows {0} and {1}"
+msgstr "las filas {0} y {1}"
+
+#: crm/api/importar.py
+msgid "rows {0} and {1} more"
+msgstr "las filas {0} y {1} más"
+
+#: crm/api/importar.py
 msgid "The stock was not recorded: the company has no temporary opening account. Ask whoever keeps your books to set it."
 msgstr "La existencia no se registró: la empresa no tiene una cuenta temporal de apertura. Pide a quien lleva tu contabilidad que la configure."
 
@@ -66894,6 +66918,21 @@ msgstr "Tu activo vale {0}"
 msgctxt "Planeación"
 msgid "Your {0} assets are worth {1}"
 msgstr "Tus {0} activos valen {1}"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "You have 1 asset"
+msgstr "Tienes 1 activo"
+
+#: frontend/src/components/bancos/planeacion/activos.js
+msgctxt "Planeación"
+msgid "You have {0} assets"
+msgstr "Tienes {0} activos"
+
+#: frontend/src/pages/ActivosFijos.vue
+msgctxt "Planeación"
+msgid "What they cost and what they are worth is not shown: you do not see costs."
+msgstr "Lo que costaron y lo que valen no se muestra: no ves costos."
 
 #: frontend/src/components/bancos/planeacion/activos.js
 msgctxt "Planeación"

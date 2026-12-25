@@ -70,9 +70,23 @@
             class="title-face text-3xl font-semibold leading-tight text-ink-gray-9 [text-wrap:balance]"
             data-testid="activos-respuesta"
           >
-            {{ assetAnswer(totals, currency) }}
+            {{ assetAnswer(totals, currency, seen) }}
           </h2>
           <p
+            v-if="!seen"
+            class="mb-3 mt-0.5 text-base text-[var(--muelle-on-surface-variant)]"
+            data-testid="activos-sin-costo"
+          >
+            {{
+              __(
+                'What they cost and what they are worth is not shown: you do not see costs.',
+                null,
+                'Planeación',
+              )
+            }}
+          </p>
+          <p
+            v-if="seen"
             class="num mt-0.5 text-base text-[var(--muelle-on-surface-variant)]"
             data-testid="activos-detalle"
           >
@@ -85,6 +99,7 @@
             }}
           </p>
           <BarraUso
+            v-if="seen"
             class="my-4"
             :used="totals.used"
             :label="__('Depreciated', null, 'Planeación')"
@@ -134,11 +149,13 @@
                   >{{ row.asset_name }}</span
                 >
                 <span
+                  v-if="seen"
                   class="num flex-none text-lg font-semibold text-ink-gray-9"
                   >{{ whole(row.worth, currency) }}</span
                 >
               </span>
               <BarraUso
+                v-if="seen"
                 class="my-2.5"
                 :used="row.used"
                 :label="row.asset_name"
@@ -149,7 +166,7 @@
                 <span class="min-w-0">{{
                   assetLine(row, (data.locations || []).length > 1)
                 }}</span>
-                <span>{{
+                <span v-if="seen">{{
                   __('of {0}', [whole(row.cost, currency)], 'Planeación')
                 }}</span>
               </span>
@@ -186,7 +203,7 @@
                   icon="lucide-archive"
                   :title="row.asset_name"
                   :subtitle="`${row.state?.label || ''}, ${assetLine(row, false)}`"
-                  :meta="whole(row.cost, currency)"
+                  :meta="seen ? whole(row.cost, currency) : ''"
                   @click="openAsset(row)"
                 />
               </li>
@@ -237,6 +254,7 @@
       :currency="currency"
       :today="data?.as_of_date"
       :can-write="canWrite"
+      :cost-visible="seen"
       @draft="onDraft"
     />
     <NuevoActivoSheet
@@ -258,7 +276,7 @@
     <SimularSheet
       v-if="mounted.try"
       v-model:open="sheets.try"
-      :assets="rows"
+      :assets="seen ? rows : []"
       :currency="currency"
       :today="data?.as_of_date"
     />
@@ -350,6 +368,8 @@ const canWrite = computed(() =>
     data.value?.capabilities?.depreciate || data.value?.capabilities?.create,
   ),
 )
+// Whoever does not see costs gets the assets without a single amount: never as $0.00.
+const seen = computed(() => data.value?.cost_visible !== false)
 const rows = computed(() => assetRows(data.value?.assets))
 const shown = computed(() =>
   category.value

@@ -18,6 +18,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - Lazy-loaded `CfdiCard.vue` via `defineAsyncComponent` inside `ArchivosRegistroPanel.vue` so non-stamped record pages never fetch it.
   - Polished `ArchivosConectores.vue` and `ConnectorCard.vue`: removed the lede, wrapped cards in a tonal `ListGroup` with no borders, moved `pl-13` to a badge wrapper, hid status badges while blocked, and hid the redundant footer link when a guard already offers «Volver a Archivos».
 - **Tests:** `manual.test.js`, `archivosConectores.test.js`, `cfdi-card.test.js`, `archivos.test.js`, `inmobiliaria.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`. **Settings / Migration:** none. **Rollback:** revert.
+## 2026-12-24 — Fixed assets hide cost amounts and product import explains deferred costs (lane `costo-del-registro`, with `doco` and `taller`; not deployed)
+
+- **Why:** when costs are hidden on records (`doco` `costo-en-el-registro`), fixed assets would show `$0.00` instead of stating costs are hidden, and product imports needed clear Spanish feedback for deferred cost/opening-stock rows and later completion.
+- **Change:**
+  - `ActivosFijos.vue`, `ActivoSheet.vue`, `activos.js`: when `cost_visible === false`, displays the asset count and «not shown: you do not see costs» notice without any monetary figure (`$0.00` never appears), hides depreciation/value tabs and keeps simulator asset list empty.
+  - `crm/api/importar.py` & `crm/locale/es.po`: formats `costos_sin_ver`, `completa_costos`, and `no_ve_costos` with row numbers (and guards empty row lists).
+- **Tests:** `frontend/tests/unit/activosFijos.test.js`, `frontend/tests/unit/documentosVistas.test.js`, `frontend/tests/unit/spanishCatalog.test.js`. **Migration:** none. **Settings:** none. **Rollback:** revert.
 
 ## 2026-12-24 — Productos › Lo parado: swipeable deck of plays to move slow stock (lane `mover-lo-parado`, with doco; not landed)
 

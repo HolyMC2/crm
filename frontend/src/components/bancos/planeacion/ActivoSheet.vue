@@ -10,6 +10,7 @@
   >
     <div v-if="asset" class="space-y-4 pb-2" data-testid="activo-hoja">
       <Segmented
+        v-if="costVisible"
         v-model="view"
         fit="content"
         :options="views"
@@ -18,7 +19,10 @@
       />
 
       <template v-if="view === 'value'">
-        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+        <dl
+          v-if="costVisible"
+          class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3"
+        >
           <Cifra
             :label="__('Worth now', null, 'Planeación')"
             :value="money(asset.worth, currency)"
@@ -33,6 +37,7 @@
           />
         </dl>
         <BarraUso
+          v-if="costVisible"
           :used="asset.used"
           :label="__('Depreciated', null, 'Planeación')"
         />
@@ -197,6 +202,8 @@ const props = defineProps({
   currency: { type: String, default: '' },
   today: { type: String, default: '' },
   canWrite: { type: Boolean, default: false },
+  // without it only where the asset has been: every other figure says what it cost
+  costVisible: { type: Boolean, default: true },
 })
 const emit = defineEmits(['draft'])
 const open = defineModel('open', { type: Boolean, default: false })

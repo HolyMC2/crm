@@ -25,6 +25,7 @@ SHOWN_SKIPPED = 20
 SHOWN_NOTES = 6
 SHOWN_FAILURES = 50
 SHOWN_GROUPS = 8
+SHOWN_LINES = 20
 RECENT = 3
 MAX_OVERRIDES = 20
 TOTAL_KEY = "crm:importar:total:{}"
@@ -661,6 +662,14 @@ def _fact(fact: dict, entity: str) -> str:
 				)
 			)
 		return " ".join(lines)
+	if code == "costos_sin_ver":
+		return _(
+			"You do not see costs: the cost and the opening stock of {0} are not saved. The products are, and they are completed when somebody who sees costs imports this same file."
+		).format(_lines(fact.get("filas")))
+	if code == "completa_costos":
+		return _(
+			"{0} products were already here without their cost: they take the one of the sheet and, if they never moved, its stock."
+		).format(fact["filas"])
 	if str(code or "").startswith("sicar_"):
 		return _sicar_fact(fact)
 	if code == "actualiza":
@@ -672,6 +681,19 @@ def _fact(fact: dict, entity: str) -> str:
 			"Those that already exist take the name and RFC of the sheet; phone and email stay as they are."
 		)
 	return ""
+
+
+def _lines(rows) -> str:
+	"""«row 4», «rows 2, 3 and 5», «rows 2, 3, … and 40 more» of the sheet."""
+	rows = sorted(cint(row) for row in rows or [])
+	if not rows:
+		return ""
+	if len(rows) == 1:
+		return _("row {0}").format(rows[0])
+	shown = ", ".join(str(row) for row in rows[:SHOWN_LINES])
+	if len(rows) > SHOWN_LINES:
+		return _("rows {0} and {1} more").format(shown, len(rows) - SHOWN_LINES)
+	return _("rows {0} and {1}").format(", ".join(str(row) for row in rows[:-1]), rows[-1] if rows else "")
 
 
 def _source_note(plan) -> list[str]:
@@ -1082,6 +1104,12 @@ def _stock_lines(outcome) -> list[str]:
 		lines.append(_("The stock was not recorded: your user cannot create the opening stock."))
 	elif reason == "sin_costo":
 		lines.append(_("The stock was not recorded: no product brought a cost."))
+	elif reason == "no_ve_costos":
+		lines.append(
+			_(
+				"You do not see costs: the cost and the opening stock of {0} were not saved. The products were, and they are completed when somebody who sees costs imports this same file."
+			).format(_lines(outcome.get("filas")))
+		)
 	elif reason == "sin_cuenta":
 		lines.append(
 			_(

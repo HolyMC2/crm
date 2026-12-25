@@ -91,6 +91,34 @@ describe('Activos fijos', () => {
     expect(rows()).toContain('Silla')
   })
 
+  it('shows no amount, and never $0, to who does not see costs', async () => {
+    const amounts = [
+      'gross_purchase_amount',
+      'accumulated_depreciation',
+      'value_after_depreciation',
+      'depreciation_due',
+    ]
+    const bare = some.map((row) =>
+      Object.fromEntries(
+        Object.entries(row).filter(([key]) => !amounts.includes(key)),
+      ),
+    )
+    await open({
+      [READ]: shop(bare, {
+        cost_visible: false,
+        kpis: { active_count: 2 },
+        capabilities: { create: false, depreciate: false },
+      }),
+    })
+    expect(text(at('activos-respuesta'))).toBe('You have 2 assets')
+    expect(text(at('activos-sin-costo'))).toContain('is not shown')
+    await click('activos-idos')
+    expect(rows()).toEqual(['Laptop', 'Camioneta', 'Silla'])
+    await openAsset('Laptop')
+    expect(at('activo-vista')).toBeNull()
+    expect(document.body.textContent).not.toContain('$')
+  })
+
   it('filters by the categories the shop has, without asking the server', async () => {
     await open({ [READ]: shop(some.slice(0, 2)) })
     expect(
