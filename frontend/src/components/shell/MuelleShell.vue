@@ -109,6 +109,7 @@
           </div>
         </ExpandTransition>
         <OutboxStrip v-if="phone" />
+        <RecibidoStrip v-if="sharedHere && shellBoot" />
         <!-- Mi cuenta's one notice, from the plan summary in the boot: an invoice
            past due or a suspension within days. Not on Mi cuenta itself, nor
            the trial's on Hoy, whose trial card says it. -->
@@ -498,6 +499,9 @@ const ShortcutSheet = lazySheet(() => import('./ShortcutSheet.vue'))
 const LayoutSheet = lazySheet(() => import('./LayoutSheet.vue'))
 const SectionsSheet = lazySheet(() => import('./SectionsSheet.vue'))
 const OutboxDialog = lazySheet(loadOutboxSheet)
+const RecibidoStrip = lazySheet(
+  () => import('@/components/recibido/RecibidoStrip.vue'),
+)
 const AssistantSheet = lazySheet(
   () => import('@/components/assistant/AssistantSheet.vue'),
 )
@@ -754,15 +758,18 @@ watch(
   },
   { immediate: true },
 )
-// What another app shared and nobody placed is forgotten in a day («Recibido»).
+// What another app shared («Recibido») and is still on this phone is offered
+// again, and its clip goes on going up. Most devices never kept any.
+const sharedHere = ref(false)
 afterFirstRoute(
   router,
   async () => {
     const kept = await window.indexedDB?.databases?.().catch(() => [])
-    if (kept?.some(({ name }) => name === 'muelle-recibido'))
-      (await import('@/utils/recibido')).sweep()
+    sharedHere.value = Boolean(
+      kept?.some(({ name }) => name === 'muelle-recibido'),
+    )
   },
-  { delay: 8000 },
+  { delay: 1500 },
 )
 // The worker's main lists are read once in idle time after the first route,
 // so their first open this session paints at once (utils/listWarmup.js), and

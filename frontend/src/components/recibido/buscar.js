@@ -3,6 +3,7 @@
 // reads, so nobody sees here what they could not see there.
 import { call } from 'frappe-ui'
 import { searchRecords } from '@/components/captura/scanApi'
+import { findDrafts } from './publicacion'
 
 const LIMIT = 12
 const line = (...parts) => parts.filter(Boolean).join(', ')
@@ -57,4 +58,5 @@ export const FINDERS = {
   orden: findOrders,
   chat: findChats,
   contacto: findContacts,
+  publicacion: findDrafts,
 }

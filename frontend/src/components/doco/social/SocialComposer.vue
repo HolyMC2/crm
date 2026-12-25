@@ -597,6 +597,7 @@ import {
   buildPayload,
   STATUS_LABEL,
 } from '@/composables/socialCalendar'
+import { keepWriting } from '@/composables/postWriting'
 import { useTapWrites } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
 import { afterUndo, answerLost, callKept, tapToast } from '@/utils/undoWindow'
@@ -616,6 +617,7 @@ const showComposer = ref(false)
 const busy = ref(false)
 const aiFeedback = ref('')
 const form = ref(blankForm())
+keepWriting(form, showComposer)
 const canCancel = computed(
   () =>
     !['Published', 'Partially Published', 'Cancelado'].includes(

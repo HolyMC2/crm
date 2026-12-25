@@ -13,24 +13,30 @@ import {
   scanName,
 } from '@/components/captura/scanPages'
 import { archivosApi, readBase64, uploadName } from '@/composables/useArchivos'
-import { asFile } from '@/utils/recibido'
+import { asFile, isImage, isVideo } from '@/utils/recibido'
 
-export const isImage = (file) => file.type.startsWith('image/')
-
+const still = (file) => !isVideo(file)
 const PLACES = [
-  // key, icon, takes(share)
-  ['orden', 'lucide-wrench', ({ files }) => files.some(isImage)],
+  // key, icon, the files it takes, whether it takes a text alone
+  ['orden', 'lucide-wrench', isImage],
   [
     'pago',
     'lucide-badge-check',
-    ({ files }) => files.some((f) => f.type !== 'application/xml'),
+    (file) => still(file) && file.type !== 'application/xml',
   ],
-  ['gasto', 'lucide-receipt', ({ files }) => files.length > 0],
-  ['contacto', 'lucide-user', () => true],
-  ['chat', 'lucide-message-circle', () => true],
-  ['archivos', 'lucide-folder', ({ files }) => files.length > 0],
-  ['asistente', 'lucide-sparkles', () => true],
+  ['gasto', 'lucide-receipt', still],
+  ['contacto', 'lucide-user', still, true],
+  ['chat', 'lucide-message-circle', () => true, true],
+  ['publicacion', 'lucide-images', (f) => isImage(f) || isVideo(f), true],
+  ['archivos', 'lucide-folder', still],
+  ['asistente', 'lucide-sparkles', still, true],
 ]
+
+/** Of `files`, the ones this place takes. */
+export function filesFor(key, files) {
+  const [, , fits] = PLACES.find(([place]) => place === key) || []
+  return fits ? files.filter(fits) : []
+}
 
 /** The place's name on its chip. */
 export function placeLabel(key) {
@@ -40,6 +46,7 @@ export function placeLabel(key) {
     gasto: __('Expense or purchase', null, 'Recibido'),
     contacto: __('Contact', null, 'Recibido'),
     chat: __('Chat', null, 'Recibido'),
+    publicacion: __('Post', null, 'Recibido'),
     archivos: __('Archivos', null, 'Recibido'),
     asistente: __('Muelle', null, 'Recibido'),
   }[key]
@@ -47,9 +54,10 @@ export function placeLabel(key) {
 
 /** The places for this share, out of the ones `can` allows, in a fixed order. */
 export function placesFor(share, can) {
-  return PLACES.filter(([key, , takes]) => can[key] && takes(share)).map(
-    ([value, icon]) => ({ value, icon, label: placeLabel(value) }),
-  )
+  return PLACES.filter(
+    ([key, , fits, words]) =>
+      can[key] && (share.files.length ? share.files.some(fits) : words),
+  ).map(([value, icon]) => ({ value, icon, label: placeLabel(value) }))
 }
 
 const KIND_PLACE = {
@@ -64,7 +72,7 @@ const KIND_PLACE = {
 
 /** Whether somebody should look at the paper before a place is proposed. */
 export function worthReading({ files }) {
-  return files.length === 1
+  return files.length === 1 && !isVideo(files[0])
 }
 
 /**
@@ -77,11 +85,12 @@ export function likelyPlace(share, places, guess) {
   if (!share.files.length) return first('chat', 'asistente')
   if (share.files.some((file) => file.type === 'application/xml'))
     return first('gasto', 'archivos')
+  if (share.files.some(isVideo)) return first('publicacion', 'chat')
   if (worthReading(share) && !guess) return ''
   if (guess?.kind) return first(...(KIND_PLACE[guess.kind] || []), 'archivos')
   // A picture that is no paper is a device; a paper nobody could read waits.
   return share.files.every(isImage)
-    ? first('orden', 'chat', 'archivos')
+    ? first('orden', 'publicacion', 'chat', 'archivos')
     : first('archivos')
 }
 
@@ -120,12 +129,15 @@ export async function readPaper(files) {
   return classifyScan(await asDocument(files))
 }
 
-async function upload(file, { doctype, name, isPrivate = true }) {
+/** Frappe's own upload; with no `doctype` the file belongs to nobody yet. */
+export async function upload(file, { doctype, name, isPrivate = true } = {}) {
   const form = new FormData()
   form.append('file', file, file.name)
   form.append('is_private', isPrivate ? '1' : '0')
-  form.append('doctype', doctype)
-  form.append('docname', name)
+  if (doctype) {
+    form.append('doctype', doctype)
+    form.append('docname', name)
+  }
   let response
   try {
     response = await fetch('/api/method/upload_file', {
@@ -158,7 +170,8 @@ async function upload(file, { doctype, name, isPrivate = true }) {
   throw error
 }
 
-const light = (file) =>
+/** The file as it goes up: a photo made smaller, anything else as it came. */
+export const light = (file) =>
   isImage(file) ? prepareImage(asFile(file), { keepPng: false }) : asFile(file)
 
 // Taller's own photo steps (its PhotoUploader): the file on the order, private,

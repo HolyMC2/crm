@@ -97,6 +97,7 @@ export default defineConfig(async () => {
                   name: 'files',
                   accept: [
                     'image/*',
+                    'video/*',
                     'application/pdf',
                     '.pdf',
                     'text/xml',

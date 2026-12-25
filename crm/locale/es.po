@@ -72508,16 +72508,6 @@ msgstr "En iPhone, otras apps no pueden compartir a Muelle: agrega fotos y archi
 
 #: frontend/src/pages/Recibido.vue
 msgctxt "Recibido"
-msgid "With Muelle installed on an Android phone, choose it when you share a photo, a PDF or a text."
-msgstr "Con Muelle instalado en un teléfono Android, elígelo al compartir una foto, un PDF o un texto."
-
-#: frontend/src/pages/Recibido.vue
-msgctxt "Recibido"
-msgid "«{0}» is not a photo, a PDF or an XML, so it did not come in."
-msgstr "«{0}» no es una foto, un PDF ni un XML, así que no entró."
-
-#: frontend/src/pages/Recibido.vue
-msgctxt "Recibido"
 msgid "«{0}» is too heavy, so it did not come in."
 msgstr "«{0}» pesa demasiado, así que no entró."
 
@@ -74328,3 +74318,177 @@ msgstr "{0} seleccionados"
 msgctxt "Envios"
 msgid "Load more"
 msgstr "Cargar más"
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "1 photo"
+msgstr "1 foto"
+
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "{0} photos"
+msgstr "{0} fotos"
+
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "Video"
+msgstr "Video"
+
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "To approve"
+msgstr "Por aprobar"
+
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "No title"
+msgstr "Sin título"
+
+#: frontend/src/components/recibido/lugares.js
+msgctxt "Recibido"
+msgid "Post"
+msgstr "Publicación"
+
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "New post"
+msgstr "Publicación nueva"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Branch"
+msgstr "Sucursal"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Search a draft"
+msgstr "Buscar un borrador"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Create the post"
+msgstr "Crear publicación"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Add to the draft"
+msgstr "Agregar al borrador"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Photo {0} of {1}"
+msgstr "Foto {0} de {1}"
+
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "A post takes one video: leave one chosen."
+msgstr "Una publicación lleva un solo video: deja uno elegido."
+
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "That draft already has a video. Choose another or make a new post."
+msgstr "Ese borrador ya tiene un video. Elige otro o crea una publicación nueva."
+
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "A post takes {0} photos and that draft has {1}: leave {2} chosen or make a new post."
+msgstr "Una publicación lleva {0} fotos y ese borrador tiene {1}: deja {2} elegidas o crea una publicación nueva."
+
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "«{0}» came as HEIC, which the networks do not take. Share it as JPG."
+msgstr "«{0}» llegó en HEIC y las redes no lo aceptan. Compártela como JPG."
+
+#: frontend/src/components/recibido/publicacion.js
+msgctxt "Recibido"
+msgid "This video did not go up: your networks do not take it."
+msgstr "Este video no se subió: tus redes no lo admiten."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "It did not go through. Try again."
+msgstr "No se pudo. Vuelve a intentar."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "It is in «{0}»"
+msgstr "Quedó en «{0}»"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Open"
+msgstr "Abrir"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Not saved yet"
+msgstr "Sin guardar todavía"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Its video is going up"
+msgstr "Su video se está subiendo"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Draft in Redes"
+msgstr "Borrador en Redes"
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "Your account opens no place for this. Ask whoever manages Muelle at your shop."
+msgstr "Tu cuenta no abre ningún lugar para esto. Pídelo a quien administra Muelle en tu tienda."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "With Muelle installed on an Android phone, choose it when you share a photo, a video, a PDF or a text."
+msgstr "Con Muelle instalado en un teléfono Android, elígelo al compartir una foto, un video, un PDF o un texto."
+
+#: frontend/src/pages/Recibido.vue
+msgctxt "Recibido"
+msgid "«{0}» is not a photo, a video, a PDF or an XML, so it did not come in."
+msgstr "«{0}» no es una foto, un video, un PDF ni un XML, así que no entró."
+
+#: frontend/src/components/recibido/RecibidoStrip.vue
+msgctxt "Recibido"
+msgid "What you shared is waiting for a place"
+msgstr "Lo que compartiste espera su lugar"
+
+#: frontend/src/components/recibido/RecibidoStrip.vue
+msgctxt "Recibido"
+msgid "{0} things you shared are waiting for a place"
+msgstr "{0} cosas que compartiste esperan su lugar"
+
+#: frontend/src/components/recibido/RecibidoStrip.vue
+msgctxt "Recibido"
+msgid "«{0}» was left unsaved"
+msgstr "«{0}» quedó sin guardar"
+
+#: frontend/src/components/recibido/RecibidoStrip.vue
+msgctxt "Recibido"
+msgid "Uploading the video, {0} %"
+msgstr "Subiendo el video, {0} %"
+
+#: frontend/src/components/recibido/RecibidoStrip.vue
+msgctxt "Recibido"
+msgid "The video waits for the signal"
+msgstr "El video espera la señal"
+
+#: frontend/src/components/recibido/RecibidoStrip.vue
+msgctxt "Recibido"
+msgid "The video stopped: open it to go on"
+msgstr "El video se detuvo: ábrelo para seguir"
+
+#: frontend/src/components/recibido/RecibidoStrip.vue
+msgctxt "Recibido"
+msgid "Not now"
+msgstr "Ahora no"
+
+#: frontend/src/composables/postWriting.js
+msgctxt "Recibido"
+msgid "What you had written is back"
+msgstr "Volvió lo que habías escrito"
+
+#: frontend/src/composables/postWriting.js
+msgctxt "Recibido"
+msgid "Discard it"
+msgstr "Descartar"

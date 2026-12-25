@@ -50,6 +50,27 @@ assert(
   `The share target is outside the worker's scope: ${share}`,
 )
 assert(worker.includes('recibido-sw.js'), 'CRM share handler is missing')
+// A phone that installed Muelle keeps the entry it read in the manifest: a type
+// or a field that goes away is a share that stops arriving there.
+const { params } = manifest.share_target
+assert.deepEqual(
+  [params.title, params.text, params.url, params.files[0].name],
+  ['title', 'text', 'url', 'files'],
+  'The share target renamed a field',
+)
+for (const type of [
+  'image/*',
+  'video/*',
+  'application/pdf',
+  '.pdf',
+  'text/xml',
+  'application/xml',
+  '.xml',
+])
+  assert(
+    params.files[0].accept.includes(type),
+    `The share target no longer takes ${type}`,
+  )
 assert(
   readFileSync(join(output, 'recibido-sw.js'), 'utf8').includes(`'${share}'`),
   `The worker does not answer the share target ${share}`,

@@ -76,13 +76,27 @@
             class="space-y-2"
             :aria-label="__('What came in', null, 'Recibido')"
           >
-            <img
+            <template
               v-if="pictures.length === 1 && current.files.length === 1"
-              :src="pictures[0].url"
-              :alt="pictures[0].file.name"
-              class="max-h-52 w-full rounded-7 bg-surface-gray-1 object-contain"
-              data-recibido-foto
-            />
+            >
+              <video
+                v-if="isVideo(pictures[0].file)"
+                :src="pictures[0].url"
+                :aria-label="pictures[0].file.name"
+                class="max-h-52 w-full rounded-7 bg-surface-gray-1"
+                controls
+                playsinline
+                preload="metadata"
+                data-recibido-video
+              />
+              <img
+                v-else
+                :src="pictures[0].url"
+                :alt="pictures[0].file.name"
+                class="max-h-52 w-full rounded-7 bg-surface-gray-1 object-contain"
+                data-recibido-foto
+              />
+            </template>
             <ul
               v-else-if="pictures.length"
               class="grid grid-cols-4 gap-2 sm:grid-cols-6"
@@ -96,12 +110,29 @@
                   data-recibido-foto
                   @click="toggle(file)"
                 >
+                  <video
+                    v-if="isVideo(file)"
+                    :src="url"
+                    class="size-full object-cover"
+                    :class="chosen.includes(file) ? '' : 'opacity-40'"
+                    muted
+                    playsinline
+                    preload="metadata"
+                    tabindex="-1"
+                  />
                   <img
+                    v-else
                     :src="url"
                     alt=""
                     class="size-full object-cover"
                     :class="chosen.includes(file) ? '' : 'opacity-40'"
                   />
+                  <span
+                    v-if="isVideo(file)"
+                    class="ui-inverse absolute bottom-1 left-1 flex size-6 items-center justify-center rounded-full"
+                    aria-hidden="true"
+                    ><span class="lucide-video size-4"
+                  /></span>
                   <span
                     v-if="chosen.includes(file)"
                     class="ui-inverse absolute right-1 top-1 flex size-6 items-center justify-center rounded-full"
@@ -161,6 +192,19 @@
               class="h-11 animate-pulse rounded-6 bg-surface-gray-2"
               aria-busy="true"
             />
+            <p
+              v-else-if="!places.length"
+              class="text-base text-ink-gray-8"
+              data-recibido-sin-lugar
+            >
+              {{
+                __(
+                  'Your account opens no place for this. Ask whoever manages Muelle at your shop.',
+                  null,
+                  'Recibido',
+                )
+              }}
+            </p>
             <ChipGroup
               v-else
               v-show="!searching"
@@ -171,6 +215,16 @@
               testid="recibido-lugar"
               data-recibido-lugares
               @update:model-value="choose"
+            />
+            <ChipGroup
+              v-if="newPost && branches.length > 1"
+              v-show="!searching"
+              v-model="branch"
+              :options="branches"
+              :allow-empty="false"
+              :label="__('Branch', null, 'Recibido')"
+              testid="recibido-sucursal"
+              data-recibido-sucursal
             />
             <template v-if="finder">
               <!-- With a record picked the phone's bar is for the button and its
@@ -208,22 +262,45 @@
                   <ListRow
                     :title="row.title"
                     :subtitle="row.detail"
+                    :icon="row.icon"
                     :selected="target?.name === row.name"
-                    :data-recibido-registro="row.name"
+                    :data-recibido-registro="row.name || 'nueva'"
                     @click="pick(row)"
-                  />
+                  >
+                    <template v-if="row.thumb" #leading>
+                      <img
+                        :src="row.thumb"
+                        alt=""
+                        class="-my-1 size-10 flex-none rounded-4 bg-surface-gray-4 object-cover"
+                        loading="lazy"
+                      />
+                    </template>
+                  </ListRow>
                 </li>
               </ListGroup>
             </template>
           </section>
           <p
             v-if="problem"
+            ref="problemLine"
             role="alert"
             class="text-base text-ink-red-7"
             data-recibido-problema
           >
             {{ problem }}
           </p>
+          <div v-if="takers.length" class="flex flex-wrap gap-2">
+            <button
+              v-for="{ value, label } in takers"
+              :key="value"
+              type="button"
+              class="press min-h-11 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-base font-medium text-[var(--muelle-on-secondary-container)]"
+              data-recibido-en-otra
+              @click="put(value)"
+            >
+              {{ __('Publicarlo en {0}', [label]) }}
+            </button>
+          </div>
 
           <!-- Other shares that wait -->
           <ListGroup v-if="others.length" tag="ul" data-recibido-esperan>
@@ -255,16 +332,34 @@
             }}
           </button>
         </template>
+
+        <!-- What went to Redes from this phone, for whoever turned back -->
+        <ListGroup v-if="!loading && going.length" tag="ul" data-recibido-van>
+          <li v-for="share in going" :key="share.id">
+            <ListRow
+              icon="lucide-images"
+              :title="share.post.title"
+              :subtitle="
+                share.kept
+                  ? __('Not saved yet', null, 'Recibido')
+                  : share.clip
+                    ? __('Its video is going up', null, 'Recibido')
+                    : __('Draft in Redes', null, 'Recibido')
+              "
+              @click="openPost(share.post.name)"
+            />
+          </li>
+        </ListGroup>
       </div>
     </div>
     <Fab
       v-if="ready"
-      :label="actionWords"
+      :label="busy && stepWords ? stepWords : actionWords"
       :icon="busy ? 'lucide-loader-circle' : 'lucide-check'"
       dock="extended"
       :aria-busy="String(busy)"
       data-recibido-guardar
-      @click="put"
+      @click="put()"
     />
     <RevisarTransferenciaSheet
       v-if="receipt"
@@ -281,6 +376,7 @@
 import {
   computed,
   defineAsyncComponent,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
@@ -289,7 +385,7 @@ import {
   watch,
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, call } from 'frappe-ui'
+import { Button, call, toast } from 'frappe-ui'
 import {
   ChipGroup,
   EmptyState,
@@ -301,7 +397,7 @@ import {
 import { loadAssistantStatus } from '@/components/assistant/assistantDoor'
 import { FINDERS } from '@/components/recibido/buscar'
 import {
-  isImage,
+  filesFor,
   likelyPlace,
   noteOnContact,
   placesFor,
@@ -312,6 +408,7 @@ import {
   toOrder,
   worthReading,
 } from '@/components/recibido/lugares'
+import { dropClips, loadRedes, toPost } from '@/components/recibido/publicacion'
 import { discardScan } from '@/components/captura/scanApi'
 import { transferenciasApi } from '@/components/dinero/transferencias'
 import { isMobile as phone } from '@/composables/breakpoint'
@@ -323,8 +420,20 @@ import { capturaBoot, loadCapturaBoot } from '@/composables/useCaptura'
 import { isAppleMobile } from '@/utils/avisosEquipo'
 import { addonAvailable, loadCapabilities } from '@/utils/crmCapabilities'
 import { errorText } from '@/utils/errorText'
-import { asFile, claim, forget, mine, placed } from '@/utils/recibido'
+import {
+  asFile,
+  claim,
+  forget,
+  isImage,
+  isVideo,
+  mine,
+  note,
+  placed,
+  posted,
+  posts,
+} from '@/utils/recibido'
 import { tallerOrderHref } from '@/utils/repairOrders'
+import { scrollWithin } from '@/utils/scrollWithin'
 import { sourceRoute } from '@/utils/shellRoutes'
 import { tenantCurrency, tenantLocale } from '@/utils/tenantFormat'
 import { moduleEnabled } from '@/vendor/muelle-shell/contracts'
@@ -334,6 +443,7 @@ const RevisarTransferenciaSheet = defineAsyncComponent(
 )
 const SETTLE_MS = 6000
 const READ_MS = 10000
+const BRANCH_KEY = 'recibido:sucursal'
 
 const route = useRoute()
 const router = useRouter()
@@ -347,6 +457,9 @@ const chosen = shallowRef([])
 const pictures = shallowRef([])
 const done = shallowRef(null)
 const problem = ref('')
+const problemLine = ref(null)
+// The networks that take a clip the usual ones refused.
+const takers = ref([])
 const busy = ref(false)
 const dropping = ref(false)
 
@@ -369,12 +482,29 @@ const target = shallowRef(null)
 const finding = ref(false)
 const findProblem = ref('')
 
+// Redes: its branches, the one a new post is for, and what already went there.
+const redes = shallowRef(null)
+const branch = ref('')
+const going = shallowRef([])
+const stepWords = ref('')
+const branches = computed(() =>
+  (redes.value?.shops || []).map(({ name, shop_name }) => ({
+    value: name,
+    label: shop_name,
+  })),
+)
+const newPost = computed(
+  () => place.value === 'publicacion' && target.value?.name === '',
+)
+
 const receipt = shallowRef(null)
 const receiptOpen = ref(false)
 let checked = null
 
 const papers = computed(
-  () => current.value?.files.filter((file) => !isImage(file)) || [],
+  () =>
+    current.value?.files.filter((file) => !isImage(file) && !isVideo(file)) ||
+    [],
 )
 const others = computed(() =>
   shares.value.filter((share) => share.id !== current.value?.id),
@@ -383,6 +513,8 @@ const places = computed(() =>
   current.value && settled.value ? placesFor(current.value, can) : [],
 )
 const finder = computed(() => FINDERS[place.value])
+// Of the chosen files, the ones that go to this place, in the order they came.
+const goes = computed(() => filesFor(place.value, chosen.value))
 const company = computed(
   () =>
     capturaBoot.value?.default_company ||
@@ -417,13 +549,9 @@ const lostWords = computed(
 )
 const emptyWords = computed(() =>
   isAppleMobile()
-    ? __(
-        'On an iPhone, other apps cannot share to Muelle: add photos and files from inside it',
-        null,
-        'Recibido',
-      )
+    ? ''
     : __(
-        'With Muelle installed on an Android phone, choose it when you share a photo, a PDF or a text.',
+        'With Muelle installed on an Android phone, choose it when you share a photo, a video, a PDF or a text.',
         null,
         'Recibido',
       ),
@@ -431,7 +559,7 @@ const emptyWords = computed(() =>
 const refusedWords = ({ name, why }) =>
   ({
     kind: __(
-      '«{0}» is not a photo, a PDF or an XML, so it did not come in.',
+      '«{0}» is not a photo, a video, a PDF or an XML, so it did not come in.',
       [name],
       'Recibido',
     ),
@@ -456,6 +584,7 @@ const searchWords = computed(
       orden: __('Search an order or a customer', null, 'Recibido'),
       chat: __('Search a chat', null, 'Recibido'),
       contacto: __('Search a contact', null, 'Recibido'),
+      publicacion: __('Search a draft', null, 'Recibido'),
     })[place.value] || '',
 )
 const actionWords = computed(
@@ -468,6 +597,9 @@ const actionWords = computed(
       gasto: __('Record it', null, 'Recibido'),
       archivos: __('Save', null, 'Recibido'),
       asistente: __('Ask', null, 'Recibido'),
+      publicacion: newPost.value
+        ? __('Create the post', null, 'Recibido')
+        : __('Add to the draft', null, 'Recibido'),
     })[place.value] || '',
 )
 function shareWords(share) {
@@ -489,17 +621,51 @@ const ready = computed(
     !done.value &&
     current.value &&
     place.value &&
-    (!finder.value || target.value),
+    (goes.value.length || !current.value.files.length) &&
+    (!finder.value || target.value) &&
+    (!newPost.value || branch.value),
 )
+
+// What the person had chosen here, for when they come back to it.
+let desk = ''
+let back = null
+function keepDesk() {
+  const share = current.value
+  if (!share || !place.value) return
+  const picked = share.files.flatMap((file, index) =>
+    chosen.value.includes(file) ? [index] : [],
+  )
+  const now = {
+    place: touched ? place.value : '',
+    picked,
+    target: target.value?.name ?? null,
+    query: query.value,
+    branch: branch.value,
+  }
+  if (JSON.stringify(now) === desk) return
+  desk = JSON.stringify(now)
+  note(share.id, { desk: now }).catch(() => {})
+}
+watch([place, chosen, target, query, branch], () => nextTick(keepDesk))
+
+// Under a long list of drafts what went wrong would be out of sight.
+watch(problemLine, (line) => line && scrollWithin(line, { block: 'center' }), {
+  flush: 'post',
+})
+watch([place, target, branch, chosen], () => (takers.value = []))
 
 function show(share) {
   for (const { url } of pictures.value) URL.revokeObjectURL(url)
   dropScan()
   current.value = share || null
+  back = share?.desk || null
+  desk = JSON.stringify(back)
   pictures.value = (share?.files || [])
-    .filter(isImage)
+    .filter((file) => isImage(file) || isVideo(file))
     .map((file) => ({ file, url: URL.createObjectURL(file.blob) }))
-  chosen.value = share ? [...share.files] : []
+  chosen.value = (share?.files || []).filter(
+    (_, index) => !back?.picked?.length || back.picked.includes(index),
+  )
   problem.value = ''
   dropping.value = false
   target.value = null
@@ -510,9 +676,9 @@ function show(share) {
 }
 
 function toggle(file) {
-  const next = chosen.value.includes(file)
-    ? chosen.value.filter((one) => one !== file)
-    : [...chosen.value, file]
+  const next = current.value.files.filter(
+    (one) => chosen.value.includes(one) !== (one === file),
+  )
   // nothing picked would leave a button that does nothing
   if (next.length) chosen.value = next
 }
@@ -529,6 +695,12 @@ async function read() {
   const share = current.value
   guess.value = null
   if (!share || !settled.value) return
+  if (back?.place && places.value.some(({ value }) => value === back.place)) {
+    touched = true
+    query.value = back.query || ''
+    branch.value = back.branch || branch.value
+    place.value = back.place
+  }
   const papersRead = can.gasto || can.contacto || can.pago
   if (worthReading(share) && papersRead) {
     reading.value = true
@@ -605,6 +777,16 @@ async function learn() {
       await loadCapabilities()
       return Boolean(addonAvailable.value && boot?.sales_access)
     },
+    publicacion: async () => {
+      await loadCapabilities()
+      if (!addonAvailable.value || !boot?.sales_access) return false
+      redes.value = await loadRedes({ fresh: true })
+      const names = redes.value.shops.map(({ name }) => name)
+      const last = lastBranch()
+      if (names.length === 1) [branch.value] = names
+      else if (names.includes(last)) branch.value = last
+      return names.length > 0
+    },
     asistente: async () => {
       const status = await loadAssistantStatus()
       return Boolean(
@@ -637,6 +819,26 @@ function pick(row) {
   target.value = target.value?.name === row.name ? null : row
 }
 
+// The branch this phone posted for last; with several and none yet, the person says.
+function lastBranch() {
+  try {
+    return localStorage.getItem(BRANCH_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+// A new list picks for the person what they had, or the new post.
+let arrives = false
+function pickArriving(found) {
+  if (!arrives) return
+  arrives = false
+  const had = back?.place === place.value ? back.target : undefined
+  back = null
+  const row = found.find(({ name }) => name === (had ?? ''))
+  if (row && had !== null) target.value = row
+}
+
 let finds = 0
 let wait = null
 async function find() {
@@ -647,7 +849,9 @@ async function find() {
   findProblem.value = ''
   try {
     const found = await search(query.value.trim())
-    if (mark === finds) rows.value = found
+    if (mark !== finds) return
+    rows.value = found
+    pickArriving(found)
   } catch (error) {
     if (mark === finds) findProblem.value = errorText(error)
   } finally {
@@ -656,6 +860,7 @@ async function find() {
 }
 watch(place, () => {
   rows.value = []
+  arrives = true
   clearTimeout(wait)
   find()
 })
@@ -676,16 +881,22 @@ async function leave({ files = [], text = false } = {}, said) {
   if (said) done.value = said
 }
 
-async function put() {
+async function put(instead = '') {
   if (busy.value || !ready.value) return
   busy.value = true
   problem.value = ''
+  takers.value = []
   try {
-    await ACTIONS[place.value]()
+    await ACTIONS[place.value](instead)
   } catch (error) {
-    problem.value = errorText(error)
+    takers.value = error.others || []
+    problem.value =
+      errorText(error) ||
+      __('It did not go through. Try again.', null, 'Recibido')
   } finally {
     busy.value = false
+    stepWords.value = ''
+    if (gone) dropClips()
   }
 }
 
@@ -711,7 +922,7 @@ const ACTIONS = {
   async orden() {
     const order = target.value
     const share = current.value
-    const files = chosen.value.filter(isImage)
+    const files = goes.value
     await each(files, (file) => toOrder(share, file, order))
     await leave(
       { files },
@@ -725,7 +936,7 @@ const ACTIONS = {
   async contacto() {
     const contact = target.value
     const share = current.value
-    const files = chosen.value
+    const files = goes.value
     await each(files, (file) => toContact(share, file, contact))
     if (share.text) await noteOnContact(share, share.text, contact)
     await leave(
@@ -738,7 +949,7 @@ const ACTIONS = {
     )
   },
   async archivos() {
-    const files = chosen.value
+    const files = goes.value
     await each(files, (file) => toArchivos(file, company.value))
     await leave(
       { files },
@@ -752,7 +963,7 @@ const ACTIONS = {
   async chat() {
     const chat = target.value
     const share = current.value
-    const [file] = chosen.value
+    const [file] = goes.value
     const draft = {
       text: share.text,
       ...(file ? await toChat(file, chat) : {}),
@@ -763,9 +974,35 @@ const ACTIONS = {
       if (taken) placed(share, { files: file ? [file] : [], text: true })
     })
   },
+  async publicacion(instead) {
+    const share = current.value
+    const files = goes.value
+    const to = target.value
+    const { name, title, clip } = await toPost(share, files, to, {
+      shop: branch.value,
+      instead,
+      step: (n, all) => {
+        if (all > 1)
+          stepWords.value = __('Photo {0} of {1}', [n, all], 'Recibido')
+      },
+    })
+    if (!to.name) rememberBranch(branch.value)
+    const record = await posted(share, files, { post: { name, title }, clip })
+    if (clip)
+      import('@/components/recibido/clip').then((m) => m.followClip(record))
+    // Whoever went to another page meanwhile stays there.
+    if (gone)
+      return toast.success(__('It is in «{0}»', [title], 'Recibido'), {
+        action: {
+          label: __('Open', null, 'Recibido'),
+          onClick: () => openPost(name),
+        },
+      })
+    if (await openPost(name)) await reload()
+  },
   async asistente() {
     const share = current.value
-    const files = chosen.value
+    const files = goes.value
     const { attachFiles, openAssistant } = await import(
       '@/components/assistant/useAssistant'
     )
@@ -776,7 +1013,7 @@ const ACTIONS = {
   },
   async gasto() {
     const share = current.value
-    const files = chosen.value
+    const files = goes.value
     const scan = guess.value?.file ? guess.value : await readPaper(files)
     guess.value = scan
     const { openCamera } = await import('@/components/captura/cameraDoor')
@@ -793,7 +1030,7 @@ const ACTIONS = {
   },
   async pago() {
     checked = null
-    receipt.value = asFile(chosen.value[0])
+    receipt.value = asFile(goes.value[0])
     receiptOpen.value = true
   },
 }
@@ -806,7 +1043,7 @@ async function onReceiptClosed(open) {
   receipt.value = null
   if (!checked) return
   await leave(
-    { files: [chosen.value[0]] },
+    { files: [goes.value[0]] },
     {
       words: __('The payment is being checked', null, 'Recibido'),
       open: __('Open Transferencias', null, 'Recibido'),
@@ -815,20 +1052,38 @@ async function onReceiptClosed(open) {
   )
 }
 
+// The door every notice of a publication uses: Redes opens its composer on it.
+const openPost = (name) =>
+  router.push({ name: 'Social', query: { post: name } })
+
+function rememberBranch(name) {
+  try {
+    localStorage.setItem(BRANCH_KEY, name)
+  } catch {
+    // Without storage the person says it again next time.
+  }
+}
+
 function openPlaced() {
   const { href, to } = done.value
   if (href) window.location.assign(href)
   else router.push(to)
 }
 
+async function reload(first) {
+  shares.value = await mine(user)
+  going.value = await posts(user)
+  show(first || shares.value[0])
+}
+
+let gone = false
 onMounted(async () => {
   const key = typeof route.query.c === 'string' ? route.query.c : ''
   try {
     if (typeof route.query.falla === 'string') lost.value = route.query.falla
     const answer = key ? await claim(key, user) : {}
     if (answer.lost) lost.value = answer.lost
-    shares.value = await mine(user)
-    show(answer.share || shares.value[0])
+    await reload(answer.share)
   } catch {
     lost.value = lost.value || 'leer'
   } finally {
@@ -839,7 +1094,9 @@ onMounted(async () => {
   learn()
 })
 onBeforeUnmount(() => {
+  gone = true
   clearTimeout(wait)
+  if (!busy.value) dropClips()
   for (const { url } of pictures.value) URL.revokeObjectURL(url)
   dropScan()
 })

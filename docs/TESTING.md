@@ -44,6 +44,15 @@ bash scripts/ci/local.sh --native  # the whole gate on a clean clone: lint, buil
 in `e2e/` run only in GitHub's `ui-tests.yml`; `scripts/performance/test_performance.py` runs by hand
 (its README).
 
+What «Compartir › Muelle» does needs a real worker, a real POST and a lost signal, so it has a browser
+test of its own, by hand after a build. It needs no site (`tests/browser/server.mjs` is one in memory),
+only Chromium and ffmpeg:
+
+```sh
+cd frontend && yarn build && node tests/browser/compartir.mjs   # CHROMIUM=/path when Playwright has none
+SHOTS=/some/folder node tests/browser/compartir.mjs shots       # its screens at 305, 412 and 1280
+```
+
 ## Where the tests live
 
 | Kind | Where | One file per |
