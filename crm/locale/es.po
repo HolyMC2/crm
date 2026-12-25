@@ -75546,3 +75546,295 @@ msgstr "Abrir movimientos de inventario"
 msgctxt "Cadena"
 msgid "Open stock detail"
 msgstr "Ver detalle de inventario"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "New rule"
+msgstr "Nueva regla"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Start in one tap"
+msgstr "Empieza en un toque"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Choose a ready rule, see how often it would have fired this week, and save."
+msgstr "Elige una regla lista, revisa cuántas veces habría disparado esta semana y guarda."
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Review card"
+msgstr "Tarjeta por revisar"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Configure and preview"
+msgstr "Ajustar y probar"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Your rules"
+msgstr "Tus reglas"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Loading rules…"
+msgstr "Cargando reglas…"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Could not load rules"
+msgstr "No se pudieron cargar las reglas"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "No rules yet"
+msgstr "Todavía no tienes reglas"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Pick a starter recipe above or create your first When, If, Do rule."
+msgstr "Elige una receta arriba o crea tu primera regla de Cuándo, Si cumple y Qué hace."
+
+#: frontend/src/pages/Disparadores.vue
+msgid "If:"
+msgstr "Si cumple:"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Do:"
+msgstr "Hace:"
+
+#: frontend/src/pages/Disparadores.vue
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Proposes approval card"
+msgstr "Propone tarjeta"
+
+#: frontend/src/pages/Disparadores.vue
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Automatic · up to {0}/day"
+msgstr "Automático · hasta {0}/día"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Today: {0}/{1}"
+msgstr "Hoy: {0}/{1}"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Team alerts"
+msgstr "Avisos del equipo"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Rule saved."
+msgstr "Regla guardada."
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Rule resumed."
+msgstr "Regla activada."
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Rule paused."
+msgstr "Regla pausada."
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Edit rule"
+msgstr "Editar regla"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Rule step"
+msgstr "Paso de la regla"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Testing against the last 7 days…"
+msgstr "Probando con los últimos 7 días…"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Preview how often it would have fired this week"
+msgstr "Prueba cuántas veces habría disparado esta semana"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Test now"
+msgstr "Probar"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Rule name"
+msgstr "Nombre de la regla"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "For example: Big sale alert"
+msgstr "Por ejemplo: Aviso de venta grande"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "When this happens"
+msgstr "Cuando pase esto"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Next: If it matches"
+msgstr "Siguiente: Si cumple"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "No filters: runs every time this event happens."
+msgstr "Sin filtros: se dispara cada vez que ocurre este evento."
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Condition {0}"
+msgstr "Condición {0}"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Remove condition"
+msgstr "Quitar condición"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Write the value"
+msgstr "Escribe el valor"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Add condition"
+msgstr "Agregar condición"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Next: What it does"
+msgstr "Siguiente: Qué hace"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Action {0}"
+msgstr "Acción {0}"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Remove action"
+msgstr "Quitar acción"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Action"
+msgstr "Acción"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Insert data:"
+msgstr "Insertar dato:"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Add action"
+msgstr "Agregar acción"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "This action touches money or sends outside. It creates a card in Review before running."
+msgstr "Esta acción toca dinero o escribe afuera. Creará una tarjeta en Por revisar antes de ejecutarse."
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Automatic execution enabled for an external or money action, capped at {0} times per day."
+msgstr "Ejecución automática activada para una acción externa o de dinero, con tope de {0} veces al día."
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Runs internally for your team up to {0} times per day."
+msgstr "Se ejecuta en tu equipo hasta {0} veces al día."
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Allow automatic execution"
+msgstr "Permitir ejecución automática"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Requires a daily limit between 1 and 200."
+msgstr "Requiere un tope diario entre 1 y 200."
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Execution mode"
+msgstr "Modo de ejecución"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Daily limit (1 to 200)"
+msgstr "Tope diario (1 a 200)"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Save rule"
+msgstr "Guardar regla"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "If it matches"
+msgstr "Si cumple"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "What it does"
+msgstr "Qué hace"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Own field"
+msgstr "Dato propio"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Run automatically"
+msgstr "Ejecutar automático"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Propose card in Review"
+msgstr "Proponer tarjeta en Por revisar"
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Could not run the 7-day preview."
+msgstr "No se pudo probar con los últimos 7 días."
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Write a clear name for the rule."
+msgstr "Escribe un nombre claro para la regla."
+
+#: frontend/src/components/disparadores/RuleBuilderSheet.vue
+msgid "Add at least one action."
+msgstr "Agrega al menos una acción."
+
+#: frontend/src/components/disparadores/RuleHistorySheet.vue
+msgid "Rule history"
+msgstr "Historial de la regla"
+
+#: frontend/src/components/disparadores/RuleHistorySheet.vue
+msgid "Loading history…"
+msgstr "Cargando historial…"
+
+#: frontend/src/components/disparadores/RuleHistorySheet.vue
+msgid "Could not load history"
+msgstr "No se pudo cargar el historial"
+
+#: frontend/src/components/disparadores/RuleHistorySheet.vue
+msgid "No executions yet"
+msgstr "Todavía no se ha ejecutado"
+
+#: frontend/src/components/disparadores/RuleHistorySheet.vue
+msgid "Each time this rule fires, its receipt appears here."
+msgstr "Cada vez que se dispare esta regla verás aquí su comprobante."
+
+#: frontend/src/components/disparadores/RuleHistorySheet.vue
+msgid "Could not load history."
+msgstr "No se pudo cargar el historial."
+
+#: frontend/src/components/disparadores/reglasApi.js
+msgid "Would not have fired this week"
+msgstr "No habría disparado esta semana"
+
+#: frontend/src/components/disparadores/reglasApi.js
+msgid "Would have fired 1 time this week"
+msgstr "Habría disparado 1 vez esta semana"
+
+#: frontend/src/components/disparadores/reglasApi.js
+msgid "Would have fired {0} times this week"
+msgstr "Habría disparado {0} veces esta semana"
+
+#: frontend/src/components/disparadores/reglasApi.js
+msgctxt "Disparadores"
+msgid "Applied"
+msgstr "Aplicada"
+
+#: frontend/src/components/disparadores/reglasApi.js
+msgid "Card proposed"
+msgstr "Tarjeta propuesta"
+
+#: frontend/src/components/disparadores/reglasApi.js
+msgid "Daily cap reached"
+msgstr "Tope diario alcanzado"
+
+#: frontend/src/components/disparadores/reglasApi.js
+msgid "Permission denied"
+msgstr "Permiso denegado"
+
+#: frontend/src/components/disparadores/reglasApi.js
+msgctxt "Disparadores"
+msgid "Recorded"
+msgstr "Registrada"
+
+#: frontend/src/components/disparadores/reglasApi.js
+msgid "Always when it happens"
+msgstr "Siempre que ocurra"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Pause rule"
+msgstr "Pausar regla"
+
+#: frontend/src/pages/Disparadores.vue
+msgid "Activate rule"
+msgstr "Activar regla"

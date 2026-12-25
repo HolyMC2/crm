@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-25 — Calm touch-first `/crm/disparadores` Cuando → Si → Haz rule builder with 7-day dry-run preview (lane `disparadores-reglas-acciones`, with `doco`; not deployed)
+
+- **Why:** owners needed a zero-scripting, touch-first builder in `/crm/disparadores` with 1-tap starter recipes, live 7-day dry-run match counts before saving, clear money/outbound approval-card warnings, pause/resume switches, and inspectable execution history.
+- **Change:**
+  - `frontend/src/components/disparadores/reglasApi.js`: added RPC wrappers over `doco.docoutils.assistant.automation.disparadores_api.*` and pure helpers for money/outbound safety resolution, `tope_diario` (`1..200`) clamping, `tenantFormat` currency/date sample formatting, and execution status mapping.
+  - `frontend/src/components/disparadores/RuleBuilderSheet.vue` & `RuleHistorySheet.vue`: added lazy-loaded (`defineAsyncComponent`) `<BottomSheet>` 3-step builder (*Cuándo / Si cumple / Qué hace*) with `44 × 44 px` touch targets, single filled primary Save docked in `#actions`, auto-discovered custom fields, 1-tap variable chips, live 7-day dry-run preview badge + sample records, explicit money/outbound approval-card warning pill, and execution history sheet.
+  - `frontend/src/pages/Disparadores.vue` & `crm/locale/es.po`: added 1-tap starter recipes and active/paused rule cards with optimistic kit `<Switch>` toggles and plain Mexican Spanish translations (zero ERPNext jargon, strictly semantic Muelle tokens).
+- **Tests:** `disparadoresReglas.test.js`, `guards.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `muelleUi.test.js`, `verify-no-hardcoded-locale.mjs`, `check_po_duplicates.py`, `check_server_translations.py`, `check_whitelist_permissions.py`, `check_slop.py`, `jargon_guard.py`, `check_test_runs.py`. **Settings / Migration:** none (land `doco` first). **Rollback:** revert with `doco`.
+
 ## 2026-12-25 — Mensajes por revisar: live queue component, kit chips/states, Segmented Inbox switcher, and tonal review cards (lane `por-revisar`; not deployed)
 
 - **Why:** Bandeja › Por aprobar mounted the standalone `WhatsAppQueue` page whole (duplicating the toolbar, count, «Actualizar» button, and way back under desktop `chipClass` tabs), desktop kept five private status pills while a failed `get_queue` read showed an empty message instead of an error state, and `WhatsAppReviewCard` rendered bordered cards with an inner tonal box, filled accent «Enviar» buttons on every card, «Cancelado» in history, and raw monospace `{{n}}` variable inputs.
