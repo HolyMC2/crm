@@ -555,6 +555,7 @@ describe('AjustesNegocio — Nivel de operación selector', () => {
       '/negocio/cobros',
       '/negocio/envios',
       '/negocio/modulos',
+      '/negocio/campos',
       '/negocio/autonomia',
       '/negocio/avisos',
       '/negocio/integraciones',

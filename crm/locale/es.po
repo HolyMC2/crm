@@ -75838,3 +75838,337 @@ msgstr "Pausar regla"
 #: frontend/src/pages/Disparadores.vue
 msgid "Activate rule"
 msgstr "Activar regla"
+#: frontend/src/pages/AjustesNegocio.vue
+msgctxt "Ajustes del negocio"
+msgid "Custom fields"
+msgstr "Datos propios"
+
+#: frontend/src/pages/AjustesNegocio.vue
+msgctxt "Ajustes del negocio"
+msgid "Add your own fields to customers, products, orders and sales"
+msgstr "Agrega datos propios en clientes, productos, órdenes y ventas"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Custom fields"
+msgstr "Datos propios"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Add field"
+msgstr "Agregar dato"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Custom fields could not load"
+msgstr "No se pudieron cargar los datos propios"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Loading custom fields…"
+msgstr "Cargando datos propios…"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Add the extra data your business needs on each record, without technical setup."
+msgstr "Agrega los datos extra que tu negocio necesita en cada registro, sin configuración técnica."
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Only the owner or an administrator can add or change custom fields."
+msgstr "Solo el dueño o un administrador puede agregar o cambiar datos propios."
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Record type"
+msgstr "Tipo de registro"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "{0} of {1} active"
+msgstr "{0} de {1} activos"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Move up"
+msgstr "Subir"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Move down"
+msgstr "Bajar"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "No custom fields for this record yet"
+msgstr "Todavía no hay datos propios en este registro"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Add text, numbers, dates, lists, yes/no switches or photos in a few taps."
+msgstr "Agrega texto, números, fechas, listas, sí/no o fotos en pocos toques."
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Add first field"
+msgstr "Agregar primer dato"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Archived ({0})"
+msgstr "Archivados ({0})"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Reactivate"
+msgstr "Reactivar"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Record"
+msgstr "En ficha"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "List"
+msgstr "En lista"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Ticket"
+msgstr "En ticket"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Messages"
+msgstr "En mensajes"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Custom fields could not load. Try again."
+msgstr "No se pudieron cargar los datos propios. Intenta de nuevo."
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Field updated"
+msgstr "Dato propio actualizado"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Field added"
+msgstr "Dato propio agregado"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Could not save this field."
+msgstr "No se pudo guardar este dato propio."
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Field archived without losing data"
+msgstr "Dato propio archivado sin perder datos"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Field reactivated"
+msgstr "Dato propio reactivado"
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Could not update this field."
+msgstr "No se pudo actualizar este dato propio."
+
+#: frontend/src/pages/CamposPropios.vue
+msgctxt "Campos propios"
+msgid "Could not save the new order."
+msgstr "No se pudo guardar el orden."
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Field name"
+msgstr "Nombre del dato"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "For example: Warranty IMEI"
+msgstr "Por ejemplo: IMEI de garantía"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Data type"
+msgstr "Tipo de dato"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "To protect saved values, changing to an incompatible type is blocked."
+msgstr "Para cuidar los datos guardados no se permite cambiar a un tipo incompatible."
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "List options (one per line)"
+msgstr "Opciones de la lista (una por línea)"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Intact\nBroken\nMissing"
+msgstr "Intacto\nRoto\nSin sello"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Where to show it"
+msgstr "Dónde mostrarlo"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "On the record"
+msgstr "En la ficha"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Visible and editable when opening this record"
+msgstr "Visible y editable al abrir este registro"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "In lists and filters"
+msgstr "En listas y filtros"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Available as a column and quick filter"
+msgstr "Disponible como columna y filtro rápido"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "On tickets and PDF"
+msgstr "En tickets e impresión"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Printed automatically on 80 mm receipts and PDFs"
+msgstr "Se imprime en tickets de 80 mm y documentos PDF"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "In customer messages"
+msgstr "En mensajes a clientes"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Ready to include in WhatsApp or email templates"
+msgstr "Disponible para plantillas de WhatsApp o correo"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Archive this field"
+msgstr "Archivar dato propio"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Saved data is never deleted. The field is only hidden and can be reactivated later."
+msgstr "Los datos guardados nunca se borran. El campo solo se oculta y puedes reactivarlo después."
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Confirm archive"
+msgstr "Confirmar archivo"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Saving…"
+msgstr "Guardando…"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Save field"
+msgstr "Guardar dato"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Edit field"
+msgstr "Editar dato propio"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Add custom field"
+msgstr "Agregar dato propio"
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Write a name for this field."
+msgstr "Escribe un nombre para este dato."
+
+#: frontend/src/components/campos/CampoPropioSheet.vue
+msgctxt "Campos propios"
+msgid "Add at least one option for the list."
+msgstr "Agrega al menos una opción para la lista."
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Manage"
+msgstr "Configurar"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "View photo: {0}"
+msgstr "Ver foto: {0}"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Uploading…"
+msgstr "Subiendo…"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Take another"
+msgstr "Tomar otra"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Take photo"
+msgstr "Tomar foto"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Choose photo"
+msgstr "Elegir foto"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "No photo"
+msgstr "Sin foto"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Choose an option"
+msgstr "Elige una opción"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Replace"
+msgstr "Cambiar"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Remove"
+msgstr "Quitar"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Could not save «{0}»."
+msgstr "No se pudo guardar «{0}»."
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Photo saved"
+msgstr "Foto guardada"
+
+#: frontend/src/components/campos/CustomFieldsSection.vue
+msgctxt "Campos propios"
+msgid "Could not upload the photo. Try again."
+msgstr "No se pudo subir la foto. Intenta de nuevo."

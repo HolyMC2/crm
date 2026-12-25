@@ -97,6 +97,14 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - Mounted `<DocumentChainStrip>` on `CompraOrden.vue`, `GastoFactura.vue`, `ResultadosDocumento.vue`, `PendienteDetail.vue`, and `DealOverview.vue` (`Deal360`).
   - `crm/locale/es.po`: added `Cadena` context es-MX translations.
 - **Tests:** `documentChain.test.js`, `guards.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `muelleUi.test.js`, `verify-no-hardcoded-locale.mjs`, `check_po_duplicates.py`, `check_server_translations.py`, `check_whitelist_permissions.py`, `check_slop.py`, `jargon_guard.py`, `check_test_runs.py`, `pre-commit`. **Settings / Migration:** none. **Rollback:** revert (land `doco` before `crm`).
+## 2026-12-25 — Touch-first «Datos propios» manager and shared `<CustomFieldsSection>` with photo resize & `MediaViewer` (lane `campos-propios-universales`, with `doco`; not deployed)
+
+- **Why:** owners needed a touch-first screen in `Ajustes del negocio` to add, edit, reorder, and archive custom fields across core records in ≤ 4 taps on a phone, and staff needed a shared record section supporting text, numbers, dates, lists, switches, and camera/gallery photos viewed inside `MediaViewer` without ever opening raw browser tabs.
+- **Change:**
+  - `frontend/src/pages/CamposPropios.vue`, `frontend/src/components/campos/CampoPropioSheet.vue`, `frontend/src/composables/useCamposPropios.js`, `frontend/src/router.js`, `frontend/src/pages/AjustesNegocio.vue`: added `/crm/negocio/campos` reachable from `Ajustes del negocio` with lazy-loaded `CampoPropioSheet` (`defineAsyncComponent`), 44 px touch targets, docked Save in `<BottomSheet>` `#actions`, optimistic reorder, two-tap archive without data loss, and read-only view for non-owners.
+  - `frontend/src/components/campos/CustomFieldsSection.vue`, `Producto.vue`, `Contacto.vue`, `PendienteDetail.vue`: added reusable `<CustomFieldsSection>` using Muelle kit `<Field>` and `<Switch>`, camera/gallery photo capture routed through `prepareImage` (`<= 2000 px`) + `uploadAttachment` + lazy-loaded in-app `MediaViewer`, optimistic saves with rollback on error, and lazy mounting on product, customer, and pendiente records.
+  - `crm/locale/es.po`: added plain Mexican Spanish translations under `Campos propios` and `Ajustes del negocio`.
+- **Tests:** `camposPropios.test.js`, `progressiveTiers.test.js`, `guards.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `muelleUi.test.js`, `verify-no-hardcoded-locale.mjs`, `check_po_duplicates.py`, `check_server_translations.py`, `check_whitelist_permissions.py`, `check_slop.py`, `jargon_guard.py`. **Settings / Migration:** none. **Rollback:** revert.
 
 ## 2026-12-25 — Bandeja thread polish: desktop «Capturar y convertir», cleaner header chrome, and compact customer data rows (lane `bandeja-hilo`; not deployed)
 

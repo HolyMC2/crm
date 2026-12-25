@@ -1642,6 +1642,17 @@ const routes = [
     },
   },
   {
+    path: '/negocio/campos',
+    name: 'CamposPropios',
+    component: () => import('@/pages/CamposPropios.vue'),
+    meta: {
+      app: 'negocio',
+      title: 'Datos propios',
+      ownPhoneHeader: true,
+      listParent: 'AjustesNegocio',
+    },
+  },
+  {
     path: '/negocio/integraciones',
     name: 'NegocioIntegraciones',
     component: () => import('@/pages/IntegracionesApi.vue'),

@@ -421,6 +421,13 @@
       />
       <input ref="fileInput" type="file" class="hidden" @change="upload" />
 
+      <CustomFieldsSection
+        v-if="row.doctype === 'ToDo' && row.name"
+        doctype="ToDo"
+        :name="String(row.name)"
+        :can-edit="Boolean(canAct && row.status === 'Open')"
+      />
+
       <div class="-mx-4 mt-8">
         <RecordActivity
           ref="recordActivity"
@@ -537,6 +544,9 @@ import LucideBot from '~icons/lucide/bot'
 
 const RecordActivity = defineAsyncComponent(
   () => import('@/components/documentos/RecordActivity.vue'),
+)
+const CustomFieldsSection = defineAsyncComponent(
+  () => import('@/components/campos/CustomFieldsSection.vue'),
 )
 
 const props = defineProps({

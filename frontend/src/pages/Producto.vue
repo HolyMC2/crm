@@ -1753,6 +1753,12 @@
               </ProductSection>
             </aside>
           </div>
+          <CustomFieldsSection
+            v-if="product?.name"
+            doctype="Item"
+            :name="product.name"
+            :can-edit="Boolean(data?.can_edit)"
+          />
         </template>
       </div>
     </div>
@@ -2054,6 +2060,9 @@ const RecordPendientes = defineAsyncComponent(
 // A shell module opens without the router's capability load: ask for it (from the boot).
 const RecordMemoria = defineAsyncComponent(
   () => import('@/components/memoria/RecordMemoria.vue'),
+)
+const CustomFieldsSection = defineAsyncComponent(
+  () => import('@/components/campos/CustomFieldsSection.vue'),
 )
 loadCapabilities()
 

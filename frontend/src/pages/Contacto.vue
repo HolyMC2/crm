@@ -770,6 +770,12 @@
         :return-to="'/crm' + route.fullPath"
         :return-label="record.title || record.name"
       />
+      <CustomFieldsSection
+        v-if="SOURCE_TYPES[nativeRoute.source] === 'Customer' && record.name"
+        doctype="Customer"
+        :name="record.name"
+        :can-edit="Boolean(record.capabilities?.write)"
+      />
       <section
         v-if="contactName && contactTabs.length"
         class="c-provider-section"
@@ -1046,6 +1052,9 @@ const CreateDialog = defineAsyncComponent(
 )
 const RecordActivity = defineAsyncComponent(
   () => import('@/components/documentos/RecordActivity.vue'),
+)
+const CustomFieldsSection = defineAsyncComponent(
+  () => import('@/components/campos/CustomFieldsSection.vue'),
 )
 // The record's memory (doco): loads with the page's sections, only where doco is.
 const RecordMemoria = defineAsyncComponent(

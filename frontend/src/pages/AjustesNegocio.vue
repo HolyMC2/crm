@@ -686,6 +686,18 @@ const OTHER_CONFIG_AREAS = computed(() => [
     visible: (boot) => canManageBusiness(boot),
   },
   {
+    key: 'campos',
+    label: __('Custom fields', null, 'Ajustes del negocio'),
+    help: __(
+      'Add your own fields to customers, products, orders and sales',
+      null,
+      'Ajustes del negocio',
+    ),
+    icon: 'lucide-tag',
+    to: '/negocio/campos',
+    visible: (boot) => canManageBusiness(boot),
+  },
+  {
     key: 'autonomia',
     label: __('What Muelle does on its own'),
     help: __('Assistant limits, standing rules and approvals'),

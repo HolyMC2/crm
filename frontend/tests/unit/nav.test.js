@@ -367,6 +367,7 @@ describe('routeHomes', async () => {
         ['/negocio/modulos', 'negocio'],
         ['/negocio/avisos', 'negocio'],
         ['/negocio/autonomia', 'negocio'],
+        ['/negocio/campos', 'negocio'],
         ['/negocio/app-clientes', 'negocio'],
         ['/negocio/solicitudes-clientes', 'negocio'],
         ['/negocio/terminales', 'negocio'],
