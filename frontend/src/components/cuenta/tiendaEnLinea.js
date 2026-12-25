@@ -204,3 +204,30 @@ export function couponsView(answer) {
   if (!answer || typeof answer !== 'object' || !answer.profile) return null
   return { on: answer.on !== false, canChange: answer.can_change === true }
 }
+
+/** Home shelf source and checkout reassurance note from doco's answer: null without a shop. */
+export function profileSettingsView(answer) {
+  if (!answer || typeof answer !== 'object' || !answer.profile) return null
+  const source =
+    answer.featured_source === 'item_group' ? 'item_group' : 'featured'
+  const group =
+    typeof answer.featured_group === 'string'
+      ? answer.featured_group.trim()
+      : ''
+  const note =
+    typeof answer.checkout_note === 'string'
+      ? answer.checkout_note.trim().slice(0, 280)
+      : ''
+  const groups = Array.isArray(answer.groups)
+    ? answer.groups
+        .map((item) => (typeof item === 'string' ? item.trim() : ''))
+        .filter(Boolean)
+    : []
+  return {
+    source,
+    group,
+    note,
+    groups,
+    canChange: answer.can_change === true,
+  }
+}

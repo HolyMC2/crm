@@ -75042,3 +75042,57 @@ msgstr "El paso de tratos se detuvo antes de terminar. Los que ya se pasaron que
 #: frontend/src/components/pendientes/PendienteDetail.vue
 msgid "the pendiente"
 msgstr "el pendiente"
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Home page shelf"
+msgstr "Fila de inicio"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Choose what fills the main product row on your store’s home page."
+msgstr "Elige qué llena la fila principal de productos en el inicio de tu tienda."
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Featured items"
+msgstr "Productos destacados"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "A category"
+msgstr "Una categoría"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Category for the home shelf"
+msgstr "Categoría para la fila de inicio"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Choose a category"
+msgstr "Elige una categoría"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Checkout and order-status note"
+msgstr "Nota en el pago y estado del pedido"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Optional short note buyers see at checkout and on their order status."
+msgstr "Nota corta opcional que ven tus compradores al pagar y al revisar su pedido."
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "For example: discreet packaging or delivery warranty"
+msgstr "Por ejemplo: empaque discreto o garantía de entrega"
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Store settings saved."
+msgstr "Se guardaron los ajustes de tu tienda."
+
+#: frontend/src/components/cuenta/PerfilTiendaEnLinea.vue
+msgctxt "Cuenta"
+msgid "Save"
+msgstr "Guardar"

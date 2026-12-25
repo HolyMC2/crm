@@ -308,6 +308,8 @@
       <!-- Whether the online checkout takes coupons: its own read, so it
            never holds the address or the steps. -->
       <CuponesEnLinea />
+      <!-- Home shelf source and checkout reassurance note: own read. -->
+      <PerfilTiendaEnLinea />
     </template>
     <DireccionSheet
       v-if="sheetMounted"
@@ -324,6 +326,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue'
 import { Button, toast } from 'frappe-ui'
 import { StatusChip } from '@/components/ui'
 import CuponesEnLinea from './CuponesEnLinea.vue'
+import PerfilTiendaEnLinea from './PerfilTiendaEnLinea.vue'
 import { seam, storeReadiness, turnOnStore } from './api'
 import { failureText, nextStep, refusalView } from './autoservicio'
 import {

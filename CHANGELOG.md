@@ -27,6 +27,13 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `Producto.vue`, `ProductPlaces.vue`, `Productos.vue`, `Precios.vue`, `EtqRows.vue`: replace every `scrollIntoView` call and `#` anchor with `scrollWithin(el, { block })`.
   - `crm/locale/es.po`: translate `__('You do not see it')` («No lo ves») for the price tile.
 - **Tests:** `producto.test.js`, `etiquetas.test.js`, `productoNuevoReturn.test.js`, `productIdentity.test.js`, `preciosPage.test.js`, `preciosDescuentos.test.js`, `preciosTandas.test.js`, `etiquetasDirecto.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `record.test.js`. **Settings / Migration:** none. **Rollback:** revert (land `doco` before `crm`).
+## 2026-12-25 — Online store settings: home shelf source and checkout reassurance note (lane `tienda-perfil-destacados`, with `doco` and `muelle-storefront`; not deployed)
+
+- **Why:** shop owners had no `/crm` UI to choose whether their storefront's home shelf shows curated featured items or a specific category, nor to configure a short checkout/order-status reassurance note.
+- **Change:**
+  - `components/cuenta/api.js` & `components/cuenta/tiendaEnLinea.js`: added `storefrontProfileSettings`, `saveStorefrontProfileSettings` (`doco.docoutils.storefront_profile_settings.{state,save}`), and pure `profileSettingsView`.
+  - `components/cuenta/PerfilTiendaEnLinea.vue` & `TiendaEnLinea.vue`: added the home shelf source/category selector and optional 280-char checkout reassurance note editor with save/read-only/hidden states and `es-MX` copy in `crm/locale/es.po`.
+- **Tests:** `cuentaTiendaEnLinea.test.js`, `guards.test.js`, `muelleUi.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `check_slop.py`, `jargon_guard.py`, `check_test_runs.py`. **Settings:** under Mi cuenta › Tienda (`TiendaEnLinea.vue`). **Migration:** none (requires `doco` landed first). **Rollback:** revert.
 
 ## 2026-12-25 — Desktop assistant docks only when the page keeps 760 px; Hoy lays out on `#muelle-content` width (lane `asistente-al-lado`; not deployed)
 

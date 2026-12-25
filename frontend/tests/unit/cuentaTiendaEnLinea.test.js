@@ -19,6 +19,7 @@ import {
   checklistRows,
   couponsView,
   POLL_MS,
+  profileSettingsView,
   stateChip,
   turnOnRefusal,
   turnOnView,
@@ -136,6 +137,9 @@ vi.mock('@/components/cuenta/api', async (importOriginal) =>
         turnOnStore: (...args) => state2.turnOn(...args),
         onlineCoupons: (...args) => state2.coupons(...args),
         saveOnlineCoupons: (...args) => state2.saveCoupons(...args),
+        storefrontProfileSettings: (...args) => state2.profileSettings(...args),
+        saveStorefrontProfileSettings: (...args) =>
+          state2.saveProfileSettings(...args),
       }),
     },
     importOriginal,
@@ -152,6 +156,8 @@ const state2 = vi.hoisted(() => ({
   toastError: vi.fn(),
   coupons: vi.fn(),
   saveCoupons: vi.fn(),
+  profileSettings: vi.fn(),
+  saveProfileSettings: vi.fn(),
 }))
 
 // Mi cuenta › Tienda where Boat offers self-service (bootstrap capabilities):
@@ -2045,6 +2051,113 @@ describe('cuentaTiendaEnLinea', () => {
       expect(document.querySelector('[data-testid="tienda-cupones"]')).toBe(
         null,
       )
+    })
+  })
+
+  describe('Storefront profile shelf and checkout note', () => {
+    const PROFILE_STATE = {
+      profile: 'Tienda',
+      featured_source: 'featured',
+      featured_group: '',
+      checkout_note: '',
+      groups: ['Accesorios', 'Audio', 'Hogar'],
+      can_change: true,
+    }
+
+    it('parses doco profile settings answer cleanly', () => {
+      expect(profileSettingsView(null)).toBe(null)
+      expect(profileSettingsView({ profile: null })).toBe(null)
+      expect(profileSettingsView(PROFILE_STATE)).toEqual({
+        source: 'featured',
+        group: '',
+        note: '',
+        groups: ['Accesorios', 'Audio', 'Hogar'],
+        canChange: true,
+      })
+      expect(
+        profileSettingsView({
+          ...PROFILE_STATE,
+          featured_source: 'item_group',
+          featured_group: ' Audio ',
+          checkout_note: ' Empaque discreto ',
+          can_change: false,
+        }),
+      ).toEqual({
+        source: 'item_group',
+        group: 'Audio',
+        note: 'Empaque discreto',
+        groups: ['Accesorios', 'Audio', 'Hogar'],
+        canChange: false,
+      })
+    })
+
+    it('lets the owner pick a category shelf and save a checkout reassurance note', async () => {
+      state2.readiness.mockResolvedValue(READY)
+      state2.coupons.mockResolvedValue({
+        profile: 'Tienda',
+        on: true,
+        can_change: true,
+      })
+      state2.profileSettings.mockResolvedValue(PROFILE_STATE)
+      state2.saveProfileSettings.mockResolvedValue({
+        ...PROFILE_STATE,
+        featured_source: 'item_group',
+        featured_group: 'Audio',
+        checkout_note: 'Empaque 100% discreto',
+      })
+      mount(TiendaEnLinea)
+      await flush()
+      const origin = await find('[data-testid="tienda-fila-origen"]')
+      origin.value = 'item_group'
+      origin.dispatchEvent(new Event('change'))
+      await flush()
+      const category = await find('[data-testid="tienda-fila-categoria"]')
+      category.value = 'Audio'
+      category.dispatchEvent(new Event('change'))
+      const noteInput = document.querySelector(
+        '[data-testid="tienda-nota-pago"]',
+      )
+      noteInput.value = 'Empaque 100% discreto'
+      noteInput.dispatchEvent(new Event('input'))
+      await flush()
+      const saveBtn = document.querySelector(
+        '[data-testid="tienda-perfil-guardar"]',
+      )
+      expect(saveBtn.disabled).toBe(false)
+      saveBtn.click()
+      await flush()
+      expect(state2.saveProfileSettings).toHaveBeenCalledWith({
+        featured_source: 'item_group',
+        featured_group: 'Audio',
+        checkout_note: 'Empaque 100% discreto',
+      })
+      expect(state2.toast).toHaveBeenCalledWith('Store settings saved.')
+    })
+
+    it('renders read-only controls when the user cannot change settings', async () => {
+      state2.readiness.mockResolvedValue(READY)
+      state2.profileSettings.mockResolvedValue({
+        ...PROFILE_STATE,
+        can_change: false,
+      })
+      mount(TiendaEnLinea)
+      await flush()
+      const origin = await find('[data-testid="tienda-fila-origen"]')
+      expect(origin.disabled).toBe(true)
+      expect(
+        document.querySelector('[data-testid="tienda-perfil-guardar"]'),
+      ).toBe(null)
+      expect(text('[data-testid="tienda-perfil-solo-ver"]')).toBe(
+        'Whoever runs the system can change it.',
+      )
+    })
+
+    it('hides the block when the read fails or there is no shop', async () => {
+      state2.readiness.mockResolvedValue(READY)
+      state2.profileSettings.mockRejectedValue(new Error('403'))
+      mount(TiendaEnLinea)
+      await flush()
+      expect(document.querySelector('[data-testid="tienda-perfil"]')).toBe(null)
     })
   })
 })

@@ -15,6 +15,7 @@ const STORE = 'doco.docoutils.storefront_readiness.'
 // whether the shop's online checkout takes coupons. Read: System Manager or
 // Sales Manager; changing it: whoever may write the shop (System Manager).
 const COUPONS = 'doco.docoutils.storefront_online_coupons.'
+const PROFILE_SETTINGS = 'doco.docoutils.storefront_profile_settings.'
 
 /** The store's checklist and whether it is on (POST: a live address is saved as its domain). */
 export const storeReadiness = () => call(STORE + 'readiness')
@@ -29,6 +30,14 @@ export const onlineCoupons = () =>
 /** Turns the online store's coupons on or off (POST); answers the same shape. */
 export const saveOnlineCoupons = (on) =>
   call(COUPONS + 'save', { on: on ? 1 : 0 })
+
+/** Home shelf source, checkout reassurance note, and available item groups (GET). */
+export const storefrontProfileSettings = () =>
+  frappeRequest({ url: PROFILE_SETTINGS + 'state', method: 'GET' })
+
+/** Saves the home shelf source and checkout reassurance note (POST). */
+export const saveStorefrontProfileSettings = (payload) =>
+  call(PROFILE_SETTINGS + 'save', payload)
 
 /** The latest export and whether a new one may start (GET only). */
 export const exportStatus = () =>
