@@ -442,14 +442,14 @@ const routes = [
     path: '/compras/proveedores',
     name: 'ComprasProveedores',
     component: proveedores,
-    meta: PROVEEDORES,
+    meta: { ...PROVEEDORES, title: 'Compras' },
   },
   {
     // On a phone the conversation has the whole screen: its field is the bar.
     path: '/compras/proveedores/:name',
     name: 'ComprasProveedor',
     component: proveedores,
-    meta: { ...PROVEEDORES, ownBottomBar: true },
+    meta: { ...PROVEEDORES, title: 'Compras', ownBottomBar: true },
   },
   {
     path: '/compras/encargo/:name',
