@@ -138,7 +138,7 @@ def _final_status(log, event) -> str:
 
 def on_permission(event: dict) -> None:
 	"""Hook `whatsapp_call_permission`: tell whoever asked that the customer answered."""
-	for peer in filter(None, (event["peer"], event.get("peer_id"))):
+	for peer in (p for p in (event["peer"], event.get("peer_id")) if p):
 		asked = frappe.cache.get_value(asked_key(event["account"], peer), expires=True)
 		if asked:
 			frappe.db.after_commit.add(

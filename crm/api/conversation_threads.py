@@ -776,14 +776,19 @@ def _implied_threads(doctype, name, seen):
 	"""(provider, account_id, peer) triples named by the record's own messages, one per customer (WhatsApp spellings collapsed), each authorized as the thread list would; already listed conversations are skipped."""
 	candidates = []  # (provider, account_id, peer)
 	if _channel_available("WhatsApp"):
-		rows = frappe.db.sql(
-			f"""SELECT m.whatsapp_account AS account, {whatsapp_peer.peer_sql("m.")} AS peer
-            FROM `tabWhatsApp Message` m
-            WHERE m.reference_doctype=%s AND m.reference_name=%s AND m.type IN ('Incoming','Outgoing')
-            GROUP BY 1, 2""",
-			(doctype, name),
-			as_dict=True,
-		)
+		if whatsapp_peer.has_user_ids():
+			query = """SELECT m.whatsapp_account AS account,
+				COALESCE(NULLIF(COALESCE(CASE WHEN m.type='Incoming' THEN m.`from` ELSE m.`to` END,''),''),m.wa_user_id) AS peer
+				FROM `tabWhatsApp Message` m
+				WHERE m.reference_doctype=%s AND m.reference_name=%s AND m.type IN ('Incoming','Outgoing')
+				GROUP BY 1, 2"""
+		else:
+			query = """SELECT m.whatsapp_account AS account,
+				COALESCE(CASE WHEN m.type='Incoming' THEN m.`from` ELSE m.`to` END,'') AS peer
+				FROM `tabWhatsApp Message` m
+				WHERE m.reference_doctype=%s AND m.reference_name=%s AND m.type IN ('Incoming','Outgoing')
+				GROUP BY 1, 2"""
+		rows = frappe.db.sql(query, (doctype, name), as_dict=True)
 		accounts = {}
 		if rows:
 			accounts = {
