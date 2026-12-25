@@ -18,3 +18,10 @@ tests = ["crm.tests.test_outbox.TestOutboxCards.*"]
 [[nowhere]]
 reason = "it compares who may see the card terminals with payment_terminals' own list, and no test profile holds that app beside crm"
 tests = ["crm.tests.test_settings.TestTerminalesPage.test_the_roles_are_the_apps"]
+
+[[lease]]
+reason = "doco.proveedores is not installed on crm's standalone CI site"
+tests = [
+	"crm.tests.test_outbox.TestLegacyGuardSql.test_a_suppliers_old_customer_conversation_governs_nothing",
+	"crm.tests.test_whatsapp.TestWhatsAppReadScope.test_a_suppliers_number_is_nobodys_customer",
+]
