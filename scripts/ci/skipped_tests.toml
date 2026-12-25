@@ -25,3 +25,12 @@ tests = [
 	"crm.tests.test_outbox.TestLegacyGuardSql.test_a_suppliers_old_customer_conversation_governs_nothing",
 	"crm.tests.test_whatsapp.TestWhatsAppReadScope.test_a_suppliers_number_is_nobodys_customer",
 ]
+
+[[lease]]
+reason = "the image's frappe_whatsapp predates user ids (frappe_whatsapp 7eb977acf landed: take them off when a roll carries it)"
+tests = [
+	"crm.tests.test_whatsapp_hidden_number.TestReceived.*",
+	"crm.tests.test_whatsapp_hidden_number.TestAnswered.*",
+	"crm.tests.test_whatsapp_hidden_number.TestOnePerson.*",
+	"crm.tests.test_whatsapp_hidden_number.TestAskNumber.*",
+]

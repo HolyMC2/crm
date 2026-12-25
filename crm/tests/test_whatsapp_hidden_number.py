@@ -3,6 +3,7 @@
 import copy
 import json
 import time
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -10,9 +11,6 @@ from uuid import uuid4
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe_whatsapp import identity, webhook_receipts, window
-from frappe_whatsapp.frappe_whatsapp.tests.fakes import Response
-from frappe_whatsapp.utils import signature, webhook
 
 from crm import whatsapp_peer
 from crm.api import conversation_threads as threads
@@ -20,17 +18,33 @@ from crm.api import conversations as control
 from crm.api import outbox, outbox_bridge, whatsapp, whatsapp_contacts, whatsapp_number
 from crm.permissions import whatsapp_read
 
-EXAMPLES = json.loads(
-	(Path(identity.__file__).parent / "frappe_whatsapp/tests/fixtures/username_webhooks.json").read_text()
+try:
+	from frappe_whatsapp import identity, webhook_receipts, window
+	from frappe_whatsapp.frappe_whatsapp.tests.fakes import Response
+	from frappe_whatsapp.utils import signature, webhook
+except ImportError:
+	identity = webhook_receipts = window = Response = signature = webhook = None
+
+_EXAMPLES_PATH = (
+	Path(identity.__file__).parent / "frappe_whatsapp/tests/fixtures/username_webhooks.json"
+	if identity is not None
+	else None
 )
+EXAMPLES = json.loads(_EXAMPLES_PATH.read_text()) if _EXAMPLES_PATH and _EXAMPLES_PATH.is_file() else {}
 SHEENA = "US.13491208655302741918"
 NUMBER = "16505551234"
 PHONE_ID = "106540352242922"
 SECRET = "fictional-app-secret"
 
 
+@unittest.skipUnless(
+	identity is not None and bool(EXAMPLES),
+	"this site's frappe_whatsapp predates WhatsApp user ids (7eb977acf)",
+)
 class WebhookCase(IntegrationTestCase):
 	def setUp(self):
+		if not identity.ready():
+			self.skipTest("this site's WhatsApp Message table lacks wa_user_id")
 		super().setUp()
 		point = "hidden_number_" + uuid4().hex
 		frappe.db.savepoint(point)
