@@ -140,6 +140,32 @@
       <WhatsAppBubble
         v-for="{ m, first } in day.items"
         :key="m.name"
+        v-memo="[
+          m,
+          m.name,
+          m.status,
+          m.reaction,
+          m.doco_transcript,
+          m.doco_transcript_state,
+          m.doco_lectura_estado,
+          m.failure_reason,
+          m.attach,
+          m.content_type,
+          m._optimistic,
+          m._pending,
+          m._failed,
+          m._reason,
+          m._waiting,
+          m._sending,
+          m._unsure,
+          m.native?.can_retry,
+          m.native?.can_cancel,
+          first,
+          archivosEnabled,
+          archivosEnabled && m.attach ? saved[m.attach] || '' : '',
+          archivosEnabled && !!m.attach && isBusy(m.attach),
+          nativeBusy === m.name,
+        ]"
         :message="m"
         :first="first"
         :archivos="archivosEnabled"
@@ -352,7 +378,16 @@ function reactOnMessage(name, emoji) {
     auto: true,
     onSuccess() {
       capture('whatsapp_react_on_message')
-      list.value.reload()
+      if (Array.isArray(list.value?.data)) {
+        const idx = list.value.data.findIndex((row) => row.name === name)
+        if (idx >= 0) {
+          const next = list.value.data.slice()
+          next[idx] = { ...next[idx], reaction: emoji }
+          list.value.data = next
+          return
+        }
+      }
+      list.value?.reload?.()
     },
     onError(error) {
       toast.error(

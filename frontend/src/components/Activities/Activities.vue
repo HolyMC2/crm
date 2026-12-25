@@ -775,11 +775,12 @@ import { addonAvailable } from '@/utils/crmCapabilities'
 import { THREAD_RELOAD } from '@/utils/atencion'
 import { useDocument } from '@/data/document'
 import { useTelemetry } from '@framework/ui'
-import { Button, Tooltip, createResource, toast } from 'frappe-ui'
+import { Button, Tooltip, call, createResource, toast } from 'frappe-ui'
 import { useElementVisibility, useStorage } from '@vueuse/core'
 import { scrollWithin } from '@/utils/scrollWithin'
 import { answerNumber } from '@/utils/answerNumber'
 import { noSignal } from '@/utils/signal'
+import { errorText } from '@/utils/errorText'
 import { afterThread, threadLoaded } from '@/utils/threadGate'
 import { isUserId } from '@/utils/whatsappPeer'
 import AskNumber from '@/components/WhatsApp/AskNumber.vue'
@@ -933,22 +934,41 @@ function composerExtra(kind, read) {
 }
 
 // Internal comments (same as the Comments tab) rendered inline in the thread.
+// Memoized per source row so unchanged comments keep their identity across updates.
+const _commentRowCache = new WeakMap()
 const threadComments = computed(() => {
   const versions = all_activities.data?.versions || []
   return [...versions, ...composerExtra('comment', versions)]
     .filter((a) => a.activity_type === 'comment')
-    .map((c) => ({
-      _kind: 'comment',
-      name: c.name,
-      owner: c.owner,
-      owner_name: getUser(c.owner)?.full_name || c.owner,
-      content: c.content,
-      creation: c.creation,
-      // one the composer is saving, or could not save (onComposerActivity)
-      _pending: c._pending,
-      _failed: c._failed,
-      _reason: c._reason,
-    }))
+    .map((c) => {
+      const ownerName = getUser(c.owner)?.full_name || c.owner
+      const cached = _commentRowCache.get(c)
+      if (
+        cached &&
+        cached.owner_name === ownerName &&
+        cached.content === c.content &&
+        cached.creation === c.creation &&
+        cached._pending === c._pending &&
+        cached._failed === c._failed &&
+        cached._reason === c._reason
+      ) {
+        return cached
+      }
+      const mapped = {
+        _kind: 'comment',
+        name: c.name,
+        owner: c.owner,
+        owner_name: ownerName,
+        content: c.content,
+        creation: c.creation,
+        // one the composer is saving, or could not save (onComposerActivity)
+        _pending: c._pending,
+        _failed: c._failed,
+        _reason: c._reason,
+      }
+      _commentRowCache.set(c, mapped)
+      return mapped
+    })
 })
 
 // Unified CUSTOMER thread: a customer with 2 repair orders has 2 deals, but inbound
@@ -1016,11 +1036,23 @@ watch(
 // sent pinned last — a just-sent message is always newest, so append after the
 // sort instead of relying on a client timestamp that may not match the server tz.
 // The rows keep their identity: a new bubble renders alone (WhatsAppBubble).
-const sortedThread = computed(() =>
-  [...baseWaMessages.value, ...threadComments.value].sort(
-    (a, b) => _tsMs(a.creation) - _tsMs(b.creation),
-  ),
-)
+// baseWaMessages is already sorted once in whatsappMessages.transform (and kept
+// sorted on single-message appends), so skip re-sorting when there are no comments.
+const _rowTsCache = new WeakMap()
+function _rowTsMs(row) {
+  let ts = _rowTsCache.get(row)
+  if (ts === undefined) {
+    ts = _tsMs(row?.creation)
+    if (row && typeof row === 'object') _rowTsCache.set(row, ts)
+  }
+  return ts
+}
+const sortedThread = computed(() => {
+  const wa = baseWaMessages.value
+  const comments = threadComments.value
+  if (!comments.length && !unifiedThread.value) return wa
+  return [...wa, ...comments].sort((a, b) => _rowTsMs(a) - _rowTsMs(b))
+})
 const threadItems = computed(() =>
   pendingWa.value.length
     ? [...sortedThread.value, ...pendingWa.value]
@@ -1564,23 +1596,160 @@ function onMessengerRealtime(data) {
   if (addonAvailable.value && ref === props.docname) messengerThread.reload()
 }
 
+// Single-message realtime fetch: replaces a full-thread reload on every insert
+// with one scoped row read, preserving object identity of all unchanged bubbles.
+const _fetchingWa = new Set()
+async function fetchSingleWhatsappMessage(
+  name,
+  { scrollIfNew = false, isIncoming = false } = {},
+) {
+  if (!name || _fetchingWa.has(name)) return
+  _fetchingWa.add(name)
+  const docnameAtCall = props.docname
+  const doctypeAtCall = props.doctype
+  const wasAtBottom = _waAtBottom()
+  try {
+    const row = await call('crm.api.whatsapp.get_whatsapp_message', { name })
+    if (
+      !row ||
+      !row.name ||
+      props.docname !== docnameAtCall ||
+      props.doctype !== doctypeAtCall
+    )
+      return
+    const current = Array.isArray(whatsappMessages.data)
+      ? whatsappMessages.data
+      : []
+    const idx = current.findIndex((r) => r.name === row.name)
+    let next
+    if (idx >= 0) {
+      if (sameRow(current[idx], row)) {
+        next = current
+      } else {
+        next = current.slice()
+        next[idx] = row
+      }
+    } else {
+      const last = current[current.length - 1]
+      if (!last || _tsMs(row.creation) >= _tsMs(last.creation)) {
+        next = [...current, row]
+      } else {
+        next = sortByCreation([...current, row])
+      }
+    }
+    if (next !== current) whatsappMessages.data = next
+    // Pass startedAt=0: this is a single-row patch, not a full-thread snapshot,
+    // so concurrent sends still in flight stay visible until their own row lands.
+    threadSeen(sendKey.value, whatsappMessages.data || [], 0)
+    if (
+      addonAvailable.value &&
+      unifiedThread.value &&
+      Array.isArray(unifiedMessages.data)
+    ) {
+      const uCur = unifiedMessages.data
+      const uIdx = uCur.findIndex((r) => r.name === row.name)
+      const uRow = { ...row, _is_active_ref: true }
+      if (uIdx >= 0) {
+        const uNext = uCur.slice()
+        uNext[uIdx] = uRow
+        unifiedMessages.data = uNext
+      } else {
+        unifiedMessages.data = [...uCur, uRow]
+      }
+    }
+    if (scrollIfNew && idx < 0 && (wasAtBottom || !isIncoming)) {
+      nextTick(() => scroll())
+    }
+  } catch (error) {
+    // Only fall back to a full reload if the backend lacks get_whatsapp_message.
+    const missing =
+      error?.httpStatus === 404 ||
+      error?.exc_type === 'AttributeError' ||
+      /not whitelisted|has no attribute/i.test(errorText(error, ''))
+    if (missing) {
+      if (!wasAtBottom) _waSuppressScroll = true
+      whatsappMessages.reload()
+    }
+  } finally {
+    _fetchingWa.delete(name)
+  }
+}
+
+function patchWhatsappStatusInPlace(name, status) {
+  if (!name || !status) return false
+  const current = Array.isArray(whatsappMessages.data)
+    ? whatsappMessages.data
+    : []
+  const idx = current.findIndex((r) => r.name === name)
+  if (idx === -1) return false
+  if (current[idx].status !== status) {
+    const next = current.slice()
+    next[idx] = { ...current[idx], status }
+    whatsappMessages.data = next
+  }
+  if (
+    addonAvailable.value &&
+    unifiedThread.value &&
+    Array.isArray(unifiedMessages.data)
+  ) {
+    const uCur = unifiedMessages.data
+    const uIdx = uCur.findIndex((r) => r.name === name)
+    if (uIdx >= 0 && uCur[uIdx].status !== status) {
+      const uNext = uCur.slice()
+      uNext[uIdx] = { ...uCur[uIdx], status }
+      unifiedMessages.data = uNext
+    }
+  }
+  return true
+}
+
 // Named handler so off() removes ONLY this instance's listener. The previous
 // blanket `$socket.off('whatsapp_message')` removed every listener for the event
 // — so switching deals (each remount) silently killed realtime for sibling
 // subscribers (the inbox queue, other Activities), and inbound messages stopped
 // refreshing until a full reload (F5).
 function onWhatsappRealtime(data) {
-  if (!whatsappEnabled.value) return
+  if (!whatsappEnabled.value || !data) return
   if (
-    data.reference_doctype === props.doctype &&
-    data.reference_name === props.docname
-  ) {
-    // Don't yank a reader who's scrolled up; own sends happen at the bottom → scroll.
+    data.reference_doctype !== props.doctype ||
+    data.reference_name !== props.docname
+  )
+    return
+  // Legacy payload without a message id: fall back to the full thread reload.
+  if (!data.name) {
     if (!_waAtBottom()) _waSuppressScroll = true
     whatsappMessages.reload()
     if (addonAvailable.value && unifiedThread.value) unifiedMessages.reload()
     if (addonAvailable.value && props.docname) catalogSuggest.reload()
+    return
   }
+  // Status-only update (sent/delivered/read): patch the bubble in place with zero reads.
+  // Failed/unknown states fetch the single row to populate failure_reason; a missing
+  // row (dropped insert or out-of-order status) also self-heals with one row fetch.
+  if (data.inserted === false) {
+    if (
+      !['failed', 'unknown'].includes(data.status) &&
+      patchWhatsappStatusInPlace(data.name, data.status)
+    ) {
+      return
+    }
+    const alreadyThere = (whatsappMessages.data || []).some(
+      (r) => r.name === data.name,
+    )
+    fetchSingleWhatsappMessage(data.name, {
+      scrollIfNew: !alreadyThere,
+      isIncoming: data.type === 'Incoming',
+    })
+    return
+  }
+  // Inserted message: fetch only that one row and append it.
+  fetchSingleWhatsappMessage(data.name, {
+    scrollIfNew: true,
+    isIncoming: data.type === 'Incoming',
+  })
+  // Catalog suggestions only react to new customer messages, never own sends/ticks.
+  if (addonAvailable.value && props.docname && data.type === 'Incoming')
+    catalogSuggest.reload()
 }
 
 // «Ver el mensaje nuevo» (Resolver refused because the customer wrote meanwhile): load
@@ -1662,10 +1831,12 @@ function confirmSendTemplate({ template, body_param }) {
       templateSending.value = false
       toast.error(error.messages?.[0] || __('Failed to send WhatsApp template'))
     },
-    onSuccess: () => {
+    onSuccess: (name) => {
       templateSending.value = false
       reviewTemplate.value = null
-      whatsappMessages.reload()
+      if (typeof name === 'string' && name)
+        fetchSingleWhatsappMessage(name, { scrollIfNew: true })
+      else whatsappMessages.reload()
     },
   })
 }

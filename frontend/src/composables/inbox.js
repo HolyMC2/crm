@@ -176,9 +176,6 @@ export const salesDocsEnabled = computed(
 )
 // ✨ suggested replies
 export const aiEnabled = computed(() => !!features.data?.enable_ai)
-export const thread = createResource({
-  url: 'doco_marketing.api.inbox.get_communications',
-})
 // "Sin asignar": inbound WhatsApp from numbers with no Contact/Lead/Deal.
 export const unassigned = createResource({
   url: 'doco_marketing.api.inbox.get_unassigned_conversations',
@@ -1486,7 +1483,6 @@ export function resetInbox() {
   activeCommentPost.value = null
   activeTab.value = 'conversation'
   mobileView.value = 'list' // back to the queue on (re)entry
-  thread.data = null
   unassignedThread.data = null
   contactCard.data = null
 }
@@ -1774,15 +1770,76 @@ export function reloadQueue(opts = {}) {
 }
 
 // Debounced realtime refresh: message bursts (send+ack, multi-webhook) collapse
-// into ONE merge-reload, and a direct reload that just ran suppresses it — fixes
-// the ≥2 queue fetches per inbound the audit flagged (L2).
+// into ONE merge-reload, and a direct reload that just ran suppresses it.
+export const QUEUE_RELOAD_DEBOUNCE_MS = 2000
 let _qrTimer = null
-export function scheduleQueueReload() {
+let _qrWaiters = []
+export function scheduleQueueReload(onDone) {
+  if (typeof onDone === 'function') _qrWaiters.push(onDone)
   clearTimeout(_qrTimer)
   _qrTimer = setTimeout(() => {
-    if (Date.now() - _lastQueueFetch < 500) return // a reload just covered this burst
-    reloadQueue({ merge: true })
-  }, 400)
+    const waiters = _qrWaiters
+    _qrWaiters = []
+    const notify = () => {
+      for (const fn of waiters) fn()
+    }
+    if (Date.now() - _lastQueueFetch < 500) {
+      notify()
+      return // a reload just covered this burst
+    }
+    reloadQueue({ merge: true }).then(notify)
+  }, QUEUE_RELOAD_DEBOUNCE_MS)
+}
+
+/** Patch the matching queue row locally on a WhatsApp insert so the list updates before the debounced merge reload. */
+export function patchQueueFromWa(payload) {
+  const name = payload?.reference_name
+  if (!name) return false
+  const doctype = payload.reference_doctype || 'CRM Deal'
+  const key = doctype + ':' + name
+  const idx = queueRows.value.findIndex((r) => _rowKey(r) === key)
+  if (idx === -1) return false
+  const prev = queueRows.value[idx]
+  const isOpen =
+    activeDeal.value === name && activeDealDoctype.value === doctype
+  const incoming = payload.type === 'Incoming'
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  const nowStr = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+  const patch = {
+    last_message_ts: nowStr,
+    sort_ts: nowStr,
+    ...(incoming
+      ? {
+          unread_dot: !isOpen,
+          unread: !isOpen,
+          waiting_secs: isOpen ? null : prev.waiting_secs ?? 0,
+        }
+      : {
+          unread_dot: false,
+          unread: false,
+          waiting_secs: null,
+        }),
+  }
+  const updated = { ...prev, ...patch }
+  const next = queueRows.value.slice()
+  next.splice(idx, 1)
+  next.unshift(updated)
+  queueRows.value = next
+  return true
+}
+
+/** Patch a status-only WhatsApp update in an open unassigned thread with no server read. */
+export function patchUnassignedStatus(payload) {
+  if (!payload?.name || !payload?.status) return false
+  const msgs = unassignedThread.data?.messages
+  if (!Array.isArray(msgs)) return false
+  const idx = msgs.findIndex((m) => m.name === payload.name)
+  if (idx === -1 || msgs[idx].status === payload.status) return false
+  const next = msgs.slice()
+  next[idx] = { ...msgs[idx], status: payload.status }
+  unassignedThread.data = { ...unassignedThread.data, messages: next }
+  return true
 }
 
 /** Whether the next page may come before the person reaches the end: not on a slow line that is busy with something they are waiting for. */
@@ -1792,7 +1849,7 @@ export function mayLoadAhead(connection = globalThis.navigator?.connection) {
     (connection?.effectiveType && connection.effectiveType !== '4g')
   const busy =
     opening.value ||
-    [queue, unassigned, thread, unassignedThread].some((read) => read.loading)
+    [queue, unassigned, unassignedThread].some((read) => read.loading)
   return !(slow && busy)
 }
 
@@ -1908,7 +1965,6 @@ export function selectDeal(name, doctype = 'CRM Deal', opts = {}) {
     doctype === 'CRM Deal' && !opts.fromReplyQueue && !isMobile.value && !talked
       ? 'overview'
       : 'conversation'
-  loadThread()
   loadContactCard()
   loadAutoAckForConvo(doctype, name) // surface any pending auto-ack to approve in context
   // mark read: clear the red unread dot optimistically, persist in background.
@@ -2124,12 +2180,9 @@ export function openNewMessage(doctype, name, { walking = false } = {}) {
     })
     return
   }
-  const open = activeDeal.value === name && activeDealDoctype.value === doctype
   selectDeal(name, doctype, { fromReplyQueue: walking })
   activeTab.value = 'conversation'
   mobileView.value = 'thread'
-  // selectDeal reads the thread of a conversation it switches to
-  if (open) loadThread()
   reloadThread(doctype, name)
 }
 
@@ -3110,15 +3163,6 @@ export function linkUnassignedToExisting(
   })
 }
 
-export function loadThread() {
-  if (!activeDeal.value) return
-  // no channel filter — backend merges WhatsApp + Email; selector drives send only
-  thread.submit({
-    reference_doctype: activeDealDoctype.value,
-    reference_name: activeDeal.value,
-  })
-}
-
 // Optimistic queue-row patch: apply locally, return an undo closure. Rows are
 // keyed like _rowKey — a row that scrolled out of the loaded pages just returns
 // null (nothing to patch; the reload covers it).
@@ -3430,7 +3474,7 @@ export function tagConversation(doctype, name, tag, { add = true } = {}) {
 export function catchUpInbox() {
   reloadQueue({ merge: true }) // gap recovery must not truncate the scrolled tail
   reloadUnassigned()
-  if (activeDeal.value) loadThread()
+  if (activeDeal.value) reloadThread(activeDealDoctype.value, activeDeal.value)
   else if (activeUnassigned.value) reloadUnassignedThread()
   reloadCounts()
   readAckCount()
@@ -3447,7 +3491,6 @@ export function onThreadUpdate(payload) {
     for (const doctype of ['CRM Deal', 'CRM Lead'])
       snoozeShown.delete(convKey(doctype, payload.deal))
   }
-  if (payload?.deal && payload.deal === activeDeal.value) loadThread()
   scheduleQueueReload() // debounced merge — bursts + the whatsapp_message reload coalesce
   // A new message may flip a conversation's channel and changes who is owed an answer.
   scheduleCountsReload()

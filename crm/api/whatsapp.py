@@ -102,13 +102,25 @@ def _private_peer(number) -> bool:
 	return len(digits) >= 10 and digits[-10:] in private_whatsapp_suffixes()
 
 
+def _is_insert_event(doc) -> bool:
+	"""True when this save inserted the row; False when updating an existing row (e.g. status ticks)."""
+	flags = getattr(doc, "flags", None)
+	if getattr(flags, "in_insert", False):
+		return True
+	get_before = getattr(doc, "get_doc_before_save", None)
+	if callable(get_before):
+		return get_before() is None
+	return False
+
+
 def on_update(doc, method):
 	from functools import partial
 
 	from crm.permissions.whatsapp_read import publish_message
 
+	inserted = _is_insert_event(doc)
 	# Capture only the technical ID; authorization and binding are re-read after commit.
-	frappe.db.after_commit.add(partial(publish_message, doc.name))
+	frappe.db.after_commit.add(partial(publish_message, doc.name, inserted=inserted))
 
 	notify_agent(doc)
 
@@ -220,6 +232,70 @@ def get_whatsapp_messages(reference_doctype: str, reference_name: str):
 			)
 
 	return enrich_whatsapp_messages(messages)
+
+
+def _find_scoped_message_by_wamid(scope, message_id, sibling_meta, fields):
+	"""Return the single readable WhatsApp Message matching `message_id` in the same account."""
+	if not message_id:
+		return None
+	filters = {"message_id": message_id}
+	if sibling_meta.get("whatsapp_account"):
+		filters["whatsapp_account"] = sibling_meta["whatsapp_account"]
+	matches = frappe.get_all(
+		"WhatsApp Message",
+		filters=filters,
+		fields=fields,
+		limit_page_length=5,
+	)
+	for candidate in matches:
+		if scope.message(scope.load_message(candidate["name"])):
+			return candidate
+	return None
+
+
+@frappe.whitelist()
+def get_whatsapp_message(name: str):
+	"""Read and enrich one WhatsApp Message behind the same per-user ReadScope as get_whatsapp_messages."""
+	validate_access()
+	if "twilio_integration" in frappe.get_installed_apps():
+		return None
+	if not name or not frappe.db.exists("DocType", "WhatsApp Message"):
+		return None
+	from crm.permissions.whatsapp_read import ReadScope
+
+	scope = ReadScope()
+	meta_row = scope.load_message(name)
+	if not meta_row:
+		return None
+	if not scope.message(meta_row):
+		frappe.throw(_("Not permitted to access the referenced WhatsApp message."), frappe.PermissionError)
+
+	fields = _wa_message_fields()
+	found = frappe.get_all(
+		"WhatsApp Message",
+		filters={"name": name},
+		fields=fields,
+		limit_page_length=1,
+	)
+	if not found:
+		return None
+	row = found[0]
+
+	if row.get("content_type") == "reaction" and row.get("reply_to_message_id"):
+		target = _find_scoped_message_by_wamid(scope, row["reply_to_message_id"], meta_row, fields)
+		if not target:
+			return None
+		enriched = enrich_whatsapp_messages([target, row])
+		return next((m for m in enriched if m["name"] == target["name"]), None)
+
+	batch = [row]
+	if row.get("is_reply") and row.get("reply_to_message_id"):
+		parent = _find_scoped_message_by_wamid(scope, row["reply_to_message_id"], meta_row, fields)
+		if parent and parent["name"] != row["name"]:
+			batch.insert(0, parent)
+
+	enriched = enrich_whatsapp_messages(batch)
+	return next((m for m in enriched if m["name"] == row["name"]), None)
 
 
 def enrich_whatsapp_messages(messages: list[dict]) -> list[dict]:

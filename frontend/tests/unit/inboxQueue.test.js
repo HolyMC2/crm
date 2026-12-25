@@ -265,19 +265,24 @@ describe('queue pagination + merge', () => {
   it('scheduleQueueReload coalesces bursts and skips when a reload just ran', async () => {
     const { inbox, queue } = await freshInbox()
     queue.data = []
-    // burst of three events → exactly one submit after the debounce window
+    // burst of three events → exactly one submit after the 2 s debounce window
     inbox.scheduleQueueReload()
     inbox.scheduleQueueReload()
     inbox.scheduleQueueReload()
     expect(queue.submit).toHaveBeenCalledTimes(0)
-    await vi.advanceTimersByTimeAsync(450)
+    await vi.advanceTimersByTimeAsync(inbox.QUEUE_RELOAD_DEBOUNCE_MS - 100)
+    expect(queue.submit).toHaveBeenCalledTimes(0)
+    await vi.advanceTimersByTimeAsync(150)
     expect(queue.submit).toHaveBeenCalledTimes(1)
-    // a direct reload NOW → a scheduled one inside the 500ms guard is suppressed
+    // a direct reload NOW → a scheduled one whose guard sees a reload inside 500 ms is suppressed
     await inbox.reloadQueue()
     expect(queue.submit).toHaveBeenCalledTimes(2)
     inbox.scheduleQueueReload()
-    await vi.advanceTimersByTimeAsync(450)
-    expect(queue.submit).toHaveBeenCalledTimes(2) // suppressed
+    await vi.advanceTimersByTimeAsync(inbox.QUEUE_RELOAD_DEBOUNCE_MS - 200)
+    await inbox.reloadQueue()
+    expect(queue.submit).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(queue.submit).toHaveBeenCalledTimes(3) // suppressed
   })
 })
 

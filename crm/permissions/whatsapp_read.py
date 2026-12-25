@@ -14,6 +14,7 @@ BATCH_SIZE = 200
 MESSAGE_FIELDS = [
 	"name",
 	"type",
+	"status",
 	"from",
 	"to",
 	"whatsapp_account",
@@ -216,13 +217,17 @@ def require_reference(doctype, name, user=None):
 		frappe.throw(_("Not permitted to read this conversation reference."), frappe.PermissionError)
 
 
-def publish_message(name):
+def publish_message(name, inserted=False):
 	"""After-commit callback: re-read binding and recipient grants before dispatch."""
 	scope = ReadScope()
 	message = scope.load_message(name)
 	if not message:
 		return
-	payload = {
+	base_payload = {
+		"name": message.name,
+		"type": message.type,
+		"status": message.get("status") or "",
+		"inserted": bool(inserted),
 		"reference_doctype": message.reference_doctype,
 		"reference_name": message.reference_name,
 		"phone": message.get("from") if message.type == "Incoming" else message.get("to"),
@@ -234,6 +239,11 @@ def publish_message(name):
 			readable_field("WhatsApp Message", field, user.name)
 			for field in (peer_field, "reference_doctype", "reference_name")
 		):
+			payload = dict(base_payload)
+			if not readable_field("WhatsApp Message", "status", user.name):
+				payload["status"] = ""
+			if not readable_field("WhatsApp Message", "type", user.name):
+				payload["type"] = ""
 			# Explicit room prevents an inherited RQ task_id from overriding user.
 			frappe.publish_realtime("whatsapp_message", payload, user=user.name, room="user:" + user.name)
 

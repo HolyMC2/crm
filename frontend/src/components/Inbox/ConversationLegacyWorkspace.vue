@@ -87,7 +87,7 @@ import {
   activeUnassigned,
   activeCommentPost,
   activeUnassignedChannel,
-  queue,
+  queueRows,
   ROOM_W,
   panes,
   paneRoom,
@@ -96,7 +96,9 @@ import {
   mobileView,
   lastSendAt,
   initInbox,
-  reloadQueue,
+  scheduleQueueReload,
+  patchQueueFromWa,
+  patchUnassignedStatus,
   reloadUnassigned,
   reloadUnassignedThread,
   selectDeal,
@@ -152,44 +154,69 @@ const route = useRoute()
 
 // crm core (apps/crm/crm/api/whatsapp.py:on_update) emits one
 // `whatsapp_message` event per WhatsApp Message insert or update, both
-// directions, payload { reference_doctype, reference_name }: this refreshes the
-// queue and its previews. The open thread's bubbles refresh through the
-// Activities component's own `whatsapp_message` handler.
-// playPing gates itself on the sound switch (composables/notificationSound). It
-// fires only on a new inbound, seen as the unread-dot count rising after the
-// reload, so status echoes and our own sends never ping.
+// directions, payload { name, type, status, inserted, reference_doctype,
+// reference_name, phone, user_id? }:
+// - Status-only updates (inserted === false) patch in place with zero reads.
+// - Unassigned inserts (no reference_name) refresh Sin-asignar (and its open
+//   thread if matching); assigned inserts never trigger reloadUnassigned.
+// - Assigned inserts patch the queue row locally and coalesce into one
+//   debounced merge reload per 2 s burst (scheduleQueueReload).
+// playPing gates itself on the sound switch (composables/notificationSound) and
+// fires only on a new inbound, so status echoes and our own sends never ping.
 let prevUnread = 0
-function onWaMessage(payload) {
-  reloadUnassigned() // a new inbound from an unknown number adds a Sin-asignar row
-  // Un-linked inbound (Sin asignar): if that orphan's thread is the one open,
-  // refresh its bubbles too — same catch Messenger already had (onMessengerInbound).
-  if (
-    !payload?.reference_name &&
-    activeUnassigned.value &&
-    activeUnassignedChannel.value !== 'messenger' &&
-    [payload?.phone, payload?.user_id].some(
-      (peer) => peer && peerKey(peer) === peerKey(activeUnassigned.value),
+function syncActiveReadAndPing() {
+  // the conversation you're actively viewing stays read
+  if (activeDeal.value) {
+    const r = (queueRows.value || []).find(
+      (x) =>
+        x.name === activeDeal.value &&
+        (x.ref_doctype || 'CRM Deal') === activeDealDoctype.value,
     )
-  ) {
-    reloadUnassignedThread()
-  }
-  reloadQueue({ merge: true }).then(() => {
-    // the conversation you're actively viewing stays read
-    if (activeDeal.value) {
-      const r = (queue.data || []).find(
-        (x) =>
-          x.name === activeDeal.value &&
-          (x.ref_doctype || 'CRM Deal') === activeDealDoctype.value,
-      )
-      if (r && r.unread_dot) {
-        r.unread_dot = false
-        markRead(activeDealDoctype.value, activeDeal.value)
-      }
+    if (r && r.unread_dot) {
+      r.unread_dot = false
+      markRead(activeDealDoctype.value, activeDeal.value)
     }
-    const now = (queue.data || []).filter((r) => r.unread_dot).length
-    if (shouldPingWa(now, prevUnread, lastSendAt.value)) playPing()
-    prevUnread = now
-  })
+  }
+  const now = (queueRows.value || []).filter((r) => r.unread_dot).length
+  if (shouldPingWa(now, prevUnread, lastSendAt.value)) playPing()
+  prevUnread = now
+}
+function onWaMessage(payload) {
+  // Status-only ticks (sent/delivered/read): patch open orphan in place, read nothing.
+  if (payload?.name && payload.inserted === false) {
+    if (!payload.reference_name && activeUnassigned.value)
+      patchUnassignedStatus(payload)
+    return
+  }
+  // Un-linked message (Sin asignar): refresh orphans only when there is no reference_name.
+  if (!payload?.reference_name) {
+    reloadUnassigned()
+    if (
+      activeUnassigned.value &&
+      activeUnassignedChannel.value !== 'messenger' &&
+      [payload?.phone, payload?.user_id].some(
+        (peer) => peer && peerKey(peer) === peerKey(activeUnassigned.value),
+      )
+    ) {
+      reloadUnassignedThread()
+    }
+    if (payload?.type === 'Incoming' && shouldPingWa(1, 0, lastSendAt.value))
+      playPing()
+    // Legacy payloads with neither name nor reference_name fall through to debounced queue reload.
+    if (payload?.name) return
+  } else {
+    patchQueueFromWa(payload)
+    const refDoctype = payload.reference_doctype || 'CRM Deal'
+    if (
+      payload.type === 'Incoming' &&
+      activeDeal.value === payload.reference_name &&
+      activeDealDoctype.value === refDoctype
+    ) {
+      markRead(refDoctype, payload.reference_name)
+    }
+    syncActiveReadAndPing()
+  }
+  scheduleQueueReload(syncActiveReadAndPing)
 }
 
 // Messenger realtime (webhook → publish_thread_update, now fires for orphans too).

@@ -5,6 +5,8 @@ import { activityLabel, activityState } from '@/utils/activityState'
 const h = vi.hoisted(() => ({
   requests: [],
   resources: {},
+  calls: [],
+  callHandler: null,
   activityRows: [],
   handlers: {},
   addon: null,
@@ -72,6 +74,11 @@ vi.mock('frappe-ui', async () => {
     },
     Tooltip: { inheritAttrs: false, template: '<span />' },
     toast: { error: () => {} },
+    call: (url, params) => {
+      h.calls.push({ url, params })
+      if (h.callHandler) return Promise.resolve(h.callHandler(url, params))
+      return Promise.resolve(null)
+    },
     createResource: (options) => {
       const request = (params) => {
         h.requests.push({

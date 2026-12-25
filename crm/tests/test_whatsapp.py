@@ -886,7 +886,15 @@ class TestWhatsAppReadScope(WhatsAppReadFixture, IntegrationTestCase):
 			self.assertEqual(call.kwargs["room"], "user:" + call.kwargs["user"])
 			self.assertEqual(
 				call.args[1],
-				{"reference_doctype": "CRM Deal", "reference_name": self.deal.name, "phone": self.peer},
+				{
+					"name": self.message_a.name,
+					"type": "Incoming",
+					"status": self.message_a.status or "",
+					"inserted": False,
+					"reference_doctype": "CRM Deal",
+					"reference_name": self.deal.name,
+					"phone": self.peer,
+				},
 			)
 			self.assertNotIn(self.message_a.message, frappe.as_json(call.args[1]))
 
