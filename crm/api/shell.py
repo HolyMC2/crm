@@ -781,7 +781,7 @@ CUSTOM_DOCPERM_CACHE_KEY = "crm:shell:custom_docperm_max"
 CUSTOM_DOCPERM_CACHE_TTL = 60
 BOOT_CACHE_TTL = 60
 BOOT_GEN_KEY = "crm:shell:boot:gen"
-RAIL_COUNTS_CACHE_TTL = 20
+RAIL_COUNTS_CACHE_TTL = 45
 RAIL_COUNTS_GEN_KEY = "crm:shell:rail_counts:gen"
 
 
@@ -1560,9 +1560,11 @@ def _ventas_count():
 
 	if not check_app_permission():
 		return None
-	from doco_marketing.api.shell import get_badge_counts
+	from doco_marketing.api import shell as marketing_shell
 
-	return {"count": int(get_badge_counts().get("unread_messages") or 0), "urgent": False}
+	if hasattr(marketing_shell, "unread_messages_count"):
+		return {"count": int(marketing_shell.unread_messages_count() or 0), "urgent": False}
+	return {"count": int(marketing_shell.get_badge_counts().get("unread_messages") or 0), "urgent": False}
 
 
 def _count_value(raw) -> int:
