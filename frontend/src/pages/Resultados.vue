@@ -65,6 +65,13 @@
             >
           </p>
         </div>
+        <ShopPicker
+          v-if="pickerShops.length > 1"
+          :shops="pickerShops"
+          :model-value="state.tienda"
+          align="end"
+          @switched="onShopSwitched"
+        />
         <Button
           v-if="!phone && canPersonalize && !editing"
           class="min-h-11"
@@ -506,6 +513,7 @@
           @retry="retryCard"
           @fit="builtinFit"
           @filter="(patch) => update(patch)"
+          @edit-goal="openShopSettings({ focusGoal: true })"
         />
         <div
           v-else-if="builtin && loaded"
@@ -563,6 +571,7 @@
           @retry="retryWidget"
           @fit="fit"
           @filter="(patch) => update(patch)"
+          @edit-goal="openShopSettings({ focusGoal: true })"
         />
       </section>
     </div>
@@ -612,6 +621,13 @@
       :shared="board.shared || []"
       :can="board.mine"
       @done="onShared"
+    />
+    <ShopSettingsSheet
+      v-if="shopSheet.mounted"
+      v-model:open="shopSheet.open"
+      :shop-id="shopSheet.shopId"
+      :focus-goal="shopSheet.focusGoal"
+      @saved="onShopSettingsSaved"
     />
     <BottomSheet v-model:open="rename.open" :title="__('View name', null, CTX)">
       <form id="rename-view" @submit.prevent="saveTitle">
@@ -717,6 +733,11 @@ import {
 } from '@/components/ui'
 import { chipClass } from '@/components/ui/chipClass'
 import BoardCanvas from '@/components/tableros/BoardCanvas.vue'
+import ShopPicker from '@/components/tiendas/ShopPicker.vue'
+import {
+  authorizedShops,
+  shopSwitchRevision,
+} from '@/composables/useShopContext'
 import {
   openAssistant,
   useAssistantContext,
@@ -770,6 +791,9 @@ const LibrarySheet = defineAsyncComponent(
 const ShareSheet = defineAsyncComponent(
   () => import('@/components/documentos/ShareSheet.vue'),
 )
+const ShopSettingsSheet = defineAsyncComponent(
+  () => import('@/components/tiendas/ShopSettingsSheet.vue'),
+)
 
 const route = useRoute()
 const router = useRouter()
@@ -797,6 +821,31 @@ const visibleShops = computed(() =>
     (s) => !state.value.empresa || s.company === state.value.empresa,
   ),
 )
+const pickerShops = computed(() =>
+  authorizedShops.value.length > 1 ? authorizedShops.value : visibleShops.value,
+)
+const shopSheet = reactive({
+  mounted: false,
+  open: false,
+  shopId: '',
+  focusGoal: false,
+})
+function openShopSettings({ focusGoal = false } = {}) {
+  shopSheet.mounted = true
+  shopSheet.shopId = state.value.tienda || ''
+  shopSheet.focusGoal = Boolean(focusGoal)
+  shopSheet.open = true
+}
+function onShopSettingsSaved() {
+  refresh()
+}
+function onShopSwitched({ shop }) {
+  if ((state.value.tienda || '') !== (shop || '')) {
+    update({ tienda: shop || '' })
+  } else {
+    refresh()
+  }
+}
 const currency = computed(() => shellBoot.value?.currency || '')
 const back = computed(() => `/crm${route.fullPath}`)
 const shopName = computed(() => {
@@ -1256,6 +1305,10 @@ const viewMenu = computed(() => {
     })
   if (tablerosOn.value)
     items.push({ label: __('New view', null, CTX), onClick: openNewView })
+  items.push({
+    label: __('Shop settings'),
+    onClick: () => openShopSettings({ focusGoal: false }),
+  })
   if (custom && b.mine)
     items.push({
       label: removing.value
@@ -1384,6 +1437,10 @@ onBeforeUnmount(() => {
   clearTimeout(listTimer)
   clearTimeout(removeTimer)
   socket?.off?.('doco_tablero', onBoardEvent)
+})
+
+watch(shopSwitchRevision, () => {
+  if (route.name === 'Resultados') refresh()
 })
 
 watch(

@@ -19,6 +19,7 @@
       :back="back"
       @retry="$emit('retry')"
       @filter="(patch) => $emit('filter', patch)"
+      @edit-goal="$emit('edit-goal')"
     >
       <template v-if="canEdit" #actions>
         <button
@@ -197,7 +198,7 @@ const props = defineProps({
   currency: { type: String, default: '' },
   back: { type: String, default: '' },
 })
-const emit = defineEmits(['edit', 'retry', 'fit', 'filter'])
+const emit = defineEmits(['edit', 'retry', 'fit', 'filter', 'edit-goal'])
 
 // A Resultados card has its own height; it tells the board when its place is
 // too short, and the board grows the place (Tablero.vue fit).

@@ -1246,6 +1246,8 @@ def _build_boot(scope: str) -> dict:
 		"salas": _salas(),
 		# Customers' WhatsApp calls ring on any page: the shell keeps their card ready.
 		"whatsapp_calls": _whatsapp_calls(),
+		# Active session shop and authorized shops (for the multi-shop picker when >1 shop).
+		"shop_context": _shop_context(),
 		# Compatibility for the Contactos pages and NotPermitted (one release).
 		"sales_access": bool(modules.get("ventas", {}).get("enabled")),
 		"capabilities": {"directory": bool(modules.get("contactos", {}).get("enabled"))},
@@ -1304,6 +1306,46 @@ def _whatsapp_calls() -> bool:
 	except Exception:
 		frappe.logger("crm.shell").exception("WhatsApp calls could not load")
 		return False
+
+
+def _shop_context() -> dict | None:
+	"""Active session shop and authorized shops for multi-shop workers; None if unavailable."""
+	installed = frappe.get_installed_apps() or []
+	if "doco" in installed:
+		try:
+			from doco.erp_experience import tiendas_ajustes
+
+			return tiendas_ajustes.get_shop_context()
+		except Exception:
+			frappe.logger("crm.shell").exception("Shop context could not load")
+			frappe.clear_last_message()
+	if "mercado" in installed:
+		try:
+			raw = frappe.get_attr("mercado.services.scope.get_shop_context")() or {}
+			shops = [
+				{
+					"name": row["name"],
+					"label": row.get("shop_name") or row["name"],
+					"company": row.get("company") or "",
+					"level": row.get("level") or "User",
+				}
+				for row in (raw.get("shops") or [])
+			]
+			active = raw.get("active_shop")
+			return {
+				"active_shop": active,
+				"active_label": _("All shops")
+				if active == "__all__"
+				else next((s["label"] for s in shops if s["name"] == active), ""),
+				"shops": shops,
+				"can_view_all_shops": len(shops) > 1 or active == "__all__",
+				"multi_shop": len(shops) > 1,
+				"mode": "mercado",
+			}
+		except Exception:
+			frappe.logger("crm.shell").exception("Mercado shop context could not load")
+			frappe.clear_last_message()
+	return None
 
 
 def _salas() -> dict:

@@ -124,18 +124,39 @@
             :aria-label="store.label"
             :data-tienda="store.key"
           >
-            <li class="px-4 py-3">
-              <span class="title-face block text-lg text-ink-gray-9">{{
-                store.label
-              }}</span>
-              <span
-                v-if="manyCompanies"
-                class="block text-sm text-ink-gray-6"
-                >{{ store.company }}</span
-              >
-              <span class="num block text-sm text-ink-gray-7" data-tienda-mes>{{
-                monthLine(store)
-              }}</span>
+            <li class="flex items-start justify-between gap-3 px-4 py-3">
+              <div class="min-w-0 flex-1">
+                <span class="title-face block text-lg text-ink-gray-9">{{
+                  store.label
+                }}</span>
+                <span
+                  v-if="manyCompanies"
+                  class="block text-sm text-ink-gray-6"
+                  >{{ store.company }}</span
+                >
+                <span
+                  class="num block text-sm text-ink-gray-7"
+                  data-tienda-mes
+                  >{{ monthLine(store) }}</span
+                >
+                <span
+                  v-if="shopSummaryLine(store)"
+                  class="num mt-0.5 block text-xs text-ink-gray-6"
+                  data-tienda-ajustes-resumen
+                >
+                  {{ shopSummaryLine(store) }}
+                </span>
+              </div>
+              <Button
+                class="min-h-11 shrink-0"
+                :label="__('Shop settings')"
+                :data-tienda-ajustes-abrir="
+                  store.shop_settings?.name || store.key
+                "
+                @click="
+                  openSettingsSheet(store.shop_settings?.name || store.key)
+                "
+              />
             </li>
             <li
               v-if="store.registros.length"
@@ -366,10 +387,17 @@
         />
       </template>
     </BottomSheet>
+    <ShopSettingsSheet
+      v-if="settingsSheet.mounted"
+      v-model:open="settingsSheet.open"
+      :shop-id="settingsSheet.shopId"
+      :focus-goal="settingsSheet.focusGoal"
+      @saved="load"
+    />
   </div>
 </template>
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button, call, toast } from 'frappe-ui'
 import {
@@ -390,11 +418,42 @@ import { readFailure } from '@/utils/readFailure'
 import { readReturn } from '@/vendor/muelle-shell/contracts'
 
 const API = 'doco.erp_experience.tiendas.'
+const ShopSettingsSheet = defineAsyncComponent(
+  () => import('@/components/tiendas/ShopSettingsSheet.vue'),
+)
 const route = useRoute()
 const router = useRouter()
 const page = ref(null)
 const failure = ref(null)
 const busy = reactive(new Set())
+const settingsSheet = reactive({
+  mounted: false,
+  open: false,
+  shopId: '',
+  focusGoal: false,
+})
+
+function openSettingsSheet(shopId = '', { focusGoal = false } = {}) {
+  settingsSheet.mounted = true
+  settingsSheet.shopId = shopId || ''
+  settingsSheet.focusGoal = Boolean(focusGoal)
+  settingsSheet.open = true
+}
+
+function shopSummaryLine(store) {
+  const s = store?.shop_settings
+  if (!s) return ''
+  const parts = []
+  if (s.default_price_list)
+    parts.push(__('Price list: {0}', [s.default_price_list]))
+  if (s.monthly_sales_target > 0)
+    parts.push(
+      __('Monthly goal: {0}', [
+        formatMoney(s.monthly_sales_target, s.currency || store.currency),
+      ]),
+    )
+  return parts.join(' · ')
+}
 
 // Who sent the owner here (Resultados, Mercado), for the way back.
 const caller = computed(() =>
@@ -623,6 +682,19 @@ async function load() {
     page.value = await call(API + 'pagina')
   } catch (error) {
     failure.value = readFailure(error)
+    return
+  }
+  if (route.query.ajustes || route.query.meta) {
+    const query = { ...route.query }
+    const targetShop =
+      typeof query.ajustes === 'string' && query.ajustes !== '1'
+        ? query.ajustes
+        : ''
+    const focusGoal = Boolean(query.meta)
+    delete query.ajustes
+    delete query.meta
+    await router.replace({ query })
+    openSettingsSheet(targetShop, { focusGoal })
     return
   }
   if (!route.query.crear) return

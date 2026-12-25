@@ -195,8 +195,17 @@
             aria-hidden="true"
           />
         </a>
+        <button
+          v-if="isGoalSetup"
+          type="button"
+          data-testid="drill-goal"
+          class="group inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
+          @click="$emit('edit-goal')"
+        >
+          {{ card.drill?.label || __('Set the monthly goal') }}
+        </button>
         <a
-          v-if="drillLink"
+          v-else-if="drillLink"
           :href="drillLink"
           data-testid="drill"
           class="group inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
@@ -215,8 +224,17 @@
       <p class="max-w-xs text-sm text-ink-gray-6">
         {{ card?.note || __('Nothing to show for this period yet.') }}
       </p>
+      <button
+        v-if="isGoalSetup"
+        type="button"
+        data-testid="drill-goal"
+        class="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9"
+        @click="$emit('edit-goal')"
+      >
+        {{ card.drill?.label || __('Set the monthly goal') }}
+      </button>
       <a
-        v-if="drillLink"
+        v-else-if="drillLink"
         :href="drillLink"
         data-testid="drill"
         class="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-ink-gray-8 hover:text-ink-gray-9"
@@ -286,7 +304,7 @@ const props = defineProps({
   // Columns on the 4-column grid, when the board widens a card to close a gap.
   lgSpan: { type: Number, default: 0 },
 })
-defineEmits(['retry', 'filter'])
+defineEmits(['retry', 'filter', 'edit-goal'])
 const router = useRouter()
 const copied = ref('')
 
@@ -343,6 +361,15 @@ const spark = computed(() => {
 const attentionHref = computed(() =>
   drillHref(props.card?.attention?.drill, props.back),
 )
+const isGoalSetup = computed(() => {
+  if (props.cardKey !== 'meta') return false
+  const target = props.card?.drill?.href || props.card?.drill?.path || ''
+  return (
+    target === '/app/mercado-shop' ||
+    target.startsWith('/app/mercado-shop?') ||
+    target.startsWith('/app/mercado-shop/')
+  )
+})
 const drillLink = computed(() => drillHref(props.card?.drill, props.back))
 
 function itemHref(href) {

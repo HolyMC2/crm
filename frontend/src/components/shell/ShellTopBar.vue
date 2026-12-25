@@ -19,6 +19,7 @@
       data-testid="shell-topbar-shop"
       >{{ shop }}</span
     >
+    <ShopPicker compact class="ml-1" />
     <div class="min-w-4 flex-1" />
     <ShellStatus />
     <SalasDoor v-if="avisos && salasOn()" bar />
@@ -54,6 +55,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue'
 import { shellBoot } from '@/composables/muelleShell'
 import { salasOn } from '@/salas/live'
+import ShopPicker from '@/components/tiendas/ShopPicker.vue'
 import ShellStatus from './ShellStatus.vue'
 
 defineProps({

@@ -63,6 +63,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `frontend/src/pages/Producto.vue`, `frontend/src/pages/Productos.vue`, `frontend/src/router.js`: wired `usePosPriceHandoff` for both `/crm/productos/<item>?accion=precio&...` and `/crm/productos?ver=<item>&accion=precio&...` (in-SPA redirect preserving `window.opener`), added a «Volver a la venta» banner/return action, and sent `return` on price save, explicit back/return, or tab close (`pagehide`).
   - `crm/locale/es.po`: added `es-MX` translations under `Productos` for the POS return banner and notice.
 - **Tests:** `posPriceHandoff.test.js`, `producto.test.js`, `productoNuevoReturn.test.js`, `guards.test.js`, `muelleUi.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`. **Settings / Migration:** none. **Rollback:** revert (land `crm` before `posawesome`).
+## 2026-12-25 — `/crm` shop settings sheet, inline monthly goal editor in Resultados, and multi-shop picker (lane `retiro-mercado-tiendas-ajustes`, with `doco`; not deployed)
+
+- **Why:** editing shop settings (price list, monthly sales goal, linked registers, active switches) and switching active shops across branches required `/mercado/settings` or a Desk redirect to `/app/mercado-shop` from Resultados («Set the monthly goal»).
+- **Change:**
+  - `crm/business_settings.py` & `crm/api/shell.py`: added curated `kind="number"` support (`set_number`) for `muelle_business_settings` and exposed `shop_context` on shell boot (`crm.api.shell.boot`) with clean fallback.
+  - `frontend/src/composables/useShopContext.js`, `components/tiendas/ShopSettingsSheet.vue`, `components/tiendas/ShopPicker.vue`: built kit-based `BottomSheet` shop settings editor (monthly sales goal with `tenantFormat` currency, price list, linked registers with exclusivity guard, active shop switches) and 1-tap multi-shop picker (rendered ONLY when the worker has access to >1 shop).
+  - `frontend/src/pages/Tiendas.vue`, `pages/Resultados.vue`, `components/resultados/ResultadosCard.vue`, `components/tableros/TableroWidget.vue`, `components/tableros/BoardCanvas.vue`, `components/shell/ShellTopBar.vue`: added shop settings summaries and sheet trigger on `/crm/tiendas`, intercepted the `meta` card's `/app/mercado-shop` drill to open the inline goal/settings sheet directly over `Resultados`, and mounted `ShopPicker` in `ShellTopBar` and `Resultados` for multi-shop workers.
+  - `crm/locale/es.po`: added plain es-MX translations for all new shop-settings and picker copy.
+- **Tests:** `tiendasAjustes.test.js`, `tienda.test.js`, `resultados.test.js`, `resultadosVistas.test.js`, `shellTopBar.test.js`, `progressiveTiers.test.js`, `guards.test.js`, `muelleUi.test.js`, `muelleUiLook.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `verify-no-hardcoded-locale.mjs`. **Settings:** none. **Migration:** none. **Rollback:** revert (land `doco` before `crm`).
 
 ## 2026-12-25 — Bandeja thread polish: desktop «Capturar y convertir», cleaner header chrome, and compact customer data rows (lane `bandeja-hilo`; not deployed)
 

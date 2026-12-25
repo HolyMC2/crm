@@ -20,6 +20,7 @@
         @edit="$emit('edit', w)"
         @retry="$emit('retry', w.id)"
         @filter="(patch) => $emit('filter', patch)"
+        @edit-goal="$emit('edit-goal')"
       />
     </div>
   </div>
@@ -56,6 +57,7 @@
             @retry="$emit('retry', i)"
             @fit="(px) => $emit('fit', i, px)"
             @filter="(patch) => $emit('filter', patch)"
+            @edit-goal="$emit('edit-goal')"
           />
         </div>
       </template>
@@ -87,7 +89,15 @@ const props = defineProps({
   currency: { type: String, default: '' },
   back: { type: String, default: '' },
 })
-defineEmits(['edit', 'retry', 'fit', 'filter', 'layout', 'update:grid'])
+defineEmits([
+  'edit',
+  'retry',
+  'fit',
+  'filter',
+  'edit-goal',
+  'layout',
+  'update:grid',
+])
 
 const byId = computed(() =>
   Object.fromEntries(props.widgets.map((w) => [w.id, w])),

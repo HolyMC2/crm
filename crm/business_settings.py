@@ -89,6 +89,8 @@ def _resolve(row, provider) -> dict | None:
 		return _palette_row(row, out)
 	if out["kind"] == "select":
 		return _select_row(row, out)
+	if out["kind"] == "number":
+		return _number_row(row, out)
 	if row.get("doctype") and row.get("field"):
 		if not _single_check(row["doctype"], row["field"]):
 			return None
@@ -172,6 +174,30 @@ def _select_row(row, out) -> dict | None:
 	else:
 		return None
 	out.update(options=options, multiple=multiple, value=value)
+	return out
+
+
+def _number_row(row, out) -> dict | None:
+	if not (row.get("get") and row.get("set")):
+		return None
+	args = row.get("args") or {}
+	if not isinstance(args, dict):
+		return None
+	try:
+		raw = frappe.get_attr(row["get"])(**args)
+	except Exception:
+		frappe.logger("crm.business_settings").exception(f"Setting {out['key']} could not be read")
+		frappe.clear_last_message()
+		return None
+	value = frappe.utils.flt(raw)
+	out.update(
+		value=value,
+		format=cstr(row.get("format") or ""),
+		currency=cstr(row.get("currency") or ""),
+		min=row.get("min"),
+		max=row.get("max"),
+		can_change=bool(row.get("can_change", True)),
+	)
 	return out
 
 
@@ -379,6 +405,27 @@ def set_choice(key: str, value, on=None) -> dict:
 	frappe.get_attr(raw["set"])(value, **args)
 	answer = frappe.get_attr(raw["get"])(**args)
 	return {"key": key, "value": cstr(answer if answer is not None else "")}
+
+
+def set_number(key: str, value) -> dict:
+	"""Set a curated ``number`` row (by key) through its provider setter."""
+	row = next((row for row in curated() if row["key"] == key), None)
+	if not row or row["kind"] != "number":
+		frappe.throw(_("That setting does not exist."))
+	if not row["can_change"]:
+		frappe.throw(_("Only who may change this setting edits it here."), frappe.PermissionError)
+	try:
+		number = float(value)
+	except (TypeError, ValueError, OverflowError):
+		frappe.throw(_("Enter a valid number."))
+	if row.get("min") is not None and number < float(row["min"]):
+		frappe.throw(_("Enter a value of {0} or greater.").format(row["min"]))
+	if row.get("max") is not None and number > float(row["max"]):
+		frappe.throw(_("Enter a value up to {0}.").format(row["max"]))
+	raw = _raw(row)
+	args = raw.get("args") or {}
+	frappe.get_attr(raw["set"])(number, **args)
+	return {"key": key, "value": frappe.utils.flt(frappe.get_attr(raw["get"])(**args))}
 
 
 def _boolean(value) -> bool:

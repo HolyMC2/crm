@@ -75335,3 +75335,110 @@ msgstr "Abierto desde la venta. Guarda el precio y vuelve a la caja."
 msgctxt "Productos"
 msgid "Returned to the sale. Tap Update prices there to load the saved price."
 msgstr "Volviste a la venta. Pulsa Actualizar precios ahí para cargar el precio guardado."
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Shop settings"
+msgstr "Ajustes de tienda"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Switch active shop"
+msgstr "Cambiar tienda activa"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "The active shop could not be changed. Try again."
+msgstr "No se pudo cambiar la tienda activa. Intenta de nuevo."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "There are no active shops available for your user."
+msgstr "No hay tiendas activas disponibles para tu usuario."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Monthly sales goal"
+msgstr "Meta de venta mensual"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Use business default"
+msgstr "Usar la del negocio"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Linked registers"
+msgstr "Cajas vinculadas"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Active shop switches"
+msgstr "Interruptores activos de la tienda"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Labels"
+msgstr "Etiquetas"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Print product and price labels for this shop."
+msgstr "Imprimir etiquetas de productos y precios en esta tienda."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Allow credit provider sales at the register."
+msgstr "Permitir ventas a crédito con proveedor en la caja."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Credit settlements"
+msgstr "Liquidaciones de crédito"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Track settlements with credit providers."
+msgstr "Llevar el control de liquidaciones con proveedores de crédito."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Show cost to shop managers only"
+msgstr "Mostrar costo solo a responsables de tienda"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Hide item cost from staff without manager authority."
+msgstr "Ocultar el costo de artículos al personal sin permiso de encargado."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "You can view these settings, but only the shop manager or owner can change them."
+msgstr "Puedes ver estos ajustes, pero solo quien encarga o administra la tienda puede cambiarlos."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Monthly sales goal must be zero or a positive amount."
+msgstr "La meta de venta mensual debe ser cero o un monto positivo."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Shop settings could not be loaded. Try again."
+msgstr "No se pudieron cargar los ajustes de tienda. Intenta de nuevo."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Shop settings saved."
+msgstr "Ajustes de tienda guardados."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Shop settings could not be saved. Try again."
+msgstr "No se pudieron guardar los ajustes de tienda. Intenta de nuevo."
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Price list: {0}"
+msgstr "Lista de precios: {0}"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Monthly goal: {0}"
+msgstr "Meta mensual: {0}"
+
+#: frontend/src/components/tiendas/ShopSettingsSheet.vue
+msgid "Set the monthly goal"
+msgstr "Capturar la meta del mes"
+
+#: crm/business_settings.py
+msgid "Only who may change this setting edits it here."
+msgstr "Solo quien puede cambiar este ajuste lo edita aquí."
+
+#: crm/business_settings.py
+msgid "Enter a valid number."
+msgstr "Escribe un número válido."
+
+#: crm/business_settings.py
+msgid "Enter a value of {0} or greater."
+msgstr "Escribe un valor de {0} o mayor."
+
+#: crm/business_settings.py
+msgid "Enter a value up to {0}."
+msgstr "Escribe un valor de hasta {0}."
