@@ -138,7 +138,7 @@ export function usePurchase({ reread, changed = () => {} }) {
     for (const ms of READ_AFTER_MS) {
       await new Promise((resolve) => setTimeout(resolve, ms))
       if (mine !== turn) return
-      let rows = null
+      let rows
       try {
         rows = await reread()
       } catch {

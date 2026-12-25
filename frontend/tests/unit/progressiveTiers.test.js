@@ -552,6 +552,7 @@ describe('AjustesNegocio — Nivel de operación selector', () => {
       '/tiendas',
       '/disparadores',
       '/negocio/terminales',
+      '/negocio/envios',
       '/negocio/modulos',
       '/negocio/autonomia',
       '/negocio/avisos',
