@@ -112,7 +112,7 @@
             <li v-for="action in state.actions" :key="action.key">
               <button
                 type="button"
-                class="press flex min-h-14 w-full items-center gap-3 rounded-7 border border-outline-gray-2 px-4 py-2 text-left hover:bg-surface-gray-1 disabled:opacity-60"
+                class="press flex min-h-14 w-full items-center gap-3 rounded-7 bg-surface-gray-2 px-4 py-2 text-left disabled:opacity-60"
                 :disabled="busy"
                 :data-outcome="action.key"
                 @click="choose(action)"
@@ -164,7 +164,7 @@
               v-for="choice in choices"
               :key="choice.value"
               type="button"
-              class="press min-h-12 rounded-7 border border-outline-gray-2 px-3 text-base text-ink-gray-9 hover:bg-surface-gray-1 disabled:opacity-60"
+              class="press min-h-12 rounded-7 bg-surface-gray-2 px-3 text-base text-ink-gray-9 disabled:opacity-60"
               :disabled="busy"
               :data-outcome-choice="choice.value"
               @click="send(asking, choice.value)"
@@ -198,7 +198,7 @@ const emit = defineEmits(['close', 'done'])
 
 const API = 'crm.api.follow_up_outcomes.'
 const REACH =
-  'press flex min-h-11 items-center gap-2 rounded-7 bg-surface-gray-2 px-3 text-base font-medium text-ink-gray-9 hover:bg-surface-gray-3'
+  'press flex min-h-11 items-center gap-2 rounded-7 bg-surface-gray-2 px-3 text-base font-medium text-ink-gray-9'
 // The server names the outcome; the icon is the page's (Tailwind only builds
 // the icon classes it finds in these files).
 const ICONS = {

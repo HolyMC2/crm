@@ -1,10 +1,5 @@
 <template>
-  <ModuleLayout
-    title="Pendientes"
-    :entries="deskEntries"
-    :active-key="state.segment"
-    @select="selectSegment"
-  >
+  <ModuleLayout title="Pendientes" :aside="false">
     <section
       v-if="guard"
       role="alert"
@@ -24,24 +19,25 @@
       </p>
     </section>
     <div v-else class="relative flex min-h-0 min-w-0 flex-1 flex-col">
-      <!-- Phone: the view is the large title (a sheet picks any list, with
-           counts); the four smart views sit under it as one island. -->
+      <!-- The title opens the scope sheet on both phone and desk; the smart
+           views sit in one FilterChips row under it (beside search on desk). -->
       <AppBar
-        v-if="phone"
         v-model:search="search"
         v-model:search-open="searchOpen"
         :context="__('Pendientes')"
         :title="segmentLabel(state.segment)"
         :count="titleCount"
-        :scopes="phoneEntries"
+        :scopes="scopeEntries"
         :scope="state.segment"
         :scope-title="__('Choose a list')"
-        searchable
+        :searchable="phone"
+        :bell="phone"
         :search-label="__('Search pendientes')"
         @update:scope="selectSegment"
       >
         <template #actions>
           <RouterLink
+            v-if="phone"
             to="/decidir?ver=pendiente"
             class="press flex size-12 flex-none items-center justify-center rounded-full text-ink-gray-8"
             aria-label="Al día"
@@ -50,9 +46,50 @@
           >
             <span class="lucide-layers size-6" aria-hidden="true" />
           </RouterLink>
+          <div v-else-if="!approvals" class="flex items-center gap-2 pr-3">
+            <Button
+              label="Al día"
+              :title="__('One by one, as cards')"
+              data-al-dia-puerta
+              @click="router.push('/decidir?ver=pendiente')"
+            >
+              <template #prefix>
+                <span class="lucide-layers size-4" aria-hidden="true" />
+              </template>
+            </Button>
+            <Segmented
+              class="sm:w-56"
+              :label="__('View', null, 'Pendientes')"
+              :model-value="state.view || 'list'"
+              :options="viewOptions"
+              @update:model-value="
+                (value) => update({ view: value === 'board' ? 'board' : '' })
+              "
+            />
+            <!-- The one task editor creates sales tasks too (on a lead or deal);
+                 CRM's own form is only for sellers without pendientes. -->
+            <Button
+              v-if="
+                boot?.capabilities?.create_crm && !boot?.capabilities?.create
+              "
+              variant="solid"
+              :icon-left="LucideBriefcase"
+              :label="__('New sales task')"
+              class="min-h-11 sm:min-h-8"
+              @click="newSalesTask"
+            />
+            <Button
+              v-if="boot?.capabilities?.create"
+              variant="solid"
+              :icon-left="LucidePlus"
+              :label="__('New pendiente')"
+              class="min-h-11 sm:min-h-8"
+              @click="openCreate()"
+            />
+          </div>
         </template>
         <!-- Search opens the filters under it (ui/AppBar #search-panel). -->
-        <template v-if="!approvals" #search-panel>
+        <template v-if="phone && !approvals" #search-panel>
           <ChipGroup
             v-if="personChips.length"
             :label="__('Person')"
@@ -86,7 +123,7 @@
             ><span class="sr-only">{{ __('Remove date range') }}</span>
           </button>
         </template>
-        <template v-if="!approvals && activeChips.length" #active>
+        <template v-if="phone && !approvals && activeChips.length" #active>
           <div class="flex flex-wrap gap-1.5">
             <button
               v-for="chip in activeChips"
@@ -102,87 +139,23 @@
           </div>
         </template>
       </AppBar>
-      <header
-        v-else
-        class="flex flex-wrap items-center gap-3 px-4 pb-2 pt-4 sm:px-6 sm:pt-6"
-      >
-        <!-- The title owns its row on phones (basis-full) so the buttons can
-             never squeeze it down to one letter; it wraps between words. -->
-        <div class="min-w-0 basis-full sm:basis-0 sm:flex-1">
-          <h1
-            class="title-face flex items-baseline gap-2 text-2xl font-semibold text-ink-gray-9 [overflow-wrap:break-word] [text-wrap:balance]"
-          >
-            {{ segmentLabel(state.segment) }}
-            <span
-              v-if="titleCount"
-              class="num text-lg font-medium text-ink-gray-5"
-              >{{ titleCount }}</span
-            >
-          </h1>
-          <p class="text-sm text-ink-gray-6 [text-wrap:pretty]">
-            {{ subtitle }}
-          </p>
-        </div>
-        <template v-if="!approvals">
-          <Button
-            v-if="!phone"
-            label="Al día"
-            :title="__('One by one, as cards')"
-            data-al-dia-puerta
-            @click="router.push('/decidir?ver=pendiente')"
-          >
-            <template #prefix>
-              <span class="lucide-layers size-4" aria-hidden="true" />
-            </template>
-          </Button>
-          <Segmented
-            v-if="!phone"
-            class="sm:w-56"
-            :label="__('View', null, 'Pendientes')"
-            :model-value="state.view || 'list'"
-            :options="viewOptions"
-            @update:model-value="
-              (value) => update({ view: value === 'board' ? 'board' : '' })
-            "
-          />
-          <!-- The one task editor creates sales tasks too (on a lead or deal);
-               CRM's own form is only for sellers without pendientes. -->
-          <Button
-            v-if="boot?.capabilities?.create_crm && !boot?.capabilities?.create"
-            variant="solid"
-            :icon-left="LucideBriefcase"
-            :label="__('New sales task')"
-            class="min-h-11 sm:min-h-8"
-            @click="newSalesTask"
-          />
-          <Button
-            v-if="boot?.capabilities?.create"
-            variant="solid"
-            :icon-left="LucidePlus"
-            :label="__('New pendiente')"
-            class="min-h-11 sm:min-h-8"
-            @click="openCreate()"
-          />
-        </template>
-      </header>
-      <!-- Phone: the smart views as one island, what waits for a decision
-           beside them when anything does. -->
+      <!-- Phone: the smart views as scrollable FilterChips («Todos» first),
+           what waits for a decision under them when anything does. -->
       <div
         v-if="phone && !searchOpen"
-        class="space-y-2 px-4 pb-2 pt-1"
+        class="space-y-2 pb-2 pt-1"
         data-pendientes-views
       >
-        <Segmented
-          fit="content"
+        <FilterChips
           :label="__('Smart lists')"
-          :model-value="islandValue"
-          :options="islandOptions"
-          @update:model-value="selectSegment"
+          :model-value="viewChipValue"
+          :chips="viewChips"
+          @update:model-value="selectViewChip"
         />
         <button
           v-if="approveWaiting && state.segment !== 'approve'"
           type="button"
-          class="press flex min-h-9 items-center gap-2 rounded-full bg-surface-amber-1 px-3 text-sm text-ink-amber-9"
+          class="press mx-4 flex min-h-9 items-center gap-2 rounded-full bg-surface-amber-1 px-3 text-sm text-ink-amber-9"
           data-pendientes-approve-nudge
           @click="selectSegment('approve')"
         >
@@ -191,20 +164,89 @@
           <Icon icon="chevron-right" class="size-4" aria-hidden="true" />
         </button>
       </div>
+      <!-- Desktop: one FilterChips row («Filtros», «Todos», smart views) beside
+           the kit search pill; team/delegated person chips and active date
+           range appear only when needed. -->
       <div
         v-if="!phone"
-        class="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-2 sm:px-6"
+        class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-2 sm:px-6"
+        data-pendientes-herramientas
       >
-        <FormControl
-          v-model="search"
-          data-list-search
-          class="w-full min-w-0 sm:w-64"
-          type="search"
-          :placeholder="__('Search pendientes')"
-          :aria-label="__('Search pendientes')"
-        />
         <FilterChips
-          v-if="!approvals && personChips.length"
+          class="min-w-0 [&>div]:px-0"
+          :label="__('Smart lists')"
+          :model-value="viewChipValue"
+          :chips="viewChips"
+          :filters-count="desktopFiltersCount"
+          @update:model-value="selectViewChip"
+          @clear-filters="clearDesktopFilters"
+        >
+          <template v-if="!approvals" #filters>
+            <div class="space-y-4">
+              <FilterChips
+                v-if="sourceChips.length"
+                inline
+                :label="__('Task source')"
+                :model-value="state.source === 'all' ? '' : state.source"
+                :chips="sourceChips"
+                @update:model-value="
+                  (value) => update({ source: value || 'all' })
+                "
+              />
+              <ChipGroup
+                :label="__('Priority')"
+                :options="priorityChips"
+                :model-value="state.priority"
+                data-pendientes-priority
+                @update:model-value="
+                  (value) => update({ priority: value || '' })
+                "
+              />
+            </div>
+          </template>
+        </FilterChips>
+        <label
+          class="ui-focus ml-auto flex h-10 min-w-40 max-w-xs flex-1 items-center gap-2 rounded-full bg-surface-gray-4 px-4 text-[var(--muelle-on-surface-variant)]"
+        >
+          <span
+            :class="[
+              loading && search
+                ? 'lucide-loader-circle animate-spin'
+                : 'lucide-search',
+              'size-4 flex-none',
+            ]"
+            aria-hidden="true"
+          />
+          <input
+            v-model="search"
+            data-list-search
+            type="search"
+            enterkeyhint="search"
+            class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.9375rem] text-ink-gray-9 placeholder:text-[var(--muelle-on-surface-variant)] focus:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
+            :placeholder="__('Search pendientes')"
+            :aria-label="__('Search pendientes')"
+            :aria-keyshortcuts="'/'"
+          />
+          <button
+            v-if="search"
+            type="button"
+            class="press -ml-1 -mr-3 flex size-10 flex-none items-center justify-center rounded-full"
+            :aria-label="__('Clear search')"
+            :title="__('Clear search')"
+            @click.prevent="search = ''"
+          >
+            <span class="lucide-x size-4" aria-hidden="true" />
+          </button>
+        </label>
+      </div>
+      <div
+        v-if="
+          !phone && !approvals && (personChips.length || state.from || state.to)
+        "
+        class="flex flex-wrap items-center gap-2 px-4 pb-2 sm:px-6"
+      >
+        <FilterChips
+          v-if="personChips.length"
           class="[&>div]:px-0"
           :label="__('Person')"
           :model-value="state.person || ''"
@@ -212,30 +254,16 @@
           data-pendientes-person
           @update:model-value="(value) => update({ person: value || '' })"
         />
-        <FilterChips
-          v-if="!approvals && sourceChips.length"
-          class="[&>div]:px-0"
-          :label="__('Task source')"
-          :model-value="state.source === 'all' ? '' : state.source"
-          :chips="sourceChips"
-          @update:model-value="(value) => update({ source: value || 'all' })"
-        />
-        <FilterChips
-          v-if="!approvals"
-          class="[&>div]:px-0"
-          :label="__('Priority')"
-          :model-value="state.priority"
-          :chips="priorityChips"
-          @update:model-value="(value) => update({ priority: value || '' })"
-        />
         <button
           v-if="state.from || state.to"
           type="button"
-          class="flex min-h-8 items-center gap-1 rounded-full bg-surface-gray-2 px-3 text-sm"
+          :class="chipClass(true)"
+          data-pendientes-range
           @click="update({ from: '', to: '' })"
         >
-          {{ rangeLabel }} <span aria-hidden="true">×</span
-          ><span class="sr-only">{{ __('Remove date range') }}</span>
+          {{ rangeLabel }}
+          <span class="lucide-x -mr-1 size-4 flex-none" aria-hidden="true" />
+          <span class="sr-only">{{ __('Remove date range') }}</span>
         </button>
       </div>
       <div
@@ -308,44 +336,16 @@
               </div>
             </div>
             <template v-else-if="sectioned">
-              <div
+              <EmptyState
                 v-if="allClear"
-                class="mx-auto max-w-md px-6 py-10 text-center text-ink-gray-7"
-              >
-                <Icon
-                  icon="sun"
-                  class="mx-auto mb-3 size-8 text-ink-gray-4"
-                  aria-hidden="true"
-                />
-                <p class="text-lg font-semibold">
-                  {{
-                    state.segment === 'hoy'
-                      ? __('Nothing left for today')
-                      : __('You are up to date')
-                  }}
-                </p>
-                <p class="mt-1 text-sm">
-                  {{
-                    __(
-                      'Nothing is due. Plan the next follow-up so it does not slip.',
-                    )
-                  }}
-                </p>
-                <Button
-                  v-if="state.segment === 'hoy' && counts.upcoming?.value"
-                  class="mt-4 min-h-11 sm:min-h-8"
-                  :label="
-                    __('See upcoming ({0})', [countText(counts.upcoming)])
-                  "
-                  @click="selectSegment('upcoming')"
-                />
-                <Button
-                  v-else-if="canCreate"
-                  class="mt-4 min-h-11 sm:min-h-8"
-                  :label="__('Add a pendiente')"
-                  @click="startCreate"
-                />
-              </div>
+                :title="
+                  state.segment === 'hoy'
+                    ? __('Nothing left for today')
+                    : __('You are up to date')
+                "
+                :action="allClearAction"
+                @action="onAllClearAction"
+              />
               <!-- Open sections: a sticky heading with the count as a figure;
                    an empty one folds into its heading line. -->
               <section
@@ -414,16 +414,16 @@
               </section>
             </template>
             <template v-else>
-              <p
+              <EmptyState
                 v-if="!rows.length"
-                class="mx-auto max-w-md px-6 py-10 text-center text-sm text-ink-gray-6"
-              >
-                {{
+                :title="
                   narrowed
                     ? __('No pendientes with these filters.')
                     : emptyText(state.segment)
-                }}
-              </p>
+                "
+                :action="!narrowed && canCreate ? __('Add a pendiente') : ''"
+                @action="startCreate"
+              />
               <!-- «Próximos»: a heading per day. -->
               <section
                 v-for="block in flatBlocks"
@@ -552,18 +552,7 @@
               <Button :label="__('Close')" @click="closeDetail" />
             </template>
           </PendienteDetail>
-          <div
-            v-else
-            class="mx-auto mt-16 max-w-sm text-center text-sm text-ink-gray-6"
-          >
-            <LucidePanelLeft
-              class="mx-auto mb-3 block size-8 text-ink-gray-4"
-              aria-hidden="true"
-            />
-            {{
-              __('Choose a pendiente to see its details, notes and activity.')
-            }}
-          </div>
+          <PaneState v-else state="empty" :title="__('Choose a pendiente')" />
         </section>
       </div>
       <Fab
@@ -625,9 +614,16 @@ import {
   watch,
 } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { Button, FormControl, toast } from 'frappe-ui'
+import { Button, toast } from 'frappe-ui'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
-import { AppBar, Fab, FilterChips, Segmented } from '@/components/ui'
+import {
+  AppBar,
+  EmptyState,
+  Fab,
+  FilterChips,
+  PaneState,
+  Segmented,
+} from '@/components/ui'
 import ChipGroup from '@/components/ui/ChipGroup.vue'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { chipClass } from '@/components/ui/chipClass'
@@ -694,7 +690,6 @@ import {
 import { createListCache } from '@/utils/listCache'
 import LucideBriefcase from '~icons/lucide/briefcase'
 import LucidePlus from '~icons/lucide/plus'
-import LucidePanelLeft from '~icons/lucide/panel-left'
 
 // Desktop only (the detail beside the list, the board): loaded when shown.
 const PendienteDetail = defineAsyncComponent(
@@ -732,12 +727,12 @@ const countOf = (segment) =>
     ? approvalCountText(approvalCounts.value?.[segment])
     : countText(counts.value[segment])
 
-// The lists in the order a worker reaches for them: the smart views first.
+// The lists in the order a worker reaches for them: «Mis pendientes» first.
 const ORDER = [
+  'mine',
   'hoy',
   'upcoming',
   'assigned',
-  'mine',
   'approve',
   'waiting',
   'delegated',
@@ -747,6 +742,20 @@ const ORDER = [
   'today',
   'undated',
 ]
+const SCOPE_ICONS = {
+  mine: 'lucide-check-square',
+  hoy: 'lucide-sun',
+  upcoming: 'lucide-calendar',
+  assigned: 'lucide-user-check',
+  approve: 'lucide-check-circle',
+  waiting: 'lucide-clock',
+  delegated: 'lucide-send',
+  team: 'lucide-users',
+  done: 'lucide-check',
+  overdue: 'lucide-circle-alert',
+  today: 'lucide-sun',
+  undated: 'lucide-inbox',
+}
 const entries = computed(() =>
   segmentEntries({
     team: Boolean(boot.value?.capabilities?.team),
@@ -770,40 +779,60 @@ const entries = computed(() =>
         })),
     )
     .sort((a, b) => ORDER.indexOf(a.value) - ORDER.indexOf(b.value))
-    .map((entry) => ({ ...entry, count: countOf(entry.value) || undefined })),
-)
-// Desk: the lists in the module's side column, each with its figure.
-const deskEntries = computed(() =>
-  entries.value.filter(
-    (entry) => entry.value !== 'done' || state.value.segment === 'done',
-  ),
+    .map((entry) => ({
+      ...entry,
+      icon: SCOPE_ICONS[entry.value],
+      count: countOf(entry.value) || undefined,
+    })),
 )
 const approvals = computed(() => isApprovalSegment(state.value.segment))
-// On a phone «Hechos» is the «Completadas (n)» fold, not a list in the picker
+// «Hechos» is the «Completadas (n)» fold, not a list in the scope sheet
 // (a «See all» link from that fold still opens it).
-const phoneEntries = computed(() =>
+const scopeEntries = computed(() =>
   entries.value.filter(
     (entry) => entry.value !== 'done' || state.value.segment === 'done',
   ),
 )
-// The phone island: four smart views; any other list lives behind the title.
-const ISLAND = ['hoy', 'upcoming', 'assigned', 'mine']
-const islandOptions = computed(() =>
-  ISLAND.map((segment) => ({
-    value: segment,
-    label:
-      segment === 'mine'
-        ? __('All', null, 'Pendientes')
-        : segment === 'upcoming'
-          ? __('Upcoming', null, 'Pendientes short')
-          : segmentLabel(segment),
-    // A zero says nothing on the island; the list itself says it is empty.
-    count: ['', '0'].includes(countOf(segment)) ? undefined : countOf(segment),
-  })),
+// A zero says nothing on a smart view chip; the list itself says it is empty.
+const viewCount = (segment) => {
+  const count = countOf(segment)
+  return ['', '0'].includes(count) ? undefined : count
+}
+// The four smart views: «Todos» leads so the way back is never past the edge.
+const viewChips = computed(() => [
+  {
+    value: '',
+    label: __('All', null, 'Pendientes'),
+    count: viewCount('mine'),
+  },
+  {
+    value: 'hoy',
+    label: segmentLabel('hoy'),
+    count: viewCount('hoy'),
+  },
+  {
+    value: 'upcoming',
+    label: __('Upcoming', null, 'Pendientes short'),
+    count: viewCount('upcoming'),
+  },
+  {
+    value: 'assigned',
+    label: segmentLabel('assigned'),
+    count: viewCount('assigned'),
+  },
+])
+const viewChipValue = computed(() =>
+  state.value.segment === 'mine' ? '' : state.value.segment,
 )
-const islandValue = computed(() =>
-  ISLAND.includes(state.value.segment) ? state.value.segment : '',
+function selectViewChip(value) {
+  selectSegment(value || 'mine')
+}
+const desktopFiltersCount = computed(
+  () => (state.value.source !== 'all' ? 1 : 0) + (state.value.priority ? 1 : 0),
 )
+function clearDesktopFilters() {
+  update({ source: 'all', priority: '' })
+}
 const approveWaiting = computed(() =>
   approvalCountText(approvalCounts.value?.approve),
 )
@@ -988,20 +1017,18 @@ const allClear = computed(
       (group) => !sections[group]?.rows?.length,
     ),
 )
-const subtitle = computed(
-  () =>
-    ({
-      hoy: __('What is late and what is due today'),
-      upcoming: __('What comes next, day by day'),
-      assigned: __('What someone else handed you'),
-      team: __('Open work of your team that you can see'),
-      delegated: __('What you handed to others, until they finish it'),
-      done: __('Closed and cancelled work, newest first'),
-      approve: __('Everything waiting for your OK, oldest first'),
-      waiting: __('What you asked for and is still waiting for an answer'),
-    })[state.value.segment] ||
-    __('Your follow-ups from Contactos, Ventas and other records in one list'),
+const allClearAction = computed(() =>
+  state.value.segment === 'hoy' && counts.value.upcoming?.value
+    ? __('See upcoming ({0})', [countText(counts.value.upcoming)])
+    : canCreate.value
+      ? __('Add a pendiente')
+      : '',
 )
+function onAllClearAction() {
+  if (state.value.segment === 'hoy' && counts.value.upcoming?.value)
+    selectSegment('upcoming')
+  else startCreate()
+}
 const rangeLabel = computed(() =>
   [state.value.from, state.value.to]
     .map((day) => (day ? formatDay(day) : '…'))
@@ -1190,7 +1217,7 @@ function visibleKeys() {
   ].map(rowKey)
 }
 
-// Live (Shell-S8): a pendiente a teammate assigns appears without a reload,
+// Live: a pendiente a teammate assigns appears without a reload,
 // highlighted for a moment; the worker's own saves are already on screen.
 const live = useLiveList(
   () =>
@@ -1276,6 +1303,7 @@ onBeforeUnmount(() => {
   leaving = true
   stopRestore?.()
   clearTimeout(detailTimer)
+  clearTimeout(searchTimer)
 })
 
 // Where a row sits now: its list, its index and the count it adds to.

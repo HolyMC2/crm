@@ -17,28 +17,18 @@ const t = (text, replace, context) =>
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
-export const SCOPES = Object.freeze(['open', 'hold', 'done', 'all'])
+export const SCOPES = Object.freeze(['all', 'open', 'hold', 'done'])
 export function normalizeScope(value) {
   return SCOPES.includes(value) ? value : 'open'
 }
 export function scopeLabel(scope) {
   return (
     {
+      all: t('All', null, 'Proyectos'),
       open: t('In progress', null, 'Proyectos'),
       hold: t('On hold', null, 'Proyectos'),
       done: t('Finished', null, 'Proyectos'),
-      all: t('All', null, 'Proyectos'),
     }[scope] || t('In progress', null, 'Proyectos')
-  )
-}
-export function scopeDescription(scope) {
-  return (
-    {
-      open: t('Projects under way, the nearest end date first.'),
-      hold: t('Projects paused for now; their pendientes wait with them.'),
-      done: t('Finished and cancelled projects.'),
-      all: t('Every project, whatever its state.'),
-    }[scope] || ''
   )
 }
 

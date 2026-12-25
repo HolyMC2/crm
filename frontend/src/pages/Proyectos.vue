@@ -1,12 +1,7 @@
 <template>
-  <!-- Proyectos (Shell SPEC §7 DE7): the projects in one scope, a queue of
-       named groups of pendientes with their progress and their end day. -->
-  <ModuleLayout
-    title="Proyectos"
-    :entries="entries"
-    :active-key="scope"
-    @select="selectScope"
-  >
+  <!-- Proyectos: the projects in one scope, a queue of named groups of
+       pendientes with their progress and their end day. -->
+  <ModuleLayout title="Proyectos" :aside="false">
     <section
       v-if="guard"
       role="alert"
@@ -26,122 +21,145 @@
       class="relative flex min-h-0 flex-1 flex-col overflow-y-auto"
       data-proyectos
     >
-      <AppBar
-        v-if="phone"
-        v-model:search="search"
-        v-model:search-open="searchOpen"
-        :context="__('Proyectos')"
-        :title="scopeLabel(scope)"
-        :count="countOf(scope)"
-        :scopes="phoneEntries"
-        :scope="scope"
-        :scope-title="__('Choose a list')"
-        :loading="loading && rows.length > 0"
-        searchable
-        :search-label="__('Search projects')"
-        @update:scope="selectScope"
-      >
-        <template #actions>
-          <RouterLink
-            to="/proyectos/rentabilidad"
-            class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7 active:bg-surface-gray-2"
-            aria-label="Rentabilidad y horas"
-            title="Rentabilidad y horas"
-            data-proyectos-rentabilidad
-          >
-            <span class="lucide-chart-bar size-5" aria-hidden="true" />
-          </RouterLink>
-        </template>
-      </AppBar>
-      <header
-        v-else
-        class="flex flex-wrap items-center gap-3 px-4 pb-2 pt-4 sm:px-6 sm:pt-6"
-      >
-        <div class="min-w-0 basis-full sm:basis-0 sm:flex-1">
-          <h1
-            class="title-face flex items-baseline gap-2 text-2xl font-semibold text-ink-gray-9 [overflow-wrap:break-word] [text-wrap:balance]"
-          >
-            {{ scopeLabel(scope) }}
-            <span
-              v-if="countOf(scope)"
-              class="num text-lg font-medium text-ink-gray-5"
-              >{{ countOf(scope) }}</span
+      <div class="mx-auto flex w-full max-w-3xl flex-1 flex-col">
+        <AppBar
+          v-model:search="search"
+          v-model:search-open="searchOpen"
+          :context="__('Proyectos')"
+          :title="scopeLabel(scope)"
+          :count="countOf(scope)"
+          :scopes="scopeEntries"
+          :scope="scope"
+          :scope-title="__('Choose a list')"
+          :loading="loading && rows.length > 0"
+          :searchable="phone"
+          :bell="phone"
+          :search-label="__('Search projects')"
+          @update:scope="selectScope"
+        >
+          <template #actions>
+            <RouterLink
+              v-if="phone"
+              to="/proyectos/rentabilidad"
+              class="press flex size-11 items-center justify-center rounded-full text-ink-gray-7"
+              aria-label="Rentabilidad y horas"
+              title="Rentabilidad y horas"
+              data-proyectos-rentabilidad
             >
-          </h1>
-          <p class="text-sm text-ink-gray-6 [text-wrap:pretty]">
-            {{ scopeDescription(scope) }}
-          </p>
-        </div>
-        <FormControl
-          v-model="search"
-          type="search"
-          class="w-56"
-          :placeholder="__('Search projects')"
-          :aria-label="__('Search projects')"
-        />
-        <RouterLink
-          to="/proyectos/rentabilidad"
-          class="inline-flex min-h-11 items-center gap-1.5 rounded-5 px-3 text-sm font-medium text-ink-gray-8 hover:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
-          data-proyectos-rentabilidad
-        >
-          <span class="lucide-chart-bar size-4" aria-hidden="true" />
-          Rentabilidad y horas
-        </RouterLink>
-        <Button
-          v-if="canCreate"
-          variant="solid"
-          :label="__('New project')"
-          class="min-h-11 sm:min-h-8"
-          @click="createOpen = true"
-        />
-      </header>
-      <div
-        v-if="problem"
-        role="alert"
-        class="mx-4 mb-3 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7 sm:mx-6"
-      >
-        <strong>{{ problem.title }}.</strong> {{ problem.detail }}
-        <Button class="ml-2" :label="__('Retry')" @click="load()" />
-      </div>
-      <EmptyState
-        v-else-if="!loading && !rows.length"
-        :title="emptyTitle"
-        :message="emptyMessage"
-        :action="canCreate && !search.trim() ? __('New project') : ''"
-        @action="createOpen = true"
-      />
-      <ul
-        v-else
-        class="mx-auto w-full max-w-3xl divide-y divide-outline-gray-1 pb-28 sm:pb-10"
-        :aria-busy="loading"
-        data-proyectos-list
-      >
-        <li
-          v-for="row in rows"
-          :key="row.name"
-          :data-fresh="live.fresh.value.has(row.name) ? '' : undefined"
-        >
-          <ListRow
-            :title="row.project_name"
-            :meta="metaOf(row)"
-            icon="lucide-folder-kanban"
-            :to="proyectoRoute(row.name, listQuery)"
-            :data-proyecto-row="row.name"
-          >
-            <!-- Red on the overdue figure only (MOBILE_REFERENCES 11). -->
-            <template #subtitle>
-              <template v-for="(part, index) in dueParts(row)" :key="index"
-                ><template v-if="index"> · </template
-                ><span
-                  :class="part.late ? 'text-ink-red-7' : undefined"
-                  :data-proyecto-late="part.late ? '' : undefined"
-                  >{{ part.text }}</span
-                ></template
+              <span class="lucide-chart-bar size-5" aria-hidden="true" />
+            </RouterLink>
+            <div v-else class="flex items-center gap-2 pr-3">
+              <RouterLink
+                to="/proyectos/rentabilidad"
+                class="press inline-flex min-h-11 items-center gap-1.5 rounded-5 px-3 text-sm font-medium text-ink-gray-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link sm:min-h-8"
+                data-proyectos-rentabilidad
               >
-            </template>
-          </ListRow>
-        </li>
-      </ul>
+                <span class="lucide-chart-bar size-4" aria-hidden="true" />
+                Rentabilidad y horas
+              </RouterLink>
+              <Button
+                v-if="canCreate"
+                variant="solid"
+                :label="__('New project')"
+                class="min-h-11 sm:min-h-8"
+                @click="createOpen = true"
+              />
+            </div>
+          </template>
+        </AppBar>
+        <div
+          v-if="!phone"
+          class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-2"
+          data-proyectos-herramientas
+        >
+          <FilterChips
+            class="min-w-0 [&>div]:px-0"
+            :label="__('Projects')"
+            :model-value="scope === 'all' ? '' : scope"
+            :chips="scopeChips"
+            @update:model-value="(value) => selectScope(value || 'all')"
+          />
+          <label
+            class="ui-focus ml-auto flex h-10 min-w-40 max-w-xs flex-1 items-center gap-2 rounded-full bg-surface-gray-4 px-4 text-[var(--muelle-on-surface-variant)]"
+          >
+            <span
+              :class="[
+                loading && search
+                  ? 'lucide-loader-circle animate-spin'
+                  : 'lucide-search',
+                'size-4 flex-none',
+              ]"
+              aria-hidden="true"
+            />
+            <input
+              v-model="search"
+              data-list-search
+              type="search"
+              enterkeyhint="search"
+              class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.9375rem] text-ink-gray-9 placeholder:text-[var(--muelle-on-surface-variant)] focus:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
+              :placeholder="__('Search projects')"
+              :aria-label="__('Search projects')"
+              :aria-keyshortcuts="'/'"
+            />
+            <button
+              v-if="search"
+              type="button"
+              class="press -ml-1 -mr-3 flex size-10 flex-none items-center justify-center rounded-full"
+              :aria-label="__('Clear search')"
+              :title="__('Clear search')"
+              @click.prevent="search = ''"
+            >
+              <span class="lucide-x size-4" aria-hidden="true" />
+            </button>
+          </label>
+        </div>
+        <div
+          v-if="problem"
+          role="alert"
+          class="mx-4 mb-3 rounded-6 bg-surface-red-1 p-3 text-sm text-ink-red-7"
+        >
+          <strong>{{ problem.title }}.</strong> {{ problem.detail }}
+          <Button class="ml-2" :label="__('Retry')" @click="load()" />
+        </div>
+        <EmptyState
+          v-else-if="!loading && !rows.length"
+          :title="emptyTitle"
+          :action="canCreate && !search.trim() ? __('New project') : ''"
+          @action="createOpen = true"
+        />
+        <ul
+          v-else
+          class="w-full divide-y divide-outline-gray-1 pb-28 sm:pb-10"
+          :aria-busy="loading"
+          data-proyectos-list
+        >
+          <li
+            v-for="row in rows"
+            :key="row.name"
+            :data-fresh="live.fresh.value.has(row.name) ? '' : undefined"
+          >
+            <ListRow
+              :title="row.project_name"
+              :meta="metaOf(row)"
+              icon="lucide-folder-kanban"
+              :to="proyectoRoute(row.name, listQuery)"
+              :data-proyecto-row="row.name"
+            >
+              <!-- Red on the overdue figure only (MOBILE_REFERENCES 11). -->
+              <template #subtitle>
+                <template v-for="(part, index) in dueParts(row)" :key="index"
+                  ><template v-if="index"> · </template
+                  ><span
+                    :class="part.late ? 'text-ink-red-7' : undefined"
+                    :data-proyecto-late="part.late ? '' : undefined"
+                    >{{ part.text }}</span
+                  ></template
+                >
+              </template>
+            </ListRow>
+          </li>
+        </ul>
+      </div>
       <Fab
         v-if="phone && canCreate"
         :label="__('New project')"
@@ -157,11 +175,18 @@
   </ModuleLayout>
 </template>
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { Button, FormControl } from 'frappe-ui'
+import { Button } from 'frappe-ui'
 import ModuleLayout from '@/components/shell/ModuleLayout.vue'
-import { AppBar, EmptyState, Fab, ListRow } from '@/components/ui'
+import { AppBar, EmptyState, Fab, FilterChips, ListRow } from '@/components/ui'
 import { isMobile as phone } from '@/composables/breakpoint'
 import { useLiveList } from '@/composables/liveList'
 import { loadShell, shellBoot } from '@/composables/muelleShell'
@@ -173,7 +198,6 @@ import {
   proyectoError,
   proyectoRoute,
   proyectosApi,
-  scopeDescription,
   scopeLabel,
 } from '@/composables/useProyectos'
 import { handoffFrom, handoffQuery } from '@/utils/proyectoHandoff'
@@ -213,19 +237,18 @@ function countOf(key) {
   if (!count || !count.value) return undefined
   return count.capped ? `${count.value}+` : String(count.value)
 }
-const entries = computed(() =>
-  SCOPES.map((value) => ({
-    value,
-    label: scopeLabel(value),
-    icon: 'folder',
-    count: countOf(value),
-  })),
-)
-const phoneEntries = computed(() =>
+const scopeEntries = computed(() =>
   SCOPES.map((value) => ({
     value,
     label: scopeLabel(value),
     icon: 'lucide-folder-kanban',
+    count: countOf(value),
+  })),
+)
+const scopeChips = computed(() =>
+  SCOPES.map((value) => ({
+    value: value === 'all' ? '' : value,
+    label: scopeLabel(value),
     count: countOf(value),
   })),
 )
@@ -238,15 +261,6 @@ const emptyTitle = computed(() =>
         done: __('No finished projects'),
         all: __('No projects yet'),
       }[scope.value],
-)
-const emptyMessage = computed(() =>
-  search.value.trim()
-    ? __('Try another word, or look in another list.')
-    : canCreate.value
-      ? __(
-          'A project groups the pendientes of one job: a store opening, a campaign, a big repair.',
-        )
-      : __('Projects your team creates show here.'),
 )
 
 let generation = 0,
@@ -311,6 +325,7 @@ watch(search, (value) => {
 onMounted(() => {
   if (!guard.value) load()
 })
+onBeforeUnmount(() => clearTimeout(timer))
 watch(
   canCreate,
   (may) => {

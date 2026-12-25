@@ -271,9 +271,27 @@ describe('the «all» chip leads its row', () => {
   // «Todas» leads every row of views: the row scrolls past the screen's edge
   // on a phone, and the way back to everything must never be the chip out of
   // sight. The kit puts the '' chip first by itself (muelleUiKit.test.js);
-  // this finds the lists that spell «all» another way.
-  const ALL_CHIP =
-    /\b(label|title|text|name)\s*:\s*(?:__\(|t\(|_\()?\s*['"](Todas|Todos|Todo|All)['"]/g
+  // this finds the lists that spell «all» another way — in an object array, an
+  // ordered key list paired with a label map, or a ternary label over keys.
+  const ALL_WORDS = 'Todas|Todos|Todo|All'
+  const ALL_CALL = `(?:__\\(|t\\(|_\\()?\\s*['"](${ALL_WORDS})['"]`
+  const ALL_CHIP = new RegExp(
+    `\\b(label|title|text|name)\\s*:\\s*${ALL_CALL}`,
+    'g',
+  )
+  const ALL_MAP_KEY = new RegExp(
+    `(?:['"]([a-zA-Z0-9_-]+)['"]|\\b([a-zA-Z_][\\w-]*))\\s*:\\s*(?:(?:__\\(|t\\(|_\\()\\s*['"](${ALL_WORDS})['"]|['"](Todas|Todos|All)['"])`,
+    'g',
+  )
+  const TERNARY_ALL = new RegExp(
+    `\\b(?:label|title|text|name)\\s*:[\\s\\S]{0,160}?\\b([a-zA-Z_]\\w*)\\s*===\\s*['"]([^'"]+)['"]\\s*\\?\\s*${ALL_CALL}`,
+    'g',
+  )
+  const KEY_ARRAY =
+    /\b(?:const|let|var)\s+([A-Za-z_]\w*)\s*=\s*(?:Object\.freeze\(\s*)?\[([^\]]+)\]/g
+  const INLINE_MAP = /\[([^\]]+)\]\s*\.map\s*\(\s*\(?\s*([A-Za-z_]\w*)\b/g
+  const STRING_ITEM = /^['"]([^'"]+)['"]$/
+  const FIELD_NAMES = new Set(['label', 'title', 'text', 'name', 'status'])
   // Comments blanked to spaces (newlines kept), so a comment between two
   // options does not read as one more option and lines still count right.
   const withoutComments = (text) =>
@@ -283,10 +301,25 @@ describe('the «all» chip leads its row', () => {
         /(^|[^:'"\\])\/\/[^\n]*/gm,
         (c, lead) => lead + ' '.repeat(c.length - lead.length),
       )
-  /** Every «all» option that is an array element but not the first one. */
+  const stringItems = (body) => {
+    const parts = body
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean)
+    if (parts.length < 2) return null
+    const keys = []
+    for (const part of parts) {
+      const match = part.match(STRING_ITEM)
+      if (!match) return null
+      keys.push(match[1])
+    }
+    return keys
+  }
+  /** Every «all» option that is an array element (or key in a mapped key list) and not the first one. */
   function trailingAlls(text) {
     const s = withoutComments(text)
     const out = []
+    const lineAt = (index) => s.slice(0, index).split('\n').length
     for (const m of s.matchAll(ALL_CHIP)) {
       let i = m.index
       for (let depth = 0; i >= 0; i--) {
@@ -301,7 +334,33 @@ describe('the «all» chip leads its row', () => {
       while (p >= 0 && /\s/.test(s[p])) p--
       // `[ {…all}` leads; `( {…all})` or `= {…}` is not an element of a row
       if (s[p] !== ',') continue
-      out.push({ line: s.slice(0, m.index).split('\n').length, label: m[2] })
+      out.push({ line: lineAt(m.index), label: m[2] })
+    }
+    // Keys named «all» through a label map (`all: t('All')`) or a ternary (`s === 'mine' ? __('All') : …`).
+    const allKeys = new Map()
+    for (const m of s.matchAll(ALL_MAP_KEY)) {
+      const key = m[1] || m[2]
+      const label = m[3] || m[4]
+      if (!FIELD_NAMES.has(key)) allKeys.set(key, label)
+    }
+    for (const m of s.matchAll(TERNARY_ALL)) allKeys.set(m[2], m[3])
+    if (allKeys.size) {
+      for (const m of s.matchAll(KEY_ARRAY)) {
+        const keys = stringItems(m[2])
+        if (!keys) continue
+        for (const key of keys.slice(1))
+          if (allKeys.has(key))
+            out.push({ line: lineAt(m.index), label: allKeys.get(key) })
+      }
+      for (const m of s.matchAll(INLINE_MAP)) {
+        const keys = stringItems(m[1])
+        if (!keys) continue
+        const param = m[2]
+        const slice = s.slice(m.index, m.index + 320)
+        for (const t of slice.matchAll(TERNARY_ALL))
+          if (t[1] === param && keys.slice(1).includes(t[2]))
+            out.push({ line: lineAt(m.index), label: t[3] })
+      }
     }
     return out
   }
@@ -314,6 +373,34 @@ describe('the «all» chip leads its row', () => {
   { value: '', label: 'Todas', filters: null },
 ]`),
     ).toEqual([{ line: 4, label: 'Todas' }])
+    expect(
+      trailingAlls(`const SCOPES = Object.freeze(['open', 'hold', 'done', 'all'])
+const label = (s) => ({ open: t('In progress'), all: t('All') }[s])`),
+    ).toEqual([{ line: 1, label: 'All' }])
+    expect(
+      trailingAlls(`const SCOPES = Object.freeze(['all', 'open', 'hold', 'done'])
+const label = (s) => ({ all: t('All'), open: t('In progress') }[s])`),
+    ).toEqual([])
+    expect(
+      trailingAlls(`const ISLAND = ['hoy', 'upcoming', 'assigned', 'mine']
+const opts = ISLAND.map((segment) => ({
+  value: segment,
+  label: segment === 'mine' ? __('All', null, 'Pendientes') : segment,
+}))`),
+    ).toEqual([{ line: 1, label: 'All' }])
+    expect(
+      trailingAlls(`const ISLAND = ['mine', 'hoy', 'upcoming', 'assigned']
+const opts = ISLAND.map((segment) => ({
+  value: segment,
+  label: segment === 'mine' ? __('All', null, 'Pendientes') : segment,
+}))`),
+    ).toEqual([])
+    expect(
+      trailingAlls(`['hoy', 'mine'].map((s) => ({
+  value: s,
+  label: s === 'mine' ? __('All') : s,
+}))`),
+    ).toEqual([{ line: 1, label: 'All' }])
     expect(
       trailingAlls(`const A = [
   // everything
@@ -622,15 +709,14 @@ describe('es-MX copy the whole-SPA scan cannot see', () => {
       reads: /^Todavía no hay respuestas en este periodo\.$/,
     },
     { msgid: 'Mine', context: 'Garantías', reads: /^Míos$/ },
-    // Pendientes names where its follow-ups come from in shop words
+    // QuickAdd example names a role, never a shop's person
     {
-      msgid:
-        'Your follow-ups from Contactos, Ventas and other records in one list',
-      reads: /^Tus seguimientos de Contactos, Ventas/,
-      never: /\bDesk\b/,
+      msgid: 'Add a pendiente: «Call the supplier tomorrow 5 pm»',
+      reads: /^Añadir pendiente: «Llamar al proveedor mañana 5 pm»$/,
+      never: /\bOlga\b/i,
       calls: [
-        'pages/Pendientes.vue',
-        "__('Your follow-ups from Contactos, Ventas and other records in one list')",
+        'components/pendientes/QuickAdd.vue',
+        "__('Add a pendiente: «Call the supplier tomorrow 5 pm»')",
       ],
     },
   ])(
@@ -682,6 +768,14 @@ describe('es-MX copy the whole-SPA scan cannot see', () => {
         if (!msgstr(msgid, context) && !msgstr(msgid))
           missing.push(`${file} → ${msgid}`)
     expect(missing).toEqual([])
+  })
+
+  it('QuickAdd never names a shop person in its placeholder or copy', () => {
+    const src = read('components/pendientes/QuickAdd.vue')
+    expect(src).not.toMatch(/\bOlga\b/i)
+    expect(src).toContain(
+      "__('Add a pendiente: «Call the supplier tomorrow 5 pm»')",
+    )
   })
 
   it('no price in Mi cuenta says «+ IVA» (Muelle’s prices include it)', () => {

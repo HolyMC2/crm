@@ -14532,20 +14532,11 @@ msgstr "Cargando pendientes…"
 msgid "You are up to date"
 msgstr "Estás al día"
 
-msgid "Nothing is due. Plan the next follow-up so it does not slip."
-msgstr "No tienes nada por vencer. Planea el siguiente seguimiento para que no se pase."
-
 msgid "See all"
 msgstr "Ver todos"
 
 msgid "Open sales tasks of everyone you can see"
 msgstr "Tareas de Ventas abiertas de todo el equipo que puedes ver"
-
-msgid "Closed and cancelled work, newest first"
-msgstr "Trabajo cerrado y cancelado, lo más reciente primero"
-
-msgid "Your follow-ups from Contactos, Ventas and other records in one list"
-msgstr "Tus seguimientos de Contactos, Ventas y otros registros en una sola lista"
 
 msgid "Nothing overdue."
 msgstr "Nada vencido."
@@ -20646,14 +20637,6 @@ msgstr "Quitado de tu lista: {0}"
 #: frontend/src/components/pendientes/ApprovalList.vue
 msgid "Not approved: {0}. We told who asked."
 msgstr "No aprobado: {0}. Le avisamos a quien lo pidió."
-
-#: frontend/src/pages/Pendientes.vue
-msgid "Everything waiting for your OK, oldest first"
-msgstr "Todo lo que espera tu visto bueno, lo más antiguo primero"
-
-#: frontend/src/pages/Pendientes.vue
-msgid "What you asked for and is still waiting for an answer"
-msgstr "Lo que pediste y sigue esperando respuesta"
 
 #: frontend/src/pages/Pendiente.vue
 msgid "This is decided in {0}."
@@ -30205,16 +30188,8 @@ msgid "Pendiente details"
 msgstr "Detalle del pendiente"
 
 #: frontend/src/pages/Pendientes.vue
-msgid "Choose a pendiente to see its details, notes and activity."
-msgstr "Elige un pendiente para ver sus detalles, notas y actividad."
-
-#: frontend/src/pages/Pendientes.vue
-msgid "Open work of your team that you can see"
-msgstr "Trabajo abierto del equipo que puedes ver"
-
-#: frontend/src/pages/Pendientes.vue
-msgid "What you handed to others, until they finish it"
-msgstr "Lo que encargaste a otros, hasta que lo terminen"
+msgid "Choose a pendiente"
+msgstr "Elige un pendiente"
 
 #: frontend/src/pages/Pendientes.vue
 msgid "Your team has no open work you can see."
@@ -32052,18 +32027,6 @@ msgid "Add a pendiente"
 msgstr "Añadir pendiente"
 
 #: frontend/src/pages/Pendientes.vue
-msgid "What is late and what is due today"
-msgstr "Lo vencido y lo que toca hoy"
-
-#: frontend/src/pages/Pendientes.vue
-msgid "What comes next, day by day"
-msgstr "Lo que sigue, día por día"
-
-#: frontend/src/pages/Pendientes.vue
-msgid "What someone else handed you"
-msgstr "Lo que alguien más te encargó"
-
-#: frontend/src/pages/Pendientes.vue
 msgid "Nobody handed you anything open."
 msgstr "Nadie te ha encargado nada abierto."
 
@@ -32103,9 +32066,9 @@ msgstr "Lo que entendimos"
 msgid "Keep «{0}» as words"
 msgstr "Dejar «{0}» como texto"
 
-#: frontend/src/pages/Pendientes.vue
-msgid "Add a pendiente: «Call Olga tomorrow 5pm»"
-msgstr "Añadir pendiente: «Llamar a Olga mañana 5pm»"
+#: frontend/src/components/pendientes/QuickAdd.vue
+msgid "Add a pendiente: «Call the supplier tomorrow 5 pm»"
+msgstr "Añadir pendiente: «Llamar al proveedor mañana 5 pm»"
 
 #: frontend/src/pages/Pendientes.vue
 msgid "Who is @{0}?"
@@ -35095,9 +35058,6 @@ msgstr "Vuelve el {0}"
 #: frontend/src/components/assistant/AssistantSidebar.vue
 msgid "Back to the list now: {0}"
 msgstr "Volver a la lista ya: {0}"
-#: frontend/src/composables/useProyectos.js
-msgid "A project groups the pendientes of one job: a store opening, a campaign, a big repair."
-msgstr "Un proyecto agrupa los pendientes de un trabajo: abrir una sucursal, una campaña, una reparación grande."
 
 #: frontend/src/composables/useProyectos.js
 msgid "Add the first one: it shows here, in the board and in the timeline."
@@ -35114,14 +35074,6 @@ msgstr "Volver a Proyectos"
 #: frontend/src/composables/useProyectos.js
 msgid "Edit project"
 msgstr "Editar proyecto"
-
-#: frontend/src/composables/useProyectos.js
-msgid "Every project, whatever its state."
-msgstr "Todos los proyectos, en cualquier estado."
-
-#: frontend/src/composables/useProyectos.js
-msgid "Finished and cancelled projects."
-msgstr "Proyectos terminados y cancelados."
 
 #: frontend/src/composables/useProyectos.js
 msgid "From its start day to its due day: a bar in the project timeline."
@@ -35172,18 +35124,6 @@ msgid "Project name"
 msgstr "Nombre del proyecto"
 
 #: frontend/src/composables/useProyectos.js
-msgid "Projects paused for now; their pendientes wait with them."
-msgstr "Proyectos en pausa por ahora; sus pendientes esperan con ellos."
-
-#: frontend/src/composables/useProyectos.js
-msgid "Projects under way, the nearest end date first."
-msgstr "Proyectos en curso, primero el que termina más pronto."
-
-#: frontend/src/composables/useProyectos.js
-msgid "Projects your team creates show here."
-msgstr "Los proyectos que cree tu equipo aparecen aquí."
-
-#: frontend/src/composables/useProyectos.js
 msgid "Proyectos"
 msgstr "Proyectos"
 
@@ -35218,10 +35158,6 @@ msgstr "Apertura de sucursal, campaña navideña…"
 #: frontend/src/composables/useProyectos.js
 msgid "This project changed"
 msgstr "Este proyecto cambió"
-
-#: frontend/src/composables/useProyectos.js
-msgid "Try another word, or look in another list."
-msgstr "Prueba otra palabra o busca en otra lista."
 
 #: frontend/src/composables/useProyectos.js
 msgid "What this project is for, who is in it…"

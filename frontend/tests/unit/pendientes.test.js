@@ -52,10 +52,16 @@ import PendienteMuelleDoor from '@/components/pendientes/PendienteMuelleDoor.vue
 import PendienteMuelleStatus from '@/components/pendientes/PendienteMuelleStatus.vue'
 import { assistantOn } from '@/components/assistant/assistantDoor'
 import Proyecto from '@/pages/Proyecto.vue'
+import Proyectos from '@/pages/Proyectos.vue'
 import Pendientes from '@/pages/Pendientes.vue'
 import Pendiente from '@/pages/Pendiente.vue'
 import PendienteDetail from '@/components/pendientes/PendienteDetail.vue'
+import QuickAdd from '@/components/pendientes/QuickAdd.vue'
 import ApprovalAsk from '@/components/pendientes/ApprovalAsk.vue'
+import {
+  SCOPES as PROYECTOS_SCOPES,
+  normalizeScope,
+} from '@/composables/useProyectos'
 
 vi.mock('frappe-ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
@@ -334,12 +340,8 @@ vi.mock('vue-router', async (importOriginal) =>
       proyecto: async () => {
         const { h } = await import('vue')
         return {
-          useRoute: () => ({
-            fullPath: '/proyectos/PROJ-1',
-            params: {},
-            query: {},
-          }),
-          useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+          useRoute: () => state.route,
+          useRouter: () => state.router,
           onBeforeRouteLeave: () => {},
           RouterLink: {
             props: ['to'],
@@ -362,6 +364,8 @@ const state = vi.hoisted(() => ({
   prepare: vi.fn(async (file) => file),
   upload: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
+  route: { fullPath: '/proyectos/PROJ-1', params: {}, query: {} },
+  router: { push: vi.fn(), replace: vi.fn() },
 }))
 
 vi.mock('@/components/ui', async () => {
@@ -376,24 +380,53 @@ vi.mock('@/components/ui', async () => {
           props.open ? h('div', [slots.default?.(), slots.actions?.()]) : null,
     },
     AppBar: {
-      props: ['title', 'context', 'back', 'backLabel'],
+      props: [
+        'title',
+        'context',
+        'back',
+        'backLabel',
+        'scopes',
+        'scope',
+        'searchable',
+        'bell',
+      ],
       setup:
         (props, { slots }) =>
         () =>
-          h('header', { 'data-appbar': '' }, [
-            h('span', { 'data-appbar-title': '' }, props.title),
-            slots.actions
-              ? h('div', { 'data-appbar-actions': '' }, slots.actions())
-              : null,
-            slots.summary
-              ? h('div', { 'data-appbar-summary': '' }, slots.summary())
-              : null,
-          ]),
+          h(
+            'header',
+            {
+              'data-appbar': '',
+              'data-scopes': (props.scopes || []).map((s) => s.value).join(','),
+            },
+            [
+              h('span', { 'data-appbar-title': '' }, props.title),
+              slots.actions
+                ? h('div', { 'data-appbar-actions': '' }, slots.actions())
+                : null,
+              slots.summary
+                ? h('div', { 'data-appbar-summary': '' }, slots.summary())
+                : null,
+            ],
+          ),
     },
     EmptyState: {
-      props: ['title', 'state'],
+      props: ['title', 'message', 'state', 'action'],
       setup: (props) => () =>
-        h('p', { 'data-empty': props.state }, props.title),
+        h(
+          'p',
+          { 'data-empty': props.state || 'empty' },
+          [props.title, props.message].filter(Boolean).join(' '),
+        ),
+    },
+    PaneState: {
+      props: ['title', 'message', 'state'],
+      setup: (props) => () =>
+        h(
+          'div',
+          { 'data-pane-state': props.state },
+          [props.title, props.message].filter(Boolean).join(' '),
+        ),
     },
     ExpandTransition: {
       setup:
@@ -421,12 +454,60 @@ vi.mock('@/components/ui', async () => {
             props.label,
           ),
     },
-    FilterChips: plain,
+    FilterChips: {
+      props: ['chips', 'modelValue', 'filtersCount', 'label'],
+      emits: ['update:modelValue', 'clear-filters'],
+      setup:
+        (props, { emit, slots }) =>
+        () =>
+          h('div', { 'data-ui-filter-chips': '' }, [
+            slots.filters
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    'data-ui-filters-chip': '',
+                    'data-filters-count': String(props.filtersCount || 0),
+                  },
+                  'Filters',
+                )
+              : null,
+            ...(props.chips || []).map((chip) =>
+              h(
+                'button',
+                {
+                  type: 'button',
+                  'data-chip': chip.value,
+                  'aria-pressed': String(props.modelValue === chip.value),
+                  onClick: () => emit('update:modelValue', chip.value),
+                },
+                chip.count ? `${chip.label} ${chip.count}` : chip.label,
+              ),
+            ),
+          ]),
+    },
+    ListRow: {
+      props: ['title', 'meta', 'to'],
+      setup:
+        (props, { slots }) =>
+        () =>
+          h('div', { 'data-list-row': '' }, [
+            h('span', props.title),
+            slots.subtitle ? slots.subtitle() : null,
+            props.meta ? h('span', props.meta) : null,
+          ]),
+    },
     Segmented: plain,
     StatusChip: {
-      props: ['label'],
-      setup: (props) => () => h('span', props.label),
+      props: ['label', 'tone'],
+      setup: (props) => () =>
+        h(
+          'span',
+          { 'data-ui-status': '', 'data-tone': props.tone || 'neutral' },
+          props.label,
+        ),
     },
+    chipClass: (on = false) => (on ? 'ui-chip ui-chip-on' : 'ui-chip'),
   }
 })
 
@@ -526,10 +607,15 @@ vi.mock('@/components/shell/ModuleLayout.vue', async () => {
   const { h } = await import('vue')
   return {
     default: {
+      props: { aside: { type: Boolean, default: true }, title: String },
       setup:
-        (_p, { slots }) =>
+        (props, { slots }) =>
         () =>
-          h('div', slots.default?.()),
+          h(
+            'div',
+            { 'data-module-layout': '', 'data-aside': String(props.aside) },
+            slots.default?.(),
+          ),
     },
   }
 })
@@ -2733,6 +2819,193 @@ describe('pendientesLista', () => {
       date: '2026-12-21',
       modified: 'v2',
     })
+  })
+
+  it('drops the desktop side column, puts «Todos» first in chips and scopes, and cancels the search timer on unmount', async () => {
+    state.router.replace.mockReset()
+    await vi.waitFor(() => expect(article('1')).toBeTruthy())
+    expect(
+      root.querySelector('[data-module-layout]').getAttribute('data-aside'),
+    ).toBe('false')
+    expect(
+      root
+        .querySelector('[data-appbar]')
+        .getAttribute('data-scopes')
+        .split(',')[0],
+    ).toBe('mine')
+    const chips = [
+      ...root.querySelectorAll(
+        '[data-pendientes-herramientas] [data-ui-filter-chips] [data-chip]',
+      ),
+    ]
+    expect(chips.map((node) => node.getAttribute('data-chip'))).toEqual([
+      '',
+      'hoy',
+      'upcoming',
+      'assigned',
+    ])
+    expect(
+      root.querySelector(
+        '[data-pendientes-herramientas] [data-ui-filters-chip]',
+      ),
+    ).not.toBeNull()
+    // Type into search, unmount (opening a Pendiente), advance 300 ms: route stays.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const input = root.querySelector('input[data-list-search]')
+      expect(input).not.toBeNull()
+      input.value = 'cotización'
+      input.dispatchEvent(new Event('input'))
+      await nextTick()
+      app.unmount()
+      app = null
+      await vi.advanceTimersByTimeAsync(300)
+      expect(state.router.replace).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows «Todos» first in phone FilterChips at 305 px and uses a tenant-neutral QuickAdd placeholder', async () => {
+    const savedWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', {
+      value: 305,
+      configurable: true,
+      writable: true,
+    })
+    window.dispatchEvent(new Event('resize'))
+    await nextTick()
+    try {
+      const phoneChips = [
+        ...root.querySelectorAll(
+          '[data-pendientes-views] [data-ui-filter-chips] [data-chip]',
+        ),
+      ]
+      expect(phoneChips.map((node) => node.getAttribute('data-chip'))).toEqual([
+        '',
+        'hoy',
+        'upcoming',
+        'assigned',
+      ])
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        value: savedWidth,
+        configurable: true,
+        writable: true,
+      })
+      window.dispatchEvent(new Event('resize'))
+    }
+    const qaEl = document.createElement('div')
+    const qaApp = createApp({
+      render: () => h(QuickAdd, { today: TODAY, me: 'vendedor@example.test' }),
+    })
+    qaApp.config.globalProperties.__ = globalThis.__
+    qaApp.mount(qaEl)
+    await nextTick()
+    const placeholder = qaEl
+      .querySelector('[data-quick-add-input]')
+      .getAttribute('placeholder')
+    expect(placeholder).toBe(
+      'Add a pendiente: «Call the supplier tomorrow 5 pm»',
+    )
+    expect(placeholder).not.toMatch(/Olga/i)
+    qaApp.unmount()
+  })
+
+  it('uses secondary-container selection and StatusChip in PendienteRow', async () => {
+    const rowEl = document.createElement('div')
+    const rowApp = createApp({
+      render: () =>
+        h(PendienteRow, {
+          row: row('S', {
+            doctype: 'CRM Task',
+            state: 'blocked',
+          }),
+          today: TODAY,
+          selected: true,
+        }),
+    })
+    rowApp.config.globalProperties.__ = globalThis.__
+    rowApp.mount(rowEl)
+    await nextTick()
+    const card = rowEl.querySelector('[data-key-row]')
+    expect(card.className).toContain('bg-[var(--muelle-secondary-container)]')
+    expect(card.className).toContain(
+      'text-[var(--muelle-on-secondary-container)]',
+    )
+    const chips = [...rowEl.querySelectorAll('[data-ui-status]')]
+    expect(chips.map((c) => c.getAttribute('data-tone'))).toEqual([
+      'danger',
+      'neutral',
+    ])
+    rowApp.unmount()
+  })
+
+  it('Proyectos puts «all» first with open default, drops aside and lede, and cancels search timer on unmount', async () => {
+    expect(PROYECTOS_SCOPES).toEqual(['all', 'open', 'hold', 'done'])
+    expect(normalizeScope(undefined)).toBe('open')
+    state.router.replace.mockReset()
+    state.call.mockReset()
+    state.call.mockResolvedValue({
+      rows: [],
+      counts: { all: { value: 8 }, open: { value: 2 }, done: { value: 6 } },
+      today: TODAY,
+    })
+    shellBoot.value = {
+      ...shellBoot.value,
+      modules: {
+        ...shellBoot.value.modules,
+        proyectos: { enabled: true, capabilities: { create: true } },
+      },
+    }
+    const pEl = document.createElement('div')
+    document.body.appendChild(pEl)
+    const pApp = createApp({ render: () => h(Proyectos) })
+    pApp.config.globalProperties.__ = globalThis.__
+    pApp.component('RouterLink', {
+      setup:
+        (_p, { slots }) =>
+        () =>
+          h('a', slots.default?.()),
+    })
+    pApp.mount(pEl)
+    await vi.waitFor(() =>
+      expect(state.call).toHaveBeenCalledWith('doco.proyectos.api.lista', {
+        scope: 'open',
+        search: '',
+      }),
+    )
+    expect(
+      pEl.querySelector('[data-module-layout]').getAttribute('data-aside'),
+    ).toBe('false')
+    expect(pEl.querySelector('[data-appbar]').getAttribute('data-scopes')).toBe(
+      'all,open,hold,done',
+    )
+    const pChips = [
+      ...pEl.querySelectorAll(
+        '[data-proyectos-herramientas] [data-ui-filter-chips] [data-chip]',
+      ),
+    ]
+    expect(pChips.map((node) => node.getAttribute('data-chip'))).toEqual([
+      '',
+      'open',
+      'hold',
+      'done',
+    ])
+    expect(pEl.textContent).not.toContain('A project groups the pendientes')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const input = pEl.querySelector('input[data-list-search]')
+      input.value = 'campaña'
+      input.dispatchEvent(new Event('input'))
+      await nextTick()
+      pApp.unmount()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(state.router.replace).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+      pEl.remove()
+    }
   })
 })
 

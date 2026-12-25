@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({
   api: vi.fn(),
   showModal: vi.fn(),
   route: null,
-  router: { push: vi.fn(), replace: vi.fn() },
+  router: { push: vi.fn(), replace: vi.fn(), beforeEach: vi.fn() },
 }))
 
 vi.mock('vue-router', async () => {

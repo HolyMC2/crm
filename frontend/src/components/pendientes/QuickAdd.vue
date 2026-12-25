@@ -1,8 +1,8 @@
 <template>
-  <!-- Quick add (Shell-S8): one line, Enter adds. The day, time, person,
-       repeat and star come out of the words as chips the worker can drop
-       (×) or correct (tap: the full editor, prefilled). On the phone it rises
-       over the command bar from the + and stays open for the next one. -->
+  <!-- Quick add: one line, Enter adds. The day, time, person, repeat and star
+       come out of the words as chips the worker can drop (×) or correct (tap:
+       the full editor, prefilled). On the phone it rises over the command bar
+       from the + and stays open for the next one. -->
   <Transition :name="docked ? 'qa-rise' : ''">
     <div
       v-if="!docked || open"
@@ -38,7 +38,7 @@
           />
           <button
             type="button"
-            class="press flex size-10 shrink-0 items-center justify-center rounded-full text-ink-gray-6 [@media(hover:hover)]:hover:bg-surface-gray-3"
+            class="press flex size-10 shrink-0 items-center justify-center rounded-full text-ink-gray-6"
             :aria-label="__('More details')"
             :title="__('More details')"
             @click="$emit('details', parsed)"
@@ -97,7 +97,7 @@
               <Icon icon="x" class="size-3.5" aria-hidden="true" />
             </button>
           </span>
-          <!-- «@ol»: the coworkers it could be, one tap completes the name. -->
+          <!-- «@…»: the coworkers it could be, one tap completes the name. -->
           <button
             v-for="person in suggestions"
             :key="person.user"
@@ -122,7 +122,7 @@
   </Transition>
 </template>
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import Icon from '@/components/Icon.vue'
 import { createValues, fold, parseQuickAdd } from '@/utils/quickAdd'
 import {
@@ -146,7 +146,7 @@ const ignore = ref([])
 const people = ref([])
 
 const placeholder = computed(() =>
-  __('Add a pendiente: «Call Olga tomorrow 5pm»'),
+  __('Add a pendiente: «Call the supplier tomorrow 5 pm»'),
 )
 const parsed = computed(() =>
   parseQuickAdd(text.value, {
@@ -208,6 +208,7 @@ watch(
     }, 200)
   },
 )
+onBeforeUnmount(() => clearTimeout(peopleTimer))
 const suggestions = computed(() => {
   const value = parsed.value
   if (!value.mention || value.person) return []

@@ -8,7 +8,11 @@
     :data-reorder-key="reorderable ? key : undefined"
     class="pd-row group relative flex items-start gap-3 border-b border-outline-gray-1 px-4 py-2.5 sm:px-6"
     :class="[
-      selected ? 'bg-surface-gray-2' : fresh ? 'bg-surface-blue-1' : '',
+      selected
+        ? 'bg-[var(--muelle-secondary-container)] text-[var(--muelle-on-secondary-container)]'
+        : fresh
+          ? 'bg-surface-blue-1'
+          : '',
       row.pending ? 'opacity-70' : '',
       completing ? 'pd-completing' : '',
     ]"
@@ -74,8 +78,14 @@
         class="-my-2.5 block rounded-6 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-blue-link"
       >
         <p
-          class="pd-title line-clamp-2 text-base text-ink-gray-9 [overflow-wrap:anywhere]"
-          :class="checked ? 'text-ink-gray-5 line-through' : ''"
+          class="pd-title line-clamp-2 text-base [overflow-wrap:anywhere]"
+          :class="
+            checked
+              ? 'text-ink-gray-5 line-through'
+              : selected
+                ? 'text-[var(--muelle-on-secondary-container)]'
+                : 'text-ink-gray-9'
+          "
         >
           {{ row.description }}
         </p>
@@ -107,22 +117,17 @@
           <span v-if="row.repeat" role="img" :aria-label="__('Repeats')"
             ><Icon icon="repeat" class="size-3.5" aria-hidden="true"
           /></span>
-          <span
+          <StatusChip
             v-if="stateChip(row)"
-            class="rounded-4 px-1.5 text-xs font-medium"
-            :class="
-              stateChip(row).tone === 'red'
-                ? 'bg-surface-red-1 text-ink-red-7'
-                : 'bg-surface-blue-1 text-ink-blue-7'
-            "
-            >{{ stateChip(row).label }}</span
-          >
+            :label="stateChip(row).label"
+            :tone="stateChip(row).tone === 'red' ? 'danger' : 'info'"
+          />
           <!-- The source only matters where sources mix (not in the team list). -->
-          <span
+          <StatusChip
             v-if="row.doctype === 'CRM Task' && !showAssignee"
-            class="rounded-4 bg-surface-gray-2 px-1.5 text-xs text-ink-gray-7"
-            >{{ sourceLabel(row) }}</span
-          >
+            :label="sourceLabel(row)"
+            tone="neutral"
+          />
           <span v-if="row.from_name" class="truncate">{{
             __('From {0}', [row.from_name], 'Pendiente handed by')
           }}</span>
@@ -261,6 +266,7 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Button, Dropdown } from 'frappe-ui'
 import Icon from '@/components/Icon.vue'
+import { StatusChip } from '@/components/ui'
 import { muelleChip } from '@/components/pendientes/pendienteMuelle'
 import ExpandTransition from '@/components/ui/ExpandTransition.vue'
 import { kindLabel, personName } from '@/utils/display'
