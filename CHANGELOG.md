@@ -54,6 +54,15 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
   - `frontend/src/composables/siblingApps.js`, `frontend/src/composables/navModel.js`, `frontend/src/utils/shellLayout.js`: stopped surfacing `mercado` as a worker app tile in «Otras apps», `suiteApps`, and starter vertical order even while the `mercado` server app remains installed (server hooks, API calls, and vendored shell contracts remain untouched for Phase B).
   - `frontend/src/composables/useEtiquetas.js`: `startFrom` accepts legacy `?codes=` as a fallback to `?codigos=` so preselected label links open `/crm/productos/etiquetas` with zero loss.
 - **Tests:** `etiquetas.test.js`, `etiquetasDirecto.test.js`, `muelleShell.test.js`, `nav.test.js`, `guards.test.js`, `muelleUi.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`. **Settings / Migration:** none. **Rollback:** revert.
+## 2026-12-25 — Productos speaks the full POS price-fix `postMessage` handshake (lane `retiro-mercado-pos-precio`, with `posawesome`; not deployed)
+
+- **Why:** the POS «Mostrar al encargado» price fix still opened `/mercado/buscar` because `/crm/productos` only sent `mercado:price-return` to Desk openers and did not answer the POS fallback `ready` → `challenge` → `proof` → `return` handshake.
+- **Change:**
+  - `frontend/src/utils/posPriceHandoff.js`: extracted a security-checked same-origin POS/Desk price-fix handshake helper (`retainedPriceOpener`, `announcePriceHandoff`, `answerPriceChallenge`, `returnPriceHandoff`, `usePosPriceHandoff`) enforcing origin, retained opener window, path (`/posapp` or `/app/posapp` for POS; `/app` or `/doco` for Desk), context token, site, user, item, and strict challenge nonce validation.
+  - `frontend/src/composables/useProductos.js`: delegated `notifyPriceOpener` to `returnPriceHandoff`, keeping Desk return support intact.
+  - `frontend/src/pages/Producto.vue`, `frontend/src/pages/Productos.vue`, `frontend/src/router.js`: wired `usePosPriceHandoff` for both `/crm/productos/<item>?accion=precio&...` and `/crm/productos?ver=<item>&accion=precio&...` (in-SPA redirect preserving `window.opener`), added a «Volver a la venta» banner/return action, and sent `return` on price save, explicit back/return, or tab close (`pagehide`).
+  - `crm/locale/es.po`: added `es-MX` translations under `Productos` for the POS return banner and notice.
+- **Tests:** `posPriceHandoff.test.js`, `producto.test.js`, `productoNuevoReturn.test.js`, `guards.test.js`, `muelleUi.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`. **Settings / Migration:** none. **Rollback:** revert (land `crm` before `posawesome`).
 
 ## 2026-12-25 — Bandeja thread polish: desktop «Capturar y convertir», cleaner header chrome, and compact customer data rows (lane `bandeja-hilo`; not deployed)
 

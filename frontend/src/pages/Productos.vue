@@ -1138,6 +1138,7 @@ import {
 import Icon from '@/components/Icon.vue'
 import { scrollWithin } from '@/utils/scrollWithin'
 import { formatNumber } from '@/utils/tenantFormat'
+import { usePosPriceHandoff } from '@/utils/posPriceHandoff'
 import LucideLayers from '~icons/lucide/layers'
 
 const PAGE = 30
@@ -1172,6 +1173,15 @@ function closeRevisar() {
   router.replace({ query: {} })
 }
 const boot = productosBoot
+const verItem = computed(() =>
+  typeof route.query.ver === 'string' ? route.query.ver.trim() : '',
+)
+usePosPriceHandoff({
+  query: () => route.query,
+  user: () => boot.value?.user,
+  item: () => verItem.value,
+  ready: () => Boolean(verItem.value && boot.value?.user),
+})
 const rows = ref([])
 const counts = ref({})
 const summary = ref(null)
@@ -2418,6 +2428,12 @@ async function start() {
   loadFilters()
 }
 onMounted(async () => {
+  if (verItem.value && router.hasRoute?.('Producto')) {
+    const query = { ...route.query }
+    delete query.ver
+    router.replace({ name: 'Producto', params: { item: verItem.value }, query })
+    return
+  }
   window.addEventListener('keydown', onKey)
   // The last answer shows before the boot and the read even start.
   paintCached()

@@ -595,6 +595,15 @@ const routes = [
     path: '/productos',
     name: 'Productos',
     component: () => import('@/pages/Productos.vue'),
+    // Deep links with `?ver=<item>` (legacy Mercado/POS price-fix shape) open
+    // the product directly in-SPA so `window.opener` stays intact for hand-off.
+    beforeEnter: (to) => {
+      const item = typeof to.query.ver === 'string' ? to.query.ver.trim() : ''
+      if (!item) return true
+      const query = { ...to.query }
+      delete query.ver
+      return { name: 'Producto', params: { item }, query }
+    },
     meta: { app: 'productos', title: 'Productos', stableKey: true },
   },
   {

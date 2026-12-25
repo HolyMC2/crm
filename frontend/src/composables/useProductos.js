@@ -21,6 +21,7 @@ import {
 } from '@/composables/useCompras'
 import { createModuleBoot } from '@/utils/moduleBoot'
 import { formatNumber } from '@/utils/tenantFormat'
+import { returnPriceHandoff } from '@/utils/posPriceHandoff'
 
 // Productos: a product's price and stock. Native Item, Item Price, Bin and
 // Stock Ledger Entry stay the records; Doco's products service owns every
@@ -1177,40 +1178,9 @@ export function backTarget(query) {
   return { to: { name: 'Productos' } }
 }
 
-/** A Desk form opened this product to change a price: tell it the price is saved (same message Mercado sends), only to a same-origin Desk opener. */
+/** A Desk or POS window opened this product to change a price: tell it the price is saved, only to a retained same-origin opener. */
 export function notifyPriceOpener(query, user, item, win = window) {
-  const token = query?.context
-  if (
-    typeof token !== 'string' ||
-    !/^[a-zA-Z0-9_-]{16,128}$/.test(token) ||
-    query.site !== win.location.host ||
-    !user ||
-    query.user !== user
-  )
-    return false
-  try {
-    const opener = win.opener
-    if (
-      !opener ||
-      opener.closed ||
-      opener.location.origin !== win.location.origin
-    )
-      return false
-    if (!/^\/(?:app|doco)(?:\/|$)/.test(opener.location.pathname)) return false
-    opener.postMessage(
-      {
-        type: 'mercado:price-return',
-        token,
-        item_code: item,
-        site: win.location.host,
-        user,
-      },
-      win.location.origin,
-    )
-    return true
-  } catch {
-    return false
-  }
+  return returnPriceHandoff(query, user, item, win)
 }
 
 export const ACTIONS = Object.freeze([

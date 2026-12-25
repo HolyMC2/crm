@@ -75321,3 +75321,17 @@ msgstr "Elige un rango de fechas válido."
 #: crm/api/agenda.py
 msgid "We could not search the agenda. Try again."
 msgstr "No se pudo buscar en la agenda. Inténtalo de nuevo."
+#: frontend/src/pages/Producto.vue
+msgctxt "Productos"
+msgid "Back to the sale"
+msgstr "Volver a la venta"
+
+#: frontend/src/pages/Producto.vue
+msgctxt "Productos"
+msgid "Opened from the sale. Save the price and return to the register."
+msgstr "Abierto desde la venta. Guarda el precio y vuelve a la caja."
+
+#: frontend/src/pages/Producto.vue
+msgctxt "Productos"
+msgid "Returned to the sale. Tap Update prices there to load the saved price."
+msgstr "Volviste a la venta. Pulsa Actualizar precios ahí para cargar el precio guardado."

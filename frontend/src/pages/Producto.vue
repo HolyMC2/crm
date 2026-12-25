@@ -432,6 +432,26 @@
           </header>
 
           <div
+            v-if="posHandoff.fromPos.value"
+            role="status"
+            data-pos-handoff
+            class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-6 bg-surface-gray-1 p-3 text-sm text-ink-gray-8"
+          >
+            <span>{{
+              __(
+                'Opened from the sale. Save the price and return to the register.',
+                null,
+                'Productos',
+              )
+            }}</span>
+            <Button
+              v-if="posHandoff.hasPosOpener.value"
+              data-pos-volver
+              :label="__('Back to the sale', null, 'Productos')"
+              @click="returnToPos"
+            />
+          </div>
+          <div
             v-if="unit.mismatch"
             role="status"
             class="mt-4 rounded-6 bg-surface-amber-1 p-3 text-sm text-ink-amber-7"
@@ -1987,7 +2007,6 @@ import {
   minimumState,
   money,
   nothingAsked,
-  notifyPriceOpener,
   otherRulesLine,
   outcomeUnknown,
   parseDone,
@@ -2025,6 +2044,7 @@ import LucideRepeat from '~icons/lucide/repeat'
 import LucideHash from '~icons/lucide/hash'
 import { scrollWithin } from '@/utils/scrollWithin'
 import { tenantCurrency } from '@/utils/tenantFormat'
+import { usePosPriceHandoff } from '@/utils/posPriceHandoff'
 
 // The product's pendientes (Shell D8), loaded only when the page shows them.
 const RecordPendientes = defineAsyncComponent(
@@ -2163,12 +2183,20 @@ const unit = computed(() => priceUnit(route.query, data.value?.item))
 // A unit as a shop says it: «Nos» reads «pza», never the ERPNext UOM.
 const unitName = (uom, amount = 1) => unitLabel(uom, amount)
 const back = computed(() => backTarget(route.query))
+const posHandoff = usePosPriceHandoff({
+  query: () => route.query,
+  user: () => boot.value?.user,
+  item: () => product.value?.name || props.item,
+  ready: () => Boolean(boot.value?.user && (product.value?.name || props.item)),
+})
 const backLabel = computed(() =>
-  back.value.href
-    ? __('Back to {0}', [
-        String(route.query.return_label || 'Inventario').slice(0, 40),
-      ])
-    : __('Productos', null, 'Productos'),
+  posHandoff.hasPosOpener.value
+    ? __('Back to the sale', null, 'Productos')
+    : back.value.href
+      ? __('Back to {0}', [
+          String(route.query.return_label || 'Inventario').slice(0, 40),
+        ])
+      : __('Productos', null, 'Productos'),
 )
 // Opened from «Sin precio» or «Precio por revisar»: after the price, the list.
 const listBack = computed(() => {
@@ -3456,14 +3484,20 @@ function ask(kind, reason = '', proposal = {}) {
     note: proposal.note || '',
   })
 }
+function requestedPriceList() {
+  if (typeof route.query.lista === 'string' && route.query.lista)
+    return route.query.lista
+  if (typeof route.query.price_list === 'string' && route.query.price_list)
+    return route.query.price_list
+  return ''
+}
 async function openPrice() {
   if (!(await afterWrites())) return
-  focusList.value =
-    typeof route.query.lista === 'string' ? route.query.lista : ''
+  focusList.value = requestedPriceList()
   priceOpen.value = true
 }
 function askUnitPrice() {
-  const list = typeof route.query.lista === 'string' ? route.query.lista : ''
+  const list = requestedPriceList()
   ask('price', action('price')?.reason, {
     price_list: list,
     note: __('Price per {0}, please.', [unit.value.requested]),
@@ -3509,17 +3543,35 @@ function sendPrice(args) {
     },
   )
 }
+function returnToPos() {
+  if (!posHandoff.returnToOpener()) return false
+  notice.value = {
+    text: __(
+      'Returned to the sale. Tap Update prices there to load the saved price.',
+      null,
+      'Productos',
+    ),
+  }
+  return true
+}
 function priceSaved(lists) {
   // A variant with no price of its own shows the template's: the grid reads
   // its rows again (the product record is not read).
   if (isTemplate.value) variantGrid.value?.refresh()
   toast.success(__('Price saved'))
+  const returned = posHandoff.returnToOpener()
   notice.value = {
     priced: true,
     // The lists as the shop reads them («Precio de venta»), never their stored names.
     text: __('New price saved in {0}.', [lists.map(priceListLabel).join(', ')]),
+    action:
+      returned && posHandoff.hasPosOpener.value
+        ? {
+            label: __('Back to the sale', null, 'Productos'),
+            run: () => returnToPos(),
+          }
+        : null,
   }
-  notifyPriceOpener(route.query, boot.value?.user, product.value.name)
 }
 const pricesSaving = computed(() =>
   (data.value?.prices?.rows || [])
@@ -3648,6 +3700,7 @@ function purchaseRecord(row) {
 }
 
 function goBack() {
+  if (posHandoff.hasPosOpener.value && returnToPos()) return
   const href = back.value.href
   // A way back into this app stays in the router (no page reload).
   if (href?.startsWith('/crm/')) return router.push(href.slice(4))
@@ -3694,9 +3747,7 @@ function openRequested() {
   }[wanted]
   const entry = action(key)
   if (entry) {
-    if (key === 'price')
-      focusList.value =
-        typeof route.query.lista === 'string' ? route.query.lista : ''
+    if (key === 'price') focusList.value = requestedPriceList()
     if (key === 'price' && unit.value.mismatch) {
       // The banner above offers the stock-unit price or a request.
       if (!entry.enabled) askUnitPrice()
