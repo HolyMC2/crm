@@ -167,6 +167,13 @@ vi.mock('frappe-ui', async () => {
           Button: labelled('button'),
           BottomSheet: { render: () => null },
           Dialog: { render: () => null },
+          Dropdown: {
+            props: ['options', 'align'],
+            setup:
+              (_p, { slots }) =>
+              () =>
+                h('div', slots.default?.()),
+          },
           FeatherIcon: { render: () => null },
           FormControl: { render: () => null },
           toast: state.toast,
@@ -187,6 +194,13 @@ vi.mock('frappe-ui', async () => {
           Button: labelled('button'),
           BottomSheet: { render: () => null },
           Dialog: { render: () => null },
+          Dropdown: {
+            props: ['options', 'align'],
+            setup:
+              (_p, { slots }) =>
+              () =>
+                h('div', slots.default?.()),
+          },
           FeatherIcon: { render: () => null },
           FormControl: { render: () => null },
           toast: state2.toast,

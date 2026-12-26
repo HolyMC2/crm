@@ -64,6 +64,13 @@ vi.mock('frappe-ui', async () => {
             props.label || slots.default?.(),
           ),
     },
+    Dropdown: {
+      props: ['options', 'align'],
+      setup:
+        (_p, { slots }) =>
+        () =>
+          h('div', slots.default?.()),
+    },
     FormControl: { render: () => null },
     toast: state.toast,
   }
