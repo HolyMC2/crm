@@ -22,7 +22,9 @@ TEST_CUSTOMER = "Resultados Test Customer"
 
 
 def pick_company() -> str:
-	company = frappe.defaults.get_global_default("company")
+	company = frappe.db.get_single_value(
+		"Global Defaults", "default_company"
+	) or frappe.defaults.get_global_default("company")
 	if company and frappe.db.exists("Company", company):
 		return company
 	found = frappe.get_all("Company", pluck="name", limit_page_length=1)
@@ -80,6 +82,8 @@ def ensure_user(email: str, roles: list[str]) -> str:
 
 
 def ensure_customer() -> str:
+	if frappe.db.exists("Customer", "_Test Customer"):
+		return "_Test Customer"
 	if frappe.db.exists("Customer", TEST_CUSTOMER):
 		return TEST_CUSTOMER
 	group = frappe.db.get_value("Customer Group", {"is_group": 0}, "name") or "All Customer Groups"
@@ -99,6 +103,9 @@ def ensure_customer() -> str:
 
 
 def ensure_item() -> str:
+	existing = frappe.db.get_value("Item", {"is_stock_item": 0, "has_serial_no": 0, "disabled": 0}, "name")
+	if existing:
+		return existing
 	if frappe.db.exists("Item", TEST_ITEM):
 		return TEST_ITEM
 	group = frappe.db.get_value("Item Group", {"is_group": 0}, "name") or "All Item Groups"
@@ -129,9 +136,29 @@ def _ensure_warehouse(name: str) -> str:
 
 
 def ensure_pos_profile(name: str, warehouse_name: str | None = None) -> str:
+	company = pick_company()
+	currency = (
+		frappe.get_cached_value("Company", company, "default_currency")
+		or frappe.defaults.get_global_default("currency")
+		or "MXN"
+	)
+	if _has_mercado_shops():
+		if frappe.db.exists("POS Profile", name):
+			doc = frappe.get_doc("POS Profile", name)
+		else:
+			doc = frappe.new_doc("POS Profile")
+			doc.set("__newname", name)
+			doc.company = company
+			doc.currency = currency
+		doc.warehouse = None
+		doc.disabled = 0
+		doc.flags.ignore_validate = True
+		doc.flags.ignore_mandatory = True
+		doc.flags.ignore_links = True
+		doc.save(ignore_permissions=True) if not doc.is_new() else doc.insert(ignore_permissions=True)
+		return doc.name
 	if frappe.db.exists("POS Profile", name):
 		return name
-	company = pick_company()
 	warehouse = _ensure_warehouse(warehouse_name or name)
 	write_off_account = (
 		frappe.db.get_value(
@@ -157,11 +184,6 @@ def ensure_pos_profile(name: str, warehouse_name: str | None = None) -> str:
 			mop_doc.append("accounts", {"company": company, "default_account": cash_acc})
 			mop_doc.flags.ignore_permissions = True
 			mop_doc.save()
-	currency = (
-		frappe.get_cached_value("Company", company, "default_currency")
-		or frappe.defaults.get_global_default("currency")
-		or "MXN"
-	)
 	doc = frappe.get_doc(
 		{
 			"doctype": "POS Profile",
