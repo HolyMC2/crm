@@ -932,6 +932,12 @@
           v-if="!isNew && doc.name"
           class="flex min-w-0 flex-col gap-5 pt-5 lg:pt-4"
         >
+          <RecordQuickButtons
+            doctype="Purchase Order"
+            :name="doc.name"
+            class="px-4"
+          />
+
           <DocumentChainStrip
             doctype="Purchase Order"
             :name="doc.name"
@@ -1145,6 +1151,9 @@ import DocTotals from '@/components/documentos/DocTotals.vue'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import BillAlmacen from '@/components/gastos/BillAlmacen.vue'
 import DocumentChainStrip from '@/components/common/DocumentChainStrip.vue'
+const RecordQuickButtons = defineAsyncComponent(
+  () => import('@/components/disparadores/RecordQuickButtons.vue'),
+)
 import SavingPill from '@/components/gastos/SavingPill.vue'
 import PresupuestoChip from '@/components/presupuesto/PresupuestoChip.vue'
 import { isMobile } from '@/composables/breakpoint'

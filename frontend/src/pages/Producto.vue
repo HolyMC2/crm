@@ -429,6 +429,12 @@
                 </template>
               </div>
             </div>
+            <RecordQuickButtons
+              v-if="product?.name"
+              doctype="Item"
+              :name="product.name"
+              class="mt-3"
+            />
           </header>
 
           <div
@@ -1960,6 +1966,9 @@ const EquipoSheet = defineAsyncComponent(
 )
 const AvisameSheet = defineAsyncComponent(
   () => import('@/components/documentos/AvisameSheet.vue'),
+)
+const RecordQuickButtons = defineAsyncComponent(
+  () => import('@/components/disparadores/RecordQuickButtons.vue'),
 )
 // Precios' history chart: its own chunk, on first open.
 const HistorySheet = defineAsyncComponent(

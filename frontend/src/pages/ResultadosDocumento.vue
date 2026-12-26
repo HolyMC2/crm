@@ -146,6 +146,12 @@
             <div class="skel h-20 rounded-7" />
           </div>
           <div v-else class="detail-in">
+            <RecordQuickButtons
+              v-if="!isClosing && doctype && name"
+              :doctype="doctype"
+              :name="name"
+              class="mt-4"
+            />
             <DocumentChainStrip
               v-if="!isClosing && doctype && name"
               :doctype="doctype"
@@ -673,6 +679,9 @@ import UiTag from '@/components/ui/UiTag'
 import RecordIsland from '@/components/documentos/RecordIsland.vue'
 import RecordKit from '@/components/documentos/compras/RecordKit.vue'
 import DocumentChainStrip from '@/components/common/DocumentChainStrip.vue'
+const RecordQuickButtons = defineAsyncComponent(
+  () => import('@/components/disparadores/RecordQuickButtons.vue'),
+)
 import { useRecordKit } from '@/components/documentos/compras/recordKit'
 import { problemOf } from '@/composables/useCobranza'
 import { money } from '@/composables/useCompras'

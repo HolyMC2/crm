@@ -76371,3 +76371,292 @@ msgstr "Mostrar solo precios de lista en la tienda"
 msgctxt "Cuenta"
 msgid "Hides automatic discounts and crossed-out prices in your online store."
 msgstr "Oculta descuentos automáticos y precios tachados en tu tienda en línea."
+#: frontend/src/composables/useRecordButtons.js
+msgctxt "Botones"
+msgid "Could not run this button. Try again."
+msgstr "No se pudo ejecutar este botón. Intenta de nuevo."
+
+#: frontend/src/composables/useRecordButtons.js
+msgctxt "Botones"
+msgid "Change undone."
+msgstr "Cambio deshecho."
+
+#: frontend/src/composables/useRecordButtons.js
+msgctxt "Botones"
+msgid "Could not undo this action."
+msgstr "No se pudo deshacer esta acción."
+
+#: frontend/src/components/disparadores/RecordQuickButtons.vue
+msgctxt "Botones"
+msgid "Custom buttons"
+msgstr "Botones propios"
+
+#: frontend/src/components/disparadores/RecordQuickButtons.vue
+msgctxt "Botones"
+msgid "Running…"
+msgstr "Ejecutando…"
+
+#: frontend/src/components/disparadores/RecordQuickButtons.vue
+msgctxt "Botones"
+msgid "Confirm: {0}"
+msgstr "Confirmar: {0}"
+
+#: frontend/src/components/disparadores/RecordQuickButtons.vue
+msgctxt "Botones"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: frontend/src/components/disparadores/RecordQuickButtons.vue
+msgctxt "Botones"
+msgid "Done."
+msgstr "Listo."
+
+#: frontend/src/components/disparadores/RecordQuickButtons.vue
+msgctxt "Botones"
+msgid "Undoing…"
+msgstr "Deshaciendo…"
+
+#: frontend/src/components/disparadores/RecordQuickButtons.vue
+msgctxt "Botones"
+msgid "Undo"
+msgstr "Deshacer"
+
+#: frontend/src/components/disparadores/RecordQuickButtons.vue
+msgctxt "Botones"
+msgid "Dismiss notice"
+msgstr "Cerrar aviso"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Edit custom button"
+msgstr "Editar botón propio"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "New custom button"
+msgstr "Nuevo botón propio"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Up to 3 active buttons per record type"
+msgstr "Hasta 3 botones activos por tipo de registro"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Preview on record"
+msgstr "Así se verá en el registro"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "My quick button"
+msgstr "Mi botón rápido"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Record type"
+msgstr "Tipo de registro"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Button label"
+msgstr "Nombre del botón"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "e.g. Mark ready and follow up"
+msgstr "Ej.: Marcar listo y crear seguimiento"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Icon"
+msgstr "Ícono"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "What it does on tap"
+msgstr "Qué hace al tocarlo"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Add step"
+msgstr "Agregar paso"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Step action"
+msgstr "Acción del paso"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Remove step"
+msgstr "Quitar paso"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Show only when (optional)"
+msgstr "Mostrar solo cuando (opcional)"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Add condition"
+msgstr "Agregar condición"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Condition field"
+msgstr "Dato de la condición"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Condition operator"
+msgstr "Operador de la condición"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Condition value"
+msgstr "Valor de la condición"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Value"
+msgstr "Valor"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Remove condition"
+msgstr "Quitar condición"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "For safety, money or customer message steps create an approval card in Por revisar before applying."
+msgstr "Por seguridad, los pasos de dinero o mensajes al cliente proponen tarjeta en Por revisar antes de aplicarse."
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Saving…"
+msgstr "Guardando…"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Save button"
+msgstr "Guardar botón"
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Write a short label for this button."
+msgstr "Escribe un nombre corto para este botón."
+
+#: frontend/src/components/disparadores/BotonBuilderSheet.vue
+msgctxt "Botones"
+msgid "Add at least one action step."
+msgstr "Agrega al menos un paso para este botón."
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Pin up to 3 quick buttons per record type so your team can run multi-step recipes in one tap."
+msgstr "Fija hasta 3 botones propios por tipo de registro para que tu equipo ejecute varios pasos en un toque."
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Only an owner or administrator can create, reorder, or pause custom buttons."
+msgstr "Solo el dueño o un administrador puede crear, ordenar o pausar botones propios."
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "New button"
+msgstr "Nuevo botón"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Loading custom buttons…"
+msgstr "Cargando botones propios…"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Could not load custom buttons"
+msgstr "No se pudieron cargar los botones propios"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Retry"
+msgstr "Reintentar"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Start from an idea"
+msgstr "Empezar con una idea"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "No custom buttons yet"
+msgstr "Todavía no hay botones propios"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Create your first button or tap an idea above to pin it onto a record."
+msgstr "Crea tu primer botón o toca una idea arriba para fijarlo en un registro."
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "{0} / {1} active"
+msgstr "{0} / {1} activos"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Approval card"
+msgstr "Propone tarjeta"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "{0} step(s) · {1} condition(s)"
+msgstr "{0} paso(s) · {1} condición(es)"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Move up"
+msgstr "Subir"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Move down"
+msgstr "Bajar"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Edit"
+msgstr "Editar"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Pause button"
+msgstr "Pausar botón"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Activate button"
+msgstr "Activar botón"
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Check your connection and try again."
+msgstr "Revisa tu conexión e intenta de nuevo."
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Button saved."
+msgstr "Botón guardado."
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Could not save the button."
+msgstr "No se pudo guardar el botón."
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Could not update the button."
+msgstr "No se pudo actualizar el botón."
+
+#: frontend/src/components/disparadores/BotonesSection.vue
+msgctxt "Botones"
+msgid "Could not reorder buttons."
+msgstr "No se pudieron ordenar los botones."

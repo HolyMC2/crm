@@ -35,7 +35,7 @@
           Flujos a la medida en Automatizaciones
         </RouterLink>
         <Button
-          v-if="canManageRules"
+          v-if="canManageRules && activeTab !== 'botones'"
           variant="solid"
           size="lg"
           class="min-h-11"
@@ -46,6 +46,16 @@
         />
       </header>
 
+      <Segmented
+        v-model="activeTab"
+        :options="tabOptions"
+        label="Sección de disparadores"
+        data-testid="disparadores-tabs"
+      />
+
+      <BotonesSection v-if="activeTab === 'botones'" />
+
+      <template v-else>
       <!-- 1-tap starter recipes -->
       <section
         v-if="starterRecipes.length"
@@ -279,6 +289,7 @@
 
       <!-- Shell D12: the system's own avisos, assignment rules and repeats. -->
       <AvisosSistema />
+      </template>
     </div>
 
     <RuleBuilderSheet
@@ -313,7 +324,14 @@ import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useWindowSize } from '@vueuse/core'
 import { toast } from 'frappe-ui'
-import { AppBar, Button, EmptyState, StatusChip, Switch } from '@/components/ui'
+import {
+  AppBar,
+  Button,
+  EmptyState,
+  Segmented,
+  StatusChip,
+  Switch,
+} from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import RecipeCard from '@/components/disparadores/RecipeCard.vue'
 import {
@@ -344,6 +362,15 @@ const RecipientsSheet = defineAsyncComponent(
 const AvisosSistema = defineAsyncComponent(
   () => import('@/components/automatizaciones/AvisosSistema.vue'),
 )
+const BotonesSection = defineAsyncComponent(
+  () => import('@/components/disparadores/BotonesSection.vue'),
+)
+
+const activeTab = ref('reglas')
+const tabOptions = [
+  { value: 'reglas', label: 'Reglas' },
+  { value: 'botones', label: 'Botones' },
+]
 
 const { width } = useWindowSize()
 const isDesk = computed(() => width.value >= 1024)

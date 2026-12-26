@@ -367,6 +367,13 @@
         </div>
       </dl>
 
+      <RecordQuickButtons
+        v-if="row.name"
+        doctype="ToDo"
+        :name="row.name"
+        class="mt-4"
+      />
+
       <DocumentChainStrip
         v-if="row.reference_type && row.reference_name"
         :doctype="row.reference_type"
@@ -562,6 +569,9 @@ const props = defineProps({
 const emit = defineEmits(['loaded', 'changed', 'redirect'])
 const DocumentChainStrip = defineAsyncComponent(
   () => import('@/components/common/DocumentChainStrip.vue'),
+)
+const RecordQuickButtons = defineAsyncComponent(
+  () => import('@/components/disparadores/RecordQuickButtons.vue'),
 )
 const route = useRoute(),
   router = useRouter()
