@@ -96,6 +96,13 @@ vi.mock('frappe-ui', async (importOriginal) =>
             () =>
               h('button', { onClick: () => emit('click') }, props.label),
         },
+        Dropdown: {
+          props: ['options', 'align'],
+          setup:
+            (_p, { slots }) =>
+            () =>
+              h('div', slots.default?.()),
+        },
         FormControl: (props, { attrs }) =>
           h('input', { type: attrs.type, placeholder: attrs.placeholder }),
         call: vi.fn(),
