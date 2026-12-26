@@ -85,7 +85,9 @@ subprocess.run(
      f"GRANT ALL PRIVILEGES ON `{db_name}`.* TO '{db_name}'@'%'; FLUSH PRIVILEGES;"],
     env=env, check=True,
 )
-raw = Path(dump_path).read_bytes()
+# The dump ends by putting the client's old character set back: run midway, it garbles the accents
+# of every table loaded after it on that connection.
+raw = Path(dump_path).read_bytes().partition(b"/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE")[0]
 head, *sections = re.split(rb"(?m)^(?=--\n-- (?:Table|Sequence) structure for )", raw)
 seqs = [s for s in sections if s.startswith(b"--\n-- Sequence")]
 tabs = sorted((s for s in sections if not s.startswith(b"--\n-- Sequence")), key=len, reverse=True)
