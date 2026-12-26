@@ -127,6 +127,7 @@ vi.mock('frappe-ui', async () => {
     'Badge',
     'Button',
     'Dialog',
+    'Dropdown',
     'FormControl',
     'Popover',
     'call',
