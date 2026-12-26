@@ -201,12 +201,24 @@ def _has_pos_stores() -> bool:
 	return bool(frappe.db.exists("DocType", "POS Store"))
 
 
+def _pos_store_name(label: str) -> str:
+	return frappe.db.get_value("POS Store", {"store_name": label}, "name") or label
+
+
 def shop_a() -> str:
-	return SHOP_A if (_has_mercado_shops() or _has_pos_stores()) else PROFILE_A
+	if _has_mercado_shops():
+		return SHOP_A
+	if _has_pos_stores():
+		return _pos_store_name(SHOP_A)
+	return PROFILE_A
 
 
 def shop_b() -> str:
-	return SHOP_B if (_has_mercado_shops() or _has_pos_stores()) else PROFILE_B
+	if _has_mercado_shops():
+		return SHOP_B
+	if _has_pos_stores():
+		return _pos_store_name(SHOP_B)
+	return PROFILE_B
 
 
 def _ensure_shop(name: str, profile: str) -> None:
@@ -225,12 +237,11 @@ def _ensure_shop(name: str, profile: str) -> None:
 				}
 			).insert(ignore_permissions=True)
 		return
-	if frappe.db.exists("DocType", "POS Store") and not frappe.db.exists("POS Store", name):
+	if frappe.db.exists("DocType", "POS Store") and not frappe.db.exists("POS Store", {"store_name": name}):
 		store_code = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-")[:32] or "RES-STORE"
 		doc = frappe.get_doc(
 			{
 				"doctype": "POS Store",
-				"__newname": name,
 				"store_code": store_code,
 				"store_name": name,
 				"company": pick_company(),
@@ -256,13 +267,14 @@ def _grant(user: str, shop: str) -> None:
 			).insert(ignore_permissions=True)
 		return
 	if frappe.db.exists("DocType", "POS Store Assignment"):
-		if not frappe.db.exists("POS Store Assignment", {"user": user, "store": shop, "enabled": 1}):
+		store_id = _pos_store_name(shop)
+		if not frappe.db.exists("POS Store Assignment", {"user": user, "store": store_id, "enabled": 1}):
 			doc = frappe.get_doc(
 				{
 					"doctype": "POS Store Assignment",
 					"user": user,
 					"scope_type": "Store",
-					"store": shop,
+					"store": store_id,
 					"company": pick_company(),
 					"enabled": 1,
 				}
@@ -343,19 +355,24 @@ def ensure_resultados_fixtures() -> None:
 def cleanup_resultados_fixtures() -> None:
 	"""Remove fixture shops so Stock Settings / scope state stays clean for later test classes."""
 	shops = [SHOP_A, SHOP_B]
-	for doctype, field in (
-		("Mercado Access", "shop"),
-		("Mercado Shop Member", "parent"),
-		("Mercado Shop POS Profile", "parent"),
-		("Mercado Setting Override", "parent"),
-		("Mercado Shop", "name"),
-		("POS Store Assignment", "store"),
-		("POS Store Profile", "parent"),
-		("POS Store Warehouse", "parent"),
-		("POS Store", "name"),
+	store_ids = (
+		frappe.get_all("POS Store", filters={"store_name": ["in", shops]}, pluck="name")
+		if frappe.db.table_exists("POS Store")
+		else []
+	)
+	for doctype, field, values in (
+		("Mercado Access", "shop", shops),
+		("Mercado Shop Member", "parent", shops),
+		("Mercado Shop POS Profile", "parent", shops),
+		("Mercado Setting Override", "parent", shops),
+		("Mercado Shop", "name", shops),
+		("POS Store Assignment", "store", store_ids),
+		("POS Store Profile", "parent", store_ids),
+		("POS Store Warehouse", "parent", store_ids),
+		("POS Store", "name", store_ids),
 	):
-		if frappe.db.table_exists(doctype):
-			frappe.db.delete(doctype, {field: ["in", shops]})
+		if values and frappe.db.table_exists(doctype):
+			frappe.db.delete(doctype, {field: ["in", values]})
 	if frappe.db.table_exists("POS Profile User"):
 		frappe.db.delete("POS Profile User", {"parent": ["in", [PROFILE_A, PROFILE_B]]})
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- undoes the fixture's own commit
