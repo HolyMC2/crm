@@ -26,21 +26,7 @@
         state="loading"
         :title="__('Loading shipping settings…', null, 'Envios')"
       />
-      <EmptyState
-        v-else-if="setup"
-        :title="__('Your shop has no shipping app yet', null, 'Envios')"
-        :message="setup.message"
-        :data-envios-falta="page.setup"
-      >
-        <Button
-          v-if="setup.action"
-          variant="solid"
-          class="min-h-11"
-          :label="setup.action"
-          data-envios-siguiente
-          @click="setup.go"
-        />
-      </EmptyState>
+      <FaltaEnvios v-else-if="page.setup" :who="page.setup" />
 
       <div v-else class="mx-auto w-full max-w-3xl space-y-6 px-4 pt-2 sm:px-6">
         <!-- Carrier accounts placeholder (connect sheet intentionally deferred) -->
@@ -309,7 +295,6 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { call } from 'frappe-ui'
 import {
   AppBar,
@@ -320,14 +305,13 @@ import {
   ListGroup,
   StatusChip,
 } from '@/components/ui'
-import { openHelpSheet } from '@/components/shell/helpDoor'
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { newRequestId } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
 import { readFailure } from '@/utils/readFailure'
+import FaltaEnvios from '@/components/envios/FaltaEnvios.vue'
 import { cuentasApi, forgetShippingChoices } from '@/components/envios/api'
 
-const router = useRouter()
 const page = ref(null)
 const failure = ref(null)
 const saving = ref(false)
@@ -359,37 +343,6 @@ const boxForm = reactive({
 const accounts = computed(() => page.value?.accounts || [])
 const origins = computed(() => page.value?.origins || [])
 const boxes = computed(() => page.value?.boxes || [])
-
-const setup = computed(
-  () =>
-    ({
-      me: {
-        message: __(
-          'Turn on the «Shipping» app to set up locations and boxes.',
-          null,
-          'Envios',
-        ),
-        action: __('Open Apps', null, 'Envios'),
-        go: () => router.push({ name: 'Cuenta', query: { tab: 'tienda' } }),
-      },
-      owner: {
-        message: __(
-          'Ask whoever manages the Muelle account to turn on the «Shipping» app.',
-          null,
-          'Envios',
-        ),
-      },
-      muelle: {
-        message: __(
-          'We turn it on with you, and you set up your locations here.',
-          null,
-          'Envios',
-        ),
-        action: __('Ask for help', null, 'Envios'),
-        go: openHelpSheet,
-      },
-    })[page.value?.setup],
-)
 
 async function load() {
   failure.value = null

@@ -3,6 +3,7 @@ import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   click,
+  refusal,
   sent,
   serve,
   settle,
@@ -46,6 +47,7 @@ vi.mock('@/composables/etiquetasDirecto', () => ({
 }))
 vi.mock('@/utils/crmCapabilities', () => ({
   hasApp: (app) => installedApps.value.has(app),
+  appState: (app) => (installedApps.value.has(app) ? 'present' : 'missing'),
 }))
 
 const blank = { render: () => h('div') }
@@ -299,6 +301,42 @@ describe('EnviosBandeja', () => {
     await click(document.querySelector('[data-envios-vista="late"]'))
     await settle()
     expect(sent(call, 'tray').at(-1).view).toBe('late')
+  })
+  describe('on a shop without the shipping app', () => {
+    beforeEach(() => {
+      installedApps.value = new Set()
+    })
+    afterEach(() => {
+      installedApps.value = new Set(['envia_connector'])
+    })
+    const open = () =>
+      mountEnvios(EnviosBandeja, {
+        name: 'EnviosBandeja',
+        path: '/inventario/envios',
+      })
+    const says = (who) =>
+      vi.waitFor(() =>
+        expect(
+          document.querySelector(`[data-envios-falta="${who}"]`),
+        ).toBeTruthy(),
+      )
+
+    it('says who adds it and asks the app nothing', async () => {
+      serveEnvios({ 'crm.api.envios.page': { setup: 'me' } })
+      page = await open()
+      await says('me')
+      expect(sent(call, 'envios.tray')).toHaveLength(0)
+      expect(document.querySelector('[data-envios-vistas]')).toBeNull()
+    })
+
+    it('tells whoever may not change shipping whom to ask', async () => {
+      serveEnvios({
+        'crm.api.envios.page': refusal('System Manager is required'),
+      })
+      page = await open()
+      await says('owner')
+      expect(document.body.textContent).not.toContain('System Manager')
+    })
   })
 })
 

@@ -161,12 +161,16 @@
         />
         {{ __('Active') }}
       </label>
-
-      <p v-if="problem" role="alert" class="text-sm text-ink-red-7">
-        {{ problem }}
-      </p>
     </form>
     <template #actions>
+      <p
+        v-if="problem"
+        role="alert"
+        class="mb-2 text-sm text-ink-red-7"
+        data-testid="meta-problem"
+      >
+        {{ problem }}
+      </p>
       <div class="flex flex-wrap gap-2">
         <Button
           variant="solid"

@@ -13,7 +13,8 @@
     />
 
     <div class="min-h-0 flex-1 overflow-y-auto pb-28">
-      <div class="mx-auto w-full max-w-4xl space-y-4 px-4 pt-2 sm:px-6">
+      <FaltaEnvios v-if="missing" :who="missing" />
+      <div v-else class="mx-auto w-full max-w-4xl space-y-4 px-4 pt-2 sm:px-6">
         <!-- Queue chips with counts -->
         <div
           class="flex flex-wrap gap-2"
@@ -215,6 +216,7 @@ import {
   ref,
 } from 'vue'
 import { RouterLink } from 'vue-router'
+import { call } from 'frappe-ui'
 import {
   AppBar,
   Button,
@@ -226,8 +228,10 @@ import {
 import { isMobile as isPhone } from '@/composables/breakpoint'
 import { newRequestId } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
-import { readFailure } from '@/utils/readFailure'
-import { enviosApi } from '@/components/envios/api'
+import { appState } from '@/utils/crmCapabilities'
+import { readFailure, refused } from '@/utils/readFailure'
+import FaltaEnvios from '@/components/envios/FaltaEnvios.vue'
+import { APP, enviosApi } from '@/components/envios/api'
 import { printLabels } from '@/components/envios/impresion'
 import { nextDay, shopDate } from '@/components/envios/momentos'
 import {
@@ -254,6 +258,8 @@ const rows = ref([])
 const nextCursor = ref(null)
 const loading = ref(false)
 const failure = ref(null)
+// Who adds the shipping app, on a shop without it.
+const missing = ref('')
 const selecting = ref(false)
 const selected = reactive(new Set())
 const batchBusy = ref('')
@@ -265,10 +271,24 @@ const sheetShipment = ref('')
 let searchTimer = 0
 const tabs = computed(() => viewsOf(counts.value))
 
+/** Whoever may not change shipping is told whom to ask, as in its settings. */
+async function whoAddsIt() {
+  try {
+    return (await call('crm.api.envios.page')).setup
+  } catch (error) {
+    if (refused(error)) return 'owner'
+    throw error
+  }
+}
+
 async function load(cursor = '') {
   loading.value = true
   failure.value = null
   try {
+    if (appState(APP) === 'missing') {
+      missing.value = await whoAddsIt()
+      return
+    }
     const answer = await enviosApi('tray', {
       view: view.value,
       search: search.value.trim(),

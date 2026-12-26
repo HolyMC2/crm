@@ -51,7 +51,7 @@
           <Button
             variant="solid"
             :label="editMode ? __('Update') : __('Create')"
-            :loading="editMode ? document.save.loading : create.loading"
+            :loading="editMode ? document.save.loading : _create.loading"
             @click="editMode ? update() : create()"
           />
         </div>
@@ -70,6 +70,7 @@ import { usersStore } from '@/stores/users'
 import { showQuickEntryModal, quickEntryProps } from '@/composables/modals'
 import { isMobileView } from '@/composables/settings'
 import { setupCustomizations } from '@/utils'
+import { errorText } from '@/utils/errorText'
 import { call, createResource, toast } from 'frappe-ui'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -105,6 +106,21 @@ const layout = createResource({
 const error = ref(null)
 const editMode = computed(() => Boolean(document.doc?.name))
 
+/** The fields the server missed («[FCRM Note, x]: title, content»), by the names the form shows. */
+function missing(err) {
+  const labels = Object.fromEntries(
+    (layout.data || [])
+      .flatMap((tab) => tab.sections || [])
+      .flatMap((section) => section.columns || [])
+      .flatMap((column) => column.fields || [])
+      .map((field) => [field.fieldname, field.label]),
+  )
+  return err.messages
+    .flatMap((message) => message.split(': ').at(-1).split(','))
+    .map((name) => __(labels[name.trim()] || name.trim()))
+    .join(', ')
+}
+
 const _create = createResource({
   url: 'frappe.client.insert',
   onSuccess: (d) => {
@@ -114,40 +130,43 @@ const _create = createResource({
   },
   onError: (err) => {
     if (err.exc_type == 'MandatoryError') {
-      const fieldName = err.messages
-        .map((msg) => {
-          let arr = msg.split(': ')
-          return arr[arr.length - 1].trim()
-        })
-        .join(', ')
-      error.value = __('Mandatory field error: {0}', [fieldName])
+      error.value = __('Fill in the required fields: {0}', [missing(err)])
       return
     }
-    error.value = err.messages?.[0] || 'Could not create document'
+    error.value = errorText(err, __('That did not go through. Try again.'))
   },
 })
 
+// onError has shown it: the refusal goes no further.
+const shown = () => {}
+
 async function create() {
+  error.value = null
   await triggerOnBeforeCreate?.()
 
-  _create.submit({
-    doc: {
-      doctype: props.doctype,
-      ...document.doc,
-    },
-  })
+  await _create
+    .submit({
+      doc: {
+        doctype: props.doctype,
+        ...document.doc,
+      },
+    })
+    .catch(shown)
 }
 
-function update() {
-  document.save.submit(null, {
-    onSuccess: (d) => {
-      emit('afterUpdate', d)
-      show.value = false
-    },
-    onError: (err) => {
-      error.value = err.messages?.[0] || 'Could not update document'
-    },
-  })
+async function update() {
+  error.value = null
+  await document.save
+    .submit(null, {
+      onSuccess: (d) => {
+        emit('afterUpdate', d)
+        show.value = false
+      },
+      onError: (err) => {
+        error.value = errorText(err, __('That did not go through. Try again.'))
+      },
+    })
+    .catch(shown)
 }
 
 function openQuickEntryModal() {
