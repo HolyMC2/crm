@@ -57,10 +57,16 @@ _VISTA = re.compile(r"^[A-Za-z0-9_-]{1,140}$")
 
 def _providers():
 	"""(card key, dotted path) of every installed card, in board order."""
+	# Prefer crm's own providers over legacy pre-B1 mercado hooks during rolling upgrade.
 	paths = frappe.get_hooks("muelle_resultados_cards") or []
-	rows = [(path.rsplit(".", 1)[-1], path) for path in paths]
+	chosen: dict[str, str] = {}
+	for path in paths:
+		key = path.rsplit(".", 1)[-1]
+		prev = chosen.get(key)
+		if prev is None or (prev.startswith("mercado.") and not path.startswith("mercado.")):
+			chosen[key] = path
 	order = {key: index for index, key in enumerate(CARD_ORDER)}
-	return sorted(rows, key=lambda row: order.get(row[0], len(order)))
+	return sorted(chosen.items(), key=lambda row: order.get(row[0], len(order)))
 
 
 def _text(value):

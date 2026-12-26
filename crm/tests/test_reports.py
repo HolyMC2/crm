@@ -1887,7 +1887,7 @@ class TestResultadosBoard(TestCase):
 		frappe.set_user(user)
 		out = resultados.board(periodo="mes")
 		self.assertEqual(out["scope"]["companies"], [company])
-		self.assertEqual([s["name"] for s in out["scope"]["shops"]], [fixtures.SHOP_A])
+		self.assertEqual([s["name"] for s in out["scope"]["shops"]], [fixtures.shop_a()])
 		outside = resultados.board(periodo="mes", empresa="Not My Company")
 		ventas = self.card(outside, "ventas")
 		self.assertTrue(ventas["blocked_reason"])
@@ -1896,9 +1896,9 @@ class TestResultadosBoard(TestCase):
 	def test_shop_supervisor_only_sees_their_shop(self):
 		fixtures = self.need_sales()
 		frappe.set_user(fixtures.SUPERVISOR)
-		out = resultados.board(periodo="mes", tienda=fixtures.SHOP_B)
+		out = resultados.board(periodo="mes", tienda=fixtures.shop_b())
 		self.assertTrue(self.card(out, "ventas")["blocked_reason"])
-		self.assertEqual([s["name"] for s in resultados.board()["scope"]["shops"]], [fixtures.SHOP_A])
+		self.assertEqual([s["name"] for s in resultados.board()["scope"]["shops"]], [fixtures.shop_a()])
 
 	def test_cache_is_per_user(self):
 		fixtures = self.need_sales()
@@ -1918,26 +1918,26 @@ class TestResultadosBoard(TestCase):
 
 	def test_submit_and_cancel_move_the_generation_and_refresh_the_numbers(self):
 		fixtures = self.need_sales()
-		before = self.card(resultados.board(periodo="hoy", tienda=fixtures.SHOP_A), "ventas")["value"]
+		before = self.card(resultados.board(periodo="hoy", tienda=fixtures.shop_a()), "ventas")["value"]
 		gen = resultados.generation()
 		sale = fixtures.make_sale(fixtures.PROFILE_A, 135)
 		frappe.db.commit()
 		self.assertEqual(resultados.generation(), gen + 1)
-		after = self.card(resultados.board(periodo="hoy", tienda=fixtures.SHOP_A), "ventas")["value"]
+		after = self.card(resultados.board(periodo="hoy", tienda=fixtures.shop_a()), "ventas")["value"]
 		self.assertAlmostEqual(after - before, sale.grand_total, places=2)
 		sale.reload()
 		sale.flags.ignore_permissions = True
 		sale.cancel()
 		frappe.db.commit()
 		self.assertEqual(resultados.generation(), gen + 2)
-		again = self.card(resultados.board(periodo="hoy", tienda=fixtures.SHOP_A), "ventas")["value"]
+		again = self.card(resultados.board(periodo="hoy", tienda=fixtures.shop_a()), "ventas")["value"]
 		self.assertAlmostEqual(again, before, places=2)
 
 	def test_documents_delegate_to_the_lens_with_the_same_query(self):
 		fixtures = self.need_sales()
 		sale = fixtures.make_sale(fixtures.PROFILE_A, 90)
 		frappe.db.commit()
-		out = resultados.documents(tipo="ventas", periodo="hoy", tienda=fixtures.SHOP_A)
+		out = resultados.documents(tipo="ventas", periodo="hoy", tienda=fixtures.shop_a())
 		self.assertIn(sale.name, {r["name"] for r in out["rows"]})
 		self.assertEqual(out["query"]["tipo"], "ventas")
 		ticket = resultados.document("Sales Invoice", sale.name)

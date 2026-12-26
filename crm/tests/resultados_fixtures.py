@@ -186,6 +186,18 @@ def _has_mercado_shops() -> bool:
 	return sales_scope.mercado_installed() and bool(frappe.db.exists("DocType", "Mercado Shop"))
 
 
+def _has_pos_stores() -> bool:
+	return bool(frappe.db.exists("DocType", "POS Store"))
+
+
+def shop_a() -> str:
+	return SHOP_A if (_has_mercado_shops() or _has_pos_stores()) else PROFILE_A
+
+
+def shop_b() -> str:
+	return SHOP_B if (_has_mercado_shops() or _has_pos_stores()) else PROFILE_B
+
+
 def _ensure_shop(name: str, profile: str) -> None:
 	warehouse = frappe.db.get_value("POS Profile", profile, "warehouse") or _ensure_warehouse(name)
 	if _has_mercado_shops():
@@ -244,6 +256,15 @@ def _grant(user: str, shop: str) -> None:
 			)
 			doc.flags.ignore_permissions = True
 			doc.insert()
+		return
+	profile = PROFILE_A if shop in (SHOP_A, PROFILE_A) else PROFILE_B if shop in (SHOP_B, PROFILE_B) else shop
+	if frappe.db.exists("POS Profile", profile) and not frappe.db.exists(
+		"POS Profile User", {"parent": profile, "user": user}
+	):
+		pos_doc = frappe.get_doc("POS Profile", profile)
+		pos_doc.append("applicable_for_users", {"user": user})
+		pos_doc.flags.ignore_permissions = True
+		pos_doc.save()
 
 
 def make_sale(profile: str, rate: float, days_ago: int = 0):
@@ -322,5 +343,7 @@ def cleanup_resultados_fixtures() -> None:
 	):
 		if frappe.db.table_exists(doctype):
 			frappe.db.delete(doctype, {field: ["in", shops]})
+	if frappe.db.table_exists("POS Profile User"):
+		frappe.db.delete("POS Profile User", {"parent": ["in", [PROFILE_A, PROFILE_B]]})
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit -- undoes the fixture's own commit
 	_invalidate_mercado_scope()
