@@ -2,6 +2,15 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-26 — Structured Power Compiler preview, 7-day dry-run chip, deep links, and 1-tap Undo on assistant approval cards (lane `bot-compilador-poder`, with `doco` and `boat`; not deployed)
+
+- **Why:** owners compiling custom fields, automation rules, and quick buttons via the Owner Bot needed a calm, touch-first (`360–412 px` phone + desktop) approval card showing Field badges, Rule *«Cuando / Si / Haz»* summaries, Button badges, *«Habría disparado N veces esta semana»* dry-run chips, deep links to `/crm/negocio/campos` and `/crm/disparadores`, and 1-tap *«Deshacer»* wiring.
+- **Change:**
+  - `frontend/src/components/assistant/powerCompilerCard.js`: added pure parser for `configurar_poder` approval cards and `poder-undo:<sha256>` rollback tokens.
+  - `frontend/src/components/assistant/PowerCompilerPreview.vue`: added responsive preview component rendered inside `DecideCard` `#extra` slot with semantic Muelle tokens, tonal pills, and `min-h-11` (`≥ 44 px`) deep-link touch targets.
+  - `frontend/src/components/assistant/ActionCard.vue`, `AssistantLog.vue`, `crm/locale/es.po`: mounted `PowerCompilerPreview`, extracted rollback tokens from receipts, wired 1-tap *«Deshacer»* against `doco.docoutils.assistant.automation.poder_compilador_api.deshacer_poder_token`, and added es-MX catalog entries.
+- **Tests:** `powerCompilerCard.test.js`, `assistant.test.js`, `spanishCatalog.test.js`, `translationCollisions.test.js`, `verify-no-hardcoded-locale.mjs`, `verify-vendor.mjs`, ESLint (`--max-warnings=0`), Prettier check. **Settings / Migration:** none (land `boat` → `doco` → `crm`). **Rollback:** revert.
+
 ## 2026-12-25 — Calm touch-first `/crm/disparadores` Cuando → Si → Haz rule builder with 7-day dry-run preview (lane `disparadores-reglas-acciones`, with `doco`; not deployed)
 
 - **Why:** owners needed a zero-scripting, touch-first builder in `/crm/disparadores` with 1-tap starter recipes, live 7-day dry-run match counts before saving, clear money/outbound approval-card warnings, pause/resume switches, and inspectable execution history.

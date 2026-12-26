@@ -21,7 +21,23 @@
       @mute="$emit('mute', card)"
       @discard="$emit('discard', card)"
       @open="open"
-    />
+      @undo="onUndo"
+    >
+      <template v-if="powerPreview" #extra>
+        <PowerCompilerPreview
+          :preview="powerPreview"
+          @open-link="openPowerLink"
+        />
+      </template>
+    </DecideCard>
+    <p
+      v-if="undoError"
+      role="alert"
+      class="mt-2 text-sm text-ink-red-7"
+      data-testid="assistant-card-undo-error"
+    >
+      {{ undoError }}
+    </p>
     <p
       v-if="state === 'failed'"
       role="alert"
@@ -35,6 +51,8 @@
 import { computed, getCurrentInstance } from 'vue'
 import DecideCard from '@/components/ui/DecideCard.vue'
 import { cardView, chatView } from '@/vendor/muelle-shell/contracts'
+import PowerCompilerPreview from './PowerCompilerPreview.vue'
+import { extractRollbackToken, parsePowerPreview } from './powerCompilerCard'
 
 const props = defineProps({
   card: { type: Object, required: true },
@@ -48,6 +66,10 @@ const props = defineProps({
   editable: { type: Boolean, default: false },
   /** useSwipeDeck of the thread's newest card; null: buttons only. */
   swipe: { type: Object, default: null },
+  /** '' | 'undoing' | 'undone' for 1-tap rollback on applied power cards. */
+  undoState: { type: String, default: '' },
+  /** Error text when 1-tap undo fails. */
+  undoError: { type: String, default: '' },
 })
 const emit = defineEmits([
   'confirm',
@@ -57,14 +79,31 @@ const emit = defineEmits([
   'mute',
   'discard',
   'navigate',
+  'undo',
 ])
 // the app's router when there is one (a card drawn in a test has none)
 const router = getCurrentInstance()?.appContext.config.globalProperties.$router
 const tr = (text, args) => __(text, args)
 
+const powerPreview = computed(() => parsePowerPreview(props.card))
+const rollbackToken = computed(
+  () =>
+    extractRollbackToken(props.receipt) ||
+    extractRollbackToken(props.card?.rollbackToken),
+)
+
 const face = computed(() => {
   const view = chatView(props.card, tr)
-  if (!props.edited) return view
+  if (!props.edited) {
+    if (!powerPreview.value) return view
+    // Power Compiler preview renders structured items in #extra, avoiding raw duplicate lines.
+    return {
+      ...view,
+      title: powerPreview.value.summary || view.title,
+      why: '',
+      detail: '',
+    }
+  }
   // the edited card's words and figures, the chat's own taps
   const now = cardView(props.edited, tr)
   return {
@@ -83,16 +122,27 @@ const shown = computed(() => {
   switch (props.state) {
     case 'sending':
       return { state: 'aplicando', receipt: null }
-    case 'confirmed':
+    case 'confirmed': {
+      const canUndo =
+        props.undoState !== 'undone' &&
+        props.undoState !== 'undoing' &&
+        Boolean(props.receipt?.undo || rollbackToken.value)
+      const receiptText =
+        props.undoState === 'undone'
+          ? __('Undone', null, 'Power compiler')
+          : props.undoState === 'undoing'
+            ? __('Undoing…', null, 'Power compiler')
+            : props.receipt?.text ||
+              (props.receipt ? __('Done') : __('Confirmed, saving…'))
       return {
         state: 'hecha',
         receipt: {
-          text:
-            props.receipt?.text ||
-            (props.receipt ? __('Done') : __('Confirmed, saving…')),
+          text: receiptText,
           to: props.receipt?.to || '',
+          undo: canUndo,
         },
       }
+    }
     case 'changed':
       return {
         state: 'no',
@@ -117,5 +167,15 @@ function open(receipt) {
   if (!receipt?.to) return
   emit('navigate')
   router?.push(receipt.to)
+}
+
+function openPowerLink(link) {
+  if (!link?.to) return
+  emit('navigate')
+  router?.push(link.to)
+}
+
+function onUndo() {
+  emit('undo', { card: props.card, token: rollbackToken.value })
 }
 </script>

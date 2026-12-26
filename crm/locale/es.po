@@ -76660,3 +76660,67 @@ msgstr "No se pudo actualizar el botón."
 msgctxt "Botones"
 msgid "Could not reorder buttons."
 msgstr "No se pudieron ordenar los botones."
+#: frontend/src/components/assistant/PowerCompilerPreview.vue
+msgctxt "Power compiler"
+msgid "Power configuration preview"
+msgstr "Vista previa de configuración"
+
+#: frontend/src/components/assistant/PowerCompilerPreview.vue
+msgctxt "Power compiler"
+msgid "Custom field"
+msgstr "Dato propio"
+
+#: frontend/src/components/assistant/PowerCompilerPreview.vue
+msgctxt "Power compiler"
+msgid "Rule"
+msgstr "Regla"
+
+#: frontend/src/components/assistant/PowerCompilerPreview.vue
+msgctxt "Power compiler"
+msgid "Quick button"
+msgstr "Botón rápido"
+
+#: frontend/src/components/assistant/PowerCompilerPreview.vue
+msgctxt "Power compiler"
+msgid "When"
+msgstr "Cuando"
+
+#: frontend/src/components/assistant/PowerCompilerPreview.vue
+msgctxt "Power compiler"
+msgid "If"
+msgstr "Si"
+
+#: frontend/src/components/assistant/PowerCompilerPreview.vue
+msgctxt "Power compiler"
+msgid "Do"
+msgstr "Haz"
+
+#: frontend/src/components/assistant/PowerCompilerPreview.vue
+msgctxt "Power compiler"
+msgid "Open in Muelle"
+msgstr "Abrir en Muelle"
+
+#: frontend/src/components/assistant/PowerCompilerPreview.vue
+msgctxt "Power compiler"
+msgid "Custom fields"
+msgstr "Datos propios"
+
+#: frontend/src/components/assistant/PowerCompilerPreview.vue
+msgctxt "Power compiler"
+msgid "Triggers"
+msgstr "Disparadores"
+
+#: frontend/src/components/assistant/ActionCard.vue
+msgctxt "Power compiler"
+msgid "Undone"
+msgstr "Deshecho"
+
+#: frontend/src/components/assistant/ActionCard.vue
+msgctxt "Power compiler"
+msgid "Undoing…"
+msgstr "Deshaciendo…"
+
+#: frontend/src/components/assistant/AssistantLog.vue
+msgctxt "Power compiler"
+msgid "Could not undo. Try again."
+msgstr "No se pudo deshacer. Intenta de nuevo."

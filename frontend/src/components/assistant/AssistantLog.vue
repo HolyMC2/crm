@@ -242,12 +242,15 @@
           :edited="edits[card.id]?.row || null"
           :editable="Boolean(deckIdOf(card.confirm))"
           :swipe="card.id === newest ? swipe : null"
+          :undo-state="powerUndo[card.id]?.state || ''"
+          :undo-error="powerUndo[card.id]?.error || ''"
           @confirm="confirmCard(card)"
           @no="tap(card.change, card.id)"
           @change="change(card)"
           @later="tap(card.later, card.id)"
           @mute="tap(card.mute, card.id)"
           @discard="tap(card.discard, card.id)"
+          @undo="undoPowerCard"
           @navigate="$emit('navigate')"
         />
         <AssistantCanvasFile
@@ -352,7 +355,9 @@ import {
   ref,
   watch,
 } from 'vue'
+import { call } from 'frappe-ui'
 import ActionCard from './ActionCard.vue'
+import { extractRollbackToken } from './powerCompilerCard'
 import AssistantCanvasFile from './AssistantCanvasFile.vue'
 import AssistantProse from './AssistantProse.vue'
 import AssistantWork from './AssistantWork.vue'
@@ -558,16 +563,45 @@ function prose(message) {
     : text
 }
 
-// The receipt of a confirmed card: the first record link of the reply after it.
+// The receipt of a confirmed card: the first record link of the reply after it,
+// plus any 1-tap rollback token returned by `configurar_poder`.
 const receipts = computed(() => {
   const out = {}
   for (const message of assistant.messages)
     if (message.receiptOf) {
       const link = firstRecordLink(message.text)
-      if (link || !out[message.receiptOf]) out[message.receiptOf] = link || {}
+      const rollbackToken = extractRollbackToken(message.text)
+      const prev = out[message.receiptOf] || {}
+      if (link || rollbackToken || !out[message.receiptOf]) {
+        out[message.receiptOf] = {
+          ...prev,
+          ...(link || {}),
+          ...(rollbackToken ? { rollbackToken } : {}),
+        }
+      }
     }
   return out
 })
+
+const POWER_UNDO_API =
+  'doco.docoutils.assistant.automation.poder_compilador_api.deshacer_poder_token'
+const powerUndo = reactive({})
+
+async function undoPowerCard({ card, token }) {
+  if (!card?.id || !token) return
+  powerUndo[card.id] = { state: 'undoing', error: '' }
+  try {
+    await call(POWER_UNDO_API, { token })
+    powerUndo[card.id] = { state: 'undone', error: '' }
+  } catch (e) {
+    powerUndo[card.id] = {
+      state: '',
+      error:
+        refusalOf(e).message ||
+        __('Could not undo. Try again.', null, 'Power compiler'),
+    }
+  }
+}
 
 // A card's main button. A finding's may be another card's door («Revisar y
 // validar») or «Ya lo vi»: only an approval waits for its receipt. A card
