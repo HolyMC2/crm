@@ -126,11 +126,11 @@ def _ensure_warehouse(name: str) -> str:
 	return doc.name
 
 
-def ensure_pos_profile(name: str) -> str:
+def ensure_pos_profile(name: str, warehouse_name: str | None = None) -> str:
 	if frappe.db.exists("POS Profile", name):
 		return name
 	company = pick_company()
-	warehouse = _ensure_warehouse(name)
+	warehouse = _ensure_warehouse(warehouse_name or name)
 	write_off_account = frappe.db.get_value(
 		"Account", {"company": company, "account_type": "Expense Account", "is_group": 0}, "name"
 	) or frappe.db.get_value("Account", {"company": company, "is_group": 0}, "name")
@@ -187,6 +187,7 @@ def _has_mercado_shops() -> bool:
 
 
 def _ensure_shop(name: str, profile: str) -> None:
+	warehouse = frappe.db.get_value("POS Profile", profile, "warehouse") or _ensure_warehouse(name)
 	if _has_mercado_shops():
 		if not frappe.db.exists("Mercado Shop", name):
 			frappe.get_doc(
@@ -196,7 +197,7 @@ def _ensure_shop(name: str, profile: str) -> None:
 					"shop_name": name,
 					"status": "Active",
 					"company": pick_company(),
-					"default_warehouse": _ensure_warehouse(name),
+					"default_warehouse": warehouse,
 					"pos_profiles": [{"pos_profile": profile}],
 				}
 			).insert(ignore_permissions=True)
@@ -209,7 +210,7 @@ def _ensure_shop(name: str, profile: str) -> None:
 				"store_name": name,
 				"company": pick_company(),
 				"pos_profiles": [{"pos_profile": profile}],
-				"warehouses": [{"warehouse": _ensure_warehouse(name)}],
+				"warehouses": [{"warehouse": warehouse}],
 			}
 		)
 		doc.flags.ignore_permissions = True
@@ -292,8 +293,9 @@ def ensure_resultados_fixtures() -> None:
 	ensure_user(CASHIER, ["Sales User"])
 	if _has_mercado_shops():
 		frappe.db.set_single_value("Stock Settings", "auto_insert_price_list_rate_if_missing", 0)
-	ensure_pos_profile(PROFILE_A)
-	ensure_pos_profile(PROFILE_B)
+		frappe.clear_document_cache("Stock Settings", "Stock Settings")
+	ensure_pos_profile(PROFILE_A, SHOP_A)
+	ensure_pos_profile(PROFILE_B, SHOP_B)
 	_ensure_shop(SHOP_A, PROFILE_A)
 	_ensure_shop(SHOP_B, PROFILE_B)
 	for user in (SALES_MANAGER, ACCOUNTANT):
