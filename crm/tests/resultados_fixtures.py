@@ -131,9 +131,13 @@ def ensure_pos_profile(name: str, warehouse_name: str | None = None) -> str:
 		return name
 	company = pick_company()
 	warehouse = _ensure_warehouse(warehouse_name or name)
-	write_off_account = frappe.db.get_value(
-		"Account", {"company": company, "account_type": "Expense Account", "is_group": 0}, "name"
-	) or frappe.db.get_value("Account", {"company": company, "is_group": 0}, "name")
+	write_off_account = (
+		frappe.db.get_value(
+			"Account", {"company": company, "report_type": "Profit and Loss", "is_group": 0}, "name"
+		)
+		or frappe.db.get_value("Account", {"company": company, "root_type": "Expense", "is_group": 0}, "name")
+		or frappe.db.get_value("Account", {"company": company, "is_group": 0}, "name")
+	)
 	write_off_cc = frappe.db.get_value("Cost Center", {"company": company, "is_group": 0}, "name")
 	mop = (
 		frappe.db.get_value("Mode of Payment Account", {"company": company}, "parent")
