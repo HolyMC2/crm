@@ -17,6 +17,11 @@ def now_ms() -> int:
 
 def note_change(doc, method=None):
 	"""doc_events hook: remember the doctype; it is written once the transaction commits."""
+	note_doctype(doc.doctype)
+
+
+def note_doctype(doctype: str) -> None:
+	"""The same note for a write no doc event sees (a set_value, a new child row): once per transaction after its commit, dropped on a rollback."""
 	if frappe.flags.in_install or not getattr(frappe.local, "db", None):
 		return
 	pending = getattr(frappe.local, LOCAL, None)
@@ -26,7 +31,7 @@ def note_change(doc, method=None):
 	if not pending:
 		frappe.db.after_commit.add(_flush)
 		frappe.db.after_rollback.add(pending.clear)
-	pending.add(doc.doctype)
+	pending.add(doctype)
 
 
 def _flush():

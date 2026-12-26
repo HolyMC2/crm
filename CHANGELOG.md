@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-26 — Another app can say a doctype changed when it wrote it without a save (lane `sonda-nota-doctype`, with taller `taller-sonda-servidor`; not deployed)
+
+- **Why:** the record that open views ask («did anything change?») hears only saves, `db_set` and deletes. Taller writes an order with `set_value`, or adds a timeline row or a photo to it, and announces that over the socket only; an open order that asks instead of reloading would stay old when that message is lost.
+- **Change:** `crm.live_sync.journal.note_doctype(doctype)` is the note `note_change(doc)` already made, by name: once per doctype and transaction, written after the commit, dropped on a rollback. `note_change` calls it. Nothing calls it in crm; Taller does (its lane lands after this one).
+- **Tests:** `crm/tests/test_shell_boot.py` › `TestLiveSyncProbe.test_another_app_notes_a_doctype_it_wrote_without_a_save`, seen failing without the function. Settings and migration: none. Rollback: revert (Taller then notes nothing, as today).
+
 ## 2026-12-26 — The link of «Tienes mensajes de clientes sin ver» opens on those messages (lane sin-ver-abre-donde-estan)
 
 - **Why:** a customer with no deal or lead waits under «Sin asignar», which starts folded when there are two groups or more. The link opened an inbox that looked empty, and opening it already counts as having seen them.
