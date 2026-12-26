@@ -56,239 +56,239 @@
       <BotonesSection v-if="activeTab === 'botones'" />
 
       <template v-else>
-      <!-- 1-tap starter recipes -->
-      <section
-        v-if="starterRecipes.length"
-        class="space-y-3"
-        aria-labelledby="disparadores-recetas-rapidas"
-        data-starter-recipes
-      >
-        <div class="space-y-0.5">
+        <!-- 1-tap starter recipes -->
+        <section
+          v-if="starterRecipes.length"
+          class="space-y-3"
+          aria-labelledby="disparadores-recetas-rapidas"
+          data-starter-recipes
+        >
+          <div class="space-y-0.5">
+            <h2
+              id="disparadores-recetas-rapidas"
+              class="text-base font-semibold text-ink-gray-9"
+            >
+              {{ __('Start in one tap') }}
+            </h2>
+            <p class="text-sm text-ink-gray-6">
+              {{
+                __(
+                  'Choose a ready rule, see how often it would have fired this week, and save.',
+                )
+              }}
+            </p>
+          </div>
+          <ul class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            <li v-for="recipe in starterRecipes" :key="recipe.key">
+              <button
+                type="button"
+                class="press flex h-full w-full flex-col items-start gap-2 rounded-6 bg-[var(--muelle-surface-container-low)] p-3.5 text-left"
+                :disabled="!canManageRules"
+                :data-recipe-card="recipe.key"
+                @click="openFromRecipe(recipe)"
+              >
+                <div class="flex w-full items-start justify-between gap-2">
+                  <span
+                    class="min-w-0 flex-1 break-words text-base font-semibold text-ink-gray-9"
+                  >
+                    {{ recipe.title }}
+                  </span>
+                  <StatusChip
+                    v-if="recipe.money_or_outbound"
+                    :label="__('Review card')"
+                    tone="warning"
+                  />
+                </div>
+                <p class="break-words text-sm text-ink-gray-7">
+                  {{ recipe.summary }}
+                </p>
+                <span
+                  class="mt-auto inline-flex min-h-9 items-center gap-1 rounded-full bg-[var(--muelle-secondary-container)] px-3 text-xs font-medium text-[var(--muelle-on-secondary-container)]"
+                >
+                  <span class="lucide-sparkles size-3.5" aria-hidden="true" />
+                  {{ __('Configure and preview') }}
+                </span>
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Custom Cuando -> Si -> Haz rules -->
+        <section
+          class="space-y-3"
+          aria-labelledby="disparadores-tus-reglas"
+          data-custom-rules
+        >
           <h2
-            id="disparadores-recetas-rapidas"
+            id="disparadores-tus-reglas"
             class="text-base font-semibold text-ink-gray-9"
           >
-            {{ __('Start in one tap') }}
+            {{ __('Your rules') }}
           </h2>
-          <p class="text-sm text-ink-gray-6">
-            {{
+
+          <EmptyState
+            v-if="rulesLoading && !customRules.length"
+            state="loading"
+            :title="__('Loading rules…')"
+          />
+          <EmptyState
+            v-else-if="rulesError && !customRules.length"
+            state="error"
+            :title="__('Could not load rules')"
+            :message="rulesError"
+            :action="__('Retry')"
+            @action="loadRules"
+          />
+          <EmptyState
+            v-else-if="!customRules.length"
+            icon="lucide-zap"
+            :title="__('No rules yet')"
+            :message="
               __(
-                'Choose a ready rule, see how often it would have fired this week, and save.',
+                'Pick a starter recipe above or create your first When, If, Do rule.',
               )
-            }}
-          </p>
-        </div>
-        <ul class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          <li v-for="recipe in starterRecipes" :key="recipe.key">
-            <button
-              type="button"
-              class="press flex h-full w-full flex-col items-start gap-2 rounded-6 bg-[var(--muelle-surface-container-low)] p-3.5 text-left"
-              :disabled="!canManageRules"
-              :data-recipe-card="recipe.key"
-              @click="openFromRecipe(recipe)"
-            >
-              <div class="flex w-full items-start justify-between gap-2">
-                <span
-                  class="min-w-0 flex-1 break-words text-base font-semibold text-ink-gray-9"
+            "
+          />
+
+          <ul v-else class="grid gap-3 lg:grid-cols-2">
+            <li v-for="rule in customRules" :key="rule.name">
+              <article
+                class="space-y-3 rounded-6 bg-[var(--muelle-surface-container-low)] p-4"
+                :data-rule-card="rule.name"
+              >
+                <div class="flex items-start gap-3">
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <h3
+                      class="break-words text-base font-semibold text-ink-gray-9"
+                    >
+                      {{ rule.label }}
+                    </h3>
+                    <p class="break-words text-sm text-ink-gray-7">
+                      {{ rule.evento_label }}
+                    </p>
+                  </div>
+                  <Switch
+                    :model-value="Boolean(rule.enabled)"
+                    :disabled="!canManageRules || busyRule === rule.name"
+                    :aria-label="`${rule.enabled ? __('Pause rule') : __('Activate rule')}: ${rule.label}`"
+                    :data-rule-toggle="rule.name"
+                    @update:model-value="(val) => onToggleRule(rule, val)"
+                  />
+                </div>
+
+                <dl class="space-y-1 text-sm">
+                  <div class="flex flex-wrap gap-1.5">
+                    <dt class="font-medium text-ink-gray-6">{{ __('If:') }}</dt>
+                    <dd class="min-w-0 break-words text-ink-gray-8">
+                      {{ ruleConditionSummary(rule, catalog, __) }}
+                    </dd>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <dt class="font-medium text-ink-gray-6">{{ __('Do:') }}</dt>
+                    <dd class="min-w-0 break-words text-ink-gray-8">
+                      {{ ruleActionSummary(rule, catalog) }}
+                    </dd>
+                  </div>
+                </dl>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <StatusChip
+                    :label="
+                      rule.modo_ejecucion === MODE_APPROVAL_CARD
+                        ? __('Proposes approval card')
+                        : __('Automatic · up to {0}/day', [rule.tope_diario])
+                    "
+                    :tone="
+                      rule.modo_ejecucion === MODE_APPROVAL_CARD
+                        ? 'warning'
+                        : 'info'
+                    "
+                  />
+                  <span class="text-xs tabular-nums text-ink-gray-6">
+                    {{
+                      __('Today: {0}/{1}', [
+                        rule.conteo_hoy || 0,
+                        rule.tope_diario || 10,
+                      ])
+                    }}
+                  </span>
+                </div>
+
+                <div
+                  class="flex flex-wrap items-center gap-2 border-t border-outline-gray-1 pt-2.5"
                 >
-                  {{ recipe.title }}
-                </span>
-                <StatusChip
-                  v-if="recipe.money_or_outbound"
-                  :label="__('Review card')"
-                  tone="warning"
-                />
-              </div>
-              <p class="break-words text-sm text-ink-gray-7">
-                {{ recipe.summary }}
-              </p>
-              <span
-                class="mt-auto inline-flex min-h-9 items-center gap-1 rounded-full bg-[var(--muelle-secondary-container)] px-3 text-xs font-medium text-[var(--muelle-on-secondary-container)]"
-              >
-                <span class="lucide-sparkles size-3.5" aria-hidden="true" />
-                {{ __('Configure and preview') }}
-              </span>
-            </button>
-          </li>
-        </ul>
-      </section>
+                  <Button
+                    v-if="canManageRules"
+                    variant="subtle"
+                    size="md"
+                    class="min-h-11"
+                    :label="__('Edit')"
+                    :data-rule-edit="rule.name"
+                    @click="openEditRule(rule)"
+                  />
+                  <Button
+                    variant="subtle"
+                    size="md"
+                    class="min-h-11"
+                    icon-left="lucide-history"
+                    :label="__('History')"
+                    :data-rule-history="rule.name"
+                    @click="historyRule = rule"
+                  />
+                </div>
+              </article>
+            </li>
+          </ul>
+        </section>
 
-      <!-- Custom Cuando -> Si -> Haz rules -->
-      <section
-        class="space-y-3"
-        aria-labelledby="disparadores-tus-reglas"
-        data-custom-rules
-      >
-        <h2
-          id="disparadores-tus-reglas"
-          class="text-base font-semibold text-ink-gray-9"
-        >
-          {{ __('Your rules') }}
-        </h2>
-
-        <EmptyState
-          v-if="rulesLoading && !customRules.length"
-          state="loading"
-          :title="__('Loading rules…')"
-        />
-        <EmptyState
-          v-else-if="rulesError && !customRules.length"
-          state="error"
-          :title="__('Could not load rules')"
-          :message="rulesError"
-          :action="__('Retry')"
-          @action="loadRules"
-        />
-        <EmptyState
-          v-else-if="!customRules.length"
-          icon="lucide-zap"
-          :title="__('No rules yet')"
-          :message="
-            __(
-              'Pick a starter recipe above or create your first When, If, Do rule.',
-            )
-          "
-        />
-
-        <ul v-else class="grid gap-3 lg:grid-cols-2">
-          <li v-for="rule in customRules" :key="rule.name">
-            <article
-              class="space-y-3 rounded-6 bg-[var(--muelle-surface-container-low)] p-4"
-              :data-rule-card="rule.name"
+        <!-- Existing team recipes -->
+        <section class="space-y-3 border-t border-outline-gray-1 pt-4">
+          <div class="space-y-1">
+            <h2 class="text-base font-semibold text-ink-gray-9">
+              {{ __('Team alerts') }}
+            </h2>
+            <p class="text-sm text-ink-gray-7">
+              Avisos automáticos para tu equipo cuando algo pasa en la tienda.
+              Llegan a Avisos; al cliente no se le escribe desde aquí.
+            </p>
+            <p
+              v-if="!manager && !loading && recipes.length"
+              class="text-sm text-ink-gray-6"
             >
-              <div class="flex items-start gap-3">
-                <div class="min-w-0 flex-1 space-y-1">
-                  <h3
-                    class="break-words text-base font-semibold text-ink-gray-9"
-                  >
-                    {{ rule.label }}
-                  </h3>
-                  <p class="break-words text-sm text-ink-gray-7">
-                    {{ rule.evento_label }}
-                  </p>
-                </div>
-                <Switch
-                  :model-value="Boolean(rule.enabled)"
-                  :disabled="!canManageRules || busyRule === rule.name"
-                  :aria-label="`${rule.enabled ? __('Pause rule') : __('Activate rule')}: ${rule.label}`"
-                  :data-rule-toggle="rule.name"
-                  @update:model-value="(val) => onToggleRule(rule, val)"
-                />
-              </div>
+              Solo un encargado puede encenderlos o cambiar quién los recibe.
+            </p>
+          </div>
 
-              <dl class="space-y-1 text-sm">
-                <div class="flex flex-wrap gap-1.5">
-                  <dt class="font-medium text-ink-gray-6">{{ __('If:') }}</dt>
-                  <dd class="min-w-0 break-words text-ink-gray-8">
-                    {{ ruleConditionSummary(rule, catalog, __) }}
-                  </dd>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                  <dt class="font-medium text-ink-gray-6">{{ __('Do:') }}</dt>
-                  <dd class="min-w-0 break-words text-ink-gray-8">
-                    {{ ruleActionSummary(rule, catalog) }}
-                  </dd>
-                </div>
-              </dl>
+          <EmptyState
+            v-if="loading && !recipes.length"
+            state="loading"
+            title="Cargando disparadores…"
+          />
+          <EmptyState
+            v-else-if="error && !recipes.length"
+            state="error"
+            title="No se pudieron cargar los disparadores"
+            :message="error"
+            action="Reintentar"
+            @action="load"
+          />
 
-              <div class="flex flex-wrap items-center gap-2">
-                <StatusChip
-                  :label="
-                    rule.modo_ejecucion === MODE_APPROVAL_CARD
-                      ? __('Proposes approval card')
-                      : __('Automatic · up to {0}/day', [rule.tope_diario])
-                  "
-                  :tone="
-                    rule.modo_ejecucion === MODE_APPROVAL_CARD
-                      ? 'warning'
-                      : 'info'
-                  "
-                />
-                <span class="text-xs tabular-nums text-ink-gray-6">
-                  {{
-                    __('Today: {0}/{1}', [
-                      rule.conteo_hoy || 0,
-                      rule.tope_diario || 10,
-                    ])
-                  }}
-                </span>
-              </div>
+          <ul class="grid gap-3 lg:grid-cols-2">
+            <li v-for="recipe in recipes" :key="recipe.key">
+              <RecipeCard
+                :recipe="recipe"
+                :can-edit="manager"
+                :busy="busy === recipe.key"
+                @toggle="(value) => save(recipe, { enabled: value ? 1 : 0 })"
+                @days="(value) => save(recipe, { days: value })"
+                @recipients="editing = recipe"
+              />
+            </li>
+          </ul>
+        </section>
 
-              <div
-                class="flex flex-wrap items-center gap-2 border-t border-outline-gray-1 pt-2.5"
-              >
-                <Button
-                  v-if="canManageRules"
-                  variant="subtle"
-                  size="md"
-                  class="min-h-11"
-                  :label="__('Edit')"
-                  :data-rule-edit="rule.name"
-                  @click="openEditRule(rule)"
-                />
-                <Button
-                  variant="subtle"
-                  size="md"
-                  class="min-h-11"
-                  icon-left="lucide-history"
-                  :label="__('History')"
-                  :data-rule-history="rule.name"
-                  @click="historyRule = rule"
-                />
-              </div>
-            </article>
-          </li>
-        </ul>
-      </section>
-
-      <!-- Existing team recipes -->
-      <section class="space-y-3 border-t border-outline-gray-1 pt-4">
-        <div class="space-y-1">
-          <h2 class="text-base font-semibold text-ink-gray-9">
-            {{ __('Team alerts') }}
-          </h2>
-          <p class="text-sm text-ink-gray-7">
-            Avisos automáticos para tu equipo cuando algo pasa en la tienda.
-            Llegan a Avisos; al cliente no se le escribe desde aquí.
-          </p>
-          <p
-            v-if="!manager && !loading && recipes.length"
-            class="text-sm text-ink-gray-6"
-          >
-            Solo un encargado puede encenderlos o cambiar quién los recibe.
-          </p>
-        </div>
-
-        <EmptyState
-          v-if="loading && !recipes.length"
-          state="loading"
-          title="Cargando disparadores…"
-        />
-        <EmptyState
-          v-else-if="error && !recipes.length"
-          state="error"
-          title="No se pudieron cargar los disparadores"
-          :message="error"
-          action="Reintentar"
-          @action="load"
-        />
-
-        <ul class="grid gap-3 lg:grid-cols-2">
-          <li v-for="recipe in recipes" :key="recipe.key">
-            <RecipeCard
-              :recipe="recipe"
-              :can-edit="manager"
-              :busy="busy === recipe.key"
-              @toggle="(value) => save(recipe, { enabled: value ? 1 : 0 })"
-              @days="(value) => save(recipe, { days: value })"
-              @recipients="editing = recipe"
-            />
-          </li>
-        </ul>
-      </section>
-
-      <!-- Shell D12: the system's own avisos, assignment rules and repeats. -->
-      <AvisosSistema />
+        <!-- Shell D12: the system's own avisos, assignment rules and repeats. -->
+        <AvisosSistema />
       </template>
     </div>
 
