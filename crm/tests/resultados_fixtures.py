@@ -245,7 +245,7 @@ def _ensure_shop(name: str, profile: str) -> None:
 				"store_code": store_code,
 				"store_name": name,
 				"company": pick_company(),
-				"pos_profiles": [{"pos_profile": profile}],
+				"profiles": [{"pos_profile": profile}],
 				"warehouses": [{"warehouse": warehouse}],
 			}
 		)
