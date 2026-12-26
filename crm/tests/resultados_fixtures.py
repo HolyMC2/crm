@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import frappe
 from frappe.permissions import add_permission
 from frappe.utils import add_days, nowdate
@@ -155,6 +157,11 @@ def ensure_pos_profile(name: str, warehouse_name: str | None = None) -> str:
 			mop_doc.append("accounts", {"company": company, "default_account": cash_acc})
 			mop_doc.flags.ignore_permissions = True
 			mop_doc.save()
+	currency = (
+		frappe.get_cached_value("Company", company, "default_currency")
+		or frappe.defaults.get_global_default("currency")
+		or "MXN"
+	)
 	doc = frappe.get_doc(
 		{
 			"doctype": "POS Profile",
@@ -163,7 +170,7 @@ def ensure_pos_profile(name: str, warehouse_name: str | None = None) -> str:
 			"company": company,
 			"warehouse": warehouse,
 			"customer": ensure_customer(),
-			"currency": frappe.defaults.get_global_default("currency") or "MXN",
+			"currency": currency,
 			"write_off_account": write_off_account,
 			"write_off_cost_center": write_off_cc,
 			"payments": [{"mode_of_payment": mop, "default": 1}],
@@ -219,10 +226,12 @@ def _ensure_shop(name: str, profile: str) -> None:
 			).insert(ignore_permissions=True)
 		return
 	if frappe.db.exists("DocType", "POS Store") and not frappe.db.exists("POS Store", name):
+		store_code = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-")[:32] or "RES-STORE"
 		doc = frappe.get_doc(
 			{
 				"doctype": "POS Store",
 				"__newname": name,
+				"store_code": store_code,
 				"store_name": name,
 				"company": pick_company(),
 				"pos_profiles": [{"pos_profile": profile}],

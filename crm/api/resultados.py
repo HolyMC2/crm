@@ -190,17 +190,30 @@ def check_resultados_permission():
 	return bool(answer and answer.get("enabled"))
 
 
+def _preferred_hooks(hook: str) -> list[str]:
+	"""Return registered hook paths, dropping legacy mercado duplicates when crm provides the hook."""
+	paths = list(frappe.get_hooks(hook) or [])
+	non_legacy = [p for p in paths if not p.startswith("mercado.")]
+	return non_legacy or paths
+
+
 def _scope(ctx):
 	"""Companies and shops the caller may pick, from the providers' own scope."""
-	companies, shops = set(), []
-	for path in frappe.get_hooks("muelle_resultados_scope") or []:
+	companies, shops, seen_shops = set(), [], set()
+	for path in _preferred_hooks("muelle_resultados_scope"):
 		try:
 			answer = frappe.get_attr(path)(ctx) or {}
 		except Exception:
 			frappe.log_error(title="Resultados scope")
 			continue
 		companies.update(answer.get("companies") or [])
-		shops.extend(answer.get("shops") or [])
+		for shop in answer.get("shops") or []:
+			name = shop.get("name") if isinstance(shop, dict) else None
+			if name and name in seen_shops:
+				continue
+			if name:
+				seen_shops.add(name)
+			shops.append(shop)
 	if not companies:
 		companies.update(frappe.get_list("Company", pluck="name", limit_page_length=0))
 	return {"companies": sorted(companies), "shops": shops}
@@ -267,7 +280,7 @@ def save_vista(vista: str | None = None):
 
 
 def _delegate(hook, *args):
-	paths = frappe.get_hooks(hook) or []
+	paths = _preferred_hooks(hook)
 	if not paths:
 		frappe.throw(
 			_("These documents are not available on this site. Ask your manager to check the apps."),

@@ -1164,8 +1164,20 @@ def _ticket_margin(doctype: str, name: str, shown: int) -> dict:
 	return out
 
 
+def _legacy_mercado_bumps(doc, method: str | None) -> bool:
+	if not doc or not method:
+		return False
+	events = (frappe.get_hooks("doc_events") or {}).get(getattr(doc, "doctype", ""), {})
+	handlers = events.get(method) or ()
+	if isinstance(handlers, str):
+		handlers = (handlers,)
+	return "mercado.resultados_cards.bump_generation" in handlers
+
+
 def bump_generation(doc=None, method=None) -> None:
 	"""doc_events: a sale or cash closing was submitted or cancelled."""
+	if _legacy_mercado_bumps(doc, method):
+		return
 	frappe.db.after_commit.add(_incr)
 
 
