@@ -686,6 +686,39 @@ class TestAll22CardsWithoutMercadoSaaS(unittest.TestCase):
 			cond = scope.invoice_condition("si", "supervisor@example.test", shops=["TIENDA-A"])
 			self.assertEqual(cond, "si.pos_profile IN ('Caja A')")
 
+	def test_doco_tiendas_active_mode_works_without_mercado(self):
+		"""When doco owns shops (no mercado installed), Resultados prefers doco.tiendas.*."""
+		fake_shops = [
+			{
+				"name": "TIENDA-A",
+				"shop_name": "Tienda Centro",
+				"company": "Doco Co",
+				"default_warehouse": "WH-A",
+				"monthly_sales_target": 200000.0,
+			}
+		]
+		fake_get_attr_map = {
+			"doco.tiendas.scope.shops_enabled": lambda: True,
+			"doco.tiendas.scope.get_user_shops": lambda u: ["TIENDA-A"],
+			"doco.tiendas.scope.get_session_shop": lambda u: "TIENDA-A",
+			"doco.tiendas.data_scope.invoice_condition": lambda table, user, shops=None: (
+				"si.pos_profile IN ('Caja A')"
+			),
+		}
+		with (
+			patch.object(scope, "_installed_apps", return_value={"frappe", "erpnext", "crm", "doco"}),
+			patch.object(frappe.db, "exists", side_effect=lambda dt, *a, **kw: dt == "DocType"),
+			patch.object(frappe, "get_attr", side_effect=fake_get_attr_map.__getitem__),
+			patch.object(scope, "company_scope", return_value=None),
+			patch.object(frappe, "get_all", return_value=fake_shops),
+		):
+			self.assertTrue(scope.mercado_shops_active())
+			self.assertEqual(scope.session_shop("supervisor@example.test"), "TIENDA-A")
+			rows = scope.scoped_shops("supervisor@example.test")
+			self.assertEqual([r["name"] for r in rows], ["TIENDA-A"])
+			cond = scope.invoice_condition("si", "supervisor@example.test", shops=["TIENDA-A"])
+			self.assertEqual(cond, "si.pos_profile IN ('Caja A')")
+
 
 class TestVisibilityAndPermissionGates(unittest.TestCase):
 	def setUp(self):

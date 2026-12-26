@@ -230,12 +230,17 @@ describe('liveHub', () => {
   describe('live hub', () => {
     it('scopes the doctypes the installed apps announce per reader', () => {
       expect(scopedDoctypes(['frappe', 'crm'])).toEqual([])
+      expect(scopedDoctypes(['crm', 'doco'])).toEqual([
+        'Sales Invoice',
+        'POS Invoice',
+        'Payment Entry',
+      ])
       expect(scopedDoctypes(['crm', 'mercado'])).toEqual([
         'Sales Invoice',
         'POS Invoice',
         'Payment Entry',
       ])
-      expect(scopedDoctypes(['mercado', 'taller']).sort()).toEqual([
+      expect(scopedDoctypes(['doco', 'mercado', 'taller']).sort()).toEqual([
         'POS Invoice',
         'Payment Entry',
         'Repair Order',

@@ -9,11 +9,12 @@ import { createLiveSync } from '@/vendor/muelle-shell/live-sync'
 // leaving under the new one.
 //
 // Invoices and payments (and repair orders under Taller) are announced by
-// Mercado and Taller as `muelle_change`, to each user who may read that very
-// record (their services/realtime.py). Where one of them is installed those
-// doctypes join no room, so Frappe's room-wide `list_update` never hands this
-// tab the names of another shop's records. Announcements carry identifiers
-// only; every view reads what it shows through its own API.
+// Doco (and legacy Mercado) and Taller as `muelle_change`, to each user who
+// may read that very record (doco/tiendas/realtime.py, taller/services/realtime.py).
+// Where one of them is installed those doctypes join no room, so Frappe's
+// room-wide `list_update` never hands this tab the names of another shop's
+// records. Announcements carry identifiers only; every view reads what it
+// shows through its own API.
 //
 // The views read before the deferred socket joins their rooms, and a room can
 // miss an announcement while it stays joined. On the first connect and once a
@@ -21,6 +22,7 @@ import { createLiveSync } from '@/vendor/muelle-shell/live-sync'
 // changed (crm.api.live_sync) and reloads only the views that are behind.
 
 export const SCOPED_DOCTYPES = Object.freeze({
+  doco: ['Sales Invoice', 'POS Invoice', 'Payment Entry'],
   mercado: ['Sales Invoice', 'POS Invoice', 'Payment Entry'],
   taller: [
     'Repair Order',

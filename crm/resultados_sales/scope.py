@@ -26,14 +26,30 @@ def mercado_installed() -> bool:
 	return "mercado" in _installed_apps()
 
 
+def _scope_attr(module: str, fn_name: str):
+	"""Prefer `doco.tiendas.<module>.<fn_name>` when doco owns shops, with clean fallback to `mercado.services`."""
+	candidates = []
+	if "doco" in _installed_apps():
+		candidates.append(f"doco.tiendas.{module}.{fn_name}")
+	if mercado_installed():
+		candidates.append(f"mercado.services.{module}.{fn_name}")
+	for dotted in candidates:
+		try:
+			return frappe.get_attr(dotted)
+		except (ImportError, AttributeError, KeyError):
+			continue
+	return None
+
+
 def mercado_shops_active() -> bool:
-	"""True when Mercado is installed and has active shop isolation enabled."""
-	if not mercado_installed():
-		return False
+	"""True when `doco.tiendas` or `mercado` has active `Mercado Shop` isolation enabled."""
 	if not frappe.db.exists("DocType", "Mercado Shop"):
 		return False
+	fn = _scope_attr("scope", "shops_enabled")
+	if fn is None:
+		return False
 	try:
-		return bool(frappe.get_attr("mercado.services.scope.shops_enabled")())
+		return bool(fn())
 	except Exception:
 		return False
 
@@ -281,7 +297,10 @@ def scoped_shops(user: str, shop: str | None = None, company: str | None = None)
 
 
 def _mercado_scoped_shops(user: str, allowed_companies: set[str] | None) -> list[dict]:
-	shops = frappe.get_attr("mercado.services.scope.get_user_shops")(user)
+	fn = _scope_attr("scope", "get_user_shops")
+	if fn is None:
+		return []
+	shops = fn(user)
 	filters: dict = {"status": "Active"}
 	if shops != ["*"]:
 		if not shops:
@@ -353,8 +372,11 @@ def _native_scoped_shops(user: str, allowed_companies: set[str] | None) -> list[
 def session_shop(user: str) -> str | None:
 	"""Active working shop for `user`, or None for all shops."""
 	if mercado_shops_active():
+		fn = _scope_attr("scope", "get_session_shop")
+		if fn is None:
+			return None
 		try:
-			return frappe.get_attr("mercado.services.scope.get_session_shop")(user)
+			return fn(user)
 		except Exception:
 			return None
 	stored = cstr(frappe.defaults.get_user_default(NATIVE_SESSION_SHOP_KEY, user) or "").strip()
@@ -366,7 +388,8 @@ def session_shop(user: str) -> str | None:
 def user_has_no_shops_reason(user: str) -> str | None:
 	"""Explain why `user` has no visible shops/companies, or return None when scoped."""
 	if mercado_shops_active():
-		shops = frappe.get_attr("mercado.services.scope.get_user_shops")(user)
+		fn = _scope_attr("scope", "get_user_shops")
+		shops = fn(user) if fn is not None else []
 		if shops != ["*"] and not shops:
 			return _("You have no shop assigned. Ask your manager to give you access to your shop.")
 		if not scoped_shops(user, None):
@@ -404,7 +427,7 @@ def _native_permission_conditions(doctype: str, user: str | None) -> str | None:
 		hooks = [hooks]
 	clauses = []
 	for path in hooks:
-		if path.startswith("mercado.") and not mercado_shops_active():
+		if path.startswith(("mercado.", "doco.tiendas.")) and not mercado_shops_active():
 			continue
 		try:
 			cond = frappe.get_attr(path)(actor)
@@ -425,8 +448,11 @@ def invoice_condition(
 ) -> str:
 	"""SQL predicate scoping invoices to the authorized shops without leaking across shops."""
 	if mercado_shops_active():
+		fn = _scope_attr("data_scope", "invoice_condition")
+		if fn is None:
+			return "1=0"
 		try:
-			return frappe.get_attr("mercado.services.data_scope.invoice_condition")(table, user, shops=shops)
+			return fn(table, user, shops=shops)
 		except Exception:
 			return "1=0"
 

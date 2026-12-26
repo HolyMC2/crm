@@ -351,11 +351,16 @@ def make_sale(profile: str, rate: float, days_ago: int = 0):
 
 
 def _invalidate_mercado_scope() -> None:
-	if sales_scope.mercado_installed():
+	for dotted in (
+		"doco.tiendas.scope.invalidate_scope_cache",
+		"mercado.services.scope.invalidate_scope_cache",
+	):
 		try:
-			frappe.get_attr("mercado.services.scope.invalidate_scope_cache")()
+			frappe.get_attr(dotted)()
+			return
 		except Exception:
-			frappe.local._mercado_scope = None
+			continue
+	frappe.local._mercado_scope = None
 
 
 def ensure_resultados_fixtures() -> None:
