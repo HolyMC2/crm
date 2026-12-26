@@ -305,7 +305,9 @@ describe('tratoDatosAlToque', () => {
       const { setAppRouter } = await import('@/utils/appRouter')
       setAppRouter({ currentRoute: { value: { name: 'Inbox' } } })
       inbox.setStage('Cotizado', { from: 'Negociación' })
-      await vi.advanceTimersByTimeAsync(inbox.STAGE_HOLD_MS + 1000)
+      await vi.advanceTimersByTimeAsync(
+        inbox.STAGE_HOLD_MS + inbox.QUEUE_RELOAD_DEBOUNCE_MS + 100,
+      )
       expect(queueRes().submit).toHaveBeenCalledTimes(1)
       setAppRouter(null)
     })

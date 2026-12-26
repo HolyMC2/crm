@@ -140,32 +140,6 @@
       <WhatsAppBubble
         v-for="{ m, first } in day.items"
         :key="m.name"
-        v-memo="[
-          m,
-          m.name,
-          m.status,
-          m.reaction,
-          m.doco_transcript,
-          m.doco_transcript_state,
-          m.doco_lectura_estado,
-          m.failure_reason,
-          m.attach,
-          m.content_type,
-          m._optimistic,
-          m._pending,
-          m._failed,
-          m._reason,
-          m._waiting,
-          m._sending,
-          m._unsure,
-          m.native?.can_retry,
-          m.native?.can_cancel,
-          first,
-          archivosEnabled,
-          archivosEnabled && m.attach ? saved[m.attach] || '' : '',
-          archivosEnabled && !!m.attach && isBusy(m.attach),
-          nativeBusy === m.name,
-        ]"
         :message="m"
         :first="first"
         :archivos="archivosEnabled"

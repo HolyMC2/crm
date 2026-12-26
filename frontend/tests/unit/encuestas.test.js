@@ -49,6 +49,7 @@ import {
   resolveReturn,
   span,
   tabFromQuery,
+  THREAD_RELOAD,
   urlWithTab,
   withoutParam,
 } from '../../src/utils/atencion.js'
@@ -571,16 +572,20 @@ describe('atencion', () => {
       expect(message).toBe('María López wrote again.')
       expect(options.id).toBe('toast-1')
       expect(options.action.label).toBe('Ver el mensaje nuevo')
-      const thread =
-        frappe.__resources['doco_marketing.api.inbox.get_communications']
-      thread.submit.mockClear()
-      options.action.onClick()
-      expect(inbox.activeDeal.value).toBe('D-1')
-      expect(inbox.activeTab.value).toBe('conversation')
-      expect(inbox.mobileView.value).toBe('thread')
-      // still walking «Por responder», with one read of the thread
-      expect(inbox.fromReplyQueue.value).toBe(true)
-      expect(thread.submit).toHaveBeenCalledTimes(1)
+      const reloads = []
+      const onReload = (e) => reloads.push(e.detail)
+      window.addEventListener(THREAD_RELOAD, onReload)
+      try {
+        options.action.onClick()
+        expect(inbox.activeDeal.value).toBe('D-1')
+        expect(inbox.activeTab.value).toBe('conversation')
+        expect(inbox.mobileView.value).toBe('thread')
+        // still walking «Por responder», with one read of the thread
+        expect(inbox.fromReplyQueue.value).toBe(true)
+        expect(reloads).toEqual([{ doctype: 'CRM Deal', name: 'D-1' }])
+      } finally {
+        window.removeEventListener(THREAD_RELOAD, onReload)
+      }
     })
 
     it('a refusal names the number as the header prints it when the customer has no name, and keeps a conversation opened from the list out of the walk', async () => {
