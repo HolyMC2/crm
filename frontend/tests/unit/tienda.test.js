@@ -65,11 +65,8 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
 }))
 
-vi.mock('frappe-ui', async () => {
-  const base = await (
-    await import('./helpers/frappeUi.js')
-  ).frappeUi(['Button', 'call', 'frappeRequest', 'toast'])
-  return (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async (importOriginal) =>
+  (await import('./helpers/mockSwitch.js')).switchable(
     {
       tickets: async () => {
         const { h } = await import('vue')
@@ -154,9 +151,9 @@ vi.mock('frappe-ui', async () => {
         }
       },
     },
-    () => base,
-  )
-})
+    importOriginal,
+  ),
+)
 
 vi.mock('@/components/ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
