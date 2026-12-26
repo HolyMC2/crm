@@ -40,8 +40,11 @@ const calls = []
 
 let handler
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Button', 'FormControl', 'Switch', 'call', 'toast'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       quoteFirma: async (importOriginal) => ({
         ...(await importOriginal()),
@@ -90,9 +93,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         }
       },
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/composables/inbox', () => ({
   salesDocsEnabled: { value: false },

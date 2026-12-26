@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, effectScope, h, nextTick } from 'vue'
 
 const api = vi.hoisted(() => ({ call: vi.fn() }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['call', 'toast'])),
   call: (...a) => api.call(...a),
   toast: { success: vi.fn(), error: vi.fn() },
 }))

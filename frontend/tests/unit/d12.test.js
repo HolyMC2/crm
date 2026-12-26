@@ -87,8 +87,11 @@ import { useStubs } from './helpers/mockSwitch.js'
 
 const calls = vi.hoisted(() => [])
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['call', 'toast'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       'd12-automatizaciones': () => ({
         call: async (url, args) => {
@@ -150,9 +153,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 // The record's workflow bar: the server's answers per call, the toasts, their
 // actions and where the router went.

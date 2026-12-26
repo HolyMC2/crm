@@ -60,8 +60,10 @@ const state = vi.hoisted(() => ({
 }))
 
 // The receipt and a refusal after leaving arrive as the shell's notice.
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Button', 'call', 'toast'])),
   toast: Object.assign(vi.fn(), {
     success: vi.fn(),
     error: vi.fn(),

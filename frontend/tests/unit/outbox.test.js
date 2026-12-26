@@ -22,8 +22,10 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 const calls = []
 let callBehavior = async () => ({})
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Button', 'call', 'toast'])),
   call: (...a) => {
     calls.push(a)
     return callBehavior(...a)

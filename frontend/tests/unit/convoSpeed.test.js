@@ -69,9 +69,14 @@ import {
   threadLoaded,
 } from '@/utils/threadGate'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['getConfig', 'setConfig']),
+)
+
 const flush = async () => {
   for (let i = 0; i < 6; i++) await nextTick()
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0)
+  else await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
 describe('threadGate', () => {
@@ -241,34 +246,44 @@ describe('DealWorkspace tabs', () => {
   })
 
   it('warms the conversation behind Resumen, so «Conversación» shows at once', async () => {
-    inbox.activeTab.value = 'overview'
-    inbox.activeDeal.value = 'CRM-DEAL-1'
-    const el = await mount()
-    expect(shown(el, 'conversation')).toBeNull()
-    // a moment on the deal, then an idle slot
-    await new Promise((resolve) => setTimeout(resolve, 1700))
-    await flush()
-    expect(shown(el, 'conversation')).toBe(false) // mounted, hidden
-    expect(mounts.activities).toBe(1)
+    vi.useFakeTimers()
+    try {
+      inbox.activeTab.value = 'overview'
+      inbox.activeDeal.value = 'CRM-DEAL-1'
+      const el = await mount()
+      expect(shown(el, 'conversation')).toBeNull()
+      // a moment on the deal, then an idle slot
+      await vi.advanceTimersByTimeAsync(1700)
+      await flush()
+      expect(shown(el, 'conversation')).toBe(false) // mounted, hidden
+      expect(mounts.activities).toBe(1)
 
-    inbox.activeTab.value = 'conversation'
-    await flush()
-    expect(shown(el, 'conversation')).toBe(true)
-    expect(mounts.activities).toBe(1)
-    // fresh from the warm-up: no second read, only its newest message
-    expect(mounts.refresh).not.toHaveBeenCalled()
-    expect(mounts.toLatest).toHaveBeenCalledOnce()
+      inbox.activeTab.value = 'conversation'
+      await flush()
+      expect(shown(el, 'conversation')).toBe(true)
+      expect(mounts.activities).toBe(1)
+      // fresh from the warm-up: no second read, only its newest message
+      expect(mounts.refresh).not.toHaveBeenCalled()
+      expect(mounts.toLatest).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('does not warm a deal the worker left at once', async () => {
-    inbox.activeTab.value = 'overview'
-    inbox.activeDeal.value = 'CRM-DEAL-1'
-    const el = await mount()
-    inbox.activeDeal.value = null
-    await new Promise((resolve) => setTimeout(resolve, 1700))
-    await flush()
-    expect(mounts.activities).toBe(0)
-    expect(el.querySelector('[data-testid="pane-conversation"]')).toBeNull()
+    vi.useFakeTimers()
+    try {
+      inbox.activeTab.value = 'overview'
+      inbox.activeDeal.value = 'CRM-DEAL-1'
+      const el = await mount()
+      inbox.activeDeal.value = null
+      await vi.advanceTimersByTimeAsync(1700)
+      await flush()
+      expect(mounts.activities).toBe(0)
+      expect(el.querySelector('[data-testid="pane-conversation"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('holds the extras while a conversation opens', async () => {

@@ -8,8 +8,18 @@ const h = vi.hoisted(() => ({
   error: vi.fn(),
   copy: vi.fn(),
 }))
-vi.mock('frappe-ui', async (original) => {
-  const real = await original()
+vi.mock('frappe-ui', async () => {
+  const real = await (
+    await import('../helpers/frappeUi.js')
+  ).frappeUi([
+    'call',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])
   return {
     ...real,
     call: h.call,

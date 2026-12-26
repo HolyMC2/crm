@@ -12,6 +12,16 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { resetAgendaMemoryForTests } from '@/composables/useAgenda'
 import { civil } from '@/utils/alDia'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Button',
+    'call',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 vi.mock('@/components/ui', async (importOriginal) => {
   const real = await importOriginal()
   const { h: render } = await import('vue')

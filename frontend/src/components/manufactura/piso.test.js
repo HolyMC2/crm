@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { after, byTurn, duration, openRows, trouble } from './piso'
 

@@ -6,8 +6,8 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import EquipoCarga from '@/pages/EquipoCarga.vue'
 
 const api = vi.hoisted(() => ({ call: vi.fn() }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (await import('./helpers/frappeUi.js')).frappeUi(['call'])),
   call: (...args) => api.call(...args),
 }))
 

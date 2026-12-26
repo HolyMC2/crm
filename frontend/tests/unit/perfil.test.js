@@ -100,8 +100,25 @@ import { until } from './helpers/until.js'
 
 const state = vi.hoisted(() => ({ call: vi.fn(), theme: null }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Button',
+    'Dialog',
+    'Dropdown',
+    'ErrorMessage',
+    'FormControl',
+    'call',
+    'createDocumentResource',
+    'frappeRequest',
+    'getCachedDocumentResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+    'useColorScheme',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       perfil: async () => {
         const { h, ref } = await import('vue')
@@ -310,9 +327,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         }
       },
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/components/ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(

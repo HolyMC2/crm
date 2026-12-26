@@ -11,7 +11,7 @@
 // included. A failure lists `file → string`: add the es-MX msgstr to
 // crm/locale/es.po, or bind the attribute or text to __() (src/vendor/** is
 // checked by its own package).
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,6 +24,10 @@ import {
   trDefaultContext,
   translationCalls,
 } from './helpers/spanishCopy.js'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call', 'toast']),
+)
 
 const here = dirname(fileURLToPath(import.meta.url))
 const SRC = resolve(here, '../../src')

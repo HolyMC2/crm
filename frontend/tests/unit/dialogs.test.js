@@ -15,6 +15,17 @@ import AccionesMenu from '@/components/documentos/AccionesMenu.vue'
 import { recordActionsFor } from '@/documentos/acciones'
 import { _resetSheetHistory } from '@/components/ui/sheetHistory'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Button',
+    'Dialog',
+    'Dialogs',
+    'ErrorMessage',
+    'FormControl',
+    'dialog',
+  ]),
+)
+
 vi.mock('@/composables/useProductos', async (actual) => ({
   ...(await actual()),
   productosApi: vi.fn(async () => ({ ok: true })),

@@ -15,6 +15,15 @@ import {
   taxRate,
 } from '../../src/components/archivos/fiscalFormat.js'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Badge',
+    'Button',
+    'call',
+    'toast',
+  ]),
+)
+
 const FISCAL = 'doco.docoutils.documents.fiscal'
 const UUID = 'A1B2C3D4-E5F6-4711-8899-AABBCCDDEEFF'
 

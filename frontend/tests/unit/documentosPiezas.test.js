@@ -20,8 +20,8 @@ vi.mock('vue-router', async (importOriginal) => {
     },
   }
 })
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (await import('./helpers/frappeUi.js')).frappeUi(['call'])),
   call: server.call,
 }))
 

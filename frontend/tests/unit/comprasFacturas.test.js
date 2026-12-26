@@ -137,8 +137,20 @@ vi.mock('@/composables/useHoy', async (importOriginal) =>
   ),
 )
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Button',
+    'Dialog',
+    'Dropdown',
+    'FormControl',
+    'call',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       comprasFacturas: async () => {
         const { h } = await import('vue')
@@ -181,9 +193,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         }
       },
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/components/shell/ModuleLayout.vue', () => ({
   default: {

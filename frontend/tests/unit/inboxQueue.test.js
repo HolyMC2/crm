@@ -296,8 +296,14 @@ describe('the device’s copy of the list', () => {
     localStorage.clear()
     const page = await newPage()
     page.queue.data = rows
-    page.inbox.initInbox({ skipRestore: true })
-    await vi.waitFor(() => expect(page.inbox.opening.value).toBe(false))
+    vi.useFakeTimers()
+    try {
+      page.inbox.initInbox({ skipRestore: true })
+      await vi.advanceTimersByTimeAsync(1500)
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(page.inbox.opening.value).toBe(false)
     return page
   }
   const never = () => new Promise(() => {})
@@ -1213,6 +1219,7 @@ describe('Bandeja queue: groups over the conversations', () => {
     vi.stubGlobal('requestIdleCallback', (fn) => idle.push(fn))
     let now = Date.now()
     vi.spyOn(Date, 'now').mockImplementation(() => now)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
       const { inbox, el } = await mountQueue()
       const { __resources, __callState } = await import('frappe-ui')
@@ -1223,11 +1230,13 @@ describe('Bandeja queue: groups over the conversations', () => {
       })
       const runIdle = () => idle.splice(0).forEach((fn) => fn())
       inbox.initInbox({ skipRestore: true })
-      await vi.waitFor(() => expect(idle).toHaveLength(1))
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(idle).toHaveLength(1)
       expect(read.submit).not.toHaveBeenCalled()
       runIdle()
       expect(read.submit).toHaveBeenCalledWith({ limit: 50 })
-      await vi.waitFor(() => expect(read.data).toHaveLength(1))
+      await nextTick()
+      expect(read.data).toHaveLength(1)
 
       // the tap shows the rows it just read, with no second read
       header(el, 'limpiados').click()
@@ -1260,10 +1269,12 @@ describe('Bandeja queue: groups over the conversations', () => {
       // a run of resolves reads nothing, with the group folded or open
       header(el, 'limpiados').click()
       inbox.initInbox({ skipRestore: true })
-      await vi.waitFor(() => expect(idle).toHaveLength(1))
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(idle).toHaveLength(1)
       runIdle()
       expect(read.submit).toHaveBeenCalledTimes(3)
-      await vi.waitFor(() => expect(read.data).toHaveLength(1))
+      await nextTick()
+      expect(read.data).toHaveLength(1)
       __callState.behavior = async () => ({ ok: true })
       for (const deal of ['D-1', 'D-2', 'D-3'])
         await inbox.clearResponder('CRM Deal', deal)
@@ -1281,7 +1292,7 @@ describe('Bandeja queue: groups over the conversations', () => {
       await nextTick()
       expect(inbox.ledgersShown.value).toBe(false)
       inbox.initInbox({ skipRestore: true })
-      await new Promise((resolve) => setTimeout(resolve, 0)) // the queue answered
+      await vi.advanceTimersByTimeAsync(0) // the queue answered
       expect(idle).toHaveLength(0)
       inbox.inboxTab.value = 'all'
       await nextTick()
@@ -1289,6 +1300,7 @@ describe('Bandeja queue: groups over the conversations', () => {
       runIdle()
       expect(read.submit).toHaveBeenCalledTimes(5)
     } finally {
+      vi.useRealTimers()
       vi.restoreAllMocks()
       vi.unstubAllGlobals()
     }

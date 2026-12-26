@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   normalizeView,
   priceWithMarkup,
@@ -23,6 +23,10 @@ import {
   suggestTitle,
   VIEWS as VIEWS2,
 } from '@/composables/useGsmFuentes'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
 
 describe('gsmCatalogo', () => {
   const row = (over = {}) => ({

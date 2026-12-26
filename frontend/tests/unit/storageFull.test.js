@@ -6,6 +6,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readCachedHoy, writeCachedHoy } from '@/utils/hoyCache'
 import { readCachedList, writeCachedList } from '@/utils/listCache'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
+
 // The site's storage holds `room` characters; setItem throws past it. Installed
 // before the file touches localStorage: happy-dom keeps the method it first saw.
 let room = Infinity

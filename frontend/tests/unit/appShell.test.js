@@ -40,6 +40,17 @@ import {
 } from '@/utils/display'
 import { debounce, highlightSegments } from '@/utils/searchHighlight'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Button',
+    'Dialog',
+    'call',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 describe('aboutModal', () => {
   // A `bare` Dialog renders no header and no X (frappe-ui 1.0.2); AboutModal has
   // to bring its own close control. GlobalModals mounts it on showAboutModal

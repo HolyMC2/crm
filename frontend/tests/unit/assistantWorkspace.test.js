@@ -90,8 +90,10 @@ import AssistantSidebar from '@/components/assistant/AssistantSidebar.vue'
 
 const mocks = vi.hoisted(() => ({ call: vi.fn() }))
 
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Badge', 'call', 'getConfig', 'setConfig', 'toast'])),
   call: mocks.call,
 }))
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 // A sale the POS linked, read in Notas: the reader's words and a readable day
 // (utils/saleNote.js).
 import { expect, it } from 'vitest'

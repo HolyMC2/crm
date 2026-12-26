@@ -49,6 +49,22 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import '@/uiHost'
 import Archivos from '@/pages/Archivos.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Badge',
+    'Button',
+    'Dialog',
+    'Dropdown',
+    'FormControl',
+    'LoadingIndicator',
+    'call',
+    'createResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 describe('archivos', () => {
   describe('boot that cannot reach the server', () => {
     afterEach(() => vi.unstubAllGlobals())

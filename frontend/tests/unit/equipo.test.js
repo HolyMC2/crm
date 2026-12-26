@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   hostedModules,
   isNeutralModule,
@@ -88,6 +88,10 @@ import {
   visibleQuestions,
   withAnswer,
 } from '../../src/composables/useComoPago.js'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
 
 describe('equipo', () => {
   describe('Equipo boot', () => {

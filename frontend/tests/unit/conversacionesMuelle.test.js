@@ -5,8 +5,10 @@ import '@/uiHost'
 import ConversacionesMuelle from '@/components/perfil/ConversacionesMuelle.vue'
 import { assistantOn } from '@/components/assistant/assistantDoor'
 
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['call', 'getConfig', 'setConfig'])),
   call: vi.fn(),
 }))
 

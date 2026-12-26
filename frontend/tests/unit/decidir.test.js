@@ -29,6 +29,16 @@ import {
   toggle,
 } from '@/utils/lote'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Button',
+    'call',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 const env = vi.hoisted(() => ({ paneWidth: null, windowWidth: null }))
 
 vi.mock('@vueuse/core', async (importOriginal) => {

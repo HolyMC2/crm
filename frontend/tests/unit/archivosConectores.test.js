@@ -45,6 +45,16 @@ import ArchivoOcrAction from '../../src/components/archivos/ArchivoOcrAction.vue
 import ConnectorForm from '../../src/components/archivos/conectores/ConnectorForm.vue'
 import ArchivosConectores from '../../src/pages/ArchivosConectores.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Badge',
+    'Button',
+    'FormControl',
+    'LoadingIndicator',
+    'toast',
+  ]),
+)
+
 const NOW = new Date('2026-10-15T12:00:00')
 const here = dirname(fileURLToPath(import.meta.url))
 

@@ -50,6 +50,15 @@ import ManualArticulo from '@/pages/ManualArticulo.vue'
 import { readersLine } from '@/composables/useManual'
 import TemplatesSheet from '@/components/manual/TemplatesSheet.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Badge',
+    'Button',
+    'FormControl',
+    'call',
+  ]),
+)
+
 vi.mock('frappe-ui/experimental', async (importOriginal) => ({
   ...(await importOriginal()),
   // The rich editor is not under test: a plain textarea stands in for it.

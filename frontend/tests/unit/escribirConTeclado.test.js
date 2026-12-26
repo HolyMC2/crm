@@ -5,12 +5,16 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import DecisionSheet from '@/components/decidir/DecisionSheet.vue'
 import { cardView } from '@/vendor/muelle-shell/contracts'
 import { isLongText, messageWith } from '@/utils/decidir'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['Button', 'call']),
+)
 
 const field = (key, value, label = key) => ({ key, label, type: 'text', value })
 const card = (lines, editable, effect = 'send') =>

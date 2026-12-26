@@ -12,6 +12,10 @@ import {
 } from '@/components/equipo/prenomina'
 import { $, $$, chip, flush, mountPage, tap, text, until } from './recurrentes'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['Button', 'call', 'toast']),
+)
+
 const mocks = vi.hoisted(() => ({ api: vi.fn(), file: vi.fn(), phone: null }))
 vi.mock('@/composables/useEquipo', async (importOriginal) => ({
   ...(await importOriginal()),

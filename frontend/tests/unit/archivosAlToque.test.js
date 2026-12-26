@@ -7,6 +7,22 @@ import Archivos from '@/pages/Archivos.vue'
 import { loadArchivosBoot } from '@/composables/useArchivos'
 import { forgetAhead } from '@/components/archivos/archivoWrites'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Badge',
+    'Button',
+    'Dialog',
+    'Dropdown',
+    'FormControl',
+    'LoadingIndicator',
+    'call',
+    'createResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 // Archivos at the tap: «Archivar sin vincular», «Vincular» and «Guardar datos»
 // answer on screen at once and queue per document with the version the write
 // before left; «Crear compra» opens in the SPA; Explorar's moves offer «Deshacer».
@@ -163,7 +179,8 @@ async function mountAt(path, routes) {
 }
 async function flush() {
   for (let i = 0; i < 8; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0)
+    else await new Promise((resolve) => setTimeout(resolve, 0))
     await nextTick()
   }
 }
@@ -216,13 +233,18 @@ describe('archivosAlToque', () => {
         expected_modified: V1,
         fila: 0,
       })
-      saved.resolve({ name: 'DOC-1', status: 'Archived', modified: V2 })
-      await flush()
-      // Opening the next document read no queue; the run's one quiet read follows it.
-      expect(named(calls, 'queue')).toHaveLength(1)
-      await new Promise((resolve) => setTimeout(resolve, 900))
-      await flush()
-      expect(named(calls, 'queue')).toHaveLength(2)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        saved.resolve({ name: 'DOC-1', status: 'Archived', modified: V2 })
+        await flush()
+        // Opening the next document read no queue; the run's one quiet read follows it.
+        expect(named(calls, 'queue')).toHaveLength(1)
+        await vi.advanceTimersByTimeAsync(900)
+        await flush()
+        expect(named(calls, 'queue')).toHaveLength(2)
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('opening a row reads the document, never the queue again', async () => {

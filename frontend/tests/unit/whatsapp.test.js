@@ -32,8 +32,20 @@ const api = vi.hoisted(() => ({ calls: [], behavior: async () => ({}) }))
 
 const session = vi.hoisted(() => ({ manager: true }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Avatar',
+    'Dropdown',
+    'call',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       whatsappReviewCard: () => ({
         Avatar: defineComponent({
@@ -77,9 +89,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('vue-router', () => ({
   RouterLink: defineComponent({

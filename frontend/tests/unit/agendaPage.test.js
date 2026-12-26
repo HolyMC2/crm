@@ -28,8 +28,22 @@ const calls = []
 
 let handler
 
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Badge',
+    'BottomSheet',
+    'Button',
+    'Dialog',
+    'Dropdown',
+    'FormControl',
+    'call',
+    'debounce',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])),
   call: vi.fn((method, args) => {
     calls.push([method, args])
     return Promise.resolve(handler(method, args))
@@ -99,7 +113,8 @@ describe('agendaPage', () => {
   // Router navigation and the drag layer's click guard settle on a macrotask.
   const flush = async () => {
     for (let i = 0; i < 4; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0)
+      else await new Promise((resolve) => setTimeout(resolve, 0))
       await nextTick()
     }
   }
@@ -604,11 +619,12 @@ describe('agendaPage', () => {
               setTimeout(() => resolve(base(method, args)), 300),
             )
           : base(method, args)
+      vi.useFakeTimers()
       try {
         window.innerWidth = 390
         window.dispatchEvent(new Event('resize'))
         await mountAt('/agenda?view=list&date=2026-10-07')
-        await new Promise((resolve) => setTimeout(resolve, 700))
+        await vi.advanceTimersByTimeAsync(700)
         await flush()
         const days = () =>
           calls
@@ -624,11 +640,12 @@ describe('agendaPage', () => {
         const sentinel = observers.at(-1)
         sentinel.callback([{ isIntersecting: false }])
         sentinel.callback([{ isIntersecting: true }])
-        await new Promise((resolve) => setTimeout(resolve, 400))
+        await vi.advanceTimersByTimeAsync(400)
         await flush()
         expect(days().slice(read)).not.toHaveLength(0)
         expect(new Set(days().slice(read))).toEqual(new Set([28]))
       } finally {
+        vi.useRealTimers()
         vi.unstubAllGlobals()
       }
     })
@@ -1892,45 +1909,50 @@ describe('agendaPage', () => {
     })
 
     it('a run of three taps reads the week once; its own echo reads nothing, a teammate’s change does', async () => {
-      await mountAt('/agenda?view=week&date=2026-10-07&event=tasks:ToDo:TD-1')
-      // The neighbours' prefetch settles first.
-      await new Promise((resolve) => setTimeout(resolve, 600))
-      await flush()
-      const before = weekReads()
-      const neighbours = calls.length
-      tapButton('Mark as done').click()
-      await flush()
-      tapButton('Reopen').click()
-      await flush()
-      tapButton('Mark as done').click()
-      await flush()
-      expect(
-        calls.filter(([method]) => method === 'doco.pendientes.api.complete'),
-      ).toHaveLength(2)
-      // The echo of this page's own write.
-      expect(
-        live.refetch({ names: ['TD-1'], full: false, reason: 'change' }),
-      ).toBe(true)
-      await flush()
-      expect(weekReads()).toBe(before)
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-      await flush()
-      expect(weekReads()).toBe(before + 1)
-      // Only the week the taps touched: the next and previous weeks stay kept.
-      expect(
-        calls
-          .slice(neighbours)
-          .filter(
-            ([method, args]) =>
-              method === 'doco.pendientes.api.queue' &&
-              args.date_from !== '2026-10-05',
-          ),
-      ).toHaveLength(0)
-      // A teammate's pendiente.
-      await new Promise((resolve) => setTimeout(resolve, 4100))
-      live.refetch({ names: ['TD-77'], full: false, reason: 'change' })
-      await flush()
-      expect(weekReads()).toBe(before + 2)
+      vi.useFakeTimers()
+      try {
+        await mountAt('/agenda?view=week&date=2026-10-07&event=tasks:ToDo:TD-1')
+        // The neighbours' prefetch settles first.
+        await vi.advanceTimersByTimeAsync(600)
+        await flush()
+        const before = weekReads()
+        const neighbours = calls.length
+        tapButton('Mark as done').click()
+        await flush()
+        tapButton('Reopen').click()
+        await flush()
+        tapButton('Mark as done').click()
+        await flush()
+        expect(
+          calls.filter(([method]) => method === 'doco.pendientes.api.complete'),
+        ).toHaveLength(2)
+        // The echo of this page's own write.
+        expect(
+          live.refetch({ names: ['TD-1'], full: false, reason: 'change' }),
+        ).toBe(true)
+        await flush()
+        expect(weekReads()).toBe(before)
+        await vi.advanceTimersByTimeAsync(1000)
+        await flush()
+        expect(weekReads()).toBe(before + 1)
+        // Only the week the taps touched: the next and previous weeks stay kept.
+        expect(
+          calls
+            .slice(neighbours)
+            .filter(
+              ([method, args]) =>
+                method === 'doco.pendientes.api.queue' &&
+                args.date_from !== '2026-10-05',
+            ),
+        ).toHaveLength(0)
+        // A teammate's pendiente.
+        await vi.advanceTimersByTimeAsync(4100)
+        live.refetch({ names: ['TD-77'], full: false, reason: 'change' })
+        await flush()
+        expect(weekReads()).toBe(before + 2)
+      } finally {
+        vi.useRealTimers()
+      }
     }, 15000)
 
     describe('a cita', () => {
@@ -2215,7 +2237,8 @@ describe('agendaTaskCreate', () => {
 
   const flush = async () => {
     for (let i = 0; i < 4; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0)
+      else await new Promise((resolve) => setTimeout(resolve, 0))
       await nextTick()
     }
   }

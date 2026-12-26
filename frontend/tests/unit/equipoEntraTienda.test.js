@@ -5,8 +5,10 @@ import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
 const state = vi.hoisted(() => ({ call: vi.fn(), api: vi.fn(), boot: null }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Avatar', 'Badge', 'Button', 'call', 'createResource', 'toast'])),
   call: (...args) => state.call(...args),
 }))
 vi.mock('@/composables/useEquipo', async (importOriginal) => {

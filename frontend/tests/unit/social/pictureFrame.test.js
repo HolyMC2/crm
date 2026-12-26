@@ -6,8 +6,10 @@ import { createApp, h, nextTick, reactive, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 const state = vi.hoisted(() => ({ calls: [], answers: {}, size: [1080, 2400] }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('../helpers/frappeUi.js')
+  ).frappeUi(['FileUploadHandler', 'call', 'createResource', 'toast'])),
   call: async (url, args) => {
     state.calls.push([url.split('.').pop(), args])
     return state.answers[url.split('.').pop()]

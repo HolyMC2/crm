@@ -48,6 +48,17 @@ vi.mock('@/components/primeros/InvitarSheet.vue', async () => {
 import { RouterView } from 'vue-router'
 import Equipo from '@/pages/Equipo.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Avatar',
+    'Badge',
+    'Button',
+    'call',
+    'createResource',
+    'toast',
+  ]),
+)
+
 let app, root, router
 const flush = async () => {
   for (let i = 0; i < 10; i++) {

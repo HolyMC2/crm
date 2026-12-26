@@ -94,8 +94,19 @@ import RewriteMenu from '@/components/doco/inbox/RewriteMenu.vue'
 import { formatMovedCounts } from '@/utils/mergeSummary'
 import { useStubs } from './helpers/mockSwitch.js'
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Button',
+    'Dropdown',
+    'call',
+    'createResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       recordActions: () => ({ call: vi.fn() }),
       recordProyectos: async () => {
@@ -159,9 +170,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/documentos/api', async (actual) => ({
   ...(await actual()),

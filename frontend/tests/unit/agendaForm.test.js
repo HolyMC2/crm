@@ -1,7 +1,16 @@
 // AgendaEventForm serialization: untouched native fields stay untouched on edit.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import AgendaEventForm from '@/components/agenda/AgendaEventForm.vue'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Button',
+    'FormControl',
+    'call',
+    'debounce',
+  ]),
+)
 
 const TZ = 'America/Mexico_City'
 const REMINDERS = [

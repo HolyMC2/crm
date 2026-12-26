@@ -9,6 +9,10 @@ import {
 } from '@/utils/ventasRoutes'
 import { GATED_ROUTES, gateRoute } from '@/utils/crmCapabilities'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
+
 const state = vi.hoisted(() => ({ setups: 0 }))
 
 const stub = vi.hoisted(() => (name) => ({

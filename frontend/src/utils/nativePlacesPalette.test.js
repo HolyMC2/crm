@@ -24,6 +24,15 @@ import {
   providersFor,
 } from '@/vendor/muelle-shell/contracts'
 
+vi.mock('frappe-ui', async () =>
+  (await import('../../tests/unit/helpers/frappeUi.js')).frappeUi([
+    'call',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 const apps = vi.hoisted(() => ({ list: [] }))
 vi.mock('@/utils/crmCapabilities', async (original) => ({
   ...(await original()),

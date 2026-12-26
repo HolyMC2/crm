@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { isNeutralModule } from '../../src/composables/muelleShell.js'
 import {
   PILL_WORD,
@@ -43,6 +43,10 @@ import {
   stateChip,
   suggestionsFor,
 } from '@/composables/useComprasEnLinea'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call', 'toast']),
+)
 
 describe('compras', () => {
   describe('Compras boot', () => {

@@ -81,8 +81,11 @@ import { createPliegue } from '@/utils/pliegue'
 import { callError } from '@/utils/contactos'
 import { useStubs } from './helpers/mockSwitch.js'
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Button', 'Dropdown', 'call', 'getConfig', 'setConfig', 'toast'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       hoy: async (importOriginal) => ({
         ...(await importOriginal()),
@@ -183,9 +186,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         }
       },
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 // The mounted Hoy page: its calls, its toasts, the live watchers it registers
 // and what «Hecho solo» says changed.

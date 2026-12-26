@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h as render, nextTick, reactive } from 'vue'
 
 const h = vi.hoisted(() => ({ call: vi.fn() }))
-vi.mock('frappe-ui', async (original) => ({
-  ...(await original()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('../helpers/frappeUi.js')
+  ).frappeUi(['call', 'createResource', 'toast'])),
   call: h.call,
 }))
 vi.mock('@/components/doco/social/SocialHeatmap.vue', () => ({

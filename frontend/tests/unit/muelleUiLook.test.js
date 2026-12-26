@@ -36,8 +36,11 @@ import Link from '@/components/Controls/Link.vue'
 import { BTN, ROW_OFF } from '@/documentos/tools'
 import { useStubs } from './helpers/mockSwitch.js'
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Popover', 'call', 'createResource'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       muelleUiLook: async () => {
         const { h } = await import('vue')
@@ -69,9 +72,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         createResource: () => ({ data: [], update() {}, reload() {} }),
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/utils', () => ({ isTranslatable: () => false }))
 

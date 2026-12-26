@@ -46,8 +46,11 @@ vi.mock('vue-router', async (importOriginal) =>
 
 const state = vi.hoisted(() => ({ calls: [], replies: {}, toasts: [] }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['call', 'toast'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       cambiosSheets: () => ({
         call: async (url, args) => {
@@ -76,9 +79,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/components/ui', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(

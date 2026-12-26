@@ -38,6 +38,15 @@ import { loadAssistant } from '@/components/assistant/assistantDoor'
 import { saveCart, savedCart } from '@/utils/surtidoShop'
 import { useStubs } from './helpers/mockSwitch.js'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'call',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 const state = vi.hoisted(() => ({ answers: {}, calls: [] }))
 
 vi.mock('@/composables/useCompras', async (importOriginal) =>

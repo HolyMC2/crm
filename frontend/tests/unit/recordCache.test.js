@@ -24,6 +24,14 @@ import {
 import RecordCopy from '@/components/shell/RecordCopy.vue'
 import { SOURCE_SLUGS } from '@/composables/usePendientes'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'call',
+    'getConfig',
+    'setConfig',
+  ]),
+)
+
 // The IndexedDB surface utils/recordCache.js uses, in memory.
 function fakeIndexedDB() {
   const dbs = new Map()

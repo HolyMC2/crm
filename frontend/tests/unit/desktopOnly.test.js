@@ -4,6 +4,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 import DesktopOnly from '@/components/shell/DesktopOnly.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['Button']),
+)
+
 vi.mock('vue-router', () => ({ useRouter: () => ({}) }))
 
 let app

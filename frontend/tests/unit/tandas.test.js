@@ -1,9 +1,14 @@
+// @vitest-environment node
 // Precios por tandas: the arithmetic a tap waits for (utils/tandas.js, the same
 // cases as doco's test_precios_pure.py) and the queue (useTandas): what leaves,
 // what is saved, what comes back.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTandas } from '@/composables/useTandas'
 import * as t from '@/utils/tandas'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call', 'toast']),
+)
 
 const fin = (clave, unidad = 1, decimales = 2) => ({ clave, unidad, decimales })
 

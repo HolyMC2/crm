@@ -3,8 +3,10 @@ import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 const state = vi.hoisted(() => ({ answers: {}, calls: [], toasts: [] }))
-vi.mock('frappe-ui', async (original) => ({
-  ...(await original()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('../../tests/unit/helpers/frappeUi.js')
+  ).frappeUi(['call', 'toast'])),
   call: (method, params) => {
     const tail = method.split('.').pop()
     state.calls.push([tail, params])

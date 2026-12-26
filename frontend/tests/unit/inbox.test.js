@@ -61,8 +61,24 @@ vi.mock('@/composables/useNextStep', async (importOriginal) => ({
   requestNextStep: (...args) => postcall.next(...args),
 }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Avatar',
+    'Button',
+    'Dialog',
+    'Dropdown',
+    'FormControl',
+    'call',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       inboxCalls: () => ({
         call: (...args) => api.call(...args),
@@ -156,9 +172,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         }
       },
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/components/Controls/Link.vue', () => ({
   default: { render: () => null },

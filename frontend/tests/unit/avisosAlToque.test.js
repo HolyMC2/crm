@@ -9,6 +9,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['Button', 'call']),
+)
+
 vi.mock('@/components/ui', async (importOriginal) => {
   const real = await importOriginal()
   const { h: render } = await import('vue')

@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, ref } from 'vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['getConfig', 'setConfig']),
+)
+
 // The first tap into the Bandeja, while the code of the space it opens on loads.
 const context = vi.hoisted(() => ({ query: {}, arrive: null, phone: null }))
 

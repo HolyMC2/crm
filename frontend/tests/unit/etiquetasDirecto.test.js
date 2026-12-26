@@ -16,6 +16,10 @@ import {
 } from '@/composables/etiquetasDirecto'
 import { printHtml, printOpening } from '@/composables/useEtiquetas'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
+
 const qz = vi.hoisted(() => ({
   websocket: {
     isActive: vi.fn(() => true),

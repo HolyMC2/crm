@@ -22,8 +22,10 @@ const mocks = vi.hoisted(() => ({
   call: vi.fn(),
   toast: { success: vi.fn(() => 't1'), error: vi.fn(), dismiss: vi.fn() },
 }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['call', 'createResource', 'getConfig', 'setConfig', 'toast'])),
   call: (...args) => mocks.call(...args),
   toast: mocks.toast,
 }))

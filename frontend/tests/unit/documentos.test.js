@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   documentRoute,
   floorRoute,
@@ -92,6 +92,10 @@ import {
   stepView,
   whoLine,
 } from '@/components/documentos/ventas/origen.js'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
 
 describe('documentos', () => {
   const boot = (doctypes, extra = {}) => ({

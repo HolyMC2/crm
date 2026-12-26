@@ -28,6 +28,10 @@ import { readDetail, titleOf } from '@/composables/alDiaFuentes'
 import { alDiaTool, recordActionsFor } from '@/documentos/acciones'
 import { arrangeShell, withAlDia } from '@/utils/shellLayout'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
+
 const now = { date: '2026-12-24', time: '15:00' }
 const at = { now }
 const decision = (name, extra = {}, card = {}) => ({

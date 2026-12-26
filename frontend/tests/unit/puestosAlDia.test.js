@@ -55,6 +55,17 @@ import {
 import PuestoSheet from '@/components/equipo/PuestoSheet.vue'
 import Equipo from '@/pages/Equipo.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Avatar',
+    'Badge',
+    'Button',
+    'call',
+    'createResource',
+    'toast',
+  ]),
+)
+
 let app, root
 const translate = (text, values) =>
   String(text).replace(/{(\d+)}/g, (m, i) => values?.[i] ?? m)

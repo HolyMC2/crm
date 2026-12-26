@@ -29,6 +29,15 @@ vi.mock('@/utils/scrollWithin', async (importOriginal) => {
 import EtiquetasTrabajo from '@/pages/EtiquetasTrabajo.vue'
 import TagSheet from '@/components/documentos/TagSheet.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Button',
+    'call',
+    'createResource',
+    'toast',
+  ]),
+)
+
 const {
   cleanDesign,
   customKey,

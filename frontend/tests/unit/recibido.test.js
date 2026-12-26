@@ -32,8 +32,19 @@ const mocks = vi.hoisted(() => ({
   refreshVideos: vi.fn(),
   dropVideo: vi.fn(),
 }))
-vi.mock('frappe-ui', async (original) => ({
-  ...(await original()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Button',
+    'Dialog',
+    'ErrorMessage',
+    'call',
+    'createResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])),
   call: mocks.call,
 }))
 vi.mock('@/composables/liveList', () => ({ sessionUser: () => mocks.user }))

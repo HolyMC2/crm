@@ -8,13 +8,17 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parse } from '@vue/compiler-sfc'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { errorText } from '@/utils/errorText'
 import {
   looksEnglish,
   parsePo,
   translationCalls,
 } from './helpers/spanishCopy.js'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call', 'toast']),
+)
 
 const here = dirname(fileURLToPath(import.meta.url))
 const SRC = resolve(here, '../../src')

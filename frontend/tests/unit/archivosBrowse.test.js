@@ -31,6 +31,16 @@ import ArchivosBrowser from '../../src/components/archivos/ArchivosBrowser.vue'
 import ArchivoPreview from '../../src/components/archivos/ArchivoPreview.vue'
 import ArchivosNav from '../../src/components/archivos/ArchivosNav.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Badge',
+    'Button',
+    'Dropdown',
+    'FormControl',
+    'toast',
+  ]),
+)
+
 const doc = (over = {}) => ({
   id: 'doc:DOC-1',
   source: 'document',

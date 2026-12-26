@@ -30,6 +30,16 @@ vi.mock('@/documentos/profiles', () => ({
 
 import DocumentoRecord from '@/pages/DocumentoRecord.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'call',
+    'createResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 const PAGO = 'ACC-PAY-2026-00001'
 const record = (party) => ({
   doctype: 'Payment Entry',

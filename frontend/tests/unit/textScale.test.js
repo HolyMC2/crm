@@ -1,3 +1,4 @@
+// @vitest-environment node
 // What follows the text size of the person's phone (kit textScale.js) and the guard that keeps it so (textSizeGuard.js).
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'

@@ -16,8 +16,10 @@ vi.mock('@/composables/useProductos', async (importOriginal) => {
     productosApi: (...args) => state.api(...args),
   }
 })
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Button', 'FormControl', 'call', 'toast'])),
   toast: { error: vi.fn(), success: vi.fn() },
 }))
 vi.mock('@/components/Controls/Link.vue', async () => {

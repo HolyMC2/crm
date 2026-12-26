@@ -19,8 +19,8 @@ const state = vi.hoisted(() => ({
   upload: vi.fn(),
   phone: null,
 }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (await import('./helpers/frappeUi.js')).frappeUi(['call'])),
   call: (...args) => state.call(...args),
 }))
 vi.mock('@/composables/breakpoint', async (importOriginal) => {

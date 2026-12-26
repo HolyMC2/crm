@@ -8,6 +8,15 @@ import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
 import Precios from '@/pages/Precios.vue'
 import { importDrafts, reviewEntries } from '@/composables/usePrecios'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Button',
+    'call',
+    'createResource',
+    'toast',
+  ]),
+)
+
 const LIST = 'Menudeo'
 const cell = (over = {}) => ({
   price_list: LIST,

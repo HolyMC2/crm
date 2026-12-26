@@ -1,3 +1,4 @@
+// @vitest-environment node
 // «Mensajes de clientes sin ver» (doco entrega.clientes): the words of both
 // settings, what a phone that held a notice is offered, and the door its link
 // opens.
@@ -14,6 +15,10 @@ import {
 } from '@/utils/avisosEquipo'
 import { phoneSteps, stepsWorth } from '@/utils/avisoTelefono'
 import { onInbox, startPresence } from '@/composables/presence'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
 
 const owner = (canales, clientes = {}) => ({
   canales,

@@ -6,6 +6,10 @@ import { createApp, h, nextTick } from 'vue'
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
 import PreciosTandas from '@/pages/PreciosTandas.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['Button', 'call', 'toast']),
+)
+
 const linea = (codigo, mas = {}) => ({
   codigo,
   nombre: `Funda uso rudo ${codigo}`,

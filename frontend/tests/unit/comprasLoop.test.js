@@ -342,7 +342,8 @@ async function flush() {
     await Promise.resolve()
     await nextTick()
   }
-  await new Promise((r) => setTimeout(r, 0))
+  if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0)
+  else await new Promise((r) => setTimeout(r, 0))
   await nextTick()
 }
 async function mount(component, props = {}) {
@@ -652,25 +653,30 @@ describe('Niveles › Perdidas at the tap', () => {
   })
 
   it('a refusal after the section left is a toast naming the draft', async () => {
-    let refuse
-    state.api.mockImplementation((method) =>
-      method.endsWith('.lost')
-        ? Promise.resolve(lost())
-        : new Promise((_, reject) => (refuse = reject)),
-    )
-    await mount(NivelesPerdidas)
-    button('Discard').click()
-    await nextTick()
-    app.unmount()
-    app = null
-    refuse(new Error('Esa venta perdida ya está confirmada.'))
-    await flush()
-    expect(state.toast.error).toHaveBeenCalledWith(
-      'Fundas · iPhone 12 · Rosa · 2: Esa venta perdida ya está confirmada.',
-    )
-    // the read after the run is not asked for a section that left
-    await new Promise((r) => setTimeout(r, 1100))
-    expect(calls('.lost')).toHaveLength(1)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let refuse
+      state.api.mockImplementation((method) =>
+        method.endsWith('.lost')
+          ? Promise.resolve(lost())
+          : new Promise((_, reject) => (refuse = reject)),
+      )
+      await mount(NivelesPerdidas)
+      button('Discard').click()
+      await nextTick()
+      app.unmount()
+      app = null
+      refuse(new Error('Esa venta perdida ya está confirmada.'))
+      await flush()
+      expect(state.toast.error).toHaveBeenCalledWith(
+        'Fundas · iPhone 12 · Rosa · 2: Esa venta perdida ya está confirmada.',
+      )
+      // the read after the run is not asked for a section that left
+      await vi.advanceTimersByTimeAsync(1100)
+      expect(calls('.lost')).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

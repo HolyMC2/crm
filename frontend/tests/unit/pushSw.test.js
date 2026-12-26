@@ -1,3 +1,4 @@
+// @vitest-environment node
 // public/push-sw.js: a notice shows with what came inside the push and then sends
 // its receipt; a deck card's notice shows its buttons; a button posts its token
 // with no session and says «Hecho», or opens the card when the door refuses.

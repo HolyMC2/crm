@@ -115,8 +115,19 @@ vi.mock('vue-router', async (importOriginal) =>
   ),
 )
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Badge',
+    'Button',
+    'Dialog',
+    'FormControl',
+    'call',
+    'createResource',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       cobranzaMoney: async () => {
         const { h } = await import('vue')
@@ -155,9 +166,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         }
       },
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/components/shell/ModuleLayout.vue', () => ({
   default: {

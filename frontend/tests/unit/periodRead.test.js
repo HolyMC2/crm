@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The period's name changes at the tap and its figures come in after; a figure
 // never shows under another period's name (composables/usePeriodRead.js).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

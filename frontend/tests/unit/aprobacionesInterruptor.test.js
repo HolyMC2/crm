@@ -6,6 +6,10 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import Aprobaciones from '@/pages/AutomatizacionesAprobaciones.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call', 'toast']),
+)
+
 const api = vi.hoisted(() => ({ auto: vi.fn() }))
 vi.mock(
   '@/components/automatizaciones/automatizaciones',

@@ -46,8 +46,33 @@ const api = vi.hoisted(() => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Avatar',
+    'Badge',
+    'Button',
+    'Dialog',
+    'Dropdown',
+    'ErrorMessage',
+    'FormControl',
+    'LoadingIndicator',
+    'Popover',
+    'Select',
+    'Switch',
+    'TextInput',
+    'Tooltip',
+    'call',
+    'createDocumentResource',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getCachedDocumentResource',
+    'getConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       settingsInbox: () => ({
         call: (...args) => api.call(...args),
@@ -276,9 +301,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/components/Controls/Link.vue', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(

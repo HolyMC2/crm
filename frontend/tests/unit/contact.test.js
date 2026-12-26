@@ -44,8 +44,11 @@ import { useStubs } from './helpers/mockSwitch.js'
 
 const state = vi.hoisted(() => ({ resources: [], calls: [] }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Badge', 'Button', 'Dropdown', 'call', 'createResource', 'toast'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       contactLoyaltyTab: async () => {
         const { h, reactive } = await import('vue')
@@ -114,9 +117,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
       clinicRelationships: () => ({ call: vi.fn() }),
       customerSignals: () => ({ call: (...args) => call2(...args) }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 const h2 = vi.hoisted(() => ({
   enabled: null,

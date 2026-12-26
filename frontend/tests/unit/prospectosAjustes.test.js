@@ -24,8 +24,11 @@ import { useStubs } from './helpers/mockSwitch.js'
 
 const state = vi.hoisted(() => ({ call: vi.fn(), resources: [] }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Dialog', 'Switch', 'call', 'createResource', 'toast'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       prospectosAjustes: () => ({ call: (...args) => state.call(...args) }),
       leadCreate: () => ({
@@ -65,9 +68,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         }),
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/components/ui', async () => {
   const { h } = await import('vue')

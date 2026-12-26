@@ -16,8 +16,23 @@ import { notifyPriceOpener, productosBoot } from '@/composables/useProductos'
 import Producto from '@/pages/Producto.vue'
 import Productos from '@/pages/Productos.vue'
 
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Badge',
+    'Button',
+    'Dialog',
+    'FormControl',
+    'Popover',
+    'call',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }))
 

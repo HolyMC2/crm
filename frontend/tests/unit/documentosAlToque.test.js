@@ -63,6 +63,16 @@ import DocumentoRecord from '@/pages/DocumentoRecord.vue'
 import DocumentoNuevo from '@/pages/DocumentoNuevo.vue'
 import RecordActivity from '@/components/documentos/RecordActivity.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'call',
+    'createResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 const ENTRY = 'MAT-STE-2026-00060'
 const STORE = 'Centro - D'
 const ACTIVITY = {

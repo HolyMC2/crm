@@ -1,3 +1,4 @@
+// @vitest-environment node
 // The global stylesheet's frappe-ui variables: only the ones something reads
 // (tailwind/leanTokens.js), and the build check that catches one it missed.
 import {

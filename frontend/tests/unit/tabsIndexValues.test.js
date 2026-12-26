@@ -3,6 +3,10 @@ import { createApp, h, nextTick, ref } from 'vue'
 import { Tabs } from 'frappe-ui'
 import { indexTabs } from '@/utils/tabs'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['Tabs']),
+)
+
 vi.mock('@/data/document', () => ({
   useDocument: () => ({ document: {} }),
 }))

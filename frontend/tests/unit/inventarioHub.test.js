@@ -65,6 +65,10 @@ vi.mock('@/pages/InventarioMovimientos.vue', () => ({
 import DocumentosHub from '@/pages/DocumentosHub.vue'
 import { shellBoot } from '@/composables/muelleShell'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['TextInput', 'call']),
+)
+
 const flush = async () => {
   for (let i = 0; i < 6; i++) {
     await new Promise((resolve) => setTimeout(resolve, 0))

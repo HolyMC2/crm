@@ -58,6 +58,19 @@ vi.mock('@/components/automatizaciones/TransicionesBar.vue', () => ({
 import CapturaRevision from '@/pages/CapturaRevision.vue'
 import DocumentoRecord from '@/pages/DocumentoRecord.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Badge',
+    'Button',
+    'FormControl',
+    'call',
+    'createResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 const PAGO = 'ACC-PAY-2026-00001'
 const RECORD = {
   doctype: 'Payment Entry',

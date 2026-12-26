@@ -7,8 +7,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue'
 
 const api = vi.hoisted(() => ({ me: 'karla@doco.mx' }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Button',
+    'Dialog',
+    'Dropdown',
+    'TextInput',
+    'Textarea',
+    'Tooltip',
+    'call',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])),
   call: vi.fn(async () => null),
   createResource: () => ({
     data: null,

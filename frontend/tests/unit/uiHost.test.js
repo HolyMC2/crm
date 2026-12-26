@@ -6,6 +6,10 @@ import { uiBell } from '@/components/ui/host'
 import { isMobile } from '@/composables/breakpoint'
 import '@/uiHost'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
+
 vi.mock('@/composables/breakpoint', async () => ({
   isMobile: (await import('vue')).ref(true),
 }))

@@ -150,6 +150,10 @@ vi.mock('@/composables/useCompras', async (importOriginal) => {
 
 import RevisarDeck from '@/components/productos/RevisarDeck.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
+
 let app, root
 const settle = async () => {
   for (let i = 0; i < 8; i++) {

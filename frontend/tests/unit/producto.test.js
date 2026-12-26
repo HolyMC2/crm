@@ -120,8 +120,24 @@ import {
 } from '@/utils/piezasTaller'
 import { useStubs } from './helpers/mockSwitch.js'
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Badge',
+    'Button',
+    'Dialog',
+    'FormControl',
+    'Popover',
+    'call',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       productoRecord: async (importOriginal) => ({
         ...(await importOriginal()),
@@ -143,9 +159,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 const sent = vi.hoisted(() => ({ post: null, toast: null }))
 
@@ -2439,12 +2455,6 @@ describe('productoRecord', () => {
 
     beforeEach(() => {
       record.prices.rows[0].revision = 'r1'
-    })
-    // The group and brand pickers ask for their options a moment after they
-    // show: their answers land here, not in the next test.
-    afterEach(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 350))
-      await flush()
     })
 
     it('«Confirmar precio» closes and shows the new price at the tap; the answer patches the rows, no record read', async () => {

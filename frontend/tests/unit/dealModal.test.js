@@ -30,8 +30,26 @@ const api = vi.hoisted(() => ({
   hasTaller: null,
 }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Badge',
+    'Button',
+    'Dialog',
+    'ErrorMessage',
+    'Switch',
+    'call',
+    'createDocumentResource',
+    'createListResource',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       dealModalRepairIntake: () => ({
         createResource: (options) => {
@@ -82,9 +100,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('vue-router', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(

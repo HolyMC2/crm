@@ -22,6 +22,18 @@ import CosasProveedor from '@/components/compras/proveedores/CosasProveedor.vue'
 import ComprasProveedores from '@/pages/ComprasProveedores.vue'
 import { threadRows } from '@/composables/useProveedores'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'call',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 const __ = (text, r) => text.replace(/{(\d+)}/g, (m, n) => r?.[n] ?? m)
 const settle = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve()

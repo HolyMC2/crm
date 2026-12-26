@@ -20,6 +20,16 @@ import { createApp, h, nextTick } from 'vue'
 import Inbox from '@/pages/Inbox.vue'
 import { addonAvailable } from '@/utils/crmCapabilities'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'createResource',
+    'getCachedResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 const context = vi.hoisted(() => ({ route: { query: {} }, replace: vi.fn() }))
 
 vi.mock('vue-router', () => ({

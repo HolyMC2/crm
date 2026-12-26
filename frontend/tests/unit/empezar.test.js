@@ -8,8 +8,8 @@ const mocks = vi.hoisted(() => ({
   call: vi.fn(),
   loadShell: vi.fn(() => Promise.resolve()),
 }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (await import('./helpers/frappeUi.js')).frappeUi(['call'])),
   call: (...args) => mocks.call(...args),
 }))
 vi.mock('@/composables/muelleShell', async (importOriginal) => ({

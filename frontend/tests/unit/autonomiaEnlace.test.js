@@ -10,10 +10,12 @@ import { routeKey } from '@/utils/routeKey'
 import { until } from './helpers/until.js'
 
 const state = vi.hoisted(() => ({ call: vi.fn() }))
-vi.mock('frappe-ui', async (original) => ({
-  ...(await original()),
-  call: (...args) => state.call(...args),
-}))
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(
+    ['Button', 'createResource', 'getConfig', 'setConfig', 'toast'],
+    { call: (...args) => state.call(...args) },
+  ),
+)
 
 const API = 'doco.docoutils.assistant.autonomia.api.'
 const rule = (over) => ({

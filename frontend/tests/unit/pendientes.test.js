@@ -63,8 +63,21 @@ import {
   normalizeScope,
 } from '@/composables/useProyectos'
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Button',
+    'Dialog',
+    'Dropdown',
+    'FormControl',
+    'call',
+    'createResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       pendienteDayPeek: () => ({ call: vi.fn() }),
       pendienteRow: async () => {
@@ -314,9 +327,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         }
       },
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('vue-router', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(

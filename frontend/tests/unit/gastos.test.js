@@ -92,8 +92,20 @@ import {
 } from '@/composables/useBillRegistrations'
 import { useStubs } from './helpers/mockSwitch.js'
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Badge',
+    'Button',
+    'Dialog',
+    'FormControl',
+    'TextInput',
+    'call',
+    'createResource',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       gastosEmpleados: async (importOriginal) => ({
         ...(await importOriginal()),
@@ -124,9 +136,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 describe('gastos', () => {
   beforeAll(() => useStubs('gastos'))

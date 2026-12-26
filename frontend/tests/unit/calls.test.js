@@ -473,7 +473,8 @@ describe('registrarLlamada', () => {
 
   const flush = async () => {
     for (let i = 0; i < 6; i++) await nextTick()
-    await new Promise((r) => setTimeout(r, 0))
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0)
+    else await new Promise((r) => setTimeout(r, 0))
     for (let i = 0; i < 4; i++) await nextTick()
   }
   // the page's side: the list's rows with the ones logged here on top
@@ -686,30 +687,35 @@ describe('registrarLlamada', () => {
       if (method === 'crm.api.calls.log') return saved(args)
       return []
     })
-    const { host } = await mount()
-    expect(host.querySelector('[data-llamada-guardar]').textContent).toContain(
-      'Falta el número',
-    )
-    await type(host, '[data-llamada-buscar]', 'ana')
-    await new Promise((r) => setTimeout(r, 300))
-    await flush()
-    const result = host.querySelector('[data-llamada-resultados] button')
-    expect(result.textContent).toContain('Ana López')
-    result.click()
-    await flush()
-    expect(host.querySelector('[data-llamada-numero]').value).toBe(
-      '+526691112233',
-    )
-    expect(host.querySelector('[data-llamada-persona]').textContent).toContain(
-      'Contacto',
-    )
-    host.querySelector('[data-llamada-guardar]').click()
-    await flush()
-    expect(logs()[0][1]).toMatchObject({
-      number: '+526691112233',
-      reference_doctype: 'Contact',
-      reference_docname: 'C-0001',
-    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const { host } = await mount()
+      expect(
+        host.querySelector('[data-llamada-guardar]').textContent,
+      ).toContain('Falta el número')
+      await type(host, '[data-llamada-buscar]', 'ana')
+      await vi.advanceTimersByTimeAsync(300)
+      await flush()
+      const result = host.querySelector('[data-llamada-resultados] button')
+      expect(result.textContent).toContain('Ana López')
+      result.click()
+      await flush()
+      expect(host.querySelector('[data-llamada-numero]').value).toBe(
+        '+526691112233',
+      )
+      expect(
+        host.querySelector('[data-llamada-persona]').textContent,
+      ).toContain('Contacto')
+      host.querySelector('[data-llamada-guardar]').click()
+      await flush()
+      expect(logs()[0][1]).toMatchObject({
+        number: '+526691112233',
+        reference_doctype: 'Contact',
+        reference_docname: 'C-0001',
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a recent person brings their number with one read', async () => {
@@ -778,22 +784,27 @@ describe('registrarLlamada', () => {
   })
 
   it('a search that did not answer says nothing; an empty answer says so', async () => {
-    let fails = true
-    frappeCall.mockImplementation(async (method) => {
-      if (method === 'crm.api.calls.people' && fails)
-        throw new TypeError('Failed to fetch')
-      return []
-    })
-    const { host } = await mount()
-    await type(host, '[data-llamada-buscar]', 'ana')
-    await new Promise((r) => setTimeout(r, 300))
-    await flush()
-    expect(host.textContent).not.toContain('Sin coincidencias')
-    fails = false
-    await type(host, '[data-llamada-buscar]', 'anab')
-    await new Promise((r) => setTimeout(r, 300))
-    await flush()
-    expect(host.textContent).toContain('Sin coincidencias')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let fails = true
+      frappeCall.mockImplementation(async (method) => {
+        if (method === 'crm.api.calls.people' && fails)
+          throw new TypeError('Failed to fetch')
+        return []
+      })
+      const { host } = await mount()
+      await type(host, '[data-llamada-buscar]', 'ana')
+      await vi.advanceTimersByTimeAsync(300)
+      await flush()
+      expect(host.textContent).not.toContain('Sin coincidencias')
+      fails = false
+      await type(host, '[data-llamada-buscar]', 'anab')
+      await vi.advanceTimersByTimeAsync(300)
+      await flush()
+      expect(host.textContent).toContain('Sin coincidencias')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('a read that brings a saved call carries it from then on', async () => {

@@ -14,8 +14,20 @@ const TZ = 'America/Mexico_City'
 const calls = []
 let handler
 
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Badge',
+    'BottomSheet',
+    'Button',
+    'Dialog',
+    'call',
+    'debounce',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])),
   call: vi.fn((method, args) => {
     calls.push([method, args])
     return Promise.resolve(handler(method, args))

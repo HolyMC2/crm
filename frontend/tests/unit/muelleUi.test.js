@@ -69,8 +69,19 @@ import BottomSheet2 from '@/components/ui/BottomSheet.vue'
 import { _openSheets, _resetSheetHistory } from '@/components/ui/sheetHistory'
 import { useStubs } from './helpers/mockSwitch.js'
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'call',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       muelleUiKit: async () => {
         const { h } = await import('vue')
@@ -107,9 +118,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 // SPEC §4: no API called twice for one render. The Link control's doctype and
 // filters watchers both fire at mount with the same query.

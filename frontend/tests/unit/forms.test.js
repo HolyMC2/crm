@@ -66,8 +66,11 @@ import { useStubs } from './helpers/mockSwitch.js'
 
 const callState = { behavior: async () => [] }
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['FormControl', 'call'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       fieldMemory: () => ({
         call: (...args) => callState.behavior(...args),
@@ -100,9 +103,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
       }),
       effectiveSettings: () => ({ call: (...args) => api.call(...args) }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('@/components/Controls/Link.vue', () => ({
   default: defineComponent({

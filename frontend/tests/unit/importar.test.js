@@ -51,6 +51,15 @@ vi.mock('@/components/primeros/primerosPasos', async (importOriginal) => ({
 
 import Importar from '@/pages/Importar.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Button',
+    'Select',
+    'call',
+    'toast',
+  ]),
+)
+
 const OPCIONES = {
   que: 'productos',
   disponible: true,

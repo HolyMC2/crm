@@ -7,6 +7,15 @@ import ContabilidadPowerBar, {
 import { resetShellForTests, shellBoot } from '@/composables/muelleShell'
 import appRouter from '@/router'
 
+vi.mock('frappe-ui', async () =>
+  (await import('../../../tests/unit/helpers/frappeUi.js')).frappeUi([
+    'call',
+    'createResource',
+    'getConfig',
+    'setConfig',
+  ]),
+)
+
 const apps = vi.hoisted(() => ({ list: [] }))
 vi.mock('@/utils/crmCapabilities', async (original) => ({
   ...(await original()),

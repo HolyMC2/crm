@@ -1,3 +1,4 @@
+// @vitest-environment node
 // utils/avisoTelefono.js and avisosEquipo's stateLabel: how late a phone showed
 // a notice, and what to do on it by its maker.
 import { describe, expect, it } from 'vitest'

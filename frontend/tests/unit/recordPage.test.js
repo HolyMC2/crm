@@ -1,3 +1,4 @@
+// @vitest-environment node
 // One read per record page (utils/recordPage): a part takes its read from the
 // page once, asks its own endpoint when the page has none, and the contact's
 // record half never waits for the slower rest.

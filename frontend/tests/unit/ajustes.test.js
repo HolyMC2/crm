@@ -25,8 +25,11 @@ import { useStubs } from './helpers/mockSwitch.js'
 
 const mocks = vi.hoisted(() => ({ call: vi.fn(), created: null }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Button', 'call', 'getConfig', 'setConfig', 'toast'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       ajustes: () => ({ call: mocks.call }),
       ajustesNegocio: async () => {
@@ -44,9 +47,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         }
       },
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 // Contactos' «Nuevo contacto»: shows what it was opened with and saves on a tap.
 vi.mock('@/components/contactos/IdentityEditor.vue', async () => {

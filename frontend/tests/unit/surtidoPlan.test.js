@@ -34,6 +34,15 @@ import {
   similarRows,
 } from '@/utils/surtidoShop'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'call',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ]),
+)
+
 const state = vi.hoisted(() => ({ calls: [], plan: null, hold: null }))
 
 vi.mock('@/composables/useCompras', async (importOriginal) => {

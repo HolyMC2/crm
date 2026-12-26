@@ -33,8 +33,10 @@ import CapturaRevision from '@/pages/CapturaRevision.vue'
 import { scrollWithin } from '@/utils/scrollWithin'
 import { memoryRouter } from './helpers/memoryRouter.js'
 
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Badge', 'Button', 'FormControl', 'call', 'toast'])),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }))
 vi.mock('@/utils/scrollWithin', async (importOriginal) => {

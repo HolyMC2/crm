@@ -58,8 +58,19 @@ import { useStubs } from './helpers/mockSwitch.js'
 
 const settingsResource = vi.hoisted(() => ({ options: null }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Button',
+    'FormControl',
+    'call',
+    'createDocumentResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       productIdentity: () => ({
         createDocumentResource: (options) => {
@@ -160,9 +171,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         createResource: () => ({ data: null, fetch: vi.fn() }),
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 const state = vi.hoisted(() => ({ call: vi.fn() }))
 

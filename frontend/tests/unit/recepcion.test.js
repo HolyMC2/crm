@@ -35,8 +35,18 @@ import {
   voucherLink,
 } from '@/components/inventario/kardex'
 
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Button',
+    'FormControl',
+    'call',
+    'createResource',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }))
 

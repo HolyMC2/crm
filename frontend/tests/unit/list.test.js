@@ -140,8 +140,23 @@ vi.mock('@/utils', () => ({
 
 vi.mock('@/composables/breakpoint', () => ({ isMobile: ref(true) }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi([
+    'Button',
+    'Combobox',
+    'Dropdown',
+    'Popover',
+    'call',
+    'createResource',
+    'dayjs',
+    'dayjsLocal',
+    'getConfig',
+    'setConfig',
+    'toast',
+  ])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       kanbanPager: () => ({
         Combobox: { render: () => null },
@@ -198,9 +213,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         }
       },
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 vi.mock('vuedraggable', () => ({
   default: defineComponent({

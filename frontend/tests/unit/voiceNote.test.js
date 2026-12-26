@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Hold the Muelle button to talk (components/assistant/voiceNote.js): what a finger
 // does, what is sent, and what a shop with a bad line sees.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,6 +16,10 @@ import {
   voice,
 } from '@/components/assistant/voiceNote'
 import { nearestVoice } from '@/components/assistant/readAloud'
+
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['call']),
+)
 
 let tracks, recorders, ask
 class Recorder {

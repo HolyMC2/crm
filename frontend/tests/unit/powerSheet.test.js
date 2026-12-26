@@ -7,6 +7,10 @@ import PowerSheet from '@/components/power/PowerSheet.vue'
 import { _resetSheetHistory } from '@/components/ui/sheetHistory'
 import { scrollWithin } from '@/utils/scrollWithin'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['Dialog']),
+)
+
 vi.mock('@/composables/breakpoint', async () => ({
   isMobile: (await import('vue')).ref(true),
 }))

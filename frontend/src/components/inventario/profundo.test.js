@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildDeadStockCsv,
   clearance,
@@ -7,6 +8,10 @@ import {
   waitsAt,
 } from './profundo'
 import { holders, lifeOf } from './calidad'
+
+vi.mock('frappe-ui', async () =>
+  (await import('../../../tests/unit/helpers/frappeUi.js')).frappeUi(['call']),
+)
 
 describe('previewLandedCost & buildDeadStockCsv', () => {
   it('conserves exact cents across equal and unequal lines', () => {

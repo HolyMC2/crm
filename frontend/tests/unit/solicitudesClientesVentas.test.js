@@ -8,8 +8,10 @@ import { createApp, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 const mocks = vi.hoisted(() => ({ counts: vi.fn(), call: vi.fn() }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['call', 'createResource', 'getConfig', 'setConfig'])),
   call: (...args) => mocks.call(...args),
   createResource: () => ({ data: null, fetch: () => {} }),
 }))

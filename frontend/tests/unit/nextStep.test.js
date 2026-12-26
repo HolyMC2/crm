@@ -67,8 +67,11 @@ import { useStubs } from './helpers/mockSwitch.js'
 
 const api = vi.hoisted(() => ({ calls: [], answers: {}, toasts: [] }))
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['Button', 'Dropdown', 'Tooltip', 'call', 'toast'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       nextStep: async (importOriginal) => ({
         ...(await importOriginal()),
@@ -113,9 +116,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         },
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 // A deal's next step: one key each (n · p · r · h), tomorrow 10:00 and the same
 // owner by default, asked after a call, a quote or a stage change (not Won/Lost).

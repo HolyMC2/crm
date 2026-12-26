@@ -14,6 +14,15 @@ import {
 import { createApp, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi([
+    'Button',
+    'Dropdown',
+    'call',
+    'toast',
+  ]),
+)
+
 const fixture = vi.hoisted(() => ({ boot: null, loadHoy: null }))
 vi.mock('@/stores/global', () => ({ globalStore: () => ({ $socket: null }) }))
 vi.mock('@/composables/muelleShell', () => ({

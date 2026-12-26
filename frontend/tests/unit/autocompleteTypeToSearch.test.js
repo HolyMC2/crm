@@ -8,6 +8,10 @@ vi.mock('@/components/ui/host', async (importOriginal) => ({
 }))
 import Autocomplete from '@/components/frappe-ui/Autocomplete.vue'
 
+vi.mock('frappe-ui', async () =>
+  (await import('./helpers/frappeUi.js')).frappeUi(['Popover']),
+)
+
 const options = [
   { label: 'Pantallas', value: 'Pantallas' },
   { label: 'Fundas', value: 'Fundas' },

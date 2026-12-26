@@ -306,8 +306,11 @@ vi.mock('@/components/ui', async (importOriginal) =>
   ),
 )
 
-vi.mock('frappe-ui', async (importOriginal) =>
-  (await import('./helpers/mockSwitch.js')).switchable(
+vi.mock('frappe-ui', async () => {
+  const base = await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['call', 'createResource', 'toast'])
+  return (await import('./helpers/mockSwitch.js')).switchable(
     {
       precios: () => ({ call: vi.fn() }),
       temporadas: () => ({
@@ -324,9 +327,9 @@ vi.mock('frappe-ui', async (importOriginal) =>
         toast: state.toast,
       }),
     },
-    importOriginal,
-  ),
-)
+    () => base,
+  )
+})
 
 const state2 = vi.hoisted(() => ({ calls: [], answers: {} }))
 

@@ -7,8 +7,10 @@ import { createApp, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 const fixture = vi.hoisted(() => ({ call: null }))
-vi.mock('frappe-ui', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('frappe-ui', async () => ({
+  ...(await (
+    await import('./helpers/frappeUi.js')
+  ).frappeUi(['call', 'toast'])),
   call: (...args) => fixture.call(...args),
 }))
 vi.mock('@/stores/global', () => ({ globalStore: () => ({ $socket: null }) }))
