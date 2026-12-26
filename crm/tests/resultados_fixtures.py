@@ -324,10 +324,17 @@ def make_sale(profile: str, rate: float, days_ago: int = 0):
 			warehouse = frappe.db.get_value("Mercado Shop", shop, "default_warehouse")
 	if not warehouse:
 		warehouse = frappe.db.get_value("POS Profile", profile, "warehouse")
+	company_currency = (
+		frappe.get_cached_value("Company", company, "default_currency")
+		or frappe.defaults.get_global_default("currency")
+		or "MXN"
+	)
 	doc = frappe.get_doc(
 		{
 			"doctype": "Sales Invoice",
 			"company": company,
+			"currency": company_currency,
+			"conversion_rate": 1,
 			"customer": ensure_customer(),
 			"pos_profile": profile,
 			"set_warehouse": warehouse,
