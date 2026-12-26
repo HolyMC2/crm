@@ -135,7 +135,22 @@ def ensure_pos_profile(name: str) -> str:
 		"Account", {"company": company, "account_type": "Expense Account", "is_group": 0}, "name"
 	) or frappe.db.get_value("Account", {"company": company, "is_group": 0}, "name")
 	write_off_cc = frappe.db.get_value("Cost Center", {"company": company, "is_group": 0}, "name")
-	mop = frappe.db.get_value("Mode of Payment", {"enabled": 1}, "name") or "Cash"
+	mop = (
+		frappe.db.get_value("Mode of Payment Account", {"company": company}, "parent")
+		or frappe.db.get_value("Mode of Payment", {"enabled": 1, "type": "Cash"}, "name")
+		or "Cash"
+	)
+	if not frappe.db.exists("Mode of Payment Account", {"parent": mop, "company": company}):
+		cash_acc = frappe.db.get_value(
+			"Account",
+			{"company": company, "account_type": ["in", ["Cash", "Bank"]], "is_group": 0},
+			"name",
+		)
+		if cash_acc and frappe.db.exists("Mode of Payment", mop):
+			mop_doc = frappe.get_doc("Mode of Payment", mop)
+			mop_doc.append("accounts", {"company": company, "default_account": cash_acc})
+			mop_doc.flags.ignore_permissions = True
+			mop_doc.save()
 	doc = frappe.get_doc(
 		{
 			"doctype": "POS Profile",

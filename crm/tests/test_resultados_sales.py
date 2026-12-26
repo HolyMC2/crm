@@ -339,9 +339,11 @@ class TestHooksAndGenerationContract(unittest.TestCase):
 				self.assertIn("crm.resultados_cards.bump_generation", handlers, (dt, ev))
 
 	def test_bump_generation_uses_after_commit_and_resultados_gen_key(self):
+		from types import SimpleNamespace
+
 		before = cards.generation()
 		callbacks = []
-		with patch.object(frappe.db.after_commit, "add", side_effect=callbacks.append):
+		with patch.object(frappe.db, "after_commit", SimpleNamespace(add=callbacks.append)):
 			cards.bump_generation()
 		self.assertEqual(cards.generation(), before)
 		self.assertEqual(len(callbacks), 1)
