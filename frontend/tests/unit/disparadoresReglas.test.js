@@ -208,6 +208,25 @@ vi.mock('@/components/automatizaciones/AvisosSistema.vue', async () => {
   }
 })
 
+vi.mock('@/components/disparadores/BotonesSection.vue', async () => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    __v_isVNode: false,
+    __esModule: true,
+    default: defineComponent({
+      name: 'BotonesSectionStub',
+      render: () =>
+        h('div', { 'data-stub-botones-section': 'true' }, [
+          h(
+            'button',
+            { type: 'button', 'data-new-boton': 'true' },
+            'Nuevo botón',
+          ),
+        ]),
+    }),
+  }
+})
+
 vi.mock('@/components/ui/BottomSheet.vue', () => ({
   default: {
     props: ['open', 'title', 'subtitle', 'dismissible', 'fullscreenable'],
@@ -477,5 +496,130 @@ describe('Disparadores page, 3-step RuleBuilderSheet, 7-day dry-run, toggle & hi
       expect(text).toContain('Tarjeta propuesta en Por revisar (ACC-1)')
       expect(text).toContain('SINV-0042')
     })
+  })
+
+  it('hides mobile AppBar "+ New rule" button on the Botones tab so only one primary button shows', async () => {
+    const prevWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 390,
+    })
+    window.dispatchEvent(new Event('resize'))
+    try {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/', component: { render: () => h('div') } },
+          { path: '/automations', component: { render: () => h('div') } },
+        ],
+      })
+      app = createApp(Disparadores)
+      app.use(router)
+      app.config.globalProperties.__ = stubTranslate
+      app.mount(container)
+
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-new-rule]')).toBeTruthy()
+      })
+
+      // Switch to Botones tab
+      const tabButtons = [
+        ...container.querySelectorAll(
+          '[data-testid="disparadores-tabs"] [role="radio"]',
+        ),
+      ]
+      expect(tabButtons.length).toBe(2)
+      tabButtons[1].click()
+      await nextTick()
+
+      expect(container.querySelector('[data-new-rule]')).toBeNull()
+
+      // Switch back to Reglas tab -> primary button returns
+      tabButtons[0].click()
+      await nextTick()
+      expect(container.querySelector('[data-new-rule]')).toBeTruthy()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        writable: true,
+        value: prevWidth,
+      })
+      window.dispatchEvent(new Event('resize'))
+    }
+  })
+
+  it('flips rule switch optimistically before network settles and rolls back on error', async () => {
+    let rejectToggle
+    const baseImpl = mockCallImpl
+    mockCallImpl = (method, args) => {
+      if (method.endsWith('.toggle_rule')) {
+        return new Promise((_resolve, reject) => {
+          rejectToggle = reject
+        })
+      }
+      return baseImpl(method, args)
+    }
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { render: () => h('div') } },
+        { path: '/automations', component: { render: () => h('div') } },
+      ],
+    })
+    app = createApp(Disparadores)
+    app.use(router)
+    app.config.globalProperties.__ = stubTranslate
+    app.mount(container)
+
+    await vi.waitFor(() => {
+      expect(
+        container.querySelector('[data-rule-toggle="REG-001"]'),
+      ).toBeTruthy()
+    })
+
+    const toggleBtn = container.querySelector('[data-rule-toggle="REG-001"]')
+    expect(toggleBtn.getAttribute('aria-checked')).toBe('true')
+
+    toggleBtn.click()
+    await nextTick()
+    // Optimistic flip happens immediately before server responds
+    expect(toggleBtn.getAttribute('aria-checked')).toBe('false')
+
+    rejectToggle(new Error('Network error'))
+    await vi.waitFor(() => {
+      expect(toggleBtn.getAttribute('aria-checked')).toBe('true')
+    })
+    expect(toastMessages.some((m) => m.kind === 'error')).toBe(true)
+  })
+
+  it('keeps visited RuleBuilderSheet step panels mounted via v-show for fast step switching', async () => {
+    app = createApp({
+      setup() {
+        return () =>
+          h(RuleBuilderSheet, {
+            open: true,
+            initial: STARTER_RECIPES[0],
+            catalog: CATALOG,
+          })
+      },
+    })
+    app.config.globalProperties.__ = stubTranslate
+    app.mount(container)
+    await nextTick()
+
+    const stepButtons = [...container.querySelectorAll('[role="radio"]')]
+    stepButtons[2].click()
+    await nextTick()
+    const hazPanel = container.querySelector('[data-step-panel="haz"]')
+    expect(hazPanel).toBeTruthy()
+    expect(hazPanel.style.display).not.toBe('none')
+
+    // Switching back to Step 1 keeps Step 3 DOM node mounted (hidden via display:none)
+    stepButtons[0].click()
+    await nextTick()
+    expect(container.querySelector('[data-step-panel="haz"]')).toBe(hazPanel)
+    expect(hazPanel.style.display).toBe('none')
   })
 })

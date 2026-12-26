@@ -5,6 +5,7 @@ import ActionCard from '@/components/assistant/ActionCard.vue'
 import {
   extractRollbackToken,
   parsePowerPreview,
+  stripRollbackTokenProse,
 } from '@/components/assistant/powerCompilerCard'
 
 const SAMPLE_TOKEN = `poder-undo:${'a'.repeat(64)}`
@@ -277,5 +278,53 @@ describe('Power Compiler approval card', () => {
         .querySelector('[data-testid="power-dry-run-chip"]')
         ?.textContent?.trim(),
     ).toBe('Habría disparado 1 vez esta semana')
+  })
+
+  it('strips raw rollback token prose while keeping clean receipt lines and deep links', () => {
+    const raw = [
+      'Listo.',
+      `• Dato propio «Folio de garantía» (Texto) en Producto · /crm/negocio/campos?registro=Item · Deshacer: ${SAMPLE_TOKEN}`,
+      `• Regla «Aviso venta» · /crm/disparadores · deshacer_poder_token: ${SAMPLE_TOKEN}`,
+      `Deshacer: ${SAMPLE_TOKEN}`,
+    ].join('\n')
+
+    const cleaned = stripRollbackTokenProse(raw)
+    expect(cleaned).not.toContain(SAMPLE_TOKEN)
+    expect(cleaned).not.toContain('poder-undo:')
+    expect(cleaned).not.toContain('deshacer_poder_token')
+    expect(cleaned).toContain('/crm/negocio/campos?registro=Item')
+    expect(cleaned).toContain('/crm/disparadores')
+    expect(cleaned).toContain('Listo.')
+  })
+
+  it('preserves ?registro=<doctype> on /crm/negocio/campos deep links without duplicating bare links', async () => {
+    const cardWithRegistro = {
+      id: 'agr:RUN-101:p1:a',
+      summary: 'Configurar poder · 1 línea',
+      detail: [
+        '• 1. Dato propio «Folio de garantía» (Texto) en Producto',
+        '↳ Visible: En ficha, En lista · Ver en /crm/negocio/campos?registro=Item',
+      ].join('\n'),
+      confirm: 'agr:RUN-101:p1:a',
+      change: 'agr:RUN-101:p1:r',
+    }
+    const preview = parsePowerPreview(cardWithRegistro)
+    expect(preview).not.toBeNull()
+    expect(preview.items[0].to).toBe('/negocio/campos?registro=Item')
+    expect(preview.items[0].href).toBe('/crm/negocio/campos?registro=Item')
+    expect(preview.deepLinks.map((l) => l.href)).toEqual([
+      '/crm/negocio/campos?registro=Item',
+    ])
+
+    const { el, pushSpy } = mountCard({ card: cardWithRegistro })
+    await nextTick()
+    const links = [...el.querySelectorAll('[data-testid="power-deep-link"]')]
+    expect(links).toHaveLength(1)
+    expect(links[0].getAttribute('href')).toBe(
+      '/crm/negocio/campos?registro=Item',
+    )
+    links[0].click()
+    await nextTick()
+    expect(pushSpy).toHaveBeenCalledWith('/negocio/campos?registro=Item')
   })
 })

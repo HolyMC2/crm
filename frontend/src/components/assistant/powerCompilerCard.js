@@ -4,6 +4,13 @@
 
 export const ROLLBACK_TOKEN_RE = /\bpoder-undo:[0-9a-f]{64}\b/i
 
+const ROLLBACK_PROSE_PATTERNS = [
+  /(?:\s*[·•,|–—-]\s*)?(?:deshacer(?:_poder_token)?|comprobante(?:\s+para\s+deshacer)?|token(?:\s+de\s+deshacer)?)\s*[:=]\s*`?poder-undo:[0-9a-f]{64}`?/gi,
+  /(?:\s*[·•,|–—-]\s*)?\(?\s*`?poder-undo:[0-9a-f]{64}`?\s*\)?/gi,
+  /(?:\s*[·•,|–—-]\s*)?\bdeshacer_poder_token\b(?:\s*\([^)]*\))?/gi,
+  /(?:\s*[·•,|–—-]\s*)?(?:deshacer(?:_poder_token)?|comprobante|token)\s*[:=]\s*`?PDR-[A-Z0-9_-]{6,}`?/gi,
+]
+
 const CAMPO_LINE_RE =
   /^(?:[•⊘⚠]\s*)?(?:\d+\.\s*)?Dato propio\s+«([^»]+)»\s*\(([^)]+)\)\s+en\s+(.+?)$/i
 const REGLA_LINE_RE = /^(?:[•⊘⚠]\s*)?(?:\d+\.\s*)?Regla\s+«([^»]+)»:\s*(.+)$/i
@@ -35,6 +42,28 @@ export function extractRollbackToken(source) {
     }
   }
   return ''
+}
+
+/**
+ * Strip raw rollback token prose (`· Deshacer: poder-undo:<64hex>`,
+ * `deshacer_poder_token`, etc.) from bot receipt text before displaying it.
+ */
+export function stripRollbackTokenProse(text) {
+  const raw = String(text || '')
+  if (!raw) return ''
+  const out = []
+  for (const line of raw.split('\n')) {
+    let next = line
+    for (const rx of ROLLBACK_PROSE_PATTERNS) {
+      next = next.replace(rx, '')
+    }
+    if (next !== line) {
+      next = next.replace(/\s*[·•,|–—:-]+\s*$/u, '').trimEnd()
+      if (!next.trim()) continue
+    }
+    out.push(next)
+  }
+  return out.join('\n').trim()
 }
 
 function stripLeadingMarker(line) {
@@ -85,8 +114,13 @@ function normalizeStructuredItem(raw, idx) {
   const kind = String(raw?.kind || '').toLowerCase()
   if (!['campo', 'regla', 'boton'].includes(kind)) return null
   const isCampo = kind === 'campo'
-  const to = raw.to || (isCampo ? '/negocio/campos' : '/disparadores')
-  const href = raw.href || `/crm${to}`
+  const rawLink = raw.to || raw.deep_link || raw.deepLink || raw.href || ''
+  const to = rawLink
+    ? String(rawLink).replace(/^\/crm(?=\/)/, '')
+    : isCampo
+      ? '/negocio/campos'
+      : '/disparadores'
+  const href = `/crm${to}`
   const dryRunCount =
     raw.dryRunCount ?? raw.dry_run_matched ?? (kind === 'regla' ? 0 : null)
   const dryRunChip =
@@ -139,13 +173,24 @@ function buildDeepLinks(items, extraLinks = []) {
       label,
     })
   }
+  const hasSpecificCampos =
+    items.some(
+      (i) => i.kind === 'campo' && String(i.to || '').includes('/campos?'),
+    ) ||
+    extraLinks.some((l) => String(l?.to || l?.href || '').includes('/campos?'))
   for (const item of items) {
-    if (item.kind === 'campo') push('/negocio/campos', 'Datos propios')
-    else push('/disparadores', 'Disparadores')
+    if (item.kind === 'campo') {
+      const target = item.to || '/negocio/campos'
+      if (!target.includes('?') && hasSpecificCampos) continue
+      push(target, 'Datos propios')
+    } else {
+      push(item.to || '/disparadores', 'Disparadores')
+    }
   }
   for (const link of extraLinks) {
     const to = String(link?.to || link?.href || '').replace(/^\/crm(?=\/)/, '')
     if (!to) continue
+    if (to === '/negocio/campos' && hasSpecificCampos) continue
     push(
       to,
       link.label || (to.includes('/campos') ? 'Datos propios' : 'Disparadores'),
@@ -155,6 +200,13 @@ function buildDeepLinks(items, extraLinks = []) {
 }
 
 function attachPrueba(item, rawPrueba) {
+  const linkMatch = String(rawPrueba || '').match(
+    /\/crm(\/(?:negocio\/campos|disparadores)(?:\?[^\s·,)]*)?)/i,
+  )
+  if (linkMatch) {
+    item.to = linkMatch[1]
+    item.href = `/crm${linkMatch[1]}`
+  }
   const clean = cleanDeepLinkSuffix(stripLeadingMarker(rawPrueba))
   if (!clean) return
   if (item.kind === 'campo') {

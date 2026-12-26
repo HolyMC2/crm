@@ -8,7 +8,7 @@
       title="Disparadores"
       :loading="loading || rulesLoading"
     >
-      <template v-if="canManageRules" #actions>
+      <template v-if="canManageRules && activeTab !== 'botones'" #actions>
         <Button
           variant="solid"
           size="md"
@@ -79,7 +79,11 @@
             </p>
           </div>
           <ul class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            <li v-for="recipe in starterRecipes" :key="recipe.key">
+            <li
+              v-for="recipe in starterRecipes"
+              :key="recipe.key"
+              v-memo="[recipe, canManageRules]"
+            >
               <button
                 type="button"
                 class="press flex h-full w-full flex-col items-start gap-2 rounded-6 bg-[var(--muelle-surface-container-low)] p-3.5 text-left"
@@ -151,7 +155,17 @@
           />
 
           <ul v-else class="grid gap-3 lg:grid-cols-2">
-            <li v-for="rule in customRules" :key="rule.name">
+            <li
+              v-for="rule in customRules"
+              :key="rule.name"
+              v-memo="[
+                rule,
+                isRuleEnabled(rule),
+                Boolean(busyRules[rule.name]),
+                canManageRules,
+                ruleSummaries.get(rule.name),
+              ]"
+            >
               <article
                 class="space-y-3 rounded-6 bg-[var(--muelle-surface-container-low)] p-4"
                 :data-rule-card="rule.name"
@@ -168,9 +182,9 @@
                     </p>
                   </div>
                   <Switch
-                    :model-value="Boolean(rule.enabled)"
-                    :disabled="!canManageRules || busyRule === rule.name"
-                    :aria-label="`${rule.enabled ? __('Pause rule') : __('Activate rule')}: ${rule.label}`"
+                    :model-value="isRuleEnabled(rule)"
+                    :disabled="!canManageRules || Boolean(busyRules[rule.name])"
+                    :aria-label="`${isRuleEnabled(rule) ? __('Pause rule') : __('Activate rule')}: ${rule.label}`"
                     :data-rule-toggle="rule.name"
                     @update:model-value="(val) => onToggleRule(rule, val)"
                   />
@@ -180,13 +194,13 @@
                   <div class="flex flex-wrap gap-1.5">
                     <dt class="font-medium text-ink-gray-6">{{ __('If:') }}</dt>
                     <dd class="min-w-0 break-words text-ink-gray-8">
-                      {{ ruleConditionSummary(rule, catalog, __) }}
+                      {{ ruleSummaries.get(rule.name)?.condition || '' }}
                     </dd>
                   </div>
                   <div class="flex flex-wrap gap-1.5">
                     <dt class="font-medium text-ink-gray-6">{{ __('Do:') }}</dt>
                     <dd class="min-w-0 break-words text-ink-gray-8">
-                      {{ ruleActionSummary(rule, catalog) }}
+                      {{ ruleSummaries.get(rule.name)?.action || '' }}
                     </dd>
                   </div>
                 </dl>
@@ -320,7 +334,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useWindowSize } from '@vueuse/core'
 import { toast } from 'frappe-ui'
@@ -393,8 +407,27 @@ const catalog = ref({ events: [], operators: [], actions: [], webhooks: [] })
 const builderOpen = ref(false)
 const builderInitial = ref(null)
 const savingRule = ref(false)
-const busyRule = ref('')
+const busyRules = reactive({})
+const optimisticEnabled = reactive({})
 const historyRule = ref(null)
+
+const ruleSummaries = computed(() => {
+  const out = new Map()
+  for (const rule of customRules.value) {
+    out.set(rule.name, {
+      condition: ruleConditionSummary(rule, catalog.value, __),
+      action: ruleActionSummary(rule, catalog.value),
+    })
+  }
+  return out
+})
+
+function isRuleEnabled(rule) {
+  if (!rule) return false
+  return rule.name in optimisticEnabled
+    ? Boolean(optimisticEnabled[rule.name])
+    : Boolean(rule.enabled)
+}
 
 async function load() {
   loading.value = true
@@ -472,20 +505,28 @@ async function onSaveRule(spec) {
 }
 
 async function onToggleRule(rule, nextEnabled) {
-  if (!rule || !canManageRules.value) return
-  busyRule.value = rule.name
-  const idx = customRules.value.findIndex((r) => r.name === rule.name)
-  const before = customRules.value[idx]
-  if (idx >= 0) customRules.value[idx] = { ...before, enabled: nextEnabled }
+  if (!rule || !canManageRules.value || busyRules[rule.name]) return
+  const desired = Boolean(nextEnabled)
+  optimisticEnabled[rule.name] = desired
+  busyRules[rule.name] = true
   try {
-    const updated = await toggleRule(rule.name, nextEnabled)
-    if (idx >= 0) customRules.value[idx] = updated
-    toast.success(nextEnabled ? __('Rule resumed.') : __('Rule paused.'))
+    const updated = await toggleRule(rule.name, desired)
+    const idx = customRules.value.findIndex((r) => r.name === rule.name)
+    if (idx >= 0) {
+      customRules.value[idx] = {
+        ...customRules.value[idx],
+        ...(updated || {}),
+        enabled:
+          updated && 'enabled' in updated ? Boolean(updated.enabled) : desired,
+      }
+    }
+    delete optimisticEnabled[rule.name]
+    toast.success(desired ? __('Rule resumed.') : __('Rule paused.'))
   } catch (failure) {
-    if (idx >= 0) customRules.value[idx] = before
+    delete optimisticEnabled[rule.name]
     toast.error(errorText(failure))
   } finally {
-    busyRule.value = ''
+    delete busyRules[rule.name]
   }
 }
 

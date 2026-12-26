@@ -193,6 +193,54 @@
           :text="prose(message)"
           @navigate="$emit('navigate')"
         />
+        <div
+          v-if="messageRollbackToken(message)"
+          class="flex flex-wrap items-center gap-2"
+          data-testid="assistant-power-undo"
+        >
+          <span
+            v-if="powerUndoStateFor(messageRollbackToken(message)) === 'undone'"
+            role="status"
+            class="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface-gray-2 px-3 text-sm font-medium text-ink-gray-7"
+            data-testid="assistant-power-undone"
+          >
+            <span class="lucide-check size-4" aria-hidden="true" />
+            {{ __('Undone', null, 'Power compiler') }}
+          </span>
+          <button
+            v-else
+            type="button"
+            class="press inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--muelle-secondary-container)] px-4 text-sm font-medium text-[var(--muelle-on-secondary-container)] disabled:opacity-50"
+            :disabled="
+              powerUndoStateFor(messageRollbackToken(message)) === 'undoing'
+            "
+            data-testid="assistant-power-undo-btn"
+            @click="undoPowerToken(messageRollbackToken(message))"
+          >
+            <span
+              :class="
+                powerUndoStateFor(messageRollbackToken(message)) === 'undoing'
+                  ? 'lucide-loader-circle animate-spin motion-reduce:animate-none'
+                  : 'lucide-rotate-ccw'
+              "
+              class="size-4"
+              aria-hidden="true"
+            />
+            {{
+              powerUndoStateFor(messageRollbackToken(message)) === 'undoing'
+                ? __('Undoing…', null, 'Power compiler')
+                : __('Undo')
+            }}
+          </button>
+          <p
+            v-if="powerUndoErrorFor(messageRollbackToken(message))"
+            role="alert"
+            class="w-full text-sm text-ink-red-7"
+            data-testid="assistant-power-undo-error"
+          >
+            {{ powerUndoErrorFor(messageRollbackToken(message)) }}
+          </p>
+        </div>
         <template v-if="view(message).chart">
           <dl
             v-if="view(message).stats.length"
@@ -242,8 +290,8 @@
           :edited="edits[card.id]?.row || null"
           :editable="Boolean(deckIdOf(card.confirm))"
           :swipe="card.id === newest ? swipe : null"
-          :undo-state="powerUndo[card.id]?.state || ''"
-          :undo-error="powerUndo[card.id]?.error || ''"
+          :undo-state="powerUndoStateFor(cardRollbackToken(card))"
+          :undo-error="powerUndoErrorFor(cardRollbackToken(card))"
           @confirm="confirmCard(card)"
           @no="tap(card.change, card.id)"
           @change="change(card)"
@@ -277,7 +325,7 @@
           "
           :aria-pressed="reading.id === message.id"
           data-testid="assistant-read"
-          @click="readAloud(message.id, message.text)"
+          @click="readAloud(message.id, prose(message) || message.text)"
         >
           <span
             :class="
@@ -357,7 +405,10 @@ import {
 } from 'vue'
 import { call } from 'frappe-ui'
 import ActionCard from './ActionCard.vue'
-import { extractRollbackToken } from './powerCompilerCard'
+import {
+  extractRollbackToken,
+  stripRollbackTokenProse,
+} from './powerCompilerCard'
 import AssistantCanvasFile from './AssistantCanvasFile.vue'
 import AssistantProse from './AssistantProse.vue'
 import AssistantWork from './AssistantWork.vue'
@@ -553,7 +604,7 @@ const shownCards = computed(
     ),
 )
 function prose(message) {
-  const text = view(message).prose
+  const text = stripRollbackTokenProse(view(message).prose)
   const id = message.receiptOf
   if (!id || assistant.cards[id] !== 'confirmed' || !shownCards.value.has(id))
     return text
@@ -587,20 +638,71 @@ const POWER_UNDO_API =
   'doco.docoutils.assistant.automation.poder_compilador_api.deshacer_poder_token'
 const powerUndo = reactive({})
 
-async function undoPowerCard({ card, token }) {
-  if (!card?.id || !token) return
-  powerUndo[card.id] = { state: 'undoing', error: '' }
+function cardRollbackToken(card) {
+  return (
+    extractRollbackToken(receipts.value[card?.id]) ||
+    extractRollbackToken(card?.rollbackToken)
+  )
+}
+
+function powerUndoStateFor(token) {
+  return token ? powerUndo[token]?.state || '' : ''
+}
+
+function powerUndoErrorFor(token) {
+  return token ? powerUndo[token]?.error || '' : ''
+}
+
+// Rollback tokens already attached to a confirmed ActionCard on screen so
+// the receipt bubble underneath does not render a duplicate «Deshacer» pill.
+const cardOwnedRollbackTokens = computed(() => {
+  const owned = new Set()
+  for (const id of shownCards.value) {
+    if (assistant.cards[id] !== 'confirmed') continue
+    const token = extractRollbackToken(receipts.value[id])
+    if (token) owned.add(token)
+  }
+  return owned
+})
+
+function messageRollbackToken(message) {
+  if (message.role !== 'bot') return ''
+  const token = extractRollbackToken(message.text)
+  if (!token) return ''
+  if (
+    message.receiptOf &&
+    assistant.cards[message.receiptOf] === 'confirmed' &&
+    shownCards.value.has(message.receiptOf)
+  ) {
+    return ''
+  }
+  if (cardOwnedRollbackTokens.value.has(token)) return ''
+  return token
+}
+
+async function undoPowerToken(token) {
+  if (!token) return
+  if (
+    powerUndo[token]?.state === 'undoing' ||
+    powerUndo[token]?.state === 'undone'
+  )
+    return
+  powerUndo[token] = { state: 'undoing', error: '' }
   try {
     await call(POWER_UNDO_API, { token })
-    powerUndo[card.id] = { state: 'undone', error: '' }
+    powerUndo[token] = { state: 'undone', error: '' }
   } catch (e) {
-    powerUndo[card.id] = {
+    powerUndo[token] = {
       state: '',
       error:
         refusalOf(e).message ||
         __('Could not undo. Try again.', null, 'Power compiler'),
     }
   }
+}
+
+function undoPowerCard({ token }) {
+  return undoPowerToken(token)
 }
 
 // A card's main button. A finding's may be another card's door («Revisar y

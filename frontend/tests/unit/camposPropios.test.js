@@ -64,7 +64,12 @@ vi.mock('@/components/ui', async () => {
         () =>
           render(
             'button',
-            { type: 'button', ...attrs, onClick: () => emit('click') },
+            {
+              type: 'button',
+              'data-icon': props.icon,
+              ...attrs,
+              onClick: () => emit('click'),
+            },
             props.label,
           ),
     },
@@ -319,7 +324,7 @@ describe('CamposPropios (/crm/negocio/campos)', () => {
     host = null
   })
 
-  async function mountPage(listOverride = {}) {
+  async function mountPage(listOverride = {}, initialUrl = '/negocio/campos') {
     state.call.mockResolvedValueOnce({ ...SAMPLE_LIST(), ...listOverride })
     const router = createRouter({
       history: createMemoryHistory(),
@@ -336,7 +341,7 @@ describe('CamposPropios (/crm/negocio/campos)', () => {
         },
       ],
     })
-    await router.push('/negocio/campos')
+    await router.push(initialUrl)
     await router.isReady()
 
     host = document.createElement('div')
@@ -351,7 +356,44 @@ describe('CamposPropios (/crm/negocio/campos)', () => {
     await vi.waitFor(() => {
       expect(host.querySelector('[data-campos-registros]')).not.toBeNull()
     })
+    return { router }
   }
+
+  it('passes lucide-plus icon to mobile extended FAB and selects ?registro=<doctype> on mount and navigation', async () => {
+    const { router } = await mountPage(
+      {},
+      '/negocio/campos?registro=Repair%20Order',
+    )
+
+    const fab = host.querySelector('[data-campos-agregar-phone]')
+    expect(fab).not.toBeNull()
+    expect(fab.getAttribute('data-icon')).toBe('lucide-plus')
+
+    expect(
+      host
+        .querySelector('[data-registro="Repair Order"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('true')
+    expect(
+      host
+        .querySelector('[data-registro="Item"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('false')
+
+    // Navigating in-place to ?registro=Item updates the selected DocType tab automatically
+    await router.push('/negocio/campos?registro=Item')
+    await nextTick()
+    expect(
+      host
+        .querySelector('[data-registro="Item"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('true')
+    expect(
+      host
+        .querySelector('[data-registro="Repair Order"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('false')
+  })
 
   it('owner creates a new custom field from phone FAB + docked BottomSheet Save in <= 4 taps', async () => {
     await mountPage()

@@ -107,7 +107,11 @@ import { Button, toast } from 'frappe-ui'
 import { BottomSheet } from '@/components/ui'
 import { hojasApi, problemOf } from '@/hojas/hoja'
 import { HOME as TABLEROS_HOME, tablerosApi } from '@/tableros/board'
-import { cleanListFilters, metricOptionsFor } from '@/composables/useListToHoja'
+import {
+  cleanListFilters,
+  metricOptionsFor,
+  takePrefetchedPinBoards,
+} from '@/composables/useListToHoja'
 
 const CTX = 'ListasAHojas'
 
@@ -148,7 +152,7 @@ const boardChoices = computed(() => {
 async function loadBoards() {
   loadingBoards.value = true
   try {
-    const rows = await tablerosApi('listar')
+    const rows = await (takePrefetchedPinBoards() || tablerosApi('listar'))
     boards.value = Array.isArray(rows) ? rows : []
     const mine = boards.value.filter((b) => b.mine !== false)
     selectedBoard.value = mine.length ? mine[0].name : 'default'

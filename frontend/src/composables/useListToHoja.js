@@ -3,10 +3,52 @@ import { computed, defineAsyncComponent, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { HOME as HOJAS_HOME, hojasApi, problemOf } from '@/hojas/hoja'
+import { tablerosApi } from '@/tableros/board'
 
-export const PinToTableroSheet = defineAsyncComponent(
-  () => import('@/components/hojas/PinToTableroSheet.vue'),
-)
+const PIN_BOARDS_PREFETCH_TTL_MS = 15000
+let pinSheetModulePromise = null
+let prefetchedPinBoards = null
+
+const loadPinSheetModule = () => {
+  if (!pinSheetModulePromise) {
+    pinSheetModulePromise = import('@/components/hojas/PinToTableroSheet.vue')
+  }
+  return pinSheetModulePromise
+}
+
+export const PinToTableroSheet = defineAsyncComponent(loadPinSheetModule)
+
+/** Warm the PinToTableroSheet chunk and user's board list before tapping «Fijar en Tablero». */
+export function prefetchPinToTablero() {
+  loadPinSheetModule().catch(() => {
+    pinSheetModulePromise = null
+  })
+  const now = Date.now()
+  if (
+    !prefetchedPinBoards ||
+    now - prefetchedPinBoards.at >= PIN_BOARDS_PREFETCH_TTL_MS
+  ) {
+    const promise = Promise.resolve(tablerosApi('listar'))
+    promise.catch(() => {
+      if (prefetchedPinBoards?.promise === promise) prefetchedPinBoards = null
+    })
+    prefetchedPinBoards = { at: now, promise }
+  }
+}
+
+/** Consume a fresh prefetched boards promise once (returns null when cold/stale). */
+export function takePrefetchedPinBoards() {
+  const entry = prefetchedPinBoards
+  prefetchedPinBoards = null
+  if (!entry) return null
+  if (Date.now() - entry.at >= PIN_BOARDS_PREFETCH_TTL_MS) return null
+  return entry.promise
+}
+
+/** Test helper to clear any in-flight boards prefetch. */
+export function resetPinPrefetch() {
+  prefetchedPinBoards = null
+}
 
 const SUMMABLE_SOURCES = new Set([
   'ventas',
@@ -184,6 +226,10 @@ export function useListToHoja(getSpec, options = {}) {
     pinOpen.value = true
   }
 
+  function prefetchPin() {
+    prefetchPinToTablero()
+  }
+
   const dropdownItems = computed(() => [
     {
       label: tr('Open in Sheet', null, 'ListasAHojas'),
@@ -232,6 +278,7 @@ export function useListToHoja(getSpec, options = {}) {
     pinSpec,
     openInHoja,
     openPinSheet,
+    prefetchPin,
     dropdownItems,
     accionesItems,
     handleAction,

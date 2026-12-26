@@ -112,6 +112,8 @@ import {
   buildListPayload,
   cleanListFilters,
   metricOptionsFor,
+  prefetchPinToTablero,
+  resetPinPrefetch,
   useListToHoja,
 } from '@/composables/useListToHoja'
 import { extractActiveSheetGrid, hojaLiveSource } from '@/hojas/hoja'
@@ -182,6 +184,7 @@ describe('Listas a Hojas y Tableros (Wave B2)', () => {
   })
 
   afterEach(() => {
+    resetPinPrefetch()
     host?.remove()
     host = null
   })
@@ -444,6 +447,43 @@ describe('Listas a Hojas y Tableros (Wave B2)', () => {
       { name: 'HOJA-99' },
       {},
     )
+    app.unmount()
+  })
+
+  it('consumes prefetched boards in PinToTableroSheet without duplicate listar calls', async () => {
+    const router = makeRouter('/compras')
+    await router.isReady()
+
+    mockPostMethod.mockResolvedValueOnce([
+      { name: 'TAB-PRE', title: 'Tablero prefetched', mine: true },
+    ])
+
+    // Menu open triggers prefetch before the sheet mounts
+    prefetchPinToTablero()
+    expect(mockPostMethod).toHaveBeenCalledTimes(1)
+
+    const app = createApp({
+      render: () =>
+        h(PinToTableroSheet, {
+          open: true,
+          spec: {
+            source: 'productos',
+            filters: {},
+            title: 'Productos',
+          },
+        }),
+    })
+    app.use(router)
+    app.config.globalProperties.__ = globalThis.__
+    app.mount(host)
+
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector('[data-testid="pin-board-TAB-PRE"]'),
+      ).toBeTruthy()
+    })
+    // Still only 1 listar call total — PinToTableroSheet reused the prefetched promise
+    expect(mockPostMethod).toHaveBeenCalledTimes(1)
     app.unmount()
   })
 })

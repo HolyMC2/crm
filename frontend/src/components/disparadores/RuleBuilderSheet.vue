@@ -83,7 +83,7 @@
 
       <!-- Step 1: Cuándo -->
       <section
-        v-if="step === 'cuando'"
+        v-show="step === 'cuando'"
         class="space-y-3"
         data-step-panel="cuando"
       >
@@ -114,7 +114,12 @@
       </section>
 
       <!-- Step 2: Si cumple -->
-      <section v-else-if="step === 'si'" class="space-y-3" data-step-panel="si">
+      <section
+        v-if="mountedSteps.si"
+        v-show="step === 'si'"
+        class="space-y-3"
+        data-step-panel="si"
+      >
         <div
           v-if="!draft.condiciones.length"
           class="rounded-6 bg-[var(--muelle-surface-container-low)] p-3 text-sm text-ink-gray-7"
@@ -193,7 +198,12 @@
       </section>
 
       <!-- Step 3: Qué hace -->
-      <section v-else class="space-y-3" data-step-panel="haz">
+      <section
+        v-if="mountedSteps.haz"
+        v-show="step === 'haz'"
+        class="space-y-3"
+        data-step-panel="haz"
+      >
         <ul class="space-y-3">
           <li
             v-for="(action, index) in draft.acciones"
@@ -228,14 +238,14 @@
             />
 
             <p
-              v-if="actionMetaFor(action.tool, catalog)?.description"
+              v-if="actionMetaByTool[action.tool]?.description"
               class="break-words text-sm text-ink-gray-7"
             >
-              {{ actionMetaFor(action.tool, catalog).description }}
+              {{ actionMetaByTool[action.tool].description }}
             </p>
 
             <div
-              v-for="param in actionMetaFor(action.tool, catalog)?.params || []"
+              v-for="param in actionMetaByTool[action.tool]?.params || []"
               :key="param.key"
               class="space-y-1.5"
             >
@@ -252,10 +262,7 @@
                 type="select"
                 :label="param.label"
                 :options="
-                  (param.options || []).map((v) => ({
-                    value: v,
-                    label: priorityLabel(v),
-                  }))
+                  actionParamOptionsByKey[`${action.tool}:${param.key}`] || []
                 "
               />
               <Field
@@ -277,7 +284,7 @@
                   __('Insert data:')
                 }}</span>
                 <button
-                  v-for="field in currentEventFields.slice(0, 5)"
+                  v-for="field in quickInsertFields"
                   :key="field.key"
                   type="button"
                   class="press inline-flex min-h-9 items-center rounded-full bg-[var(--muelle-secondary-container)] px-3 text-xs font-medium text-[var(--muelle-on-secondary-container)]"
@@ -394,7 +401,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import {
   BottomSheet,
   Button,
@@ -407,7 +414,6 @@ import { tenantCurrency } from '@/utils/tenantFormat'
 import {
   MODE_APPROVAL_CARD,
   MODE_AUTO,
-  actionMetaFor,
   buildRuleDraft,
   clampDailyCap,
   dryRunRule,
@@ -432,12 +438,14 @@ const props = defineProps({
 const emit = defineEmits(['save'])
 
 const step = ref('cuando')
+const mountedSteps = reactive({ cuando: true, si: false, haz: false })
 const draft = ref(buildRuleDraft(props.initial, props.catalog))
 const preview = ref(null)
 const previewLoading = ref(false)
 const previewError = ref('')
 const formError = ref('')
 let previewTimer = null
+let prewarmHandle = null
 let previewSeq = 0
 
 const shopCurrency = computed(() => tenantCurrency())
@@ -462,6 +470,30 @@ const eventSelectOptions = computed(() =>
 const currentEventFields = computed(
   () => eventMetaFor(draft.value.evento_clave, props.catalog)?.fields || [],
 )
+
+const quickInsertFields = computed(() => currentEventFields.value.slice(0, 5))
+
+const actionMetaByTool = computed(() => {
+  const out = {}
+  for (const action of props.catalog?.actions || []) {
+    if (action?.tool) out[action.tool] = action
+  }
+  return out
+})
+
+const actionParamOptionsByKey = computed(() => {
+  const out = {}
+  for (const action of props.catalog?.actions || []) {
+    for (const param of action?.params || []) {
+      if (param?.type !== 'select') continue
+      out[`${action.tool}:${param.key}`] = (param.options || []).map((v) => ({
+        value: v,
+        label: priorityLabel(v),
+      }))
+    }
+  }
+  return out
+})
 
 const fieldSelectOptions = computed(() =>
   currentEventFields.value.map((f) => ({
@@ -613,11 +645,38 @@ function schedulePreview() {
   }, 300)
 }
 
+function clearPrewarm() {
+  if (prewarmHandle === null) return
+  if (typeof cancelAnimationFrame === 'function')
+    cancelAnimationFrame(prewarmHandle)
+  else clearTimeout(prewarmHandle)
+  prewarmHandle = null
+}
+
+function schedulePrewarm() {
+  clearPrewarm()
+  if (mountedSteps.si && mountedSteps.haz) return
+  const warm = () => {
+    prewarmHandle = null
+    if (!open.value) return
+    mountedSteps.si = true
+    mountedSteps.haz = true
+  }
+  if (typeof requestAnimationFrame === 'function')
+    prewarmHandle = requestAnimationFrame(warm)
+  else prewarmHandle = setTimeout(warm, 0)
+}
+
+watch(step, (nextStep) => {
+  if (nextStep && !mountedSteps[nextStep]) mountedSteps[nextStep] = true
+})
+
 watch(
   () => [open.value, props.initial],
   ([isOpen]) => {
     if (!isOpen) {
       clearPreviewTimer()
+      clearPrewarm()
       return
     }
     step.value = 'cuando'
@@ -626,18 +685,25 @@ watch(
     preview.value = null
     previewError.value = ''
     runPreview()
+    schedulePrewarm()
   },
   { immediate: true },
 )
 
 watch(
-  () => [draft.value.evento_clave, JSON.stringify(draft.value.condiciones)],
-  () => {
-    if (open.value) schedulePreview()
+  () =>
+    open.value
+      ? [draft.value.evento_clave, JSON.stringify(draft.value.condiciones)]
+      : null,
+  (val) => {
+    if (val && open.value) schedulePreview()
   },
 )
 
-onBeforeUnmount(clearPreviewTimer)
+onBeforeUnmount(() => {
+  clearPreviewTimer()
+  clearPrewarm()
+})
 
 function submit() {
   formError.value = ''

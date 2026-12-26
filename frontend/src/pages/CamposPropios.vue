@@ -303,7 +303,7 @@
     <Fab
       v-if="isPhone && canManage && activeDoctype && !atLimit"
       dock="extended"
-      icon="plus"
+      icon="lucide-plus"
       :label="__('Add field', null, 'Campos propios')"
       data-campos-agregar-phone
       @click="openCreate"
@@ -326,7 +326,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { toast } from 'frappe-ui'
 import { AppBar, EmptyState, Fab } from '@/components/ui'
@@ -404,6 +404,23 @@ function selectDoctype(dt) {
   showArchived.value = false
 }
 
+function requestedDoctypeOf(query) {
+  const raw = Array.isArray(query?.registro)
+    ? query.registro[0]
+    : query?.registro
+  return typeof raw === 'string' ? raw.trim() : ''
+}
+
+watch(
+  () => requestedDoctypeOf(route?.query),
+  (requested) => {
+    if (!requested) return
+    if (availableDoctypes.value.some((item) => item.doctype === requested)) {
+      selectDoctype(requested)
+    }
+  },
+)
+
 function syncDoctypeCounts(dt, refreshedFields) {
   if (!state.value) return
   const others = (state.value.fields || []).filter((f) => f.doctype !== dt)
@@ -427,12 +444,12 @@ async function load() {
   try {
     const data = await listCustomFields(null, { includeArchived: true })
     state.value = data
-    const requested = route?.query?.registro
+    const requested = requestedDoctypeOf(route?.query)
     const valid = (data?.doctypes || []).filter(
       (d) => d.installed && d.readable,
     )
     if (requested && valid.some((d) => d.doctype === requested)) {
-      selectedDoctype.value = String(requested)
+      selectedDoctype.value = requested
     } else if (!valid.some((d) => d.doctype === selectedDoctype.value)) {
       selectedDoctype.value = valid[0]?.doctype || ''
     }

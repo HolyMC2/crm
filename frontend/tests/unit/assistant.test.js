@@ -1548,6 +1548,104 @@ describe('assistant', () => {
         again.el.querySelector('[data-testid="assistant-suggestion"]'),
       ).toBeNull()
     })
+
+    it('renders clean 1-tap Undo pill and strips raw rollback token prose after reload', async () => {
+      const token = `poder-undo:${'b'.repeat(64)}`
+      assistant.loaded = true
+      // Persisted history row after reload: no in-memory `receiptOf` or `assistant.cards`.
+      assistant.messages = [
+        {
+          id: 'hist-receipt-1',
+          mid: 'hist-receipt-1',
+          role: 'bot',
+          text: [
+            'Listo.',
+            `• Dato propio «Folio de garantía» (Texto) en Producto · /crm/negocio/campos?registro=Item · Deshacer: ${token}`,
+          ].join('\n'),
+          buttons: [],
+        },
+      ]
+
+      const { el, app } = mount(AssistantLog, { docked: true })
+      await nextTick()
+
+      // Raw 64-hex token must never leak into displayed prose.
+      expect(el.textContent).not.toContain(token)
+      expect(el.textContent).not.toContain('poder-undo:')
+      expect(el.textContent).toContain('Folio de garantía')
+
+      // Clean 1-tap Undo pill renders reliably with >=44px touch target (`min-h-11`).
+      const undoBtn = el.querySelector(
+        '[data-testid="assistant-power-undo-btn"]',
+      )
+      expect(undoBtn).not.toBeNull()
+      expect(undoBtn.className).toContain('min-h-11')
+
+      mocks.call.mockResolvedValueOnce({ ok: true, already_undone: false })
+      undoBtn.click()
+      await vi.waitFor(() => {
+        expect(
+          el.querySelector('[data-testid="assistant-power-undone"]'),
+        ).not.toBeNull()
+      })
+      expect(mocks.call).toHaveBeenCalledWith(
+        'doco.docoutils.assistant.automation.poder_compilador_api.deshacer_poder_token',
+        { token },
+      )
+      expect(
+        el.querySelector('[data-testid="assistant-power-undo-btn"]'),
+      ).toBeNull()
+
+      app.unmount()
+      el.remove()
+    })
+
+    it('avoids duplicate Undo pill when live confirmed ActionCard owns the token while still stripping prose', async () => {
+      const token = `poder-undo:${'c'.repeat(64)}`
+      const cardId = 'agr:RUN-77:p1:a'
+      assistant.loaded = true
+      assistant.cards = { [cardId]: 'confirmed' }
+      assistant.messages = [
+        {
+          id: 'live-card-1',
+          mid: 'live-card-1',
+          role: 'bot',
+          text: [
+            'Configurar poder · 1 línea',
+            '• 1. Dato propio «Folio de garantía» (Texto) en Producto',
+            '↳ Visible: En ficha · Ver en /crm/negocio/campos?registro=Item',
+          ].join('\n'),
+          buttons: [
+            [
+              { text: '⚡ Aprobar', callback_data: cardId },
+              { text: '❌ Rechazar', callback_data: 'agr:RUN-77:p1:r' },
+            ],
+          ],
+        },
+        {
+          id: 'live-receipt-1',
+          mid: 'live-receipt-1',
+          role: 'bot',
+          receiptOf: cardId,
+          text: `• Dato propio «Folio de garantía» (Texto) en Producto · /crm/negocio/campos?registro=Item · Deshacer: ${token}`,
+          buttons: [],
+        },
+      ]
+
+      const { el, app } = mount(AssistantLog, { docked: true })
+      await nextTick()
+
+      // Raw token stripped from prose.
+      expect(el.textContent).not.toContain(token)
+      // Card's own Undo button is present, and standalone receipt pill is NOT duplicated.
+      expect(el.querySelector('[data-decide="undo"]')).not.toBeNull()
+      expect(
+        el.querySelector('[data-testid="assistant-power-undo-btn"]'),
+      ).toBeNull()
+
+      app.unmount()
+      el.remove()
+    })
   })
 
   describe('the suggestion rules', async () => {

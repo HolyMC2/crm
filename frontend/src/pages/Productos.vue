@@ -74,6 +74,8 @@
               class="press flex size-12 items-center justify-center rounded-full text-ink-gray-7"
               :aria-label="__('More actions', null, 'ListasAHojas')"
               data-testid="productos-list-actions"
+              @pointerdown="listToHoja.prefetchPin()"
+              @focus="listToHoja.prefetchPin()"
             >
               <span
                 class="lucide-ellipsis-vertical size-5"
@@ -307,6 +309,8 @@
                 class="min-h-11 sm:min-h-8"
                 :aria-label="__('More actions', null, 'ListasAHojas')"
                 data-testid="productos-list-actions"
+                @pointerdown="listToHoja.prefetchPin()"
+                @focus="listToHoja.prefetchPin()"
               >
                 <span
                   class="lucide-ellipsis-vertical size-4"
