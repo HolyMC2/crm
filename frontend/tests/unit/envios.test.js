@@ -13,6 +13,7 @@ import EnviosAjustes from '@/pages/EnviosAjustes.vue'
 import EnviosBandeja from '@/pages/EnviosBandeja.vue'
 import EnvioPaquete from '@/pages/EnvioPaquete.vue'
 import Envio from '@/components/documentos/ventas/Envio.vue'
+import { shellBoot } from '@/composables/muelleShell'
 import { forgetShippingChoices } from '@/components/envios/api'
 import {
   labelSizeKey,
@@ -31,8 +32,7 @@ import { resultView } from '@/components/envios/resultado'
 import { bestQuote } from '@/components/envios/useCotizacion'
 import { usePurchase } from '@/components/envios/useCompra'
 
-const { call, printDirect, installedApps, admin } = vi.hoisted(() => ({
-  admin: { value: true },
+const { call, printDirect, installedApps } = vi.hoisted(() => ({
   call: vi.fn(),
   printDirect: vi.fn(),
   installedApps: { value: new Set(['envia_connector']) },
@@ -44,9 +44,6 @@ vi.mock('frappe-ui', () => ({
 vi.mock('@/composables/etiquetasDirecto', () => ({
   printDirect: (...args) => printDirect(...args),
   directProblem: () => 'printer error',
-}))
-vi.mock('@/stores/users', () => ({
-  usersStore: () => ({ isAdmin: () => admin.value }),
 }))
 vi.mock('@/utils/crmCapabilities', () => ({
   hasApp: (app) => installedApps.value.has(app),
@@ -308,10 +305,11 @@ describe('EnviosBandeja', () => {
   describe('on a shop without the shipping app', () => {
     beforeEach(() => {
       installedApps.value = new Set()
+      shellBoot.value = { user: { is_admin: true } }
     })
     afterEach(() => {
       installedApps.value = new Set(['envia_connector'])
-      admin.value = true
+      shellBoot.value = null
     })
     const open = () =>
       mountEnvios(EnviosBandeja, {
@@ -334,7 +332,7 @@ describe('EnviosBandeja', () => {
     })
 
     it('tells whoever may not change shipping whom to ask', async () => {
-      admin.value = false
+      shellBoot.value = { user: { is_admin: false } }
       serveEnvios({})
       page = await open()
       await says('owner')

@@ -226,11 +226,11 @@ import {
   StatusChip,
 } from '@/components/ui'
 import { isMobile as isPhone } from '@/composables/breakpoint'
+import { shellBoot } from '@/composables/muelleShell'
 import { newRequestId } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
 import { appState } from '@/utils/crmCapabilities'
 import { readFailure } from '@/utils/readFailure'
-import { usersStore } from '@/stores/users'
 import FaltaEnvios from '@/components/envios/FaltaEnvios.vue'
 import { APP, enviosApi } from '@/components/envios/api'
 import { printLabels } from '@/components/envios/impresion'
@@ -251,7 +251,6 @@ const EnvioSheet = defineAsyncComponent(
   () => import('@/components/envios/EnvioSheet.vue'),
 )
 
-const { isAdmin } = usersStore()
 const view = ref('to_ship')
 const search = ref('')
 const company = ref('')
@@ -275,7 +274,8 @@ const tabs = computed(() => viewsOf(counts.value))
 
 /** The server answers whoever may change shipping; the others ask the owner. */
 async function whoAddsIt() {
-  return isAdmin() ? (await call('crm.api.envios.page')).setup : 'owner'
+  if (!shellBoot.value?.user?.is_admin) return 'owner'
+  return (await call('crm.api.envios.page')).setup
 }
 
 async function load(cursor = '') {
