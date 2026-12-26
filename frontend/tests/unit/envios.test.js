@@ -3,7 +3,6 @@ import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   click,
-  refusal,
   sent,
   serve,
   settle,
@@ -32,7 +31,8 @@ import { resultView } from '@/components/envios/resultado'
 import { bestQuote } from '@/components/envios/useCotizacion'
 import { usePurchase } from '@/components/envios/useCompra'
 
-const { call, printDirect, installedApps } = vi.hoisted(() => ({
+const { call, printDirect, installedApps, admin } = vi.hoisted(() => ({
+  admin: { value: true },
   call: vi.fn(),
   printDirect: vi.fn(),
   installedApps: { value: new Set(['envia_connector']) },
@@ -44,6 +44,9 @@ vi.mock('frappe-ui', () => ({
 vi.mock('@/composables/etiquetasDirecto', () => ({
   printDirect: (...args) => printDirect(...args),
   directProblem: () => 'printer error',
+}))
+vi.mock('@/stores/users', () => ({
+  usersStore: () => ({ isAdmin: () => admin.value }),
 }))
 vi.mock('@/utils/crmCapabilities', () => ({
   hasApp: (app) => installedApps.value.has(app),
@@ -308,6 +311,7 @@ describe('EnviosBandeja', () => {
     })
     afterEach(() => {
       installedApps.value = new Set(['envia_connector'])
+      admin.value = true
     })
     const open = () =>
       mountEnvios(EnviosBandeja, {
@@ -330,12 +334,11 @@ describe('EnviosBandeja', () => {
     })
 
     it('tells whoever may not change shipping whom to ask', async () => {
-      serveEnvios({
-        'crm.api.envios.page': refusal('System Manager is required'),
-      })
+      admin.value = false
+      serveEnvios({})
       page = await open()
       await says('owner')
-      expect(document.body.textContent).not.toContain('System Manager')
+      expect(sent(call, 'envios.page')).toHaveLength(0)
     })
   })
 })

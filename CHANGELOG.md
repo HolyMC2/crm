@@ -5,7 +5,7 @@ Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` i
 ## 2026-12-26 — Three presses that said nothing now say what is missing (lane toques-que-dicen, findings F-242 and F-244)
 
 - **Why:** a shop without the shipping app read an installation error in «Envíos»; «Guardar meta» wrote the server's reason at the end of the form, under the fold; «Crear» on an empty note named the field in English and left an error loose on the page.
-- **Change:** the shipping tray says who adds the app, as its settings do (`components/envios/FaltaEnvios.vue`, one component for both). The goal sheet gives the reason beside its button. `DoctypeModal` names the missing fields as the form does, keeps the refusal, and its button shows it is working.
+- **Change:** the shipping tray says who adds the app, as its settings do (`components/envios/FaltaEnvios.vue`, one component for both). The goal sheet gives the reason beside its button. `DoctypeModal` names the missing fields as the form does, keeps the refusal, its button shows it is working and its title is all in one language («Crear Nota»).
 - **Not changed:** «Desde un adjunto del ERP o del correo». The film's shop lacked `documentos.bundle.js`; production and the lab have it.
 - **Tests:** `toquesQueDicen.test.js`, `envios.test.js`. Settings and migration: none. Rollback: revert.
 

@@ -73985,8 +73985,8 @@ msgstr "Pídele a quien administra la cuenta de Muelle que active la app «Enví
 
 #: frontend/src/components/envios/
 msgctxt "Envios"
-msgid "We turn it on with you, and you set up your locations here."
-msgstr "La activamos contigo y aquí configuras tus orígenes."
+msgid "We turn it on with you."
+msgstr "La activamos contigo."
 
 #: frontend/src/components/envios/
 msgctxt "Envios"

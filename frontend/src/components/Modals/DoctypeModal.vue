@@ -7,8 +7,8 @@
             <h3 class="text-3xl-semibold leading-6 text-ink-gray-9">
               {{
                 editMode
-                  ? __('Edit') + ' ' + (doctypeTitle || __(doctype))
-                  : __('Create') + ' ' + (doctypeTitle || __(doctype))
+                  ? __('Edit') + ' ' + __(doctypeTitle || doctype)
+                  : __('Create') + ' ' + __(doctypeTitle || doctype)
               }}
             </h3>
           </div>

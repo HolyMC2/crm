@@ -47,11 +47,7 @@ const setup = computed(
         ),
       },
       muelle: {
-        message: __(
-          'We turn it on with you, and you set up your locations here.',
-          null,
-          'Envios',
-        ),
+        message: __('We turn it on with you.', null, 'Envios'),
         action: __('Ask for help', null, 'Envios'),
         go: openHelpSheet,
       },

@@ -229,7 +229,8 @@ import { isMobile as isPhone } from '@/composables/breakpoint'
 import { newRequestId } from '@/composables/useTapWrites'
 import { errorText } from '@/utils/errorText'
 import { appState } from '@/utils/crmCapabilities'
-import { readFailure, refused } from '@/utils/readFailure'
+import { readFailure } from '@/utils/readFailure'
+import { usersStore } from '@/stores/users'
 import FaltaEnvios from '@/components/envios/FaltaEnvios.vue'
 import { APP, enviosApi } from '@/components/envios/api'
 import { printLabels } from '@/components/envios/impresion'
@@ -250,6 +251,7 @@ const EnvioSheet = defineAsyncComponent(
   () => import('@/components/envios/EnvioSheet.vue'),
 )
 
+const { isAdmin } = usersStore()
 const view = ref('to_ship')
 const search = ref('')
 const company = ref('')
@@ -271,14 +273,9 @@ const sheetShipment = ref('')
 let searchTimer = 0
 const tabs = computed(() => viewsOf(counts.value))
 
-/** Whoever may not change shipping is told whom to ask, as in its settings. */
+/** The server answers whoever may change shipping; the others ask the owner. */
 async function whoAddsIt() {
-  try {
-    return (await call('crm.api.envios.page')).setup
-  } catch (error) {
-    if (refused(error)) return 'owner'
-    throw error
-  }
+  return isAdmin() ? (await call('crm.api.envios.page')).setup : 'owner'
 }
 
 async function load(cursor = '') {
