@@ -88,6 +88,9 @@ export function guardRoute(target, returnTo, returnLabel) {
 /** The URL param that reopens «Resolver» on a conversation (back from a guard's screen). */
 export const RESOLVE_PARAM = 'resolve'
 
+/** ?sin_ver=1: the person came by «Tienes mensajes de clientes sin ver» (router, /sin-ver), so the inbox opens on what waits, not on what they left. */
+export const cameForUnseen = (query) => query?.sin_ver === '1'
+
 /** Where a guard's screen (Contactos, Encuestas setup) sends the worker back: this conversation, with the «Resolver» sheet open again so it checks once more. */
 export function resolveReturn(href, doctype, name) {
   const url = new URL(href, 'https://muelle.invalid')

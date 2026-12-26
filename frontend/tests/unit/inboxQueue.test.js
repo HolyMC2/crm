@@ -61,9 +61,10 @@ vi.mock('@/utils/statusGuard', () => ({
 
 // The queue's heavy neighbours: the route, the deal statuses and the panels
 // that open from its header stay out of the queue's own specs.
+const place = vi.hoisted(() => ({ query: {}, name: 'Inbox' }))
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal()),
-  useRoute: () => ({ query: {}, name: 'Inbox' }),
+  useRoute: () => place,
 }))
 vi.mock('@/stores/statuses', () => ({
   statusesStore: () => ({ getDealStatus: () => null }),
@@ -779,6 +780,39 @@ describe('Bandeja queue: groups over the conversations', () => {
     await nextTick()
     return { inbox, el }
   }
+  // «Tienes mensajes de clientes sin ver» brings the person to what waits.
+  describe('come by the link of the unseen messages', () => {
+    afterEach(() => (place.query = {}))
+    const folded = JSON.stringify({
+      'Tienda Uno': { open: { unassigned: false } },
+    })
+
+    it('«Sin asignar» shows its rows over a remembered fold, until a tap', async () => {
+      const before = await mountQueue({ stored: folded })
+      expect(orphanRows(before.el)).toHaveLength(0)
+      app.unmount()
+      place.query = { sin_ver: '1' }
+      const { el } = await mountQueue({ stored: folded })
+      expect(orphanRows(el).length).toBeGreaterThan(0)
+      header(el, 'sin-asignar').click()
+      await nextTick()
+      expect(orphanRows(el)).toHaveLength(0)
+    })
+
+    it('also when its rows arrive after the conversations', async () => {
+      const { inbox, el } = await mountQueue()
+      inbox.lateGroups.add('unassigned')
+      await nextTick()
+      expect(orphanRows(el)).toHaveLength(0)
+      app.unmount()
+      place.query = { sin_ver: '1' }
+      const asked = await mountQueue()
+      asked.inbox.lateGroups.add('unassigned')
+      await nextTick()
+      expect(orphanRows(asked.el).length).toBeGreaterThan(0)
+    })
+  })
+
   const header = (el, id) =>
     el.querySelector(`[data-cola-grupo="${id}"] [data-cola-plegar]`)
   const orphanRows = (el) =>

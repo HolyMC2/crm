@@ -13,7 +13,7 @@ export const bandejaPliegue = createPliegue({
   max: 10,
 })
 
-/** Whether group `key` shows its rows. `shown`: the groups above the conversations now; `matched`: the search found rows in it; `holdsSelection`: the open chat is one of its rows; `toggled`: a tap made during this search or since the open chat changed. */
+/** Whether group `key` shows its rows. `shown`: the groups above the conversations now; `matched`: the search found rows in it; `holdsSelection`: the open chat is one of its rows; `asked`: the person came by the link that names what waits; `toggled`: a tap made during this search or since the open chat changed. */
 export function groupOpen(
   key,
   {
@@ -22,11 +22,12 @@ export function groupOpen(
     searching = false,
     matched = false,
     holdsSelection = false,
+    asked = false,
     toggled,
   } = {},
 ) {
   if (typeof toggled === 'boolean') return toggled
-  if (holdsSelection || (searching && matched)) return true
+  if (holdsSelection || asked || (searching && matched)) return true
   if (typeof remembered[key] === 'boolean') return remembered[key]
   return shown.length < 2
 }

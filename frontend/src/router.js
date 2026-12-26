@@ -1872,10 +1872,9 @@ const routes = [
     name: 'Sin ver',
     beforeEnter: async () => {
       const boot = shellBoot.value || (await loadShell().catch(() => null))
-      return {
-        path: moduleEnabled(boot, 'ventas') ? '/inbox' : '/avisos',
-        replace: true,
-      }
+      return moduleEnabled(boot, 'ventas')
+        ? { path: '/inbox', query: { sin_ver: '1' }, replace: true }
+        : { path: '/avisos', replace: true }
     },
     component: { render: () => null },
     meta: { app: 'avisos', title: 'Avisos' },

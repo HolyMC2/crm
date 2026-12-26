@@ -14,7 +14,12 @@ import ConversationLegacyWorkspace from '@/components/Inbox/ConversationLegacyWo
 import ResolveSheet from '@/components/doco/inbox/ResolveSheet.vue'
 import { useStubs } from './helpers/mockSwitch.js'
 
-const env = vi.hoisted(() => ({ width: null }))
+const env = vi.hoisted(() => ({
+  width: null,
+  query: {},
+  initInbox: vi.fn(),
+  resetInbox: vi.fn(),
+}))
 
 vi.mock('@vueuse/core', async () => {
   const actual = await vi.importActual('@vueuse/core')
@@ -25,7 +30,7 @@ vi.mock('vue-router', async (importOriginal) =>
   (await import('./helpers/mockSwitch.js')).switchable(
     {
       inboxPanes: () => ({
-        useRoute: () => ({ query: {}, name: 'Inbox' }),
+        useRoute: () => ({ query: env.query, name: 'Inbox' }),
       }),
       resolveSheet: () => ({ useRouter: () => ({ push }) }),
     },
@@ -102,7 +107,8 @@ vi.mock('@/composables/inbox', async (importOriginal) =>
           },
           mobileView: ref('list'),
           lastSendAt: ref(0),
-          initInbox: noop,
+          initInbox: env.initInbox,
+          resetInbox: env.resetInbox,
           reloadQueue: () => Promise.resolve(),
           scheduleQueueReload: noop,
           patchQueueFromWa: noop,
@@ -214,6 +220,21 @@ describe('inboxPanes', () => {
     queue: !!el.querySelector('[data-queue]'),
     thread: !!el.querySelector('[data-thread]'),
     context: !!el.querySelector('[data-context]'),
+  })
+
+  describe('what it opens on', () => {
+    afterEach(() => (env.query = {}))
+
+    it('goes back to the chat left open, but not for whoever comes to see what waits', async () => {
+      env.initInbox.mockClear()
+      await mountAt(1280)
+      expect(env.initInbox).toHaveBeenLastCalledWith({ skipRestore: false })
+      expect(env.resetInbox).not.toHaveBeenCalled()
+      env.query = { sin_ver: '1' }
+      await mountAt(1280)
+      expect(env.initInbox).toHaveBeenLastCalledWith({ skipRestore: true })
+      expect(env.resetInbox).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('inboxPanes', () => {

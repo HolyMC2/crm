@@ -78,7 +78,7 @@ import PaneFold from '@/components/doco/inbox/PaneFold.vue'
 import LedgerModal from '@/components/doco/inbox/LedgerModal.vue'
 import PostCallSheet from '@/components/doco/inbox/PostCallSheet.vue'
 import { shouldPingWa, shouldPingMessenger } from '@/utils/pingLogic'
-import { RESOLVE_PARAM, withoutParam } from '@/utils/atencion'
+import { RESOLVE_PARAM, cameForUnseen, withoutParam } from '@/utils/atencion'
 import { warmChunks } from '@/utils/idleWarm'
 import { peerKey } from '@/utils/whatsappPeer'
 import {
@@ -96,6 +96,7 @@ import {
   mobileView,
   lastSendAt,
   initInbox,
+  resetInbox,
   scheduleQueueReload,
   patchQueueFromWa,
   patchUnassignedStatus,
@@ -314,7 +315,9 @@ onMounted(() => {
   // skip the async restore, which would replace it with the remembered
   // conversation. ?doctype=CRM Lead opens a lead; anything else opens a deal.
   const deepLink = route.query.deal
-  initInbox({ skipRestore: !!deepLink })
+  const unseen = cameForUnseen(route.query)
+  if (unseen) resetInbox()
+  initInbox({ skipRestore: !!deepLink || unseen })
   // Back from a «Resolver» hand-off (Contactos, Encuestas) on «Por responder»: the
   // conversation reopens with «Resolver y siguiente», as the worker left it, and with
   // ?resolve=1 the sheet opens again to check once more (the flag leaves the URL here,

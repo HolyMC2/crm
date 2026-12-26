@@ -2,6 +2,12 @@
 
 Newest first. Every lane adds its entry at the top (`CHANGELOG.md merge=union` in `.gitattributes`, so parallel lanes keep both entries; do not hand-resolve it). Say what changed for the worker or the operator, the commit, and whether it is deployed; link long evidence instead of pasting it.
 
+## 2026-12-26 — The link of «Tienes mensajes de clientes sin ver» opens on those messages (lane sin-ver-abre-donde-estan)
+
+- **Why:** a customer with no deal or lead waits under «Sin asignar», which starts folded when there are two groups or more. The link opened an inbox that looked empty, and opening it already counts as having seen them.
+- **Change:** `/crm/sin-ver` goes to `/inbox?sin_ver=1`. There «Sin asignar» shows its rows, also over a remembered fold or when they arrive late, and the last chat left open does not cover the list. A tap folds it as always.
+- **Tests:** `inboxQueue.test.js`, `inboxPanes.test.js`, `nav.test.js`. Settings and migration: none. Rollback: revert.
+
 ## 2026-12-26 — Structured Power Compiler preview, 7-day dry-run chip, deep links, and 1-tap Undo on assistant approval cards (lane `bot-compilador-poder`, with `doco` and `boat`; not deployed)
 
 - **Why:** owners compiling custom fields, automation rules, and quick buttons via the Owner Bot needed a calm, touch-first (`360–412 px` phone + desktop) approval card showing Field badges, Rule *«Cuando / Si / Haz»* summaries, Button badges, *«Habría disparado N veces esta semana»* dry-run chips, deep links to `/crm/negocio/campos` and `/crm/disparadores`, and 1-tap *«Deshacer»* wiring.

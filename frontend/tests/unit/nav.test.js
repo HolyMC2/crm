@@ -439,7 +439,9 @@ describe('routerSession', async () => {
 
   const { default: router } = await import('@/router')
 
-  const { resetShellForTests } = await import('@/composables/muelleShell')
+  const { resetShellForTests, shellBoot } = await import(
+    '@/composables/muelleShell'
+  )
 
   const { resetSessionGuardForTests, sessionEnded } = await import(
     '@/utils/sessionGuard'
@@ -465,6 +467,21 @@ describe('routerSession', async () => {
     state.call.mockReset()
     state.call.mockRejectedValue(refusal())
     vi.unstubAllGlobals()
+  })
+
+  describe('the door of the unseen customers’ messages', () => {
+    const door = () =>
+      router.getRoutes().find((route) => route.name === 'Sin ver')
+    it('opens the inbox on what waits, or Avisos for whoever has no Ventas', async () => {
+      shellBoot.value = { modules: { ventas: { enabled: true } } }
+      const inbox = await door().beforeEnter()
+      expect(router.resolve(inbox).name).toBe('Inbox')
+      expect(inbox.query).toEqual({ sin_ver: '1' })
+      shellBoot.value = { modules: { ventas: { enabled: false } } }
+      const avisos = await door().beforeEnter()
+      expect(router.resolve(avisos).name).toBe('Avisos')
+      expect(avisos.query).toBeUndefined()
+    })
   })
 
   describe('the router after a refused shell boot', () => {

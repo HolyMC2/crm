@@ -959,6 +959,7 @@ import { soundEnabled, toggleSound } from '@/composables/notificationSound'
 import {
   CHIP_CLASS,
   REPLY_TAB,
+  cameForUnseen,
   dueChip,
   tabFromQuery,
   urlWithTab,
@@ -1470,8 +1471,10 @@ watch(activeUnassigned, () => {
   if (!queueSearch.value.trim()) tapped.value = {}
 })
 function groupIsOpen(key) {
-  // Its rows would land over the conversations: a late group waits folded.
-  if (lateGroups.has(key) && typeof tapped.value[key] !== 'boolean')
+  const asked = key === 'unassigned' && cameForUnseen(route.query)
+  // Its rows would land over the conversations: a late group waits folded,
+  // unless its rows are what the person came for.
+  if (lateGroups.has(key) && !asked && typeof tapped.value[key] !== 'boolean')
     return false
   return groupOpen(key, {
     shown: shownGroups.value,
@@ -1480,6 +1483,7 @@ function groupIsOpen(key) {
     matched: key === 'unassigned' && shownUnassigned.value.length > 0,
     holdsSelection:
       key === 'unassigned' && shownUnassigned.value.some(orphanSelected),
+    asked,
     toggled: tapped.value[key],
   })
 }
