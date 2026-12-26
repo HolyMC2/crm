@@ -3,7 +3,7 @@
 // loads it first (src/utils/lucideSprite.js) and asks for the whole sprite
 // only when a name falls outside it, a view icon a user picked or an entry a
 // server sends.
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { LUCIDE_ALIASES, toLucideName } from '../src/utils/lucideNames.js'
@@ -27,9 +27,11 @@ const BOUND = /:icon="([^"]*)"/g
 const WORD = /'([a-z0-9-]+)'/g
 
 export function collectIconNames(text, into = new Set()) {
+  if (!text.includes('icon') && !text.includes('lucide-')) return into
   for (const re of NAMED) for (const m of text.matchAll(re)) into.add(m[1])
-  for (const m of text.matchAll(BOUND))
-    for (const w of m[1].matchAll(WORD)) into.add(w[1])
+  if (text.includes(':icon="'))
+    for (const m of text.matchAll(BOUND))
+      for (const w of m[1].matchAll(WORD)) into.add(w[1])
   return into
 }
 
@@ -56,10 +58,10 @@ export function subsetSprite(sprite, ids) {
 }
 
 function* sourceFiles(dir) {
-  for (const name of readdirSync(dir)) {
-    const file = join(dir, name)
-    if (statSync(file).isDirectory()) yield* sourceFiles(file)
-    else if (SOURCE.test(name)) yield file
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const file = join(dir, entry.name)
+    if (entry.isDirectory()) yield* sourceFiles(file)
+    else if (SOURCE.test(entry.name)) yield file
   }
 }
 

@@ -121,12 +121,12 @@ export function rangeMediaQueries(css) {
 }
 
 /** The frappe-ui variables a text or another app's script asks for that `sheet` does not declare. */
-export function missingTokens(sheet, text = '') {
-  const declared = new Set(
-    [...sheet.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name),
-  )
+export function missingTokens(sheet, text = '', declared = null) {
+  const known =
+    declared ||
+    new Set([...sheet.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name))
   return [...GUEST_TOKENS, ...tokensIn(text)].filter(
-    (token) => !declared.has(token),
+    (token) => !known.has(token),
   )
 }
 
@@ -160,10 +160,14 @@ function main() {
   const sheet = styles
     .map((file) => readFileSync(join(output, file), 'utf8'))
     .join('')
+  const declared = new Set(
+    [...sheet.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name),
+  )
   for (const file of files.filter((name) => /\.(js|css)$/.test(name))) {
     const missing = missingTokens(
       sheet,
       readFileSync(join(output, file), 'utf8'),
+      declared,
     )
     if (missing.length)
       failures.push(
