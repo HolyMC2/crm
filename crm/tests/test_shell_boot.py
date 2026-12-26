@@ -2208,6 +2208,17 @@ class TestLiveSyncProbe(TestCase):
 		self.assertEqual(last["ToDo"], last["Event"])
 		self.assertLessEqual(began, last["ToDo"])
 
+	def test_another_app_notes_a_doctype_it_wrote_without_a_save(self):
+		journal.last_changes([])
+		journal.note_doctype("ToDo")
+		frappe.db.rollback()
+		journal._flush()
+		self.assertEqual(journal.last_changes(["ToDo"])[1], {})
+		journal.note_doctype("ToDo")
+		journal.note_doctype("ToDo")
+		journal._flush()
+		self.assertEqual(set(journal.last_changes(["ToDo", "Event"])[1]), {"ToDo"})
+
 	def test_each_doctype_answers_how_long_ago_it_changed_at_least(self):
 		with patch.object(journal, "now_ms", return_value=1_000_000):
 			journal.last_changes([])
